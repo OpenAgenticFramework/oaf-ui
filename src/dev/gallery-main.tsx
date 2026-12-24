@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { mapItems } from "../api/fake.steps";
+import { mapItems, shapeFailures } from "../api/fake.steps";
 import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
@@ -28,6 +28,8 @@ const AGENT_PICTURE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQ
 const params = new URLSearchParams(window.location.search);
 const signedOut = params.has("signedout");
 const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn: !signedOut });
+// The rows and events the fake refused as shapes the API never sends, for the e2e to fail on (review #284 P2-B).
+(window as unknown as { __oafShapeFailures: () => string[] }).__oafShapeFailures = () => [...shapeFailures()];
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark" || theme === "system") fake.me.theme = theme;
 // `?lang=es` is the signed-in person's stored language, which is what the shell applies.
@@ -488,6 +490,13 @@ if (params.has("workflow_run")) {
     waitingAction: waiting.actionId,
   };
 }
+// `?shape_refusal` (review #284 P2-B): an E1 run with one row in the fake's old shape, which the fake refuses when the
+// run page lists its steps; `window.__oafShapeRun` names the run. The e2e checks the refusal reaches the spec.
+if (params.has("shape_refusal")) {
+  const { runId } = plantE1Run(fake, { advance: true });
+  (fake.runSteps.get(runId)![0] as unknown as Record<string, unknown>).output = [{ subject: "Refund now" }];
+  (window as unknown as { __oafShapeRun: string }).__oafShapeRun = runId;
+}
 // ---- a workflow run whose code step raised (UX redesign: "Show in timeline") ---------------------
 // `?code_step_failure` plants a failed run of E1 whose `triage` step ran code that raised: the step logged
 // a traceback among many other lines, then failed with `step.code_error`. `window.__oafCodeStepRun` names
@@ -505,11 +514,11 @@ if (params.has("code_step_failure")) {
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "stp_intake", output: { main: [{}] } } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", output: [{}] } },
           { type: "run.step.started", payload: { step_id: "stp_triage", node_id: "triage", attempt: 1 } },
           ...lines,
           { type: "run.log.appended", payload: { step_id: "stp_triage", line: traceback } },
-          { type: "run.step.failed", payload: { step_id: "stp_triage", attempt: 1, will_retry: false, error: { code: "step.code_error", message: "KeyError: 'city'" } } },
+          { type: "run.step.failed", payload: { step_id: "stp_triage", will_retry: false, error: { code: "step.code_error", message: "KeyError: 'city'" } } },
         ],
       },
       { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "step_failed" } }] },

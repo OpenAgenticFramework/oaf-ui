@@ -55,17 +55,17 @@ function plantServiceRows(opts: { byReference?: boolean } = {}) {
   const rows = fake.runSteps.get(workflowRunId) ?? [];
   rows.forEach((row, at) => {
     row.seq = at + 1;
-    if (row.node_id === "triage" && row.status === "succeeded") {
+    if (row.node_id === "triage" && row.status === "succeeded" && row.item_index !== null) {
       row.outputs = opts.byReference
         ? { main: { count: 2, items: { kind: "items_ref", file_id: "fil_items", count: 2, size_bytes: 512 } } }
         : { main: { count: 2, items: [{ answer: "cold", data: null, files: [], run: "run_other" }, item] } };
     }
-    if (row.node_id === "urgent") {
+    if (row.node_id === "urgent" && row.item_index !== null) {
       row.outputs = { true: { count: 1, items: [item] } };
       row.seq = 100;
     }
   });
-  const urgent = rows.findIndex((row) => row.node_id === "urgent");
+  const urgent = rows.findIndex((row) => row.node_id === "urgent" && row.item_index !== null);
   rows.unshift(...rows.splice(urgent, 1));
   return { fake, workflowRunId, child };
 }
@@ -91,9 +91,9 @@ test("on the service's rows, when the agent step's items are kept by reference, 
 test("on the service's rows, a workflow agent step whose two items started agent runs links each item, not the step (runs step 2f)", { timeout: 30_000 }, async () => {
   const { fake, workflowRunId, child } = plantServiceRows();
   // The step's event says what its row says: two items, each with its run.
-  const items = (fake.runSteps.get(workflowRunId) ?? []).find((row) => row.node_id === "triage" && row.status === "succeeded")!.outputs!.main;
+  const items = (fake.runSteps.get(workflowRunId) ?? []).find((row) => row.node_id === "triage" && row.status === "succeeded" && row.item_index !== null)!.outputs!.main;
   for (const event of fake.runs.get(workflowRunId)!.events)
-    if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload = { ...event.payload, output: { main: (items as { items: unknown[] }).items } };
+    if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload = { ...event.payload, output: (items as { items: unknown[] }).items };
   await openRun(fake, workflowRunId);
   const panel = await chooseStep("triage");
   await waitFor(() => expect(within(panel).getAllByTestId("io-item")).toHaveLength(2), WAIT);

@@ -14,7 +14,10 @@
  */
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, failOnShapeRefusals, inTheme, settled } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 const QUESTION_RUN = "Why did this run fail, and what can I do about it?";

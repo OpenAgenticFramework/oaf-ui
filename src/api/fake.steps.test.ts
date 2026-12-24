@@ -11,7 +11,7 @@
 import { expect, expectTypeOf, test } from "vitest";
 import { createApiClient } from "./client";
 import { FakeApi } from "./fake";
-import { isStep, type Step } from "./fake.steps";
+import { isStep, takeShapeFailures, type Step } from "./fake.steps";
 import { lineRows, lineScript, plantE1Run } from "./fake.workflowRuns";
 import { plantIntakeRun } from "./fake.workflowSamples";
 import { SessionHolder } from "./session";
@@ -51,7 +51,7 @@ test("every step row the fake lists has exactly the real Step's fields, its item
     expect(seqs, "seq strictly increasing from 1").toEqual(seqs.map((_, i) => i + 1));
   }
   // The agent step's item as the service sends it: `{count, items}` under its port.
-  const triage = (await listed(fake, e1)).filter((r) => (r as Step).node_id === "triage" && (r as Step).status === "succeeded") as Step[];
+  const triage = (await listed(fake, e1)).filter((r) => (r as Step).node_id === "triage" && (r as Step).status === "succeeded" && (r as Step).item_index !== null) as Step[];
   expect(triage[0].outputs).toEqual({ main: { count: 1, items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }] } });
   // A summary-only run keeps no items: `outputs` is null.
   for (const row of (await listed(fake, summary)) as Step[]) expect(row.outputs).toBeNull();
@@ -68,6 +68,8 @@ test("a row planted in the old shape is refused when listed, not passed on to th
     (e: unknown) => e as { cause?: unknown },
   );
   expect(String((failure?.cause as Error | undefined)?.message)).toMatch(/this row is not a Step/);
+  // Recorded too, and taken here: left, the test setup would fail this test (review #284 P2-B).
+  expect(takeShapeFailures()).toHaveLength(1);
 });
 
 test("isStep checks the fields and their types, not only their names", () => {

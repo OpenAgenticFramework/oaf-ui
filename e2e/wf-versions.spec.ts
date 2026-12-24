@@ -11,7 +11,10 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled, WCAG } from "./helpers";
+import { axe, failOnShapeRefusals, settled, WCAG } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";

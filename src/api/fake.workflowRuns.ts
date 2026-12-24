@@ -44,8 +44,8 @@ const started = (step: string, node: string, item: number | null = null, attempt
   type: "run.step.started",
   payload: { step_id: step, node_id: node, ...(item === null ? {} : { item_index: item }), attempt, input: [{ subject: "Refund now" }] },
 });
-/** As the interpreter sends it: the items out of each port, by port. */
-const succeeded = (step: string, duration: number, tokens?: number, output: Record<string, unknown[]> = { main: [{ subject: "Refund now" }] }) => ({
+/** As the service sends it: the items out of the step's port, as a list (all 94 live events of review #284 P2-A). */
+const succeeded = (step: string, duration: number, tokens?: number, output: Record<string, unknown>[] = [{ subject: "Refund now" }]) => ({
   type: "run.step.succeeded",
   payload: { step_id: step, output, duration_ms: duration, ...(tokens === undefined ? {} : { tokens }) },
 });
@@ -69,7 +69,7 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
         started("stp_triage", "triage", 0, 2),
       ],
     },
-    { status: "running", events: [succeeded("stp_triage", 1840, 212, { main: [{ answer: "urgent", data: { priority: "high" } }] }), started("stp_urgent", "urgent", 0)] },
+    { status: "running", events: [succeeded("stp_triage", 1840, 212, [{ answer: "urgent", data: { priority: "high" } }]), started("stp_urgent", "urgent", 0)] },
     {
       status: "running",
       events: [succeeded("stp_urgent", 2), { type: "run.step.skipped", payload: { step_id: "stp_reply", node_id: "reply", reason: "branch_not_taken" } }, started("stp_sign_off", "sign_off")],
@@ -177,17 +177,18 @@ const triageItem = (answer: string, run: string | null) => ({ answer, data: { pr
  */
 export function multiItemScript(actionId: string, runs: readonly [string | null, string | null]): ScriptEntry[] {
   const script = e1Script(actionId);
-  const ref = { main: { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 } };
+  // Items kept by reference: the event names the reference (inferred; no live event was by reference).
+  const ref = { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 };
   script[3] = {
     status: "running",
-    events: [succeeded("stp_intake", 4, undefined, { main: [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }] }), started("stp_triage_1", "triage", 0), started("stp_triage_2", "triage", 1), started("stp_triage_3", "triage", 2)],
+    events: [succeeded("stp_intake", 4, undefined, [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }]), started("stp_triage_1", "triage", 0), started("stp_triage_2", "triage", 1), started("stp_triage_3", "triage", 2)],
   };
   script[4] = {
     status: "running",
     events: [
-      succeeded("stp_triage_1", 1840, 212, { main: [triageItem("urgent", runs[0])] }),
-      succeeded("stp_triage_2", 1610, 190, { main: [triageItem("cold", runs[1])] }),
-      { type: "run.step.succeeded", payload: { step_id: "stp_triage_3", output_refs: ref, duration_ms: 1700, tokens: 201 } },
+      succeeded("stp_triage_1", 1840, 212, [triageItem("urgent", runs[0])]),
+      succeeded("stp_triage_2", 1610, 190, [triageItem("cold", runs[1])]),
+      { type: "run.step.succeeded", payload: { step_id: "stp_triage_3", output: ref, duration_ms: 1700, tokens: 201 } },
     ],
   };
   script[5] = { status: "running", events: [started("stp_urgent", "urgent", 0)] };
@@ -220,8 +221,8 @@ export function plantMultiItemRun(fake: FakeApi, linked: 0 | 1 | 2 = 2, name = "
   const runOf = (step: unknown) => (step === "stp_triage_1" ? children[0] : step === "stp_triage_2" ? children[1] : undefined) ?? null;
   const state = fake.runs.get(runId)!;
   for (const event of state.events) {
-    const output = (event.payload as { output?: { main?: { run: unknown }[] } }).output;
-    if (event.type === "run.step.succeeded" && output?.main) output.main = output.main.map((item) => ({ ...item, run: runOf(event.payload.step_id) }));
+    const output = (event.payload as { output?: unknown }).output;
+    if (event.type === "run.step.succeeded" && Array.isArray(output)) event.payload.output = output.map((item: Record<string, unknown>) => ({ ...item, run: runOf(event.payload.step_id) }));
   }
   for (const row of fake.runSteps.get(runId) ?? []) mapItems(row, (item) => ({ ...item, run: runOf(row.id) }));
   fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });

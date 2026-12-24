@@ -236,7 +236,7 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1, input: [{ subject: "Refund now" }] } },
-          { type: "run.step.succeeded", payload: { step_id: "s1", output: { main: [{ subject: "Refund now", api_key: "sk-live-123" }] } } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", output: [{ subject: "Refund now", api_key: "sk-live-123" }] } },
           { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", item_index: 0, attempt: 1, input: [{ subject: "Refund now" }] } },
           { type: "run.log.appended", payload: { line: "oaf-box: stopping with exit 70: broker.request_form_refused: PUT /v1/files/f1 (HTTP 403)" } },
           { type: "run.box.exited", payload: { reason: "exit 70" } },
@@ -391,9 +391,9 @@ test("a step whose agent is not published names the cause and the fix in the ban
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "s1", output: { main: [{}] } } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", output: [{}] } },
           { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
-          { type: "run.step.failed", payload: { step_id: "s2", attempt: 1, will_retry: false, error: { code: "agent_not_pinned", message: words } } },
+          { type: "run.step.failed", payload: { step_id: "s2", will_retry: false, error: { code: "agent_not_pinned", message: words } } },
           { type: "run.engine.failed", payload: { code: "agent_not_pinned", step_id: "s2" } },
         ],
       },
@@ -424,7 +424,7 @@ test("a step the model provider failed reads the catalogue's words, with its cod
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
-          { type: "run.step.failed", payload: { step_id: "s1", attempt: 1, will_retry: false, error: { code: "engine.llm_error", message: raw } } },
+          { type: "run.step.failed", payload: { step_id: "s1", will_retry: false, error: { code: "engine.llm_error", message: raw } } },
           { type: "run.box.exited", payload: { reason: raw } },
         ],
       },

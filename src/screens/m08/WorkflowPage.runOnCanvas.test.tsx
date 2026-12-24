@@ -79,7 +79,7 @@ test("a run that ended early: what it never reached reads Not reached, never Ski
   const failed = fake.plantWorkflowRun({
     workflowId,
     version: 1,
-    script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error: { code: "step.timeout", message: "The webhook body never arrived." } } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
+    script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error: { code: "step.timeout", message: "The webhook body never arrived." }, will_retry: false } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
     advance: true,
   });
   window.history.pushState(null, "", `/workflows/${workflowId}?tab=run&run=${failed}`);
@@ -105,7 +105,7 @@ test("a code step that raised: the run line says it in words, with the exception
     fake.plantWorkflowRun({
       workflowId,
       version: 1,
-      script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
+      script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error, will_retry: false } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
       advance: true,
     });
   const typed = plant({ code: "step.code_error", message: "KeyError: 'city'", details: { exception_type: "KeyError" } });

@@ -11,7 +11,10 @@
  * rebuilds the same fake, with the same ids, on every load).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, failOnShapeRefusals, inTheme, settled } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };

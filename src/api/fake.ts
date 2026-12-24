@@ -16,7 +16,7 @@ import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
 import { FAKE_NODE_KINDS, FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
-import { isStep, stepOf, type Step, type StepSeed } from "./fake.steps";
+import { checkStepList, isStep, isStepEvent, recordShapeFailure, stepsOf, type Step, type StepSeed } from "./fake.steps";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -1579,7 +1579,7 @@ export class FakeApi {
     }));
     if (opts.summaryOnly) Object.assign(state.run, { summary_only: true, data_kept: false, input: null });
     if (opts.version === null || opts.testSnapshotId) state.run.test = true;
-    this.runSteps.set(state.run.id, (opts.steps ?? []).map((seed, at) => stepOf(state.run.id, at + 1, seed, this.clock(), opts.summaryOnly)));
+    this.runSteps.set(state.run.id, stepsOf(state.run.id, opts.steps ?? [], this.clock(), opts.summaryOnly));
     if (opts.advance) this.advanceRun(state, Infinity);
     return state.run.id;
   }
@@ -1594,7 +1594,7 @@ export class FakeApi {
   replaceRunScript(runId: string, entries: ScriptEntry[], steps: StepSeed[] = []): void {
     const state = this.runs.get(runId)!;
     state.script = entries.map((e) => ({ status: e.status as FakeRunStatus, events: e.events }));
-    this.runSteps.set(runId, steps.map((seed, at) => stepOf(runId, at + 1, seed, this.clock(), state.run.summary_only)));
+    this.runSteps.set(runId, stepsOf(runId, steps, this.clock(), state.run.summary_only));
   }
 
   /** Ends a planted run that was left running, with `steps` first: a child finishing behind the screen. */
@@ -4920,9 +4920,18 @@ export class FakeApi {
       }
       // A step is listed once it has started (or been skipped): what the stream has said so far.
       const seen = new Set(state.events.map((e) => (e.payload as { step_id?: unknown }).step_id).filter((v): v is string => typeof v === "string"));
-      const rows = (this.runSteps.get(steps[1]) ?? []).filter((r) => seen.has(r.id));
+      // A node row is listed with its first item row (its own id is in no event).
+      const all = this.runSteps.get(steps[1]) ?? [];
+      const listed = new Set(all.filter((r) => seen.has(r.id)).flatMap((r) => [r.id, r.parent_step_id ?? r.id]));
+      const rows = all.filter((r) => listed.has(r.id));
+      // Every row is checked; a refusal is recorded, so the test or harness reading it fails with this message (review
+      // #284 P2-B), and the read fails too.
       const odd = rows.find((r) => !isStep(r));
-      if (odd) throw new Error(`listRunSteps: this row is not a Step (oaf-api's document, fake.steps.ts): ${JSON.stringify(odd)}`);
+      const wrong = odd ? [`listRunSteps: this row is not a Step (oaf-api's document, fake.steps.ts): ${JSON.stringify(odd)}`] : checkStepList(rows).map((w) => `listRunSteps: ${w}`);
+      if (wrong.length) {
+        wrong.forEach(recordShapeFailure);
+        throw new Error(wrong.join("\n"));
+      }
       return pageOf(rows, req, "scur");
     }
     const events = /^\/v1\/runs\/([^/]+)\/events$/.exec(path);
@@ -5116,7 +5125,15 @@ export class FakeApi {
     const reset = epoch !== state.epoch;
     const from = reset ? 0 : seq;
     if (!this.holdRuns) this.advanceRun(state, this.stepsBehind(state, from) + 1);
-    return json({ items: state.events.filter((e) => e.seq > from), reset });
+    const items = state.events.filter((e) => e.seq > from);
+    // The run.step.* events in the contract's shape, checked as the rows are (review #284 P2-A, P2-B).
+    const odd = items.find((e) => !isStepEvent(JSON.parse(JSON.stringify(e))));
+    if (odd) {
+      const message = `readRunEvents: this event is not in M09's shape (fake.steps.ts isStepEvent): ${JSON.stringify(odd)}`;
+      recordShapeFailure(message);
+      throw new Error(message);
+    }
+    return json({ items, reset });
   }
 
   /** How many whole steps of the script a caller holding this cursor has already been given. */

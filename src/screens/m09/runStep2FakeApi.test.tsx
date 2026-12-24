@@ -11,7 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { plantE1Run } from "../../api/fake.workflowRuns";
-import { mapItems, stepOf } from "../../api/fake.steps";
+import { mapItems, stepsOf } from "../../api/fake.steps";
 import { nodeOutputItems } from "../m08/runItems";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
@@ -59,11 +59,18 @@ test("where the events carry no output, a step's Output tab shows its items from
   state.events = state.events.map((e) => (e.type === "run.step.succeeded" ? { ...e, payload: { ...e.payload, output: undefined } } : e));
   // The rows as the service sends them, whatever the fake plants.
   const at = "2026-12-24T10:00:00Z";
-  fake.runSteps.set(runId, [
-    stepOf(runId, 1, { id: "stp_intake", node_id: "intake", status: "succeeded", items: [{ subject: "Refund now" }] }, at),
-    stepOf(runId, 2, { id: "stp_triage", node_id: "triage", item_index: 0, status: "failed" }, at),
-    stepOf(runId, 3, { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }] }, at),
-  ]);
+  fake.runSteps.set(
+    runId,
+    stepsOf(
+      runId,
+      [
+        { id: "stp_intake", node_id: "intake", status: "succeeded", items: [{ subject: "Refund now" }] },
+        { id: "stp_triage", node_id: "triage", item_index: 0, status: "failed" },
+        { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }] },
+      ],
+      at,
+    ),
+  );
   window.history.replaceState(null, "", `/runs/${runId}`);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).not.toHaveTextContent(/Running|Queued/), WAIT);

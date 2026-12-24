@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure, getConfig } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetConfigCache } from "./api/config";
+import { takeShapeFailures } from "./api/fake.steps";
 import { resetNetworkStatus } from "./api/networkStatus";
 import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
 
@@ -72,6 +73,10 @@ configure({
 });
 
 afterEach(() => {
+  // A row or event the fake refused fails the test with the guard's message, even when the screen only showed an
+  // error and the test passed through it (review #284 P2-B).
+  const refused = takeShapeFailures();
+  if (refused.length) throw new Error(`The fake refused a shape the API never sends:\n${refused.join("\n")}`);
   cleanup();
   resetConfigCache();
   // A test that cut the fake's network (or reported a failed read) must not leave the next one offline.
