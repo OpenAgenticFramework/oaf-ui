@@ -386,7 +386,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   return (
     <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-4 text-lg font-semibold text-fg">
+        <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>
         {copyText !== "" && <CopyButton text={copyText} />}
