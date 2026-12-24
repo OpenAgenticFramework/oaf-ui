@@ -196,6 +196,9 @@ export default function WorkflowRunView({
     let frame = 0;
     let tries = 0;
     const focus = () => {
+      // Something on the page took focus on purpose (the failed row "Show in timeline" reveals): it keeps it.
+      const active = document.activeElement;
+      if (active && active !== document.body && active.tagName !== "H1") return;
       const heading = document.getElementById(headingOf(arrived));
       if (heading) heading.focus();
       else if (tries++ < 120) frame = requestAnimationFrame(focus);
