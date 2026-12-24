@@ -53,7 +53,6 @@ import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
 import { lazyRoute } from "../../lazyRoute";
 import { Link, navigate } from "../../shell/router";
-import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { AgentRunView } from "./AgentRunView";
@@ -86,29 +85,11 @@ const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
 // Where a failed run failed and why (OpenAgenticFramework#652), lazily: only a failed run needs it.
 const RunFailureCause = lazyRoute(() => import("./RunFailureCause"));
 
-/** How long the h1's excerpt of an input may be before it is cut. */
-export const EXCERPT_CHARS = 120;
-
 /** Where "Continue in conversation" goes: the agent's chat, opened on this run's thread when it has one. */
 export function askAgainPath(run: Run | undefined): string {
   if (run?.definition.kind !== "agent") return "/agents";
   const agent = `/agents/${encodeURIComponent(run.definition.id)}`;
   return run.thread_id ? `${agent}?thread=${encodeURIComponent(run.thread_id)}` : agent;
-}
-
-/**
- * The text a person gave the run, on one line and cut to `EXCERPT_CHARS`: the message, or the input's one
- * text field. Null when there is none to show (no input, a form of several fields, data not kept).
- */
-export function inputExcerpt(run: Pick<Run, "input"> | undefined): string | null {
-  const input = run?.input;
-  if (!input || typeof input !== "object") return null;
-  const message = input[RUN_INPUT_FIELD];
-  const texts = Object.values(input).filter((v): v is string => typeof v === "string");
-  const text = typeof message === "string" ? message : Object.keys(input).length === 1 && texts.length === 1 ? texts[0] : null;
-  const line = text?.replace(/\s+/g, " ").trim();
-  if (!line) return null;
-  return line.length > EXCERPT_CHARS ? `${line.slice(0, EXCERPT_CHARS - 1).trimEnd()}…` : line;
 }
 
 /**

@@ -7,7 +7,6 @@
       "answer_also": "This answer is also",
       "answer_step_output": "the Output of step {step} in {run}",
       "heading_prefix": "Run: ",
-      "quoted": "“{text}”",
       "meta": {
         "label": "About this run",
         "version": "Published v{version}",
@@ -187,7 +186,6 @@
       "answer_also": "Esta respuesta también es",
       "answer_step_output": "la Salida del paso {step} en {run}",
       "heading_prefix": "Ejecución: ",
-      "quoted": "«{text}»",
       "meta": {
         "label": "Sobre esta ejecución",
         "version": "Publicado v{version}",
