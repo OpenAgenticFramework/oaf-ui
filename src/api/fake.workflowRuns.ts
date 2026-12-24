@@ -207,15 +207,12 @@ export function multiItemRows(runs: readonly [string | null, string | null]): St
 }
 
 /**
- * Plants `multiItemScript` on `fake` as a run of a published E1, with an agent run for each of the first two items
+ * Plants `multiItemScript` on `fake` as a run of E1 published as `name`, with an agent run for each of the first two items
  * when `linked` says so: `2` both, `1` the first only, `0` none. Returns the runs.
  */
-export function plantMultiItemRun(fake: FakeApi, linked: 0 | 1 | 2 = 2, workflowId?: string): { workflowId: string; runId: string; children: string[] } {
-  let id = workflowId;
-  if (!id) {
-    id = fake.workflows.draft("Support intake", E1_GRAPH).id;
-    fake.workflows.publishAsSomebody(id);
-  }
+export function plantMultiItemRun(fake: FakeApi, linked: 0 | 1 | 2 = 2, name = "Support intake"): { workflowId: string; runId: string; children: string[] } {
+  const id = fake.workflows.draft(name, E1_GRAPH).id;
+  fake.workflows.publishAsSomebody(id);
   // A child names its parent, so the run is planted first, played to the end, and its items then name the children.
   const actionId = `pact_items_${fake.runs.size + 1}`;
   const runId = fake.plantWorkflowRun({ workflowId: id, version: 1, script: multiItemScript(actionId, [null, null]), steps: multiItemRows([null, null]), advance: true });

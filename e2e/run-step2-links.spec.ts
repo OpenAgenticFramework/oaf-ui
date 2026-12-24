@@ -54,3 +54,29 @@ test("a workflow agent step opens its agent run, and its Output reaches that run
   await page.goBack();
   await expect(page.locator("#step-triage")).toBeVisible({ timeout: 15_000 });
 });
+
+test("a step whose items started two agent runs links each item's row in its Output, by keyboard, named by its item (runs step 2f)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { items, itemRun2 } = await harnessRuns(page);
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${items}?step=triage&io=output`)}`);
+  const panel = page.getByTestId("node-run-panel");
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  // Two linked items: no step-level link.
+  await expect(panel.getByTestId("node-agent-run")).toHaveCount(0);
+  await panel.getByRole("radio", { name: /^Item 2(?!\d)/ }).check();
+  const output = panel.getByTestId("io-output");
+  const link = output.getByRole("link", { name: "Open the agent run of item 2" });
+  await expect(link).toBeVisible();
+  await expect(output.getByTestId("io-item")).toContainText("Item 2");
+  // Reached by keyboard and followed with Enter.
+  await link.focus();
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/runs/${itemRun2}`));
+  await expect(page.getByRole("link", { name: "Back to step triage in Batch intake" })).toBeVisible({ timeout: 15_000 });
+  // The third item is kept by reference: no link.
+  await page.goBack();
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  await panel.getByRole("radio", { name: /^Item 3(?!\d)/ }).check();
+  await expect(panel.getByTestId("io-output").getByRole("link")).toHaveCount(0);
+});
