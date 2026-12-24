@@ -24,7 +24,8 @@ import { IoBox, type IoContent } from "./IoBox";
 import { LlmCallRow } from "./LlmCallRow";
 import { RawTimeline } from "./RawTimeline";
 import { downloadText, RunDock } from "./RunDock";
-import { ioFor, useRunSelection, type IoTab } from "./runSelection";
+import { announce } from "./runAnnounce";
+import { focusStepOrigin, ioFor, movedByHistory, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ANSWER_HEADING, InHeader, isEmptyValue, oneLine, RunIoRows, type IoRow } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
@@ -287,14 +288,26 @@ export function AgentRunView({
     focusBack.current = true;
     selection.clear();
   }, [selection]);
+  // What was shown before, to say the change and to find what opened it after the browser's Back.
+  const shown = useRef(selected);
   useEffect(() => {
-    if (selected !== null && focusPanel.current) {
+    const was = shown.current;
+    shown.current = selected;
+    if (selected === was) return;
+    if (selected !== null) {
+      announce(t("run_page.announce.step", { name: names.get(selected) ?? selected, n: at + 1, total: milestones.length }));
+      if (focusPanel.current || movedByHistory()) document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
       focusPanel.current = false;
-      document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
-    } else if (selected === null && focusBack.current) {
-      focusBack.current = false;
-      if (opener.current?.isConnected) opener.current.focus();
+      return;
     }
+    announce(t("run_page.announce.summary"));
+    if (focusBack.current || movedByHistory()) {
+      if (focusBack.current && opener.current?.isConnected) opener.current.focus();
+      else if (was !== null) focusStepOrigin(was);
+    }
+    focusBack.current = false;
+    // Only on a change of the chosen step; the words are read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   const goToAnswer = () => {
     const heading = document.querySelector<HTMLElement>("[data-testid=run-answer] h2");
@@ -343,6 +356,7 @@ export function AgentRunView({
         eventCount={eventCount}
         onShowEvents={() => {
           setOnly(true);
+          announce(t("run_page.announce.only_events", { count: eventCount, name: names.get(step.id) ?? step.id }));
           requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=run-events]")?.focus());
         }}
         onGoToAnswer={goToAnswer}

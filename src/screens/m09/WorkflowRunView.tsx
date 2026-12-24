@@ -47,7 +47,8 @@ import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
 import { RunCanvas } from "./RunCanvas";
 import { downloadText, RunDock } from "./RunDock";
-import { useRunSelection } from "./runSelection";
+import { announce } from "./runAnnounce";
+import { focusStepOrigin, movedByHistory, useRunSelection } from "./runSelection";
 import { clockTicks, RunStepsProvider } from "./runStepWords";
 import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
@@ -194,14 +195,27 @@ export default function WorkflowRunView({
     selection.clear();
   }, [selection]);
   const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  // What was shown before, to say the change and to find what opened it after the browser's Back.
+  const shown = useRef(selected);
   useEffect(() => {
-    if (selected !== null && focusPanel.current) {
+    const was = shown.current;
+    shown.current = selected;
+    if (selected === was) return;
+    if (selected !== null) {
+      announce(t("run_page.announce.step", { name: selected, n: nodeIds.indexOf(selected) + 1, total: nodeIds.length }));
+      if (focusPanel.current || movedByHistory()) document.getElementById(headingOf(selected))?.focus();
       focusPanel.current = false;
-      document.getElementById(headingOf(selected))?.focus();
-    } else if (selected === null && focusBack.current) {
-      focusBack.current = false;
-      if (opener.current?.isConnected) opener.current.focus();
+      return;
     }
+    announce(t("run_page.announce.summary"));
+    if (focusBack.current || movedByHistory()) {
+      // The opener is gone when the step was a pushed view (a phone): the step's own row stands in for it.
+      if (focusBack.current && opener.current?.isConnected) opener.current.focus();
+      else if (was !== null) focusStepOrigin(was);
+    }
+    focusBack.current = false;
+    // Only on a change of the chosen step; the words are read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
   // The bottom panel's state: its tab while narrow, and the log's tools.
@@ -225,6 +239,7 @@ export default function WorkflowRunView({
   }, [revealN, model.nodeOfStep.size]);
   const showLog = () => {
     setOnly(true);
+    if (selected !== null) announce(t("run_page.announce.only_lines", { count: logCount, name: selected }));
     setDockTab("logs");
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=workflow-timeline]")?.closest<HTMLElement>(".oaf-bench-scroll")?.focus());
   };

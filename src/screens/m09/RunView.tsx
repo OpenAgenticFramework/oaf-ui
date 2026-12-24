@@ -486,11 +486,17 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // "More files": back to the run summary, where every file is, and to its files' heading.
   const showAllFiles = () => {
     selection.clear();
-    requestAnimationFrame(() => {
+    // Going back to the summary may wait for the browser (history.back): look for its Files heading each frame until
+    // it is drawn, for up to a second (review #279: one frame was not enough while a step was open).
+    let frames = 60;
+    const reach = () => {
       const heading = document.getElementById(`${filesId}-files`);
-      heading?.scrollIntoView({ block: "start" });
-      heading?.focus();
-    });
+      if (heading) {
+        heading.scrollIntoView({ block: "start" });
+        heading.focus();
+      } else if (--frames > 0) requestAnimationFrame(reach);
+    };
+    requestAnimationFrame(reach);
   };
 
   if (unavailable) return <DefinitionUnavailable kind="run" />;

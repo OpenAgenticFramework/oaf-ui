@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Review #279's open P2s on the run page's selection and history (runs step 2c): the Input | Output choice kept
+ * after Back, one Back at a time, focus after the browser's Back and Forward, what the page says to a screen reader,
+ * and "See them in the run summary" reaching the files while a step is open.
+ */
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, onTestFinished, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { plantE1Run } from "../../api/fake.workflowRuns";
+import { renderSignedIn } from "../harness";
+import RunPage from "./RunPage";
+import { chooseStep } from "./runPage.testing";
+
+const POLL = 5;
+const WAIT = { timeout: 8000 };
+const params = () => new URLSearchParams(window.location.search);
+
+/** The browser's Back, as the person presses it: the page hears popstate. */
+async function browserBack() {
+  await act(async () => {
+    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+    window.history.back();
+    await popped;
+  });
+}
+
+async function openWorkflowRun() {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  // Reached from the runs list: an entry before the run page, where a second Back would land.
+  window.history.replaceState(null, "", "/runs");
+  window.history.pushState(null, "", `/runs/${runId}`);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(document.querySelector('[data-node="notify"][data-state]')).not.toBeNull(), WAIT);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  return { fake, runId };
+}
+
+test("the Input | Output choice is kept after going back to the summary and opening another step", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const panel = await chooseStep("triage");
+  fireEvent.mouseDown(within(panel).getByRole("tab", { name: "Input" }), { button: 0 });
+  await waitFor(() => expect(params().get("io")).toBe("input"));
+  fireEvent.click(within(panel).getByTestId("step-back"));
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  const next = await chooseStep("intake");
+  expect(within(next).getByRole("tab", { name: "Input" })).toHaveAttribute("aria-selected", "true");
+  // And the address says it, so a reload keeps it.
+  await waitFor(() => expect(params().get("io")).toBe("input"));
+});
+
+test("a second Back or Escape before the browser went back does not leave the run page", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const page = window.location.pathname;
+  const panel = await chooseStep("triage");
+  const back = within(panel).getByTestId("step-back");
+  // jsdom stops at the first entry, so the page is never left here: count the backs asked for instead.
+  const real = window.history.back.bind(window.history);
+  let calls = 0;
+  window.history.back = () => {
+    calls++;
+    real();
+  };
+  onTestFinished(() => {
+    window.history.back = real;
+  });
+  await act(async () => {
+    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+    fireEvent.click(back);
+    fireEvent.click(back);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await popped;
+    // Time for a second (wrong) back to land, if one was asked for.
+    await new Promise((done) => setTimeout(done, 50));
+  });
+  expect(calls).toBe(1);
+  expect(window.location.pathname).toBe(page);
+  await waitFor(() => expect(screen.getByTestId("run-side")).toHaveTextContent("Run summary"));
+});
+
+test("after the browser's Back focus goes to the step's node, and after Forward to the step's heading", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  await chooseStep("triage");
+  await browserBack();
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="triage"]')).toHaveFocus());
+  await act(async () => {
+    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+    window.history.forward();
+    await popped;
+  });
+  await waitFor(() => expect(params().get("step")).toBe("triage"));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "triage" })).toHaveFocus());
+});
+
+test("the page says a step chosen, the summary shown and the log filtered, in its status region", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const said = () => screen.getByTestId("run-announcer").textContent;
+  expect(screen.getByTestId("run-announcer")).toHaveAttribute("role", "status");
+  const panel = await chooseStep("triage");
+  await waitFor(() => expect(said()).toMatch(/^Step triage shown, 2 of 6\.$/));
+  fireEvent.click(within(panel).getByTestId("node-show-log"));
+  await waitFor(() => expect(said()).toMatch(/^The log shows only step triage: \d+ lines?\.$/));
+  fireEvent.click(within(screen.getByTestId("node-run-panel")).getByTestId("step-back"));
+  await waitFor(() => expect(said()).toBe("Run summary shown."));
+});
+
+test("\"See them in the run summary\" reaches the files while a step is open", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  fake.plantRunFile(runId, { name: "report.md", size: 2048 });
+  window.history.replaceState(null, "", `/runs/${runId}`);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  const steps = await screen.findByTestId("run-steps");
+  fireEvent.click(within(steps).getAllByRole("button").find((b) => b.textContent === "Answered")!);
+  await screen.findByTestId("agent-step-panel");
+  fireEvent.click(await screen.findByTestId("run-answer-files-more", {}, WAIT));
+  await waitFor(() => expect(within(screen.getByTestId("run-side")).getByRole("heading", { name: "Files" })).toHaveFocus(), WAIT);
+});

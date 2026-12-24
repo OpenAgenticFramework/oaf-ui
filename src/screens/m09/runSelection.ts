@@ -11,7 +11,13 @@
  *   not walk through every step looked at.
  * - **Going back to the summary** (the panel's Back, Escape) undoes the entry this page added when there is one,
  *   so the history holds no step the person already left; otherwise it removes `?step=` in place.
- * - `io` is left out of the address while it is the default, and kept while moving between steps.
+ * - `io` is left out of the address while it is the default, and kept while moving between steps. It is also kept
+ *   for the page in this tab's session storage, so going back to the summary (to an entry without `?io`) and opening another step keeps
+ *   the person's choice (review #279).
+ * - **One going back at a time**: a second Back or Escape before the browser has gone back is ignored, so the page
+ *   never leaves the run (review #279).
+ * - **Moves by the browser** (Back, Forward, a phone's back gesture) are told apart from the page's own
+ *   (`movedByHistory`), so the views can put focus where the person is: the step's heading, or what opened it.
  */
 import { useCallback, useSyncExternalStore } from "react";
 
@@ -20,6 +26,44 @@ export type IoTab = "input" | "output";
 
 /** The mark on a history entry this page added for a step, so going back to the summary can undo it. */
 const OWN_ENTRY = "oafRunStep";
+
+/**
+ * Where the tab last chosen is kept, for the page it was chosen on (the address loses `?io` when going back to the
+ * summary): this browser tab's session storage, as `{ path, io }`.
+ */
+const CHOSEN_IO = "oaf.runs.io";
+/** A `history.back()` of this page is under way: the next popstate ends it. */
+let leaving = false;
+/** Whether the last change of the address came from the browser (popstate) rather than from this page. */
+let byHistory = false;
+
+window.addEventListener("popstate", () => {
+  leaving = false;
+  byHistory = true;
+});
+
+/** Whether the selection last changed by the browser's Back or Forward, not by the page. */
+export function movedByHistory(): boolean {
+  return byHistory;
+}
+
+function remembered(): IoTab | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(CHOSEN_IO) ?? "null") as { path?: unknown; io?: unknown } | null;
+    if (kept?.path !== window.location.pathname) return null;
+    return kept.io === "input" || kept.io === "output" ? kept.io : null;
+  } catch {
+    return null;
+  }
+}
+
+function remember(io: IoTab): void {
+  try {
+    sessionStorage.setItem(CHOSEN_IO, JSON.stringify({ path: window.location.pathname, io }));
+  } catch {
+    // No storage (private mode, full): the choice lives in the address only.
+  }
+}
 
 function subscribe(cb: () => void): () => void {
   window.addEventListener("popstate", cb);
@@ -49,6 +93,7 @@ function addressWith(changes: Record<string, string | null>): string {
 
 function write(changes: Record<string, string | null>, how: "push" | "replace"): void {
   const next = addressWith(changes);
+  byHistory = false;
   if (how === "push") window.history.pushState({ [OWN_ENTRY]: true }, "", next);
   else window.history.replaceState(window.history.state, "", next);
   window.dispatchEvent(new Event(CHANGED));
@@ -74,22 +119,28 @@ export interface RunSelection {
 
 export function useRunSelection(): RunSelection {
   const step = useSyncExternalStore(subscribe, () => param("step"), () => null);
-  const ioParam = useSyncExternalStore(subscribe, () => param("io"), () => null);
+  const ioParam = useSyncExternalStore(subscribe, () => param("io") ?? remembered(), () => null);
   const io: IoTab | null = ioParam === "input" || ioParam === "output" ? ioParam : null;
   const select = useCallback((next: string) => {
     const current = param("step");
     if (current === next) return;
-    write({ step: next }, current === null ? "push" : "replace");
+    // The choice made before going back to the summary goes into the step's entry, so a reload keeps it.
+    const io = param("io") === null ? remembered() : null;
+    write(io === null ? { step: next } : { step: next, io }, current === null ? "push" : "replace");
   }, []);
   const clear = useCallback(() => {
-    if (param("step") === null) return;
+    if (param("step") === null || leaving) return;
     if (ownEntry()) {
+      leaving = true;
       window.history.back();
       return;
     }
     write({ step: null }, "replace");
   }, []);
-  const setIo = useCallback((next: IoTab) => write({ io: next }, "replace"), []);
+  const setIo = useCallback((next: IoTab) => {
+    remember(next);
+    write({ io: next }, "replace");
+  }, []);
   return { step, io, select, clear, setIo };
 }
 
@@ -100,4 +151,21 @@ export function useRunSelection(): RunSelection {
 export function ioFor(chosen: IoTab | null, step: { working: boolean; hasOutput: boolean }): IoTab {
   if (chosen !== null) return chosen;
   return step.working && !step.hasOutput ? "input" : "output";
+}
+
+/**
+ * Puts focus back on what stands for step `id` on the page, the first of them that is shown: its node on the
+ * Drawing, its row's "Open step" in the List, its trace step, its timeline row. It is brought into view, so on a
+ * phone the browser's Back lands on the row the person left, not at the top (review #279).
+ */
+export function focusStepOrigin(id: string): boolean {
+  const key = CSS.escape(id);
+  const candidates = [`.react-flow__node[data-id="${key}"]`, `li[data-node="${key}"] [data-open-step]`, `[data-trace-step="${key}"]`, `[data-testid=timeline-row][data-node="${key}"]`];
+  const found = candidates.flatMap((selector) => [...document.querySelectorAll<HTMLElement>(selector)]);
+  // A shown one first (the Drawing or the List, whichever is on); any, where nothing is laid out.
+  const el = found.find((e) => e.getClientRects().length > 0) ?? found[0];
+  if (!el) return false;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView?.({ block: "nearest" });
+  return true;
 }

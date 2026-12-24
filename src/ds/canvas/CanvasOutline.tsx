@@ -275,7 +275,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
       {editing && <MoveStep base={base} entry={entry} onMove={onMove} />}
       <div className="flex flex-wrap gap-2">
         {onOpen && !duplicate && (
-          <Button variant="secondary" size="sm" aria-label={t("canvas.outline.open_step_named", { name: node.id })} onClick={() => onOpen({ type: "node", id: node.id })}>
+          <Button variant="secondary" size="sm" data-open-step="" aria-label={t("canvas.outline.open_step_named", { name: node.id })} onClick={() => onOpen({ type: "node", id: node.id })}>
             {t("canvas.outline.open_step")}
           </Button>
         )}
