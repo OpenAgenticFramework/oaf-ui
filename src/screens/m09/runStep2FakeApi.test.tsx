@@ -27,12 +27,18 @@ test("a step row is read by the service's fields: its id, its seq and its items 
     status: "succeeded", node_finished: true, port: null, outputs: { main: { count: 1, items: [{ answer: "urgent" }] } },
     skip_reason: null, started_at: null, ended_at: null,
   });
-  expect(row).toMatchObject({ stepId: "stp_triage_2", seq: 3, attempt: 2, hasOutput: true, output: { main: [{ answer: "urgent" }] } });
+  expect(row).toMatchObject({ stepId: "stp_triage_2", seq: 3, attempt: 2, hasOutput: true, output: [{ answer: "urgent" }] });
+  // The plain list of the row's port, as the service's run.step.succeeded event sends it; no items read as none.
+  const ports = { main: { count: 1, items: [{ a: 1 }] }, true: { count: 1, items: [{ b: 2 }] } };
+  expect(stepRowOf({ id: "s", node_id: "n", port: "true", outputs: ports }).output).toEqual([{ b: 2 }]);
+  expect(stepRowOf({ id: "s", node_id: "n", port: null, outputs: ports }).output).toEqual([{ a: 1 }]);
+  expect(stepRowOf({ id: "s", node_id: "n", port: null, outputs: { approved: { count: 1, items: [{ c: 3 }] } } }).output).toEqual([{ c: 3 }]);
+  expect(stepRowOf({ id: "s", node_id: "n", port: null, outputs: {} })).toMatchObject({ hasOutput: false, output: undefined });
   // Summary-only, or not ended: no output.
   expect(stepRowOf({ id: "s", node_id: "n", outputs: null })).toMatchObject({ hasOutput: false, output: undefined });
   // Items kept by reference are named, not made up.
   const ref = { kind: "items_ref", file_id: "fil_1", count: 900, size_bytes: 5 };
-  expect(stepRowOf({ id: "s", node_id: "n", outputs: { main: { count: 900, items: ref } } }).output).toEqual({ main: { ref } });
+  expect(stepRowOf({ id: "s", node_id: "n", outputs: { main: { count: 900, items: ref } } }).output).toEqual({ ref });
   // The old shortcut is not read.
   expect(stepRowOf({ id: "s", node_id: "n", output: [{ a: 1 }], outputs: null })).toMatchObject({ hasOutput: false, output: undefined });
 });
