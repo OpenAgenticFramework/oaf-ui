@@ -251,8 +251,10 @@ export function useRunForCanvas(runId: string): CanvasRun {
  * that goes on) the clock is read again each second, so a working step's time moves. The run page's canvas and a
  * run on the workflow page's canvas read it the same way (`runStepWords.tsx`).
  */
-export function useNodeTiming(views: Readonly<Record<string, unknown>>, model: WorkflowRunModel, ticking: boolean): Record<string, number> {
-  const now = useNow(ticking);
+export function useNodeTiming(views: Readonly<Record<string, unknown>>, model: WorkflowRunModel, ticking: boolean, clock?: number): Record<string, number> {
+  // A caller that keeps its own clock passes its reading; the hook's own clock then stays still.
+  const own = useNow(ticking && clock === undefined);
+  const now = clock ?? own;
   return useMemo(() => {
     const out: Record<string, number> = {};
     for (const id of Object.keys(views)) {

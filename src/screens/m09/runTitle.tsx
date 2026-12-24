@@ -88,6 +88,20 @@ export function useRunName(definition: RunSummary["definition"] | undefined): st
   return t(`runs.details.kind.${kind}`);
 }
 
+/**
+ * The run page's heading (review of #264): `useRunName`, but undefined while the lists that name an agent or a
+ * workflow are still being read, so the page keeps its heading placeholder instead of saying "Agent run" for a
+ * moment and then the name. Once the lists are in (or refused), it is `useRunName`'s word.
+ */
+export function useRunHeading(definition: RunSummary["definition"] | undefined): string | undefined {
+  const readable = useReadable();
+  const kind = definition?.kind;
+  const workflow = useCachedWorkflowName(kind === "workflow" ? definition!.id : null);
+  const name = useRunName(definition);
+  if (readable === undefined && (kind === "agent" || (kind === "workflow" && workflow === undefined))) return undefined;
+  return name;
+}
+
 /** The name of what a run ran (`useRunName`), as a row shows it. */
 export function RunName({ run }: { run: Pick<RunSummary, "definition"> }) {
   const name = useRunName(run.definition);

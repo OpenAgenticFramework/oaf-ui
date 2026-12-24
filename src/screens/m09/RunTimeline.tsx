@@ -2,11 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow run's timeline, in the run page's Details (oaf-ui#26, oaf-ui#116): every event in stream order, and
- * for a step event the node it belongs to, as a button that opens that node's panel. It is the second
- * way to follow a run — in time rather than in space — and a keyboard path to every node that ran.
+ * **The workflow run's log** (oaf-ui#26, oaf-ui#116; runs step 2: the "Logs" part of the bottom panel): every event in
+ * stream order, and for a step event the node it belongs to, as a button that chooses that step. It is the one place
+ * the run's log lines are shown: the step's panel only counts them and turns on "Only the selected step".
  * Each row carries the same detail the plain timeline does (`eventDetail`): a log line's text, the
- * reason a run or a box stopped (OpenAgenticFramework#652).
+ * reason a run or a box stopped (OpenAgenticFramework#652). The chosen step's names are marked (`aria-current`).
  */
 import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
@@ -17,25 +17,46 @@ import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
 import type { WorkflowRunModel } from "./workflowRun";
 
-function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
+export function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
   const p = (event.payload ?? {}) as Record<string, unknown>;
   if (typeof p.node_id === "string" && p.node_id !== "") return p.node_id;
   if (typeof p.step_id === "string") return model.nodeOfStep.get(p.step_id) ?? null;
   return null;
 }
 
-export function RunTimeline({ events, model, onOpenNode, reveal }: { events: readonly RunEvent[]; model: WorkflowRunModel; onOpenNode(nodeId: string): void; /** A step to show: its rows are marked and the page scrolls to its failure. */ reveal?: StepReveal | null }) {
+export function RunTimeline({
+  events,
+  model,
+  onOpenNode,
+  reveal,
+  selected = null,
+  only = false,
+  wrap = true,
+}: {
+  events: readonly RunEvent[];
+  model: WorkflowRunModel;
+  onOpenNode(nodeId: string): void;
+  /** A step to show: its rows are marked and the page scrolls to its failure. */
+  reveal?: StepReveal | null;
+  /** The chosen step: its names are marked. */
+  selected?: string | null;
+  /** Only the chosen step's rows. */
+  only?: boolean;
+  /** Long lines wrap; otherwise they scroll sideways. */
+  wrap?: boolean;
+}) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const target = reveal ? revealRowOf(events, reveal.step) : null;
+  const shown = only && selected !== null ? events.filter((e) => nodeOf(e, model) === selected) : events;
   return (
-    <div className="grid gap-2">
-      {events.length === 0 ? (
+    <div className={wrap ? "grid gap-2 px-inset-md py-2" : "grid gap-2 overflow-x-auto px-inset-md py-2 [&_li]:flex-nowrap [&_[data-testid=timeline-detail]]:whitespace-pre"}>
+      {shown.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("runs.run.waiting_for_events")}</p>
       ) : (
-        <ol aria-label={t("run_page.details.timeline")} data-testid="workflow-timeline" className="grid gap-stack-sm">
-          {events.map((event) => {
+        <ol aria-label={t("run_page.dock.logs")} data-testid="workflow-timeline" className="grid gap-stack-sm">
+          {shown.map((event) => {
             const key = eventKey(event.type);
             const node = nodeOf(event, model);
             const detail = eventDetail(event);
@@ -46,7 +67,14 @@ export function RunTimeline({ events, model, onOpenNode, reveal }: { events: rea
                 </time>
                 <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
                 {node !== null && (
-                  <Button variant="link" size="sm" className="h-auto px-0 font-mono" aria-label={t("runs.workflow.open_step", { name: node })} onClick={() => onOpenNode(node)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="oaf-current h-auto px-0 font-mono aria-[current=true]:font-semibold aria-[current=true]:text-fg aria-[current=true]:underline"
+                    aria-label={t("runs.workflow.open_step", { name: node })}
+                    aria-current={node === selected ? "true" : undefined}
+                    onClick={() => onOpenNode(node)}
+                  >
                     {node}
                   </Button>
                 )}

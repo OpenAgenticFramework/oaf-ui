@@ -2,32 +2,44 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * Test helpers for the run page (oaf-ui#116): its Details and full timeline are folded for a reader who is
- * not technical, so a test that reads them opens them first, as a person would.
+ * Test helpers for the run page's workbench (runs step 2): the run summary in the right panel, the log or the events
+ * in the bottom panel, and the steps in the main pane. A test reaches each as a person would: the summary is shown
+ * while no step is chosen, the log is the bottom panel's "Logs" tab while it is narrow.
  */
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 
-function open(details: Element): void {
-  (details as HTMLDetailsElement).open = true;
-}
-
-/** Opens the run page's Details and the full timeline inside it; resolves to the Details element. */
+/** The run summary in the right panel (its files, usage and the run's id); resolves to its region. */
 export async function openRunDetails(): Promise<HTMLElement> {
-  const details = await screen.findByTestId("run-details");
-  open(details);
-  for (const inner of details.querySelectorAll("details")) open(inner);
-  return details;
+  return screen.findByTestId("run-summary", {}, { timeout: 8000 });
 }
 
-/** The full timeline, opened: the list of every event, by its accessible name. */
-export async function openTimeline(name = "Full timeline"): Promise<HTMLElement> {
-  const details = await openRunDetails();
-  return within(details).findByRole("list", { name });
+/** The run's log (a workflow run) or its events (an agent run) in the bottom panel, as a list. */
+export async function openTimeline(): Promise<HTMLElement> {
+  const dock = await screen.findByTestId("dock", {}, { timeout: 8000 });
+  const tab = within(dock).queryAllByRole("tab").find((el) => el.textContent?.startsWith("Logs") || el.textContent?.startsWith("Registro"));
+  if (tab && tab.getAttribute("aria-selected") !== "true") {
+    fireEvent.mouseDown(tab, { button: 0 });
+    fireEvent.click(tab);
+  }
+  const list = await within(dock).findByTestId(/^(workflow-timeline|run-events)$/, {}, { timeout: 8000 });
+  return list;
 }
 
-/** Opens every step of the Steps list that folds its calls. */
+/** The trace's steps (an agent run) in the main pane. */
 export async function openSteps(): Promise<HTMLElement> {
-  const steps = await screen.findByTestId("run-steps");
-  for (const inner of steps.querySelectorAll("details")) open(inner);
-  return steps;
+  return screen.findByTestId("run-steps");
+}
+
+/** Chooses a workflow step from the bottom panel's timeline; resolves to the step's panel. */
+export async function chooseStep(name: string): Promise<HTMLElement> {
+  const dock = await screen.findByTestId("dock", {}, { timeout: 8000 });
+  const tab = within(dock).queryAllByRole("tab").find((el) => el.textContent?.startsWith("Timeline") || el.textContent?.startsWith("Línea"));
+  if (tab && tab.getAttribute("aria-selected") !== "true") {
+    fireEvent.mouseDown(tab, { button: 0 });
+    fireEvent.click(tab);
+  }
+  const row = (await within(dock).findAllByTestId("timeline-row", {}, { timeout: 8000 })).find((el) => el.getAttribute("data-node") === name);
+  if (!row) throw new Error(`no timeline row for ${name}`);
+  fireEvent.click(row);
+  return screen.findByTestId("node-run-panel", {}, { timeout: 8000 });
 }

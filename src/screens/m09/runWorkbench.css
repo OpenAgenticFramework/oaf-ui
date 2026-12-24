@@ -1,0 +1,133 @@
+/*
+ * The run page's workbench (runs step 2, ph3; RunWorkbench.tsx, LAYOUT.md "The run page's workbench"). Tokens only.
+ *
+ * From 960 px: the main pane (the diagram, or the agent's answer and trace) with the bottom panel under it, and the
+ * right panel beside both. The workbench takes what the viewport leaves under the run's header (`--oaf-bench-h`, set
+ * by RunWorkbench), never less than 560 px. The right panel's width and the bottom panel's height are the person's
+ * (`--oaf-bench-side`, `--oaf-bench-dock`, kept in localStorage); until they move one, the right panel is 440 px,
+ * or 336 px while the workbench is under 1100 px wide (1280 with the drawer docked).
+ *
+ * Under 960 px the panes stack inside the page and grow with what they hold; a chosen step is a view pushed in place
+ * of the main pane (decision 20: no modal).
+ */
+.oaf-bench {
+  --oaf-bench-dock-default: clamp(176px, 28dvh, 320px);
+  display: grid;
+  gap: var(--oaf-space-stack-md);
+  height: var(--oaf-bench-h, auto);
+  min-height: 560px;
+  grid-template-columns: minmax(0, 1fr) var(--oaf-bench-side, var(--oaf-canvas-drawer-width));
+  grid-template-rows: minmax(0, 1fr) var(--oaf-bench-dock, var(--oaf-bench-dock-default));
+  grid-template-areas: "main side" "dock side";
+}
+.oaf-bench[data-folded] { grid-template-rows: minmax(0, 1fr) auto; }
+
+.oaf-bench-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--oaf-color-bg-surface);
+  border: 1px solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-lg);
+}
+.oaf-bench-pane > .oaf-bench-clip {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.oaf-bench-pane[data-pane="main"] { grid-area: main; }
+.oaf-bench-pane[data-pane="side"] { grid-area: side; }
+.oaf-bench-pane[data-pane="dock"] { grid-area: dock; }
+
+/* A pane's scrolling part: what is left under its head. */
+.oaf-bench-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* The handles: a separator in the gap beside the right panel and above the bottom panel. */
+.oaf-bench-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  z-index: 2;
+}
+.oaf-bench-handle::after {
+  content: "";
+  border-radius: 2px;
+  background: var(--oaf-color-border-strong);
+  opacity: 0.7;
+}
+.oaf-bench-handle:hover::after,
+.oaf-bench-handle:focus-visible::after {
+  opacity: 1;
+  background: var(--oaf-color-accent);
+}
+.oaf-bench-handle[aria-orientation="vertical"] {
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--oaf-space-stack-md));
+  width: var(--oaf-space-stack-md);
+  cursor: col-resize;
+}
+.oaf-bench-handle[aria-orientation="vertical"]::after { width: 4px; height: 40px; }
+.oaf-bench-handle[aria-orientation="horizontal"] {
+  inset-inline: 0;
+  top: calc(-1 * var(--oaf-space-stack-md));
+  height: var(--oaf-space-stack-md);
+  cursor: row-resize;
+}
+.oaf-bench-handle[aria-orientation="horizontal"]::after { width: 40px; height: 4px; }
+@media (forced-colors: active) {
+  .oaf-bench-handle::after { background: CanvasText; }
+}
+
+/* The Input | Output box's tabs: the active one is filled with the accent (the app's pressed look), semibold and
+   checked, so it does not rest on colour or an underline alone (ph3 section 3). */
+.oaf-iotab[aria-selected="true"] {
+  background: var(--oaf-color-accent);
+  color: var(--oaf-color-fg-on-accent);
+  font-weight: var(--oaf-font-weight-semibold);
+}
+.oaf-iotab[aria-selected="true"]:hover { background: var(--oaf-color-accent-hover); }
+@media (forced-colors: active) {
+  .oaf-iotab[aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline: 2px solid Highlight;
+  }
+}
+
+/* The chosen step, wherever it is shown (timeline row, log link, trace row): a tint and a bar at its start. */
+.oaf-current[aria-current="true"] {
+  background: var(--oaf-color-bg-selected);
+  box-shadow: inset 3px 0 0 var(--oaf-color-accent);
+}
+@media (forced-colors: active) {
+  .oaf-current[aria-current="true"] { outline: 2px solid Highlight; }
+}
+
+@media (max-width: 959px) {
+  .oaf-bench {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .oaf-bench > * { flex: none; }
+  .oaf-bench[data-pushed] > [data-pane="main"] { display: none; }
+  .oaf-bench[data-pushed] > [data-pane="side"] { order: -1; }
+  .oaf-bench-handle { display: none; }
+  .oaf-bench-pane > .oaf-bench-clip { overflow: visible; }
+  .oaf-bench-scroll { overflow: visible; }
+}

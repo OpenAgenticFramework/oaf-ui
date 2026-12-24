@@ -52,7 +52,12 @@
       },
       "unread": "Run {id}",
       "files": {
-        "more": "More files in Details"
+        "more": "See them in the run summary",
+        "kept_one": "This run kept {count} file.",
+        "kept_other": "This run kept {count} files.",
+        "kept_more_one": "This run kept {count} file or more.",
+        "kept_more_other": "This run kept {count} files or more.",
+        "kept_some": "This run kept files."
       },
       "feedback": {
         "steps": "the run's steps",
@@ -68,6 +73,77 @@
         "refused_other": "Could not open {count} sites: {hosts}",
         "denied_one": "Denied when asked, {count} site: {hosts}",
         "denied_other": "Denied when asked, {count} sites: {hosts}"
+      },
+      "bench": {
+        "resize_side": "Resize the right panel. Kept for you.",
+        "resize_dock": "Resize the {name} panel. Kept for you.",
+        "size_kept": "{size} pixels, kept for you",
+        "size_default": "{size} pixels, default",
+        "resize_hint": "Drag to resize. Double-click to reset."
+      },
+      "io": {
+        "label": "Input and output",
+        "input": "Input",
+        "output": "Output",
+        "no_input": "This step received no input.",
+        "no_output": "This step produced no output.",
+        "skipped": "The run skipped this step: it has no input or output.",
+        "still_working": "Still working. The output appears here when the step ends.",
+        "answer_once": "The answer is shown once, at the top of the main pane.",
+        "go_answer": "Go to the answer",
+        "none_here": "This step has no input or output of its own.",
+        "model_call": "A model call's messages are not kept with the run. Its model and tokens are listed above."
+      },
+      "step": {
+        "back_label": "Back to the run summary",
+        "back_title": "Back to the run summary (Escape)",
+        "previous": "Previous step",
+        "next": "Next step",
+        "of": "Step {n} of {total}",
+        "log_lines_one": "{count} line in the log",
+        "log_lines_other": "{count} lines in the log",
+        "events_one": "{count} event in Events",
+        "events_other": "{count} events in Events",
+        "show_only": "Show only these",
+        "choose": "Select step {name}",
+        "calls": "Calls",
+        "kind": {
+          "preparing": "Start of the run",
+          "thinking": "Model call",
+          "tool": "Tool call",
+          "child": "Another run",
+          "approval": "Approval",
+          "untrusted": "Outside content",
+          "answered": "End of the run",
+          "finished": "End of the run",
+          "cancelled": "End of the run",
+          "waiting": "Waiting"
+        }
+      },
+      "summary": {
+        "title": "Run summary",
+        "hint_workflow": "Nothing selected. Choose a step on the diagram, in the timeline or in the log to see its input and output here.",
+        "hint_agent": "Nothing selected. Choose a step in the trace or in Events to see its input and output here.",
+        "totals": "Totals so far",
+        "io_title": "Run input and result",
+        "input_is": "The run's input is the output of",
+        "result_is": "Its result is the output of"
+      },
+      "dock": {
+        "tools": "{name} tools",
+        "only": "Only the selected step",
+        "wrap": "Wrap",
+        "download": "Download",
+        "fold": "Fold {name}",
+        "unfold": "Unfold {name}",
+        "logs": "Logs",
+        "events": "Events",
+        "timeline_and_logs": "Timeline and logs"
+      },
+      "timeline": {
+        "title": "Timeline",
+        "row": "{name}, {state}",
+        "span": "Timeline, 0 to {time}"
       }
     }
   },
@@ -124,7 +200,12 @@
       },
       "unread": "Ejecución {id}",
       "files": {
-        "more": "Más archivos en Detalles"
+        "more": "Verlos en el resumen de la ejecución",
+        "kept_one": "Esta ejecución guardó {count} archivo.",
+        "kept_other": "Esta ejecución guardó {count} archivos.",
+        "kept_more_one": "Esta ejecución guardó {count} archivo o más.",
+        "kept_more_other": "Esta ejecución guardó {count} archivos o más.",
+        "kept_some": "Esta ejecución guardó archivos."
       },
       "feedback": {
         "steps": "los pasos de la ejecución",
@@ -140,6 +221,77 @@
         "refused_other": "No se pudieron abrir {count} sitios: {hosts}",
         "denied_one": "Denegado al preguntar, {count} sitio: {hosts}",
         "denied_other": "Denegados al preguntar, {count} sitios: {hosts}"
+      },
+      "bench": {
+        "resize_side": "Cambiar el ancho del panel derecho. Se guarda para ti.",
+        "resize_dock": "Cambiar el alto del panel {name}. Se guarda para ti.",
+        "size_kept": "{size} píxeles, guardado para ti",
+        "size_default": "{size} píxeles, por defecto",
+        "resize_hint": "Arrastra para cambiar el tamaño. Doble clic para volver al tamaño por defecto."
+      },
+      "io": {
+        "label": "Entrada y salida",
+        "input": "Entrada",
+        "output": "Salida",
+        "no_input": "Este paso no recibió entrada.",
+        "no_output": "Este paso no produjo salida.",
+        "skipped": "La ejecución se saltó este paso: no tiene entrada ni salida.",
+        "still_working": "Sigue trabajando. La salida aparece aquí cuando el paso termine.",
+        "answer_once": "La respuesta se muestra una sola vez, arriba en el panel principal.",
+        "go_answer": "Ir a la respuesta",
+        "none_here": "Este paso no tiene entrada ni salida propias.",
+        "model_call": "Los mensajes de una llamada al modelo no se guardan con la ejecución. Su modelo y sus tokens están arriba."
+      },
+      "step": {
+        "back_label": "Volver al resumen de la ejecución",
+        "back_title": "Volver al resumen de la ejecución (Escape)",
+        "previous": "Paso anterior",
+        "next": "Paso siguiente",
+        "of": "Paso {n} de {total}",
+        "log_lines_one": "{count} línea en el registro",
+        "log_lines_other": "{count} líneas en el registro",
+        "events_one": "{count} evento en Eventos",
+        "events_other": "{count} eventos en Eventos",
+        "show_only": "Mostrar solo estas",
+        "choose": "Seleccionar el paso {name}",
+        "calls": "Llamadas",
+        "kind": {
+          "preparing": "Inicio de la ejecución",
+          "thinking": "Llamada al modelo",
+          "tool": "Llamada a una herramienta",
+          "child": "Otra ejecución",
+          "approval": "Aprobación",
+          "untrusted": "Contenido externo",
+          "answered": "Fin de la ejecución",
+          "finished": "Fin de la ejecución",
+          "cancelled": "Fin de la ejecución",
+          "waiting": "En espera"
+        }
+      },
+      "summary": {
+        "title": "Resumen de la ejecución",
+        "hint_workflow": "Nada seleccionado. Elige un paso en el diagrama, en la línea de tiempo o en el registro para ver aquí su entrada y su salida.",
+        "hint_agent": "Nada seleccionado. Elige un paso en la traza o en Eventos para ver aquí su entrada y su salida.",
+        "totals": "Totales hasta ahora",
+        "io_title": "Entrada y resultado de la ejecución",
+        "input_is": "La entrada de la ejecución es la salida de",
+        "result_is": "Su resultado es la salida de"
+      },
+      "dock": {
+        "tools": "Herramientas de {name}",
+        "only": "Solo el paso seleccionado",
+        "wrap": "Ajustar líneas",
+        "download": "Descargar",
+        "fold": "Plegar {name}",
+        "unfold": "Desplegar {name}",
+        "logs": "Registro",
+        "events": "Eventos",
+        "timeline_and_logs": "Línea de tiempo y registro"
+      },
+      "timeline": {
+        "title": "Línea de tiempo",
+        "row": "{name}, {state}",
+        "span": "Línea de tiempo, de 0 a {time}"
       }
     }
   }

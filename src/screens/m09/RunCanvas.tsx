@@ -24,13 +24,13 @@
  * frame time (`measurements/canvas-large-graph.md`).
  */
 import { BaseEdge, getBezierPath, Position, useInternalNode, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, CanvasOutline, NODE_HEIGHT, NODE_WIDTH, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
 import { bandedGraph, columnsFor, stageHeightFor } from "./runLayout";
-import { RunStepContent, RunStepMeta, RunStepsProvider, type RunStepsSource } from "./runStepWords";
+import { RunStepContent, RunStepMeta, RunStepsProvider, useHasRunSteps, useStepLabels, type RunStepsSource } from "./runStepWords";
 import type { NodeView } from "./workflowRun";
 
 /** A step's box on the stage, for the side an edge leaves it by. */
@@ -128,26 +128,47 @@ export function RunCanvas(props: {
   states: Readonly<Record<string, RunNodeState>>;
   /**
    * What each step says (`RunStepMeta`): its view (state, the request it waits on, its items so far), its time and
-   * whether the run is over. Left out, each step says its state alone.
+   * whether the run is over. Left out, the words come from a `RunStepsProvider` around the canvas (the run page's,
+   * which keeps the clock), or each step says its state alone.
    */
   steps?: RunStepsSource;
   label: string;
   onOpenNode(nodeId: string): void;
+  /** The step the page shows in its panel: marked on its node and its row (`aria-current`). */
+  current?: string | null;
+  /** The pane's heading, drawn on the row of the Drawing | List switch. */
+  heading?: ReactNode;
 }) {
-  const t = useT();
-  const [view, setView] = useState<"drawing" | "list">("drawing");
-  const { onOpenNode, states } = props;
+  const { states } = props;
   const stateOnly = useMemo<RunStepsSource>(() => {
     const views: Record<string, NodeView> = {};
     for (const [id, state] of Object.entries(states)) views[id] = { state, pendingActionId: null, progress: null };
     return { views, timing: {}, over: false };
   }, [states]);
-  const steps = props.steps ?? stateOnly;
+  const outer = useHasRunSteps();
+  if (props.steps || !outer)
+    return (
+      <RunStepsProvider source={props.steps ?? stateOnly}>
+        <RunCanvasBody {...props} />
+      </RunStepsProvider>
+    );
+  return <RunCanvasBody {...props} />;
+}
+
+/** A phone opens on the list (ph3: "Diagram as List" under 600 px): the drawing is one tap away. */
+const NARROW = "(max-width: 599px)";
+
+function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
+  const t = useT();
+  const [view, setView] = useState<"drawing" | "list">(() => (typeof window !== "undefined" && window.matchMedia?.(NARROW).matches ? "list" : "drawing"));
+  const { onOpenNode } = props;
+  // Each step's state and time in words, for its accessible name: this canvas is what reads the clock.
+  const nodeStatus = useStepLabels();
   // Stable while the host's callback is, so a poll that changes one node's state redraws only it.
   const onOpen = useCallback((target: CanvasTarget) => {
     if (target.type === "node") onOpenNode(target.id);
   }, [onOpenNode]);
-  const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunStepContent, nodeMeta: RunStepMeta };
+  const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunStepContent, nodeMeta: RunStepMeta, current: props.current ?? null };
   // The stage's width, read before the first paint and again when it changes; 0 where nothing is laid
   // out (a test's document), which draws the graph as it is.
   const stage = useRef<HTMLDivElement>(null);
@@ -174,27 +195,34 @@ export function RunCanvas(props: {
   const drawn = useMemo(() => (Number.isFinite(perBand) ? bandedGraph(props.graph, perBand) : props.graph), [props.graph, perBand]);
   const height = width ? stageHeightFor(drawn, width) : DEFAULT_STAGE;
   return (
-    <RunStepsProvider source={steps}>
-    <div className="grid gap-2">
-      <div role="group" aria-label={t("runs.workflow.view_label")} className="flex gap-2">
-        <Button size="sm" variant={view === "drawing" ? "primary" : "secondary"} aria-pressed={view === "drawing"} onClick={() => setView("drawing")}>
-          {t("runs.workflow.view_drawing")}
-        </Button>
-        <Button size="sm" variant={view === "list" ? "primary" : "secondary"} aria-pressed={view === "list"} onClick={() => setView("list")}>
-          {t("runs.workflow.view_list")}
-        </Button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-[52px] flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-2 ps-inset-md pe-inset-sm">
+        {props.heading}
+        <span className="flex-1" />
+        <div role="group" aria-label={t("runs.workflow.view_label")} className="flex gap-2">
+          <Button size="sm" variant={view === "drawing" ? "primary" : "secondary"} aria-pressed={view === "drawing"} onClick={() => setView("drawing")}>
+            {t("runs.workflow.view_drawing")}
+          </Button>
+          <Button size="sm" variant={view === "list" ? "primary" : "secondary"} aria-pressed={view === "list"} onClick={() => setView("list")}>
+            {t("runs.workflow.view_list")}
+          </Button>
+        </div>
       </div>
       {view === "drawing" ? (
-        <div ref={stage} style={{ height }} data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
-          {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
-              is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+        // The drawing fills the pane; a run drawn taller than the pane scrolls in it.
+        <div className="oaf-bench-scroll">
+          <div ref={stage} style={{ height, minHeight: "100%" }} className="[&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
+            {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
+                is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
+            {width !== null && <Canvas key={String(perBand)} {...shared} nodeStatus={nodeStatus} graph={drawn} readableZoom attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+          </div>
         </div>
       ) : (
         // The meta says each state in the run's words, so the outline's own badge is left out (as on the workflow page).
-        <CanvasOutline {...shared} states={undefined} />
+        <div className="oaf-bench-scroll p-inset-md">
+          <CanvasOutline {...shared} states={undefined} />
+        </div>
       )}
     </div>
-    </RunStepsProvider>
   );
 }

@@ -19,10 +19,10 @@ import { useT } from "../../i18n";
 import { quotableCode } from "./events";
 import type { ToolCall } from "./trace";
 
-export function ToolCallRow({ call, toolName }: { call: ToolCall; toolName: string | undefined }) {
+export function ToolCallRow({ call, toolName, showData = true }: { call: ToolCall; toolName: string | undefined; /** Off where the input and output have their own box (the run page's Input | Output). */ showData?: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
-  const hasData = call.input !== undefined || call.output !== undefined;
+  const hasData = showData && (call.input !== undefined || call.output !== undefined);
   const summary = (
     <div className="grid gap-1">
       <p className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">

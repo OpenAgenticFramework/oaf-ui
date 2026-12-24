@@ -79,4 +79,11 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   document.documentElement.className = "";
+  // The run page's selection lives in the address (`?step=`, `?io=`): one test's choice is not the next one's.
+  const url = new URL(window.location.href);
+  if (url.searchParams.has("step") || url.searchParams.has("io")) {
+    url.searchParams.delete("step");
+    url.searchParams.delete("io");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 });

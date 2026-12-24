@@ -5,9 +5,8 @@
  * The agent run view (oaf-ui#16, phase 3 Task 5f) over `FakeApi`: the step trace, the answered
  * model, child runs, the limit that ended a run, approvals by tool, usage, and the runs filter.
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { Run } from "../../api/runs";
@@ -16,7 +15,7 @@ import { provideQueryClient, renderSignedIn } from "../harness";
 import { AgentTrace } from "./AgentTrace";
 import PendingActions from "./PendingActions";
 import RunPage from "./RunPage";
-import { openRunDetails, openSteps } from "./runPage.testing";
+import { openRunDetails, openSteps, openTimeline } from "./runPage.testing";
 import { UsageTotals } from "./UsageTotals";
 
 const POLL = 5;
@@ -31,6 +30,19 @@ function seed(fake: FakeApi) {
 
 const steps = () => screen.findByRole("list", { name: "Steps" });
 
+/**
+ * Chooses the `n`th trace step whose words start with `name` (runs step 2): its calls, input and output are shown
+ * in the right panel, once. Resolves to that panel.
+ */
+async function chooseTrace(name: string, n = 0): Promise<HTMLElement> {
+  const list = await steps();
+  const button = (await within(list).findAllByRole("button")).filter((b) => b.textContent?.startsWith(name))[n];
+  if (!button) throw new Error(`no trace step ${name}`);
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toHaveAttribute("aria-current", "true"));
+  return screen.getByTestId("agent-step-panel");
+}
+
 test("trace_shows_answered_model_when_it_differs", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);
@@ -43,8 +55,8 @@ test("trace_shows_answered_model_when_it_differs", async () => {
     ],
   });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const list = await steps();
-  const calls = await within(list).findAllByTestId("trace-llm");
+  const panel = await chooseTrace("Thinking");
+  const calls = await within(panel).findAllByTestId("trace-llm");
   expect(calls).toHaveLength(2);
   // Same model asked and answered: no fallback line.
   expect(within(calls[0]).queryByTestId("trace-llm-fallback")).toBeNull();
@@ -115,21 +127,22 @@ test("tool_calls_show_input_output_and_the_outside_content_mark", async () => {
     ],
   });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const list = await steps();
-  const tools = await within(list).findAllByTestId("trace-tool");
-  // Started and completed are one row, named from the catalogue, folded under its step ("Used web.fetch").
-  expect(tools).toHaveLength(2);
-  await openSteps();
-  await waitFor(() => expect(tools[0]).toHaveTextContent("Fetch a web page"));
-  expect(within(tools[0]).getByText("Outside content")).toBeVisible();
-  await userEvent.setup().click(within(tools[0]).getByRole("button", { name: "Show details" }));
-  // The input from the start and the output from the completion, as text: no markup is made of it.
-  const raw = tools[0].querySelector("pre")!;
-  expect(raw.textContent).toContain('"url": "https://example.test"');
-  expect(raw.textContent).toContain("<b>hi</b>");
-  expect(tools[0].querySelector("b")).toBeNull();
-  expect(within(list).getByTestId("trace-untrusted")).toHaveTextContent("A tool brought in outside content here.");
-  expect(within(tools[1]).getByTestId("trace-text-only")).toBeVisible();
+  // Started and completed are one call, named from the catalogue, in the chosen step's panel ("Used web.fetch").
+  const fetch = await chooseTrace("Used web.fetch");
+  const tool = within(fetch).getByTestId("trace-tool");
+  await waitFor(() => expect(tool).toHaveTextContent("Fetch a web page"));
+  expect(within(tool).getByText("Outside content")).toBeVisible();
+  // The output from the completion and the input from the start, in the one box, as text: no markup is made of it.
+  expect(within(fetch).getByTestId("io-output").textContent).toContain("<b>hi</b>");
+  expect(within(fetch).getByTestId("io-output").querySelector("b")).toBeNull();
+  fireEvent.mouseDown(within(fetch).getByRole("tab", { name: "Input" }), { button: 0 });
+  expect(within(fetch).getByTestId("io-input").textContent).toContain('"url": "https://example.test"');
+  // The box is the one place for the data: the call itself shows none.
+  expect(within(tool).queryByRole("button", { name: "Show details" })).toBeNull();
+  const marked = await chooseTrace("Read outside content");
+  expect(within(marked).getByTestId("trace-untrusted")).toHaveTextContent("A tool brought in outside content here.");
+  const search = await chooseTrace("Used knowledge.search");
+  expect(within(search).getByTestId("trace-text-only")).toBeVisible();
 });
 
 test("a_summary_only_run_shows_no_tool_data", async () => {
@@ -141,8 +154,10 @@ test("a_summary_only_run_shows_no_tool_data", async () => {
     steps: [{ type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, untrusted: false } }],
   });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const tool = await within(await steps()).findByTestId("trace-tool");
+  const panel = await chooseTrace("Used web.fetch");
+  const tool = within(panel).getByTestId("trace-tool");
   expect(within(tool).queryByRole("button", { name: "Show details" })).toBeNull();
+  expect(within(panel).getByTestId("io-output")).toHaveTextContent("Data not kept");
 });
 
 test("a_waiting_approval_is_named_by_its_tool_in_both_places", async () => {
@@ -251,10 +266,8 @@ test("a tool call the run ended under reads Stopped, not Running (oaf-ui#144, N2
   });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const list = await openSteps();
-  const tools = await within(list).findAllByTestId("trace-tool");
-  expect(tools).toHaveLength(2);
-  expect(within(tools[0]).getByText("Done")).toBeVisible();
-  const last = tools[1];
+  expect(within(await chooseTrace("Used web.fetch", 0)).getByTestId("trace-tool")).toHaveTextContent("Done");
+  const last = within(await chooseTrace("Used web.fetch", 1)).getByTestId("trace-tool");
   expect(within(last).queryByText("Running")).toBeNull();
   expect(within(last).getByText("Stopped")).toBeVisible();
   expect(within(last).getByTestId("trace-tool-stopped")).toHaveTextContent("The run ended before this call finished.");
@@ -279,7 +292,7 @@ test("a run whose box stopped counts its usage from its model calls and words it
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await openRunDetails();
   expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("27811 tokens in, 8679 out, counted from its model calls");
-  const timeline = screen.getByRole("list", { name: "Full timeline" });
+  const timeline = await openTimeline();
   expect(timeline).toHaveTextContent("The platform release for this run was set");
   expect(timeline).not.toHaveTextContent("run.run.generation_assigned");
   expect(timeline).toHaveTextContent("The run's workspace stopped");

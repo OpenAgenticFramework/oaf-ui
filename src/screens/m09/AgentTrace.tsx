@@ -25,10 +25,13 @@
  * - **Drawn with the design system's `ActivityList`** (oaf-ui#129, mockup `oaf-activity`): a state icon,
  *   the step, how long it took. A step that folds calls is a `<details>` inside its label, so the list
  *   keeps one line per step and the calls open under it.
+ * - **On the run page each step is a button** (runs step 2, ph3) that chooses it (`onSelect`): its calls, input and
+ *   output are then shown once, in the right panel, so the list no longer folds them; the chosen step is marked
+ *   (`aria-current`). Up and Down move between the steps.
  */
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Hand, Info, ShieldAlert, TimerOff } from "lucide-react";
-import { useId } from "react";
+import { useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
@@ -66,6 +69,8 @@ export function AgentTrace({
   pollMs,
   optionalEvents = null,
   conversationIdle = false,
+  selected = null,
+  onSelect,
 }: {
   run: Run;
   events: readonly RunEvent[];
@@ -73,6 +78,10 @@ export function AgentTrace({
   optionalEvents?: readonly string[] | null;
   /** An assistant conversation between messages: its waiting step waits for a message, not for a person. */
   conversationIdle?: boolean;
+  /** The chosen step (run page): marked. */
+  selected?: string | null;
+  /** Chooses a step: each step is a button, and its calls move to the page's right panel. */
+  onSelect?(id: string): void;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -91,7 +100,7 @@ export function AgentTrace({
 
   return (
     <section aria-labelledby={`${id}-steps`} className="grid gap-2" data-testid="run-steps">
-      <h2 id={`${id}-steps`} className="text-lg font-semibold text-fg">
+      <h2 id={`${id}-steps`} tabIndex={onSelect ? -1 : undefined} className="text-lg font-semibold text-fg">
         {t("runs.trace.title")}
       </h2>
       {limit !== null && (
@@ -119,7 +128,7 @@ export function AgentTrace({
             (step): ActivityItem => ({
               id: step.id,
               state: activityState(step, conversationIdle),
-              label: <MilestoneRow step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} fresh={fresh.has(step.id)} />,
+              label: <MilestoneRow step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} fresh={fresh.has(step.id)} current={selected === step.id} onSelect={onSelect} />,
               time: duration(step, i18n.language),
             }),
           )}
@@ -154,6 +163,8 @@ function MilestoneRow({
   toolName,
   conversationIdle,
   fresh = false,
+  current = false,
+  onSelect,
 }: {
   step: Milestone;
   pollMs: number;
@@ -161,8 +172,33 @@ function MilestoneRow({
   conversationIdle: boolean;
   /** It appeared while the page was open: it enters once. */
   fresh?: boolean;
+  current?: boolean;
+  onSelect?(id: string): void;
 }) {
   const words = <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />;
+  if (onSelect) {
+    // Chosen, its calls show in the right panel; here the step stays one line, with what carries a link of its own.
+    const inline = step.steps.filter((s) => s.kind === "child" || s.kind === "approval");
+    return (
+      <div data-testid="run-step" data-kind={step.kind} data-state={step.state} data-fresh={fresh || undefined} className={cn("grid min-w-0 gap-stack-xs wrap-anywhere", fresh && "fb-enter")}>
+        <button
+          type="button"
+          onClick={() => onSelect(step.id)}
+          onKeyDown={moveBetweenSteps}
+          aria-current={current ? "true" : undefined}
+          data-trace-step={step.id}
+          className="oaf-current -mx-1 w-fit rounded-sm px-1 text-start hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {words}
+        </button>
+        {inline.map((s) => (
+          <div key={s.id} className="text-fg">
+            <StepDetail step={s} pollMs={pollMs} toolName={toolName} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   // Model and tool calls fold under their step; a child run and an approval are short and carry a link,
   // so they show under it as they are.
   const folded = step.steps.filter((s) => s.kind === "llm" || s.kind === "tool");
@@ -196,7 +232,19 @@ function MilestoneRow({
   );
 }
 
-function StepDetail({ step, pollMs, toolName }: { step: TraceStep; pollMs: number; toolName: (toolId: string) => string | undefined }) {
+/** Up and Down move between the trace's step buttons. */
+function moveBetweenSteps(e: ReactKeyboardEvent<HTMLButtonElement>) {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const list = e.currentTarget.closest("ol, ul");
+  const all = list ? [...list.querySelectorAll<HTMLButtonElement>("button[data-trace-step]")] : [];
+  const at = all.indexOf(e.currentTarget);
+  const next = all[at + (e.key === "ArrowDown" ? 1 : -1)];
+  if (!next) return;
+  e.preventDefault();
+  next.focus();
+}
+
+export function StepDetail({ step, pollMs, toolName }: { step: TraceStep; pollMs: number; toolName: (toolId: string) => string | undefined }) {
   const t = useT();
   if (step.kind === "llm") return <LlmCallRow call={step} />;
   if (step.kind === "tool") return <ToolCallRow call={step} toolName={toolName(step.toolId)} />;

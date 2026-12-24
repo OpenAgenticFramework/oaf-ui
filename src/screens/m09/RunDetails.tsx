@@ -19,10 +19,8 @@ import { useTranslation } from "react-i18next";
 import type { Run, RunEvent } from "../../api/runs";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
-import { readableName, useReadable } from "./readable";
 import { useMemberNames } from "../m06/catalogue";
 
 /** The attempt the latest `run.run.starting` names, or `null` before one has been seen. */
@@ -69,9 +67,6 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
     </div>
   );
 }
-
-/** Definitions the platform ships rather than a person builds: their ids name nothing a reader needs. */
-const BUILT_IN_KINDS: ReadonlySet<string> = new Set(["diagnostic"]);
 
 /** A workflow's name, read once and cached (#646); `undefined` until read, or for no id. */
 export function useWorkflowName(workflowId: string | null): string | undefined {
@@ -145,47 +140,21 @@ export function DataNotKept({ run }: { run: Run }) {
 }
 
 /**
- * The run's own facts, in the run page's Details (oaf-ui#116): what it ran, who started it, the attempt
- * only when it is a second one or later (a first attempt is every run's), when it started and ended, how
- * long it took, whether it was a test, and its id, the reference to quote.
+ * The run's own facts that no other place shows (runs step 2, ph3: one place per component), in the run summary:
+ * the attempt only when it is a second one or later, when it ended, and its id, the reference to quote. What it ran,
+ * who started it, when and how long it took are the header's.
  */
 export function RunDetails({ run, events }: { run: Run; events: readonly RunEvent[] }) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const attempt = attemptOf(events);
-  const { definition } = run;
-  const kindKey = `runs.details.kind.${definition.kind}`;
-  // Names, not ids (#643): the agent it ran (linked) and the person who started it, when readable.
-  // A workflow run names its workflow the same way (#646). Both from the lists of what the person may
-  // read (`readable.ts`, oaf-ui#142), so nothing is read by id and refused.
-  const named = readableName(useReadable(), definition);
-  const agentName = definition.kind === "agent" ? named : undefined;
-  const page = agentName ? "agents" : "workflows";
-  const starter = useStarterLabel(run);
-  const kindWord = i18n.exists(kindKey) ? t(kindKey) : definition.kind;
-  const ran = { kind: kindWord, id: named ?? definition.id, version: definition.version };
-  const ranText = definition.version !== null && definition.version !== undefined ? t("runs.details.definition_value", ran) : t("runs.details.definition_draft", ran);
 
   return (
     <section aria-label={t("runs.details.title")} className="grid gap-3">
       <h3 className="text-sm font-semibold text-fg">{t("runs.details.title")}</h3>
 
       <dl className={DETAILS_CLASS}>
-        <Row label={t("runs.details.definition")} testId="run-definition">
-          {/* `definition.version` is null for a test run of a draft (it names a snapshot instead). */}
-          {/* A built-in definition is named by its kind alone: its id is the platform's own (the
-              diagnostic's is `diagnostic`), so "Diagnóstico diagnostic, versión 1" repeated the
-              kind in English (D3). */}
-          {BUILT_IN_KINDS.has(definition.kind) && i18n.exists(kindKey)
-            ? t(kindKey)
-            : named
-              ? <Link href={`/${page}/${encodeURIComponent(definition.id)}`} className="text-accent underline underline-offset-4">{ranText}</Link>
-              : ranText}
-        </Row>
-        <Row label={t("runs.details.trigger")} testId="run-trigger">
-          {starter}
-        </Row>
         {attempt !== null && attempt > 1 && (
           <Row label={t("runs.details.attempt")} testId="run-attempt">
             {attempt}
@@ -197,16 +166,6 @@ export function RunDetails({ run, events }: { run: Run; events: readonly RunEven
         <Row label={t("runs.details.ended")} testId="run-ended">
           {run.ended_at ? <time dateTime={run.ended_at}>{time.format(new Date(run.ended_at))}</time> : t("runs.details.not_ended")}
         </Row>
-        {run.started_at && run.ended_at && (
-          <Row label={t("runs.details.duration")} testId="run-duration">
-            {formatDuration(Date.parse(run.ended_at) - Date.parse(run.started_at), i18n.language)}
-          </Row>
-        )}
-        {run.test && (
-          <Row label={t("runs.details.test")} testId="run-test">
-            {t("runs.details.test_value")}
-          </Row>
-        )}
         <Row label={t("run_page.details.id")} testId="run-id">
           <code className="font-mono text-xs">{run.id}</code>
         </Row>
