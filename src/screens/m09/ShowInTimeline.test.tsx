@@ -91,7 +91,7 @@ test("another kind of step failure has no link", { timeout: 30_000 }, async () =
   expect(within(banner).queryByRole("link", { name: "Show in timeline" })).toBeNull();
 });
 
-test("pressing the link opens Details and the timeline, marks the step's rows and scrolls to its failure, without a dialog", { timeout: 30_000 }, async () => {
+test("pressing the link opens the step and its logs, marks the step's rows and scrolls to its failure, without a dialog", { timeout: 30_000 }, async () => {
   const { fake, runId } = plantCodeFailure();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const banner = await screen.findByTestId("run-failure", {}, WAIT);
@@ -100,7 +100,9 @@ test("pressing the link opens Details and the timeline, marks the step's rows an
   await user.click(await within(banner).findByRole("link", { name: "Show in timeline" }, WAIT));
 
   const timeline = await screen.findByTestId("workflow-timeline", {}, WAIT);
-  expect((screen.getByTestId("run-details") as HTMLDetailsElement).open).toBe(true);
+  expect(timeline).toBeVisible();
+  // The step is chosen: its panel is open beside the diagram (runs step 2).
+  await waitFor(() => expect(screen.getByTestId("node-run-panel")).toBeVisible(), WAIT);
   await waitFor(() => expect(timeline.querySelectorAll("[data-highlighted]").length).toBeGreaterThan(2)); // started, its log line and its failure
   const rows = [...timeline.querySelectorAll<HTMLElement>("[data-highlighted]")];
   expect(rows.every((row) => row.dataset.step === "s2")).toBe(true);
@@ -114,8 +116,10 @@ test("pressing the link opens Details and the timeline, marks the step's rows an
   expect(rows.filter((row) => row.getAttribute("aria-current") === "true")).toEqual([failed]);
   expect(timeline).toHaveTextContent("KeyError: 'city'");
   expect(screen.queryByRole("dialog")).toBeNull();
-  // In place: the address did not change.
-  expect(window.location.href).toBe(address);
+  // In place: the address only gained the chosen step, so Back closes it.
+  const now = new URL(window.location.href);
+  expect(now.pathname).toBe(new URL(address).pathname);
+  expect(now.searchParams.get("step")).toBe(screen.getByTestId("node-run-panel").dataset.node);
   // Pressing it again scrolls again.
   await user.click(within(banner).getByRole("link", { name: "Show in timeline" }));
   await waitFor(() => expect(scrolled).toEqual([failed, failed]));
@@ -133,7 +137,7 @@ test("a run page opened with ?step= shows that step", { timeout: 30_000 }, async
     expect(row).toHaveAttribute("data-highlighted");
     expect(row).toHaveTextContent("A step failed");
   }
-  expect((screen.getByTestId("run-details") as HTMLDetailsElement).open).toBe(true);
+  expect(screen.getByTestId("node-run-panel")).toBeVisible();
   expect(timeline.querySelectorAll("[data-highlighted]").length).toBeGreaterThan(1);
 });
 

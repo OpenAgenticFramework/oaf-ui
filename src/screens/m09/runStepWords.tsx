@@ -14,7 +14,7 @@
  *   changed, so the clock's tick redraws the steps that are working and a poll the steps that moved, never the
  *   rest (`measurements/canvas-large-graph.md`; the canvas's node cache keeps the others as they were).
  */
-import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DefaultNodeContent, type CanvasNodeContentProps } from "../../ds/canvas";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
@@ -22,8 +22,8 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import stepWords from "../../i18n/lazy/runStep.json";
 import { Link } from "../../shell/router";
-import { formatDuration } from "./recentRuns";
-import type { NodeView } from "./workflowRun";
+import { formatDuration, useNodeTiming, useNow } from "./recentRuns";
+import type { NodeView, WorkflowRunModel } from "./workflowRun";
 
 addCatalogue(stepWords);
 
@@ -65,11 +65,36 @@ class StepsStore {
     }
     for (const id of this.entries.keys()) if (!next.has(id)) changed.push(id);
     this.entries = next;
+    if (changed.length > 0) {
+      this.version += 1;
+      for (const l of this.clockListeners) l();
+    }
     for (const id of changed) for (const l of this.listeners.get(id) ?? []) l();
   }
 
   get(id: string): StepEntry | undefined {
     return this.entries.get(id);
+  }
+
+  /** The clock's last reading (`RunStepsProvider`'s `clock`), for what is drawn against the run's time (the timeline). */
+  now = Date.now();
+  /** Moves with every change of any step's words: what reads them all (`useStepLabels`) redraws on it. */
+  version = 0;
+  entryIds(): string[] {
+    return [...this.entries.keys()];
+  }
+  private readonly clockListeners = new Set<() => void>();
+
+  tick(now: number): void {
+    if (now === this.now) return;
+    this.now = now;
+    this.version += 1;
+    for (const l of this.clockListeners) l();
+  }
+
+  subscribeClock(listener: () => void): () => void {
+    this.clockListeners.add(listener);
+    return () => this.clockListeners.delete(listener);
   }
 
   subscribe(id: string, listener: () => void): () => void {
@@ -82,16 +107,76 @@ class StepsStore {
 
 const StepsContext = createContext<StepsStore | null>(null);
 
-/** Gives the steps drawn inside it their words, from `source`; a new source tells only the steps whose words changed. */
-export function RunStepsProvider({ source, children }: { source: RunStepsSource; children: ReactNode }) {
+/**
+ * Gives the steps drawn inside it their words, from `source`; a new source tells only the steps whose words changed.
+ *
+ * With `clock` the provider keeps the time itself (runs step 2, review of #264): each node's time is read from the
+ * run's model again every second while `ticking`, here and nowhere above, so a tick redraws the steps that are
+ * working and what reads the clock (`useStepsNow`), never the panels around them.
+ */
+export function RunStepsProvider({ source, clock, children }: { source: Omit<RunStepsSource, "timing"> & Partial<Pick<RunStepsSource, "timing">>; clock?: { model: WorkflowRunModel; ticking: boolean }; children: ReactNode }) {
+  return clock ? (
+    <ClockedSteps source={source} clock={clock}>
+      {children}
+    </ClockedSteps>
+  ) : (
+    <StepsSource source={{ ...source, timing: source.timing ?? {} }}>{children}</StepsSource>
+  );
+}
+
+/**
+ * Whether the run page's clock ticks: while the run goes on and one of its steps is working. A step that waits on a
+ * person has no time to count each second, so a run that only waits keeps still (review of oaf-ui#264).
+ */
+export function clockTicks(model: WorkflowRunModel, over: boolean): boolean {
+  if (over) return false;
+  for (const row of model.nodes.values()) if (row.state === "running") return true;
+  return false;
+}
+
+function ClockedSteps({ source, clock, children }: { source: Omit<RunStepsSource, "timing">; clock: { model: WorkflowRunModel; ticking: boolean }; children: ReactNode }) {
+  const now = useNow(clock.ticking);
+  const timing = useNodeTiming(source.views, clock.model, clock.ticking, now);
+  const full = useMemo(() => ({ views: source.views, over: source.over, timing }), [source.views, source.over, timing]);
+  return (
+    <StepsSource source={full} now={now}>
+      {children}
+    </StepsSource>
+  );
+}
+
+function StepsSource({ source, now, children }: { source: RunStepsSource; now?: number; children: ReactNode }) {
   const [store] = useState(() => {
     const s = new StepsStore();
     s.set(source);
+    if (now !== undefined) s.now = now;
     return s;
   });
   // Before paint, so a step never shows the words of the poll before.
   useLayoutEffect(() => store.set(source), [store, source]);
+  useLayoutEffect(() => {
+    if (now !== undefined) store.tick(now);
+  }, [store, now]);
   return <StepsContext.Provider value={store}>{children}</StepsContext.Provider>;
+}
+
+/** Whether a `RunStepsProvider` is around: a canvas inside one reads its words instead of keeping its own. */
+export function useHasRunSteps(): boolean {
+  return useContext(StepsContext) !== null;
+}
+
+/** The provider's clock, for what is drawn against the run's time; redraws on each tick while the run goes on. */
+export function useStepsNow(): number {
+  const store = useContext(StepsContext);
+  const subscribe = useCallback((l: () => void) => store?.subscribeClock(l) ?? (() => {}), [store]);
+  return useSyncExternalStore(subscribe, () => store?.now ?? 0);
+}
+
+/** One step's time so far in ms, or null; redraws only when that step's words change. */
+export function useStepMs(nodeId: string): number | null {
+  const store = useContext(StepsContext);
+  const subscribe = useCallback((l: () => void) => store?.subscribe(nodeId, l) ?? (() => {}), [store, nodeId]);
+  return useSyncExternalStore(subscribe, () => store?.get(nodeId)?.ms ?? null);
 }
 
 /** The run's words for each node state (`runs.status.*`, decision 9); `null`: the node state's own. */
@@ -112,10 +197,34 @@ export function useStepWords(nodeId: string): { state: RunNodeState; label: stri
   const subscribe = useCallback((l: () => void) => store?.subscribe(nodeId, l) ?? (() => {}), [store, nodeId]);
   const entry = useSyncExternalStore(subscribe, () => store?.get(nodeId));
   if (!entry) return null;
+  return { state: entry.state, label: labelOf(entry, t, i18n.language), pendingActionId: entry.pendingActionId, progress: entry.progress };
+}
+
+function labelOf(entry: StepEntry, t: ReturnType<typeof useT>, language: string): string {
   const { state, ms } = entry;
   const word = state === "waiting" && entry.over ? t("runs.workflow.not_reached") : RUN_WORD[state] ? t(RUN_WORD[state]) : t(`status.${state}`);
   const timed = (state === "running" || state === "done" || state === "failed") && ms !== null;
-  return { state, label: timed ? t("run_step.timing", { state: word, time: formatDuration(ms, i18n.language) }) : word, pendingActionId: entry.pendingActionId, progress: entry.progress };
+  return timed ? t("run_step.timing", { state: word, time: formatDuration(ms, language) }) : word;
+}
+
+/**
+ * Every step's words at once ("Done · 1.4 s"), for the canvas's accessible names (review of #264): drawn again when
+ * any step's words change or the clock ticks, so only what holds it (the canvas) reads the clock this way.
+ */
+export function useStepLabels(): Readonly<Record<string, string>> {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const store = useContext(StepsContext);
+  const subscribe = useCallback((l: () => void) => store?.subscribeClock(l) ?? (() => {}), [store]);
+  const version = useSyncExternalStore(subscribe, () => store?.version ?? 0);
+  return useMemo(() => {
+    const out: Record<string, string> = {};
+    if (!store) return out;
+    for (const id of store.entryIds()) out[id] = labelOf(store.get(id)!, t, i18n.language);
+    return out;
+    // `version` stands for the store's contents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, version, t, i18n.language]);
 }
 
 /** A step's inside in run mode: the canvas's own, without the state's badge (the meta says it in the run's words). */

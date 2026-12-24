@@ -54,18 +54,25 @@ test("test_run_view_shows_definition_trigger_attempt_and_timing", async () => {
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
-  const details = screen.getByRole("region", { name: "About this run" });
-  // Names, not ids (OpenAgenticFramework#643): the agent, linked to its page, and who started it.
-  await waitFor(() => expect(within(details).getByTestId("run-definition")).toHaveTextContent("Agent Trial agent, version 1"));
-  expect(within(within(details).getByTestId("run-definition")).getByRole("link")).toHaveAttribute("href", "/agents/agt_1");
-  await waitFor(() => expect(within(details).getByTestId("run-trigger")).toHaveTextContent("Ana Pérez"));
-  // A first attempt is every run's: it is not said (oaf-ui#116); the id, the reference to quote, is.
+  // Names, not ids (OpenAgenticFramework#643): the agent, linked to its page, and who started it, in the header's
+  // meta line, their one place (runs step 2).
+  const meta = screen.getByTestId("run-meta");
+  await waitFor(() => expect(within(meta).getByTestId("run-agent-link")).toHaveTextContent("Trial agent"));
+  expect(within(meta).getByTestId("run-agent-link")).toHaveAttribute("href", "/agents/agt_1");
+  expect(within(meta).getByTestId("run-version")).toHaveTextContent("Published v1");
+  await waitFor(() => expect(within(meta).getByTestId("run-starter")).toHaveTextContent("Ana Pérez"));
+  expect(within(meta).getByTestId("run-took")).toBeVisible();
+  // The run summary keeps what the header does not say: a first attempt is every run's, so it is not said
+  // (oaf-ui#116); the id, the reference to quote, is; and the exact start and end.
+  const details = within(await openRunDetails()).getByRole("region", { name: "About this run" });
   expect(within(details).queryByTestId("run-attempt")).toBeNull();
   expect(within(details).getByTestId("run-id")).toHaveTextContent(runId);
   expect(within(details).getByTestId("run-started").querySelector("time")).not.toBeNull();
   expect(within(details).getByTestId("run-ended").querySelector("time")).not.toBeNull();
-  await openRunDetails();
-  expect(within(details).getByTestId("run-duration")).toBeVisible();
+  // Nothing of the header's is repeated there.
+  expect(within(details).queryByTestId("run-definition")).toBeNull();
+  expect(within(details).queryByTestId("run-trigger")).toBeNull();
+  expect(within(details).queryByTestId("run-duration")).toBeNull();
   // A run that kept its data says nothing about not keeping it.
   expect(screen.queryByTestId("run-data-not-kept")).toBeNull();
 });
@@ -76,7 +83,7 @@ test("a run a trigger fired names the trigger, as text", async () => {
   const runId = fake.plantRun({ trigger: { kind: "schedule", id: "<b>trg_1</b>", firing_key: "2026-11-17T10:00" } });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const trigger = await screen.findByTestId("run-trigger");
+  const trigger = await screen.findByTestId("run-starter");
   expect(trigger).toHaveTextContent("Schedule trigger <b>trg_1</b>");
   expect(trigger.querySelector("b")).toBeNull();
 });
@@ -97,7 +104,7 @@ test("a run started through a trigger reference names the trigger's kind, not it
   } as unknown as (typeof fake.triggers)[number]);
   const runId = fake.plantRun({ trigger: { kind: "trigger", id: "trg_01a2b" } });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const trigger = await screen.findByTestId("run-trigger");
+  const trigger = await screen.findByTestId("run-starter");
   await waitFor(() => expect(trigger).toHaveTextContent("Schedule trigger"));
   expect(trigger).not.toHaveTextContent("trg_01a2b");
 });
@@ -107,7 +114,7 @@ test("a trigger reference the person may not read still says a trigger started i
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun({ trigger: { kind: "trigger", id: "trg_gone" } });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const trigger = await screen.findByTestId("run-trigger");
+  const trigger = await screen.findByTestId("run-starter");
   await waitFor(() => expect(trigger).toHaveTextContent("A trigger"));
   expect(trigger).not.toHaveTextContent("trg_gone");
 });
@@ -132,7 +139,7 @@ test.each(TRIGGER_KIND_TEXT)("in %s, a %s trigger is named by its label", async 
     fake.publishAgent({ name: "Trial agent" });
     const runId = fake.plantRun({ trigger: { kind, id: "trg_1" } });
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-    expect(await screen.findByTestId("run-trigger")).toHaveTextContent(expected, { normalizeWhitespace: true });
+    expect(await screen.findByTestId("run-starter")).toHaveTextContent(expected, { normalizeWhitespace: true });
   } finally {
     await i18n.changeLanguage("en");
   }
@@ -151,7 +158,7 @@ test("a trigger kind this build does not know is shown as sent, as text", async 
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun({ trigger: { kind: "<i>pager</i>", id: "trg_1" } });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const trigger = await screen.findByTestId("run-trigger");
+  const trigger = await screen.findByTestId("run-starter");
   expect(trigger).toHaveTextContent("<i>pager</i> trigger trg_1");
   expect(trigger.querySelector("i")).toBeNull();
 });
@@ -178,7 +185,8 @@ test("summary-only and the details read in Spanish", async () => {
     await waitFor(() => expect(screen.getByTestId("run-ended").querySelector("time")).not.toBeNull());
     await openRunDetails();
     expect(screen.getByRole("region", { name: "Sobre esta ejecución" })).toBeVisible();
-    await waitFor(() => expect(screen.getByTestId("run-definition")).toHaveTextContent("Agente Trial agent, versión 1"));
+    await waitFor(() => expect(screen.getByTestId("run-agent-link")).toHaveTextContent("Trial agent"));
+    expect(screen.getByTestId("run-version")).toHaveTextContent(/v1/);
     expect(screen.getByTestId("run-data-not-kept")).toHaveTextContent("no se guardaron");
   } finally {
     await i18n.changeLanguage("en");
@@ -201,7 +209,8 @@ test("test_cancel_a_run_that_has_not_ended", async () => {
   // The page shows what the service now says: the badge, and the event on the timeline.
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "cancelled"));
   const timeline = await openTimeline();
-  await waitFor(() => expect(within(timeline).getByText("Cancelled")).toBeVisible());
+  // The event, and the trace step it belongs to, named "Cancelled" both.
+  await waitFor(() => expect(within(timeline).getAllByText("Cancelled")[0]).toBeVisible());
   // And the Steps list ends on it.
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "cancelled");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -280,7 +289,7 @@ test("past_run_opens_read_only", async () => {
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   expect(screen.queryByTestId("run-cancel")).toBeNull();
-  // The same view, read-only: the details and the timeline are still there, folded.
+  // The same view, read-only: the details and the events are still there.
   const timeline = await openTimeline();
   expect(screen.getByRole("region", { name: "About this run" })).toBeVisible();
   expect(timeline).toBeVisible();
@@ -296,8 +305,10 @@ test.each([
     const runId = fake.plantRun({ diagnostic: true });
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
     await waitFor(() => expect(screen.getByTestId("run-ended").querySelector("time")).not.toBeNull());
-    // Exactly the label: "Diagnóstico diagnostic, versión 1" is what this replaced.
-    expect(screen.getByTestId("run-definition").textContent).toBe(label);
+    // Exactly the label, as the heading names it: "Diagnóstico diagnostic, versión 1" is what this replaced.
+    const prefix = lang === "en" ? "Run: " : "Ejecución: ";
+    expect(screen.getByTestId("run-heading").textContent).toBe(`${prefix}${label}`);
+    expect(screen.getByTestId("run-meta")).not.toHaveTextContent("diagnostic");
   } finally {
     await i18n.changeLanguage("en");
   }

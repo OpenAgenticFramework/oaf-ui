@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **An agent run on its workbench** (runs step 2, mockup ph3 section 6), inside the run page:
+ *
+ * - **Main pane**: the answer, once, at the top (`answer`), then the trace (`AgentTrace`), each step a button.
+ * - **Right panel**: the run summary while nothing is chosen (`summary`), or the chosen step: the same head as a
+ *   workflow step, its calls (model calls with their model and tokens, tool calls with their state), the outside
+ *   content warning when it applies, and the same Input | Output box.
+ * - **Bottom panel**: "Events" only (decision 4: an agent run's engine logs come later), each event naming its step.
+ *
+ * The selection is the page's one (`?step=<trace step id>`), as on a workflow run.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { Run, RunEvent } from "../../api/runs";
+import { Button } from "../../ds/components/button";
+import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { useT } from "../../i18n";
+import { useTools } from "../m06/catalogue";
+import { AgentTrace, StepDetail } from "./AgentTrace";
+import { IoBox, type IoContent } from "./IoBox";
+import { LlmCallRow } from "./LlmCallRow";
+import { RawTimeline } from "./RawTimeline";
+import { downloadText, RunDock } from "./RunDock";
+import { ioFor, useRunSelection, type IoTab } from "./runSelection";
+import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
+import { RunSummaryPanel } from "./RunSummaryPanel";
+import { RunWorkbench } from "./RunWorkbench";
+import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
+import type { StepReveal } from "./stepReveal";
+import { ToolCallRow } from "./ToolCallRow";
+import type { ToolCall } from "./trace";
+
+type Translate = ReturnType<typeof useT>;
+
+/** A trace step's name in words: "Used files.list", "Thinking". */
+export function milestoneName(step: Milestone, t: Translate, conversationIdle = false): string {
+  if (step.kind === "tool" && step.toolId !== null) return t("run_page.steps.used", { tool: step.toolId });
+  if (step.kind === "waiting" && conversationIdle) return t("runs.conversation.badge");
+  return t(`run_page.steps.${step.kind}`);
+}
+
+/** Where a run's end step begins: its output, else the event that ended it. */
+function endIndex(events: readonly RunEvent[]): number {
+  const output = events.findIndex((e) => e.type === "run.output.produced");
+  if (output >= 0) return output;
+  return events.findIndex((e) => /^run\.run\.(succeeded|failed|cancelled|timed_out|waiting)$/.test(e.type));
+}
+
+/** The trace step each event belongs to: the last step that had begun by then. */
+export function eventSteps(milestones: readonly Milestone[], events: readonly RunEvent[]): Map<string, string> {
+  const startAt = new Map<string, number>();
+  const index = new Map(events.map((e, i) => [e.id, i]));
+  for (const m of milestones) {
+    const at = m.id === "preparing" ? 0 : m.id === "end" ? endIndex(events) : (index.get(m.id) ?? -1);
+    if (at >= 0) startAt.set(m.id, at);
+  }
+  const starts = milestones.filter((m) => startAt.has(m.id)).map((m) => ({ id: m.id, at: startAt.get(m.id)! }));
+  starts.sort((a, b) => a.at - b.at);
+  const out = new Map<string, string>();
+  let k = -1;
+  events.forEach((e, i) => {
+    while (k + 1 < starts.length && starts[k + 1].at <= i) k += 1;
+    if (k >= 0) out.set(e.id, starts[k].id);
+  });
+  return out;
+}
+
+const STATE: Record<Milestone["state"], RunNodeState> = { done: "done", current: "running", failed: "failed", timed_out: "failed" };
+
+function AgentStepPanel({
+  run,
+  step,
+  index,
+  total,
+  conversationIdle,
+  pollMs,
+  io,
+  onIo,
+  onBack,
+  onMove,
+  eventCount,
+  onShowEvents,
+  onGoToAnswer,
+}: {
+  run: Run;
+  step: Milestone;
+  index: number;
+  total: number;
+  conversationIdle: boolean;
+  pollMs: number;
+  io: IoTab | null;
+  onIo(io: IoTab): void;
+  onBack(): void;
+  onMove(by: -1 | 1): void;
+  eventCount: number;
+  onShowEvents(): void;
+  onGoToAnswer(): void;
+}) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const tools = useTools();
+  const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
+  const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
+  const ms = milestoneDuration(step);
+  const name = milestoneName(step, t, conversationIdle);
+  const words = t(`runs.status.${step.state === "current" ? "running" : step.state === "done" ? "succeeded" : step.state}`);
+  const label = ms !== null ? t("run_step.timing", { state: words, time: shortDuration(ms, i18n.language) }) : words;
+  const calls = step.steps.filter((s): s is ToolCall => s.kind === "tool");
+  const [picked, setPicked] = useState(0);
+  const call = calls[Math.min(picked, calls.length - 1)];
+  const dataKept = run.data_kept && !run.summary_only;
+  const notKept: IoContent = { empty: t("runs.workflow.panel.data_not_kept") };
+  const answerPointer: IoContent = {
+    empty: (
+      <>
+        <span>{t("run_page.io.answer_once")}</span>
+        <Button variant="link" size="sm" className="h-auto px-0" onClick={onGoToAnswer} data-testid="io-go-answer">
+          {t("run_page.io.go_answer")}
+        </Button>
+      </>
+    ),
+  };
+  let input: IoContent = { empty: t("run_page.io.none_here") };
+  let output: IoContent = { empty: t("run_page.io.none_here") };
+  if (!dataKept) input = output = notKept;
+  else if (call) {
+    input = call.input !== undefined ? { value: call.input } : { empty: t("run_page.io.no_input") };
+    output = call.output !== undefined ? { value: call.output } : { empty: t(call.state === "running" ? "run_page.io.still_working" : "run_page.io.no_output") };
+  } else if (step.kind === "preparing") {
+    input = run.input ? { value: run.input } : { empty: t("run_page.io.no_input") };
+  } else if (step.kind === "thinking") {
+    input = output = { empty: t("run_page.io.model_call") };
+  } else if (step.kind === "answered") {
+    output = answerPointer;
+  }
+  const working = step.state === "current";
+  const tab = ioFor(io, { working, hasOutput: "value" in output });
+  const headingId = `step-${step.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  return (
+    <section aria-labelledby={headingId} data-testid="agent-step-panel" data-step={step.id} className="flex min-h-full flex-col">
+      <StepPanelHead headingId={headingId} name={name} kind={t(`run_page.step.kind.${step.kind}`)} index={index} total={total} badge={<StatusBadge state={STATE[step.state]} label={label} />} onBack={onBack} onMove={onMove} />
+      <div className="flex flex-1 flex-col gap-stack-md p-inset-md">
+        {step.startedAt && (
+          <dl className={FACTS_CLASS}>
+            <Fact label={t("runs.workflow.panel.started")}>{time.format(new Date(step.startedAt))}</Fact>
+            {step.count > 1 && <Fact label={t("run_page.step.calls")}>{step.count}</Fact>}
+          </dl>
+        )}
+        {step.steps.some((s) => s.kind === "llm") && (
+          <ul className="grid gap-1">
+            {step.steps.map((s) => (s.kind === "llm" ? <li key={s.id} className="rounded-md border border-border p-inset-sm"><LlmCallRow call={s} /></li> : null))}
+          </ul>
+        )}
+        {calls.length > 0 && (
+          <fieldset className="grid gap-1">
+            <legend className="sr-only">{t("run_page.step.calls")}</legend>
+            {calls.map((c, n) => (
+              <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-inset-sm has-checked:border-accent">
+                {calls.length > 1 && <input type="radio" name={`${headingId}-call`} checked={call === c} onChange={() => setPicked(n)} className="mt-1" />}
+                <ToolCallRow call={c} toolName={toolName(c.toolId)} showData={false} />
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {step.steps
+          .filter((s) => s.kind === "child" || s.kind === "approval" || s.kind === "untrusted")
+          .map((s) => (
+            <StepDetail key={s.id} step={s} pollMs={pollMs} toolName={toolName} />
+          ))}
+        {eventCount > 0 && (
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="step-event-count">
+            <span>{t("run_page.step.events", { count: eventCount })}</span>
+            <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={onShowEvents}>
+              {t("run_page.step.show_only")}
+            </Button>
+          </p>
+        )}
+        <IoBox input={input} output={output} tab={tab} onTab={onIo} />
+      </div>
+    </section>
+  );
+}
+
+export function AgentRunView({
+  run,
+  events,
+  pollMs,
+  conversationIdle,
+  answer,
+  summary,
+  reveal,
+  error,
+}: {
+  run: Run;
+  events: readonly RunEvent[];
+  pollMs: number;
+  conversationIdle: boolean;
+  /** The answer and what came with it, shown once at the top of the main pane. */
+  answer: ReactNode;
+  summary: ReactNode;
+  reveal?: StepReveal | null;
+  error: boolean;
+}) {
+  const t = useT();
+  const milestones = useMemo(() => milestonesOf(run, events), [run, events]);
+  const owners = useMemo(() => eventSteps(milestones, events), [milestones, events]);
+  const names = useMemo(() => new Map(milestones.map((m) => [m.id, milestoneName(m, t, conversationIdle)])), [milestones, t, conversationIdle]);
+  const selection = useRunSelection();
+  const at = selection.step === null ? -1 : milestones.findIndex((m) => m.id === selection.step);
+  const step = at >= 0 ? milestones[at] : null;
+  const selected = step?.id ?? null;
+  const [only, setOnly] = useState(false);
+  const [wrap, setWrap] = useState(true);
+
+  const opener = useRef<HTMLElement | null>(null);
+  const focusPanel = useRef(false);
+  const focusBack = useRef(false);
+  const choose = useCallback(
+    (id: string) => {
+      if (selection.step === null && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+      focusPanel.current = true;
+      selection.select(id);
+    },
+    [selection],
+  );
+  const back = useCallback(() => {
+    focusBack.current = true;
+    selection.clear();
+  }, [selection]);
+  useEffect(() => {
+    if (selected !== null && focusPanel.current) {
+      focusPanel.current = false;
+      document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+    } else if (selected === null && focusBack.current) {
+      focusBack.current = false;
+      if (opener.current?.isConnected) opener.current.focus();
+    }
+  }, [selected]);
+  const goToAnswer = () => {
+    const heading = document.querySelector<HTMLElement>("[data-testid=run-answer] h2");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus();
+  };
+
+  const stepOf = useCallback(
+    (event: RunEvent) => {
+      const id = owners.get(event.id);
+      return id === undefined ? null : { id, label: names.get(id) ?? id };
+    },
+    [owners, names],
+  );
+  const eventCount = selected === null ? 0 : events.filter((e) => owners.get(e.id) === selected).length;
+  const title = t("run_page.dock.events");
+
+  const main = (
+    <div className="oaf-bench-scroll grid content-start gap-stack-lg p-inset-md" data-pane-stop="" tabIndex={-1}>
+      {answer}
+      <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={conversationIdle} selected={selected} onSelect={choose} />
+    </div>
+  );
+  const side = step ? (
+    <div className="oaf-bench-scroll">
+      <AgentStepPanel
+        key={step.id}
+        run={run}
+        step={step}
+        index={at}
+        total={milestones.length}
+        conversationIdle={conversationIdle}
+        pollMs={pollMs}
+        io={selection.io}
+        onIo={selection.setIo}
+        onBack={back}
+        onMove={(by) => {
+          const next = milestones[at + by];
+          if (next) {
+            focusPanel.current = true;
+            selection.select(next.id);
+          }
+        }}
+        eventCount={eventCount}
+        onShowEvents={() => {
+          setOnly(true);
+          requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=run-events]")?.focus());
+        }}
+        onGoToAnswer={goToAnswer}
+      />
+    </div>
+  ) : (
+    <RunSummaryPanel hint={t("run_page.summary.hint_agent")}>
+      {summary}
+    </RunSummaryPanel>
+  );
+  return (
+    <RunWorkbench
+      main={main}
+      side={side}
+      pushed={step !== null}
+      onEscape={back}
+      dockLabel={title}
+      dock={(fold) => (
+        <RunDock
+          title={title}
+          tab="events"
+          onTab={() => {}}
+          fold={fold}
+          tools={{
+            only: only && selected !== null,
+            onOnly: setOnly,
+            canOnly: selected !== null,
+            wrap,
+            onWrap: setWrap,
+            onDownload: () => downloadText("run-events.txt", events.map((e) => [e.time, e.type, names.get(owners.get(e.id) ?? "") ?? ""].filter(Boolean).join("  ")).join("\n")),
+          }}
+          parts={[{ id: "events", label: title, count: events.length, content: <RawTimeline run={run} events={events} error={error} reveal={reveal} stepOf={stepOf} selected={selected} only={only} wrap={wrap} onSelect={choose} /> }]}
+        />
+      )}
+    />
+  );
+}

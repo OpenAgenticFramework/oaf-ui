@@ -2047,6 +2047,7 @@
     "flow": {
       "node_help": "Presiona Enter o Espacio para seleccionar un paso. Presiona Suprimir para quitarlo y Escape para cancelar.",
       "node_help_move": "Presiona Enter o Espacio para seleccionar un paso y luego usa las flechas para moverlo. Presiona Suprimir para quitarlo y Escape para cancelar. Para conectar pasos con el teclado, usa la lista de pasos debajo del lienzo.",
+      "node_help_readonly": "Presiona Enter o Espacio para abrir un paso.",
       "moved": "Moviste el paso seleccionado hacia {direction}. Nueva posición: x {x}, y {y}.",
       "direction": {
         "up": "arriba",
@@ -2055,6 +2056,7 @@
         "right": "la derecha"
       },
       "edge_help": "Presiona Enter o Espacio para seleccionar una conexión y luego Suprimir para quitarla o Escape para cancelar.",
+      "edge_help_readonly": "Presiona Enter o Espacio para seleccionar una conexión.",
       "controls": "Controles del lienzo",
       "zoom_in": "Acercar",
       "zoom_out": "Alejar",
@@ -2086,6 +2088,7 @@
     "problem_count_one": "{count} problema",
     "problem_count_other": "{count} problemas",
     "node_label": "Paso {name}, {kind}",
+    "node_label_status": "Paso {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) a {to} ({to_port})",
     "shape": {
       "start": "Inicio",

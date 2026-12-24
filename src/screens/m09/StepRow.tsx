@@ -66,15 +66,21 @@ export function keepInView(el: HTMLElement): () => void {
 
 export function StepRow({ event, reveal, target, children }: { event: Pick<RunEvent, "payload">; reveal?: StepReveal | null; /** This is the row the request points at. */ target: boolean; children: ReactNode }) {
   const ref = useRef<HTMLLIElement>(null);
+  // The request last gone to: when the effect runs again for the same request (StrictMode, or a boundary above
+  // that shows the row again), it must not scroll again; it only keeps the row in view.
+  const done = useRef(0);
   const step = stepOf(event);
   const marked = reveal != null && step !== null && step === reveal.step;
   const scroll = marked && target ? (reveal?.n ?? 0) : 0;
   useEffect(() => {
     const el = ref.current;
     if (scroll === 0 || !el) return;
-    openAround(el);
-    el.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    el.focus({ preventScroll: true });
+    if (done.current !== scroll) {
+      done.current = scroll;
+      openAround(el);
+      el.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      el.focus({ preventScroll: true });
+    }
     return keepInView(el);
   }, [scroll]);
   return (

@@ -18,7 +18,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, inTheme, settled } from "./helpers";
-import { openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
+import { chooseTraceStep, openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const ANSWER = "Lima is the capital of Peru.";
@@ -165,15 +165,15 @@ test("past_run_opens_read_only", async ({ page }) => {
   // While it runs it can be cancelled; once it has ended the same view has nothing to press.
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
-  await openRunDetails(page);
-  const details = page.getByRole("region", { name: "About this run" });
-  // The agent by name, linked to its page (OpenAgenticFramework#643).
-  await expect(details.getByTestId("run-definition")).toHaveText("Agent Trial agent, version 1");
-  await expect(details.getByTestId("run-definition").getByRole("link")).toHaveAttribute("href", "/agents/agt_1");
+  // The agent by name, linked to its page (OpenAgenticFramework#643), in the header's meta line, its one place.
+  const meta = page.getByTestId("run-meta");
+  await expect(meta.getByTestId("run-agent-link")).toHaveText("Trial agent");
+  await expect(meta.getByTestId("run-agent-link")).toHaveAttribute("href", "/agents/agt_1");
+  await expect(meta.getByTestId("run-took")).toBeVisible();
+  const details = (await openRunDetails(page)).getByRole("region", { name: "About this run" });
   // A first attempt is not said (oaf-ui#116); the id is, to quote.
   await expect(details.getByTestId("run-attempt")).toHaveCount(0);
   await expect(details.getByTestId("run-id")).toHaveText("run_1");
-  await expect(details.getByTestId("run-duration")).toBeVisible();
 });
 
 test("cancel_a_run_from_the_keyboard", async ({ page }) => {
@@ -234,11 +234,15 @@ test("test_every_screen_passes_axe (a run)", async ({ page }) => {
       await expect(page.getByTestId("run-status")).toBeVisible();
       await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", outcome === "&run_fails" ? "failed" : "succeeded", { timeout: 60_000 });
       await inTheme(page, theme);
-      // Scanned with everything unfolded: Details, the full timeline and each step's calls.
+      // Scanned with the run summary and the events shown, then with a step chosen and its box on Input.
       await openTimeline(page);
       await openSteps(page);
       await settled(page);
       expect(await axe(page), `${theme} /runs/run_1${outcome}`).toEqual([]);
+      const panel = await chooseTraceStep(page, outcome === "&run_tools" ? "Used" : "Preparing");
+      await panel.getByRole("tab", { name: "Input" }).click();
+      await settled(page);
+      expect(await axe(page), `${theme} /runs/run_1${outcome} a step`).toEqual([]);
     }
 
     // A run still in flight, with its cancel button, and the confirmation dialog over it.

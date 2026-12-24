@@ -2047,6 +2047,7 @@
     "flow": {
       "node_help": "Press Enter or Space to select a step. Press Delete to remove it and Escape to cancel.",
       "node_help_move": "Press Enter or Space to select a step, then use the arrow keys to move it. Press Delete to remove it and Escape to cancel. To connect steps from the keyboard, use the list of steps below the canvas.",
+      "node_help_readonly": "Press Enter or Space to open a step.",
       "moved": "Moved the selected step {direction}. New position: x {x}, y {y}.",
       "direction": {
         "up": "up",
@@ -2055,6 +2056,7 @@
         "right": "right"
       },
       "edge_help": "Press Enter or Space to select a connection, then press Delete to remove it or Escape to cancel.",
+      "edge_help_readonly": "Press Enter or Space to select a connection.",
       "controls": "Canvas controls",
       "zoom_in": "Zoom in",
       "zoom_out": "Zoom out",
@@ -2086,6 +2088,7 @@
     "problem_count_one": "{count} problem",
     "problem_count_other": "{count} problems",
     "node_label": "Step {name}, {kind}",
+    "node_label_status": "Step {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) to {to} ({to_port})",
     "shape": {
       "start": "Start",

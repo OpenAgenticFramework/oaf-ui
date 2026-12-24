@@ -26,7 +26,7 @@ async function ids(page: Page): Promise<Ids> {
 async function openRun(page: Page, runId: string, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&workflow_run${query}&at=${encodeURIComponent(`/runs/${runId}`)}`);
   await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
-  await expect(page.getByTestId("run-canvas").locator("[data-node][data-state]")).toHaveCount(NODES.length);
+  if ((page.viewportSize()?.width ?? 1280) >= 600) await expect(page.getByTestId("run-canvas").locator("[data-node][data-state]")).toHaveCount(NODES.length);
 }
 
 const frame = (page: Page, node: string) => page.getByTestId("run-canvas").locator(`[data-node="${node}"][data-state]`);
@@ -37,7 +37,8 @@ async function frameStates(page: Page): Promise<Record<string, string | null>> {
   return out;
 }
 
-const panel = (page: Page, node: string) => page.getByRole("region", { name: `Step ${node}` });
+/** The chosen step's panel, on the right (runs step 2): a region named by its heading, the step's name. */
+const panel = (page: Page, node: string) => page.locator(`[data-testid="node-run-panel"][data-node="${node}"]`);
 
 test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   test.setTimeout(60_000);
@@ -61,9 +62,14 @@ test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   await expect(triage.getByTestId("node-retries")).toHaveText("1");
   await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
   await expect(triage.getByTestId("node-attempt").first()).toContainText("The step took longer than its time limit.");
-  await triage.getByTestId("node-attempt").nth(1).getByText("Output").click();
-  await expect(triage.getByTestId("node-attempt").nth(1).locator("details", { hasText: "Output" }).locator("pre")).toContainText('"priority": "high"');
-  await expect(triage.getByTestId("node-log")).toContainText("Asking the model to sort the ticket");
+  // The last attempt's output, in the one Input | Output box, which opens on Output.
+  await expect(triage.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
+  await expect(triage.getByTestId("io-output")).toContainText('"priority": "high"');
+  // Its log lines are in the bottom panel, the one place for logs: "Show only these" filters it to the step.
+  await triage.getByTestId("node-show-log").click();
+  const log = page.getByTestId("workflow-timeline");
+  await expect(log).toContainText("Asking the model to sort the ticket");
+  await expect(page.getByTestId("dock-only")).toHaveAttribute("aria-pressed", "true");
 
   // And from the list view, by keyboard.
   await page.getByRole("button", { name: "List", exact: true }).click();
@@ -107,9 +113,9 @@ test("test_summary_only_run_says_data_not_kept", async ({ page }) => {
   const triage = panel(page, "triage");
   await expect(triage.getByTestId("node-data-not-kept")).toContainText("Data not kept");
   await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
-  await expect(triage.getByText("Input", { exact: true })).toHaveCount(0);
-  await expect(triage.getByText("Output", { exact: true })).toHaveCount(0);
-  await expect(triage.getByTestId("node-log")).toHaveCount(0);
+  // The box says it on either tab, and shows no data.
+  await expect(triage.getByTestId("io-output")).toContainText("not kept");
+  await expect(triage.getByTestId("io-output").locator("pre")).toHaveCount(0);
 });
 
 test("test_state_shown_with_icon_and_label_not_colour_alone[run]", async ({ page }) => {
@@ -170,15 +176,17 @@ test("a workflow run waiting for its agent step reads Working, not Needs you (oa
   await expect(row).toContainText("Working");
 });
 
-test("the run's drawing has the page's width until a step is open, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {
+test("the run's drawing fills the main pane beside the right panel, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { past } = await ids(page);
   await openRun(page, past);
   const canvas = page.getByTestId("run-canvas");
-  const main = await page.locator("#main").boundingBox();
-  const box = await canvas.boundingBox();
-  // No empty 22rem column beside it: the drawing takes (nearly) the work area's width.
-  expect(box!.width).toBeGreaterThan(main!.width * 0.8);
+  const main = (await page.getByTestId("run-workbench").locator('[data-pane="main"]').boundingBox())!;
+  const side = (await page.getByTestId("run-side").boundingBox())!;
+  const box = (await canvas.boundingBox())!;
+  // The drawing takes the main pane's width, and the right panel (the run summary) sits beside it, not under it.
+  expect(box.width).toBeGreaterThan(main.width * 0.9);
+  expect(side.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
   // Fitted no smaller than 0.6: a 224 px step is at least ~134 px wide on screen.
   const step = await frame(page, "triage").boundingBox();
   expect(step!.width).toBeGreaterThanOrEqual(130);
@@ -195,6 +203,8 @@ test("the run's steps are drawn at a readable size, in bands that use the stage'
   for (const [width, height, zoom] of [[1440, 900, 0.9], [390, 844, 0.6]]) {
     await page.setViewportSize({ width, height });
     await openRun(page, past);
+    // A phone opens on the List: the drawing is one press away.
+    if (width < 600) await page.getByRole("button", { name: "Drawing", exact: true }).click();
     for (const node of NODES) expect((await frame(page, node).boundingBox())!.width, `${node} at ${width}`).toBeGreaterThanOrEqual(zoom * 224 - 1);
     // And every step is on the stage, none panned out of it, and the drawing stays inside the Steps card.
     const stage = (await page.getByTestId("run-canvas").boundingBox())!;

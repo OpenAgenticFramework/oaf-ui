@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
-import { ANSWER_FILES, ARTIFACTS_PAGE, sameOriginLink } from "./RunArtifacts";
+import { ARTIFACTS_PAGE, sameOriginLink } from "./RunArtifacts";
 import RunPage from "./RunPage";
 import { openRunDetails } from "./runPage.testing";
 
@@ -165,41 +165,37 @@ test("a run's files show under its answer, with name, size and a download, and D
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
+  // Under the answer, a pointer to the files, never a second list of them (runs step 2).
   const answer = await screen.findByRole("region", { name: "Answer" });
   const beside = await within(answer).findByTestId("run-answer-files");
-  expect(within(beside).getByRole("heading", { level: 3, name: "Files" })).toBeVisible();
-  const row = within(beside).getByText("report.md").closest("li")!;
-  expect(row).toHaveTextContent("2 kB");
-  // A deleted file is Details' to show, not the answer's.
-  expect(within(beside).queryByText("old.txt")).toBeNull();
-  expect(within(beside).queryByTestId("run-answer-files-more")).toBeNull();
-  await user.click(within(beside).getByRole("button", { name: "Download report.md" }));
-  await waitFor(() => expect(followed).toEqual([`${fake.baseUrl}/v1/files/${file}/content?link=lnk_${file}&secret=fake&sig=fake`]));
+  await waitFor(() => expect(beside).toHaveTextContent("This run kept 1 file."));
+  expect(within(beside).queryByText("report.md")).toBeNull();
+  expect(within(beside).queryByRole("button", { name: "Download report.md" })).toBeNull();
 
+  // Their one list, in the run summary: every file, a deleted one too, each with its download.
   const details = within(await openRunDetails()).getByRole("region", { name: "Files" });
-  expect(within(details).getByText("report.md")).toBeVisible();
+  await waitFor(() => expect(within(details).getByText("report.md")).toBeVisible());
   expect(within(details).getByText("old.txt")).toBeVisible();
+  await user.click(within(details).getByRole("button", { name: "Download report.md" }));
+  await waitFor(() => expect(followed).toEqual([`${fake.baseUrl}/v1/files/${file}/content?link=lnk_${file}&secret=fake&sig=fake`]));
   // One list read for both places.
   expect(new Set(fake.requestsTo("/v1/files", "GET").map((r) => r.query.get("cursor"))).size).toBe(1);
 });
 
-test("beside the answer only the first files show, and 'More files in Details' opens Details at its files", async () => {
+test("the pointer under the answer takes the person to the run summary's files", async () => {
   const fake = new FakeApi();
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun();
-  for (let i = 1; i <= ANSWER_FILES + 2; i++) fake.plantRunFile(runId, { name: `f${i}.txt` });
+  for (let i = 1; i <= 7; i++) fake.plantRunFile(runId, { name: `f${i}.txt` });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-
-  // The files show from the moment they are listed; once the answer is in, they sit under it.
   const answer = await screen.findByRole("region", { name: "Answer" });
   const beside = await within(answer).findByTestId("run-answer-files");
-  await waitFor(() => expect(within(beside).getAllByTestId("artifact-name")).toHaveLength(ANSWER_FILES));
-  const details = screen.getByTestId("run-details");
-  expect(details).not.toHaveAttribute("open");
-  await user.click(within(beside).getByRole("button", { name: "More files in Details" }));
-  expect(details).toHaveAttribute("open");
-  expect(within(details).getByRole("heading", { level: 3, name: "Files" })).toHaveFocus();
+  await waitFor(() => expect(beside).toHaveTextContent("This run kept 7 files."));
+  await user.click(within(beside).getByRole("button", { name: "See them in the run summary" }));
+  const summary = screen.getByTestId("run-summary");
+  await waitFor(() => expect(within(summary).getByRole("heading", { level: 3, name: "Files" })).toHaveFocus());
+  expect(within(summary).getAllByTestId("artifact-name")).toHaveLength(7);
 });
 
 test("a run without files shows nothing more under its answer", async () => {

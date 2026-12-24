@@ -11,7 +11,7 @@ import { createI18n } from "../../i18n";
 import words from "../../i18n/lazy/runPage.json";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
-import { openRunDetails } from "./runPage.testing";
+import { chooseStep, openRunDetails, openTimeline } from "./runPage.testing";
 import { RunProgress } from "./WorkflowRunView";
 
 const POLL = 5;
@@ -43,11 +43,11 @@ function watchFrames(): { seen: string[]; stop(): void } {
   return { seen, stop: () => observer.disconnect() };
 }
 
-async function openStep(user: ReturnType<typeof userEvent.setup>, name: string) {
-  // The timeline is in the page's folded Details (oaf-ui#116).
-  await openRunDetails();
-  await user.click(within(screen.getByTestId("workflow-timeline")).getAllByRole("button", { name: `Open step ${name}` })[0]);
-  return screen.findByRole("region", { name: `Step ${name}` }, WAIT);
+async function openStep(_user: ReturnType<typeof userEvent.setup>, name: string) {
+  // The step is chosen from the bottom panel's timeline (runs step 2); its panel is the right panel's.
+  const panel = await chooseStep(name);
+  await waitFor(() => expect(panel).toHaveAttribute("data-node", name), WAIT);
+  return screen.getByRole("region", { name });
 }
 
 test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, async () => {
@@ -74,12 +74,12 @@ test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, a
   expect(waitingAt).toBeGreaterThan(0);
   expect(watch.seen.findIndex((s) => s.includes("notify:done"))).toBeGreaterThan(waitingAt);
 
-  // Every node opens, with its timing, tokens, retries, and input and output.
+  // Every node opens, with its start, state and time.
   const user = userEvent.setup();
   for (const name of ["intake", "triage", "urgent", "sign_off", "notify"]) {
     const panel = await openStep(user, name);
     expect(within(panel).getByTestId("node-started")).not.toHaveTextContent("—");
-    expect(within(panel).getByTestId("node-ended")).not.toHaveTextContent("Not ended yet");
+    expect(within(panel).getByTestId("step-place")).toHaveTextContent(/^Step \d of 6Done · /);
   }
   const triage = await openStep(user, "triage");
   expect(within(triage).getByTestId("node-tokens")).toHaveTextContent("212 tokens");
@@ -90,10 +90,14 @@ test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, a
   expect(attempts[0]).toHaveTextContent("Attempt 1");
   expect(attempts[0]).toHaveTextContent("The step took longer than its time limit.");
   expect(attempts[0]).toHaveTextContent("It will be tried again.");
-  await waitFor(() => expect(within(attempts[1]).getByText("Output")).toBeInTheDocument(), WAIT);
-  await user.click(within(attempts[1]).getByText("Output"));
-  expect(within(attempts[1]).getByText(/"priority": "high"/)).toBeVisible();
-  expect(within(triage).getByTestId("node-log")).toHaveTextContent("Asking the model to sort the ticket");
+  // One box: Output by default, of the attempt that counted (the last).
+  expect(within(triage).getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
+  await waitFor(() => expect(within(triage).getByTestId("io-output")).toHaveTextContent(/"priority": "high"/), WAIT);
+  // Its log lines are the bottom panel's: here their count, and "Show only these".
+  await user.click(within(triage).getByTestId("node-show-log"));
+  const log = await openTimeline();
+  expect(log).toHaveTextContent("Asking the model to sort the ticket");
+  expect(within(log).getAllByRole("button").every((b) => b.textContent === "triage")).toBe(true);
 
   const reply = await openStep(user, "reply");
   expect(within(reply).getByTestId("node-skip-reason")).toHaveTextContent("Skipped: the run took another branch.");
@@ -152,8 +156,8 @@ test("test_past_run_opens_read_only_identically", { timeout: 30_000 }, async () 
   expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
   expect(document.querySelector("[data-testid=run-canvas] .oaf-canvas")).toHaveAttribute("data-mode", "run");
   const pastPanel = (await openStep(user, "triage")).textContent;
-  // The same panel, apart from the clock times the two runs happened at.
-  const strip = (s: string | null) => (s ?? "").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "").replace(/Took.*?Tokens/, "Tokens");
+  // The same panel, apart from the clock times the two runs happened at and how long the planted steps took.
+  const strip = (s: string | null) => (s ?? "").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "").replace(/Done · [\d.]+ s/, "Done");
   expect(strip(pastPanel).split("Attempt")).toEqual(strip(livePanel).split("Attempt"));
   expect(fake.requests.slice(before).filter((r) => r.method !== "GET" && !r.path.startsWith("/v1/auth/"))).toEqual([]);
 });
@@ -165,12 +169,11 @@ test("test_summary_only_run_says_data_not_kept", { timeout: 30_000 }, async () =
   await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
   const panel = await openStep(userEvent.setup(), "triage");
   expect(within(panel).getByTestId("node-data-not-kept")).toHaveTextContent("Data not kept");
-  // Timing and attempts are not data and stay; input, output and the log are not shown.
+  // Timing and attempts are not data and stay; the box says the input and output were not kept.
   expect(within(panel).getAllByTestId("node-attempt")).toHaveLength(2);
   await waitFor(() => expect(fake.requests.some((r) => r.path.endsWith(`/runs/${runId}/steps`))).toBe(true), WAIT);
-  expect(within(panel).queryByText("Input")).toBeNull();
-  expect(within(panel).queryByText("Output")).toBeNull();
-  expect(within(panel).queryByTestId("node-log")).toBeNull();
+  expect(within(panel).getByTestId("io-output")).toHaveTextContent("Data not kept");
+  expect(within(panel).queryByTestId("node-show-log")).toBeNull();
 });
 
 test("test_state_shown_with_icon_and_label_not_colour_alone[run]", { timeout: 30_000 }, async () => {
@@ -261,24 +264,23 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   expect(within(technical).getByTestId("run-failed-step")).toBeInTheDocument();
   expect(within(banner).getByRole("button", { name: "Copy report" })).toBeVisible();
 
-  // The timeline shows the log line and labels the box stopping, with its reason.
-  const timeline = screen.getByTestId("workflow-timeline");
+  // The log shows the log line and labels the box stopping, with its reason.
+  const timeline = await openTimeline();
   expect(timeline).toHaveTextContent("oaf-box: stopping with exit 70");
   expect(timeline).toHaveTextContent("The run's workspace stopped");
   expect(timeline).not.toHaveTextContent("run.box.exited");
 
   const user = userEvent.setup();
   const intake = await openStep(user, "intake");
-  await user.click(within(intake).getByText("Input"));
-  expect(within(intake).getByTestId("node-input")).toHaveTextContent('"subject": "Refund now"');
-  // The payload scrolls (`max-h-64 overflow-auto`), so a keyboard reaches it and it has a name.
-  const inputBox = within(within(intake).getByTestId("node-input")).getByRole("group", { name: "Input" });
-  expect(inputBox.tagName).toBe("PRE");
+  await user.click(within(intake).getByRole("tab", { name: "Input" }));
+  // The panel scrolls, so a keyboard reaches it, and it is named by its tab.
+  const inputBox = within(intake).getByRole("tabpanel", { name: "Input" });
   expect(inputBox).toHaveAttribute("tabindex", "0");
-  await user.click(within(intake).getByText("Output"));
+  expect(inputBox).toHaveTextContent('"subject": "Refund now"');
+  await user.click(within(intake).getByRole("tab", { name: "Output" }));
   // A credential-named field is masked, on screen and in what Copy copies.
-  expect(within(intake).getByTestId("node-output")).not.toHaveTextContent("sk-live-123");
-  expect(within(intake).getByTestId("node-output")).toHaveTextContent('"api_key": "••••••"');
+  expect(within(intake).getByTestId("io-output")).not.toHaveTextContent("sk-live-123");
+  expect(within(intake).getByTestId("io-output")).toHaveTextContent('"api_key": "••••••"');
 });
 
 test("a per-item node with items left shows running n of m, on the canvas and in its panel", { timeout: 30_000 }, async () => {
@@ -345,7 +347,7 @@ test("a failed listRunSteps shows an error with a retry, not an empty list", { t
   expect(failure).toHaveTextContent("This step's details could not be read.");
   await user.click(within(failure).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(within(panel).queryByTestId("node-steps-error")).toBeNull(), WAIT);
-  expect(within(panel).getAllByText("Output").length).toBeGreaterThan(0);
+  expect(within(panel).getByRole("tab", { name: "Output" })).toBeInTheDocument();
 });
 
 test("a run of a template whose steps overlap is laid out, one step beside the next (oaf-ui#142, A10)", async () => {
@@ -369,7 +371,9 @@ test("a workflow run that kept a file and gave no answer does not say it ended w
   (state.run as { output: unknown }).output = { items: [{ rows: 3 }] };
   fake.plantRunFile(runId, { name: "table.csv", size: 200 });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={5} />);
-  await waitFor(() => expect(screen.getByTestId("run-answer-files")).toHaveTextContent("table.csv"));
+  // What it made is in the run summary's files (runs step 2: one place for files).
+  const summary = await openRunDetails();
+  await waitFor(() => expect(within(summary).getByRole("region", { name: "Files" })).toHaveTextContent("table.csv"), WAIT);
   expect(screen.queryByText("This run ended without an answer.")).toBeNull();
 });
 
@@ -433,7 +437,7 @@ test("a step the model provider failed reads the catalogue's words, with its cod
   await waitFor(() => expect(within(banner).getByTestId("run-failure-code")).toHaveTextContent("engine.llm_error"), WAIT);
   expect(banner).not.toHaveTextContent("sk-live-999");
   // A box's reason that is not a code is not shown as it came on the timeline either.
-  expect(screen.getByTestId("workflow-timeline")).not.toHaveTextContent("sk-live-999");
+  expect(await openTimeline()).not.toHaveTextContent("sk-live-999");
 });
 
 type NodeState = "waiting" | "running" | "done" | "failed" | "skipped" | "waiting_for_person";

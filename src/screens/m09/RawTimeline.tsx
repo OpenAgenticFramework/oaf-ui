@@ -2,9 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The full timeline** (oaf-ui#116): every event of the run in stream order, folded in the run page's
- * Details (open by default only for a technical reader). The Steps list tells the same story in a
- * person's words; this is the record behind it.
+ * **An agent run's events** (oaf-ui#116; runs step 2: the run page's bottom panel, "Events"): every event of the run
+ * in stream order. The trace tells the same story in a person's words; this is the record behind it. Each event
+ * names the trace step it belongs to, as a button that chooses that step; the chosen step's names are marked
+ * (`aria-current`) and "Only the selected step" keeps its events alone.
  *
  * **Everything the person reads comes from a key**: each event through `runs.event.*`, a failure through
  * its code in the catalogue. A tool call is a row with the tool's name, its state and, for `files.*`, the
@@ -15,6 +16,7 @@
  * above is what says it aloud, so the record stays quiet.
  */
 import { useTranslation } from "react-i18next";
+import { Button } from "../../ds/components/button";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { cn } from "../../ds/cn";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
@@ -24,21 +26,45 @@ import { useFreshIds } from "./trace";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
 
-export function RawTimeline({ run, events, error, reveal }: { run: Run | undefined; events: readonly RunEvent[]; error: boolean; /** A step to show: its rows are marked and the page scrolls to its failure. */ reveal?: StepReveal | null }) {
+export function RawTimeline({
+  run,
+  events,
+  error,
+  reveal,
+  stepOf,
+  selected = null,
+  only = false,
+  wrap = true,
+  onSelect,
+}: {
+  run: Run | undefined;
+  events: readonly RunEvent[];
+  error: boolean;
+  /** A step to show: its rows are marked and the page scrolls to its failure. */
+  reveal?: StepReveal | null;
+  /** The trace step an event belongs to (its id and name), if any. */
+  stepOf?: (event: RunEvent) => { id: string; label: string } | null;
+  selected?: string | null;
+  only?: boolean;
+  wrap?: boolean;
+  onSelect?(id: string): void;
+}) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const closed = closedToolStarts(events);
   const target = reveal ? revealRowOf(events, reveal.step) : null;
   const fresh = useFreshIds(events.map((e) => e.id));
-  if (events.length === 0)
+  const shown = only && selected !== null && stepOf ? events.filter((e) => stepOf(e)?.id === selected) : events;
+  if (shown.length === 0)
     // Nothing to say about events when the read itself was refused: the alert above says why, and
     // "waiting for the first events" would be a claim that something is still coming.
     return <p className="text-sm text-fg-muted empty:hidden">{error ? "" : t("runs.run.waiting_for_events")}</p>;
   return (
-    <ol aria-label={t("run_page.details.timeline")} className="grid gap-stack-sm">
-      {events.map((event) => {
+    <ol aria-label={t("run_page.dock.events")} data-testid="run-events" className={cn("grid gap-stack-sm px-inset-md py-2", !wrap && "overflow-x-auto [&_li]:flex-nowrap [&_li_span]:whitespace-nowrap")}>
+      {shown.map((event) => {
         const key = eventKey(event.type);
+        const step = stepOf?.(event) ?? null;
         const detail = eventDetail(event);
         const tool = toolRowOf(event);
         return (
@@ -48,6 +74,19 @@ export function RawTimeline({ run, events, error, reveal }: { run: Run | undefin
                 {time.format(new Date(event.time))}
               </time>
               <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
+              {step && onSelect && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="oaf-current h-auto px-0 aria-[current=true]:font-semibold aria-[current=true]:text-fg aria-[current=true]:underline"
+                  aria-label={t("run_page.step.choose", { name: step.label })}
+                  aria-current={step.id === selected ? "true" : undefined}
+                  onClick={() => onSelect(step.id)}
+                  data-testid="event-step"
+                >
+                  {step.label}
+                </Button>
+              )}
               {tool && (
                 <>
                   <span data-testid="tool-name" className="font-mono text-xs text-fg">

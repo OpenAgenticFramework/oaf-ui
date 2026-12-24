@@ -188,27 +188,21 @@ export function useKeptFileCount(runId: string | null, over: boolean, pollMs: nu
   return kept === 0 && files.hasNextPage ? undefined : kept;
 }
 
-/** How many files show beside the answer; the rest are in Details. */
-export const ANSWER_FILES = 5;
-
 /**
- * **The files beside the answer** (oaf-ui#122): name, size and download for the first `ANSWER_FILES`
- * files the run kept (a deleted one is left to Details), and "More files in Details" when there are
- * more, which `onShowAll` opens. Nothing at all while there are none, or while the list is being read:
- * a run without files keeps its answer as it was, and a refusal is said once, in Details.
- * `level` is the heading's: 3 under the "Answer" h2, 2 when the run left files and no answer.
+ * **Under the answer, a pointer to the run's files** (oaf-ui#122; runs step 2, one place per component): how many
+ * files the run kept, and a button to their one list, in the run summary (`onShowAll`). Nothing while there are
+ * none or while the list is being read; "at least" while more pages follow. `level` is the heading's: 3 under the
+ * "Answer" h2, 2 when the run left files and no answer.
  */
 export function RunAnswerFiles({
   runId,
   over,
-  status,
   pollMs = RUN_POLL_MS,
   level = 3,
   onShowAll,
 }: {
   runId: string;
   over: boolean;
-  status?: RunStatus;
   pollMs?: number;
   level?: 2 | 3;
   onShowAll: () => void;
@@ -216,33 +210,22 @@ export function RunAnswerFiles({
   const t = useT();
   const files = useRunFiles(runId, over, pollMs);
   const kept = (files.data?.pages.flatMap((page) => page.items) ?? []).filter((file) => file.state !== "tombstoned");
-  // None yet but more further on: the heading and the way to the rest, not nothing.
   if (kept.length === 0 && !files.hasNextPage) return null;
-  const shown = kept.slice(0, ANSWER_FILES);
-  const more = kept.length > shown.length || files.hasNextPage;
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <div data-testid="run-answer-files" className="grid gap-2 border-t border-border pt-3">
+    <div data-testid="run-answer-files" className="grid gap-1 border-t border-border pt-3">
       <Heading className={level === 2 ? "text-lg font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.artifacts.title")}</Heading>
-      {shown.length === 0 ? (
-        <NothingHereYet />
-      ) : (
-        <ul aria-label={t("runs.artifacts.title")} className="grid gap-2">
-          {shown.map((file) => (
-            <FileRow key={file.id} file={file} status={status} over={over} compact />
-          ))}
-        </ul>
-      )}
-      {more && (
-        <Button variant="ghost" size="sm" className="w-fit" onClick={onShowAll} data-testid="run-answer-files-more">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+        {kept.length === 0 ? t("run_page.files.kept_some") : t(files.hasNextPage ? "run_page.files.kept_more" : "run_page.files.kept", { count: kept.length })}
+        <Button variant="link" size="sm" className="h-auto px-0" onClick={onShowAll} data-testid="run-answer-files-more">
           {t("run_page.files.more")}
         </Button>
-      )}
+      </p>
     </div>
   );
 }
 
-/** **The full list, in Details**: every file in every state, with "Show more" through `next_cursor`. */
+/** **The one list, in the run summary**: every file in every state, with "Show more" through `next_cursor`. */
 export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectionId }: { runId: string; over: boolean; status?: RunStatus; pollMs?: number; sectionId?: string }) {
   const t = useT();
   const files = useRunFiles(runId, over, pollMs);

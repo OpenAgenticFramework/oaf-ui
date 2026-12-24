@@ -2,10 +2,17 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The live run view for a workflow** (oaf-ui#26, phase 4 Task 7), inside the run page: the run's
- * pinned graph on the canvas with each node in its state, the opened node's panel beside it, and the
- * timeline under it. A past run opens in the same view, read-only like every run; it simply stops
- * moving.
+ * **A workflow run on its workbench** (oaf-ui#26, phase 4 Task 7; runs step 2, mockup ph3), inside the run page:
+ *
+ * - **Main pane**: the run's pinned graph on the canvas with each step in its state and time (`RunCanvas`), or the
+ *   same as a list.
+ * - **Right panel**: the run summary while nothing is chosen (`summary`, what is shown nowhere else), or the chosen
+ *   step (`WorkflowStepPanel`): its head, facts, and its one Input | Output box.
+ * - **Bottom panel**: "Timeline and logs" (`RunDock`): the timeline (`StepTimeline`) and the log (`RunTimeline`).
+ *
+ * One selection for the page (`useRunSelection`, `?step=`): a node on the drawing or in the list, a timeline row
+ * and a step name in the log choose the same step, and each place marks it (`aria-current`). An older link's
+ * `?step=<step id>` (a failure's "Show in timeline") chooses the node that step belongs to.
  *
  * - **The graph** is the version the run pinned (`getWorkflowVersion` with the run's `definition`), so
  *   a run drawn after the workflow changed shows what it actually ran. A test run pins a snapshot of a
@@ -18,21 +25,19 @@
  *   output. A failed read says so, with a retry, rather than showing an empty list.
  * - **The pending action** the run waits on is read (`getPendingAction`) when the waiting event does not
  *   name its step, so only the node that owns it shows as waiting for a person.
- *
- * - **How far it has got** (feedback states, progress A): while the run moves, a bar under the title
- *   says "Step 3 of 4 · 62 %" from the steps that have settled; it is the one place the fraction is
- *   known. A run already over when the page opened shows no bar: its steps say how it ended.
+ * - **The clock** (each working step's time, every second) lives in the steps' provider (`RunStepsProvider`), not
+ *   here: a tick redraws the working steps, their head's badge and the timeline, never the panels.
  *
  * Loaded lazily: it carries the canvas, which the initial bundle does not.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { components } from "../../api/schema";
 import type { ApiClient } from "../../api/client";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
-import { indexKinds, kindOf, type WorkflowGraph } from "../../ds/canvas";
+import { indexKinds, kindOf, readingOrder, type WorkflowGraph } from "../../ds/canvas";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
@@ -40,12 +45,18 @@ import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
-import { NodeRunPanel } from "./NodeRunPanel";
 import { RunCanvas } from "./RunCanvas";
-import { useNodeTiming } from "./recentRuns";
-import { RunTimeline } from "./RunTimeline";
+import { downloadText, RunDock } from "./RunDock";
+import { useRunSelection } from "./runSelection";
+import { clockTicks, RunStepsProvider } from "./runStepWords";
+import { nodeOf, RunTimeline } from "./RunTimeline";
+import { RunWorkbench } from "./RunWorkbench";
+import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
-import { nodeStates, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
+import { WorkflowStepPanel } from "./WorkflowStepPanel";
+import { RunSummaryPanel } from "./RunSummaryPanel";
+import { Fact, FACTS_CLASS } from "./StepPanelHead";
+import { nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
 
@@ -75,20 +86,19 @@ export default function WorkflowRunView({
   run,
   events,
   pollMs,
-  details,
+  summary,
   reveal,
 }: {
   run: Run;
   events: readonly RunEvent[];
   pollMs: number;
-  /** The run page's folded Details, given the timeline to hold (oaf-ui#116); the timeline on its own without it. */
-  details?: (timeline: ReactNode) => ReactNode;
-  /** A step to show in the timeline (a failure's "Show in timeline"): its rows are marked and the page scrolls to them. */
+  /** The run summary's own parts (its files, the run's id), shown while no step is chosen. */
+  summary?: ReactNode;
+  /** A step to show in the log (a failure's "Show in timeline"): it is chosen, and its rows are marked. */
   reveal?: StepReveal | null;
 }) {
   const t = useT();
   const client = useApi();
-  const [opened, setOpened] = useState<string | null>(null);
   const over = isRunOver(run);
   const { id: workflowId, version, test_snapshot_id: snapshot } = run.definition;
   const drawable = typeof snapshot === "string" ? snapshot !== "" : typeof version === "number";
@@ -137,7 +147,8 @@ export default function WorkflowRunView({
     const frozen = pinned.data;
     return frozen ? runGraphOf(frozen) : null;
   }, [pinned.data]);
-  const nodeIds = useMemo(() => graph?.nodes.map((n) => n.id) ?? [...model.nodes.keys()], [graph, model]);
+  // The steps in the order the workflow runs (triggers first): the timeline's rows, Previous and Next.
+  const nodeIds = useMemo(() => (graph ? readingOrder(graph).map((n) => n.id) : [...model.nodes.keys()]), [graph, model]);
   const actionStepId = action.data && action.data.id === wait?.actionId ? (action.data.step_id ?? null) : null;
   const views = useMemo(
     () => resolveNodes(model, { nodeIds, edges: graph?.edges ?? [], steps: steps.data, runSucceeded: run.status === "succeeded", actionStepId }),
@@ -146,63 +157,250 @@ export default function WorkflowRunView({
   // A new object per poll, but each node's value only changes when its state does: the canvas redraws
   // only those nodes.
   const states = useMemo(() => nodeStates(views), [views]);
-  // Each step's time, ticking while the run goes on: the canvas says it on the step ("Done · 1.4 s").
-  const timing = useNodeTiming(views, model, !over);
-  const stepWords = useMemo(() => ({ views, timing, over }), [views, timing, over]);
+  const stepSource = useMemo(() => ({ views, over }), [views, over]);
+  const clock = useMemo(() => ({ model, ticking: clockTicks(model, over) }), [model, over]);
   const index = useMemo(() => indexKinds(kinds.data ?? []), [kinds.data]);
 
-  const openedNode = opened === null ? undefined : graph?.nodes.find((n) => n.id === opened);
-  const openedKind = openedNode ? kindOf(index, openedNode) : undefined;
-  const dataKept = run.data_kept && !run.summary_only;
-  const nodeSteps = opened === null ? [] : (steps.data ?? []).filter((s) => s.nodeId === opened);
+  // The one selection: `?step=` names a node, or (an older link) one of its step ids.
+  const selection = useRunSelection();
+  const known = (id: string) => nodeIds.includes(id) || model.nodes.has(id);
+  const asked = selection.step;
+  const selected = asked === null ? null : known(asked) ? asked : (model.nodeOfStep.get(asked) ?? null);
 
-  return (
-    <div className="grid gap-4" data-testid="workflow-run" data-run-over={over || undefined}>
-      {/* No card around it: the drawing is as wide as the page's column (runs step 1). */}
-      <section aria-labelledby="workflow-run-steps" className="grid gap-3">
-        <h2 id="workflow-run-steps" className="text-lg font-semibold text-fg">
-          {t("runs.workflow.title")}
-        </h2>
-        {!drawable && <p className="text-sm text-fg-muted">{t("runs.workflow.no_drawing")}</p>}
-        {(pinned.isError || kinds.isError) && <ApiErrorMessage error={asErrorBody(pinned.error ?? kinds.error)} />}
-        {graph && <RunProgress states={states} over={over} />}
-        {drawable && !pinned.isError && !kinds.isError && (!graph || !kinds.data) && (
-          <div className="grid gap-stack-sm" data-testid="workflow-run-loading">
-            {/* The status outside the busy part: some screen readers hold back what changes inside one. */}
-            <LoadingLabel thing={t("run_page.feedback.steps")} />
-            <div aria-busy="true" className="contents">
-              <Skeleton className="h-48 w-full" />
+  // Focus follows the person: into the panel's heading when a step is chosen, back to what chose it when they go
+  // back to the summary (ph3 section 5).
+  const opener = useRef<HTMLElement | null>(null);
+  const focusPanel = useRef(false);
+  const focusBack = useRef(false);
+  const choose = useCallback(
+    (id: string) => {
+      if (selection.step === null && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+      focusPanel.current = true;
+      selection.select(id);
+    },
+    [selection],
+  );
+  const back = useCallback(() => {
+    focusBack.current = true;
+    selection.clear();
+  }, [selection]);
+  const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  useEffect(() => {
+    if (selected !== null && focusPanel.current) {
+      focusPanel.current = false;
+      document.getElementById(headingOf(selected))?.focus();
+    } else if (selected === null && focusBack.current) {
+      focusBack.current = false;
+      if (opener.current?.isConnected) opener.current.focus();
+    }
+  }, [selected]);
+
+  // The bottom panel's state: its tab while narrow, and the log's tools.
+  const [dockTab, setDockTab] = useState("timeline");
+  const [only, setOnly] = useState(false);
+  const [wrap, setWrap] = useState(true);
+  // "Show in timeline": choose the step, and show its rows in the log.
+  const revealN = reveal ? `${reveal.step}:${reveal.n}` : null;
+  // A new request opens the log, while rendering (no effect, no extra pass).
+  const [revealSeen, setRevealSeen] = useState<string | null>(null);
+  if (revealN !== revealSeen) {
+    setRevealSeen(revealN);
+    if (revealN !== null) setDockTab("logs");
+  }
+  useEffect(() => {
+    if (!reveal) return;
+    const node = model.nodeOfStep.get(reveal.step) ?? (known(reveal.step) ? reveal.step : null);
+    if (node !== null) selection.select(node);
+    // Only on a new request; the model fills in as events arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealN, model.nodeOfStep.size]);
+  const showLog = () => {
+    setOnly(true);
+    setDockTab("logs");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=workflow-timeline]")?.closest<HTMLElement>(".oaf-bench-scroll")?.focus());
+  };
+
+  const selectedNode = selected === null ? undefined : graph?.nodes.find((n) => n.id === selected);
+  const selectedKind = selectedNode ? kindOf(index, selectedNode) : undefined;
+  const dataKept = run.data_kept && !run.summary_only;
+  const nodeSteps = selected === null ? [] : (steps.data ?? []).filter((s) => s.nodeId === selected);
+  const at = selected === null ? -1 : nodeIds.indexOf(selected);
+  const logCount = selected === null ? 0 : events.filter((e) => nodeOf(e, model) === selected).length;
+  const title = t("runs.workflow.title");
+
+  const main = (
+    <section aria-labelledby="workflow-run-steps" className="flex min-h-0 flex-1 flex-col" data-testid="workflow-run" data-run-over={over || undefined}>
+      {graph && kinds.data ? (
+        <RunCanvas
+          graph={graph}
+          kinds={kinds.data}
+          states={states}
+          label={t("runs.workflow.canvas_label", { name: pinned.data?.name ?? workflowId })}
+          onOpenNode={choose}
+          current={selected}
+          heading={
+            <h2 id="workflow-run-steps" tabIndex={-1} data-pane-stop="" className="text-lg font-semibold text-fg">
+              {title}
+            </h2>
+          }
+        />
+      ) : (
+        <div className="grid gap-3 p-inset-md">
+          <h2 id="workflow-run-steps" tabIndex={-1} data-pane-stop="" className="text-lg font-semibold text-fg">
+            {title}
+          </h2>
+          {!drawable && <p className="text-sm text-fg-muted">{t("runs.workflow.no_drawing")}</p>}
+          {(pinned.isError || kinds.isError) && <ApiErrorMessage error={asErrorBody(pinned.error ?? kinds.error)} />}
+          {drawable && !pinned.isError && !kinds.isError && (
+            <div className="grid gap-stack-sm" data-testid="workflow-run-loading">
+              {/* The status outside the busy part: some screen readers hold back what changes inside one. */}
+              <LoadingLabel thing={t("run_page.feedback.steps")} />
+              <div aria-busy="true" className="contents">
+                <Skeleton className="h-48 w-full" />
+              </div>
             </div>
-          </div>
-        )}
-        {/* The step's panel takes a column beside the drawing only while a step is open: until then the
-            drawing has the page's whole width, and the hint is a line above it. */}
-        {graph && opened === null && <p className="text-sm text-fg-muted">{t("runs.workflow.open_hint")}</p>}
-        <div className={opened !== null ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" : "grid gap-4"}>
-          {graph && kinds.data && (
-            <div className="min-w-0">
-              <RunCanvas graph={graph} kinds={kinds.data} states={states} steps={stepWords} label={t("runs.workflow.canvas_label", { name: pinned.data?.name ?? workflowId })} onOpenNode={setOpened} />
-            </div>
-          )}
-          {opened !== null && (
-            <NodeRunPanel
-              key={opened}
-              nodeId={opened}
-              kindLabel={openedKind ? t(openedKind.label_key) : null}
-              run={model.nodes.get(opened)}
-              view={views[opened]}
-              steps={nodeSteps}
-              stepsError={steps.isError ? asErrorBody(steps.error) : null}
-              onRetrySteps={() => void steps.refetch()}
-              dataKept={dataKept}
-              over={over}
-              onClose={() => setOpened(null)}
-            />
           )}
         </div>
-      </section>
-      {details ? details(<RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />) : <RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />}
-    </div>
+      )}
+    </section>
+  );
+
+  const side =
+    selected !== null ? (
+      <div className="oaf-bench-scroll">
+        <WorkflowStepPanel
+          key={selected}
+          nodeId={selected}
+          kindLabel={selectedKind ? t(selectedKind.label_key) : null}
+          index={Math.max(0, at)}
+          total={nodeIds.length}
+          run={model.nodes.get(selected)}
+          view={views[selected]}
+          steps={nodeSteps}
+          stepsError={steps.isError ? asErrorBody(steps.error) : null}
+          onRetrySteps={() => void steps.refetch()}
+          dataKept={dataKept}
+          over={over}
+          io={selection.io}
+          onIo={selection.setIo}
+          onBack={back}
+          onMove={(by) => {
+            const next = nodeIds[at + by];
+            if (next !== undefined) {
+              focusPanel.current = true;
+              selection.select(next);
+            }
+          }}
+          logCount={logCount}
+          onShowLog={showLog}
+        />
+      </div>
+    ) : (
+      <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
+        <WorkflowTotals model={model} />
+        {graph && <RunIoPointers graph={graph} onSelect={choose} />}
+        {summary}
+      </RunSummaryPanel>
+    );
+
+  const dockTitle = t("run_page.dock.timeline_and_logs");
+  return (
+    <RunStepsProvider source={stepSource} clock={clock}>
+      {graph && <RunProgress states={states} over={over} />}
+      <RunWorkbench
+        main={main}
+        side={side}
+        pushed={selected !== null}
+        onEscape={back}
+        dockLabel={dockTitle}
+        dock={(fold) => (
+          <RunDock
+            title={dockTitle}
+            tab={dockTab}
+            onTab={setDockTab}
+            fold={fold}
+            tools={{
+              only: only && selected !== null,
+              onOnly: setOnly,
+              canOnly: selected !== null,
+              wrap,
+              onWrap: setWrap,
+              onDownload: () => downloadText(`run-log.txt`, logText(events, model)),
+            }}
+            parts={[
+              { id: "timeline", label: t("run_page.timeline.title"), content: <StepTimeline nodeIds={nodeIds} model={model} runStartedAt={run.started_at ?? null} runEndedAt={run.ended_at ?? null} selected={selected} onSelect={choose} /> },
+              { id: "logs", label: t("run_page.dock.logs"), count: events.length, content: <RunTimeline events={events} model={model} onOpenNode={choose} reveal={reveal} selected={selected} only={only} wrap={wrap} /> },
+            ]}
+          />
+        )}
+      />
+    </RunStepsProvider>
+  );
+}
+
+/** The log as text to download: one line per event, its time, type, step and words. */
+function logText(events: readonly RunEvent[], model: ReturnType<typeof workflowRunModel>): string {
+  return events
+    .map((e) => {
+      const p = (e.payload ?? {}) as Record<string, unknown>;
+      const line = typeof p.line === "string" ? p.line : typeof p.message === "string" ? p.message : "";
+      return [e.time, e.type, nodeOf(e, model) ?? "", line].filter((x) => x !== "").join("  ");
+    })
+    .join("\n");
+}
+
+/**
+ * Where the run's input and result are (ph3, "Run input and result"): pointers, not copies. The input is what its
+ * first step (the trigger) put out; the result is what its last step puts out.
+ */
+function RunIoPointers({ graph, onSelect }: { graph: WorkflowGraph; onSelect(id: string): void }) {
+  const t = useT();
+  const order = readingOrder(graph);
+  const feeds = new Set(graph.edges.map((e) => e.from_node));
+  const first = order[0]?.id;
+  const last = [...order].reverse().find((n) => !feeds.has(n.id))?.id;
+  if (!first || !last) return null;
+  const link = (id: string) => (
+    <button type="button" onClick={() => onSelect(id)} className="font-medium text-accent underline-offset-4 hover:underline" data-testid={`run-pointer-${id}`}>
+      {id}
+    </button>
+  );
+  return (
+    <section aria-labelledby="run-io-pointers" className="grid gap-2" data-testid="run-io-pointers">
+      <h3 id="run-io-pointers" className="text-sm font-semibold text-fg">
+        {t("run_page.summary.io_title")}
+      </h3>
+      <p className="text-sm text-fg">
+        {t("run_page.summary.input_is")} {link(first)}. {t("run_page.summary.result_is")} {link(last)}.
+      </p>
+    </section>
+  );
+}
+
+/** The run's totals so far, from its steps (ph3: only what no other place says). */
+function WorkflowTotals({ model }: { model: ReturnType<typeof workflowRunModel> }) {
+  const t = useT();
+  let tokens: number | null = null;
+  let retries = 0;
+  for (const node of model.nodes.values()) {
+    const n = nodeTotals(node);
+    if (n.tokens !== null) tokens = (tokens ?? 0) + n.tokens;
+    retries += n.retries;
+  }
+  return (
+    <section aria-labelledby="run-totals" className="grid gap-2" data-testid="run-totals">
+      <h3 id="run-totals" className="text-sm font-semibold text-fg">
+        {t("run_page.summary.totals")}
+      </h3>
+      <dl className={FACTS_CLASS}>
+        <Fact label={t("runs.workflow.panel.tokens")} testId="run-total-tokens">
+          {tokens === null ? t("runs.workflow.panel.no_tokens") : t("runs.workflow.panel.tokens_value", { count: tokens })}
+        </Fact>
+        <Fact label={t("runs.workflow.panel.retries")} testId="run-total-retries">
+          {retries}
+        </Fact>
+      </dl>
+    </section>
   );
 }
 

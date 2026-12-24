@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FAKE_PULL_REQUEST, FAKE_RUN_ANSWER, FAKE_RUN_FAILURE_CODE, FAKE_TOOLS_ANSWER, FakeApi } from "../../api/fake";
@@ -336,13 +336,21 @@ test("the pull request link and tool rows read in Spanish", async () => {
     expect(screen.getByRole("link", { name: `Solicitud de cambios #${FAKE_PULL_REQUEST.number}` })).toBeVisible();
     expect(screen.getAllByText("El modelo respondió")).toHaveLength(3);
     expect(screen.getAllByText("Se usó una herramienta")).toHaveLength(4);
-    // In the timeline, and in the step's tool row too (oaf-ui#16).
-    const timeline = await openTimeline("Línea de tiempo completa");
-    expect(within(timeline).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
-    await openSteps();
-    expect(within(screen.getByRole("list", { name: "Pasos" })).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
+    // In the events, and in the chosen step's tool call too (oaf-ui#16).
+    const refused = "Esa ruta está fuera del espacio de trabajo de la ejecución.";
+    const timeline = await openTimeline();
+    expect(within(timeline).getByText(refused)).toBeVisible();
     // The steps in Spanish: one per tool, named as code.
-    expect(within(screen.getByRole("list", { name: "Pasos" })).getAllByText(/^Usó/).length).toBeGreaterThan(0);
+    const steps = await openSteps();
+    const used = within(steps).getAllByRole("button").filter((b) => b.textContent?.startsWith("Usó"));
+    expect(used.length).toBeGreaterThan(0);
+    const said: boolean[] = [];
+    for (const step of used) {
+      fireEvent.click(step);
+      await waitFor(() => expect(step).toHaveAttribute("aria-current", "true"));
+      said.push(within(screen.getByTestId("agent-step-panel")).queryByText(refused) !== null);
+    }
+    expect(said).toContain(true);
   } finally {
     await i18n.changeLanguage("en");
   }
@@ -681,14 +689,15 @@ test("test_ask_another_question_carries_the_runs_thread", async () => {
 test.each([
   ["en", "Full timeline", "Asked for an approval"],
   ["es", "Línea de tiempo completa", "Pidió una aprobación"],
-] as const)("a waiting run's timeline names the approval it asked for, never the raw event type (%s)", async (lang, timelineName, words) => {
+] as const)("a waiting run's timeline names the approval it asked for, never the raw event type (%s)", async (lang, _timelineName, words) => {
   const fake = new FakeApi();
   const { runId } = fake.plantWaitingRun();
   await i18n.changeLanguage(lang);
   try {
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-    const timeline = await openTimeline(timelineName);
-    await waitFor(() => expect(within(timeline).getByText(words)).toBeVisible());
+    const timeline = await openTimeline();
+    // The event, and the trace step it belongs to, say it both.
+    await waitFor(() => expect(within(timeline).getAllByText(words)[0]).toBeVisible());
     expect(timeline).not.toHaveTextContent("run.pending_action.created");
   } finally {
     await i18n.changeLanguage("en");
@@ -825,25 +834,23 @@ test("the answer comes first, as markdown, and Copy puts its text on the clipboa
   expect(await within(answer).findByText("Copied")).toBeVisible();
 });
 
-test("Details are folded for most readers and open for a technical one", async () => {
+test("the run summary and the events show for every reader, folded for none (runs step 2)", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun();
   fake.playRunToEnd(runId);
-  const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
-  expect(screen.getByTestId("run-details")).not.toHaveAttribute("open");
-  expect(screen.getByTestId("run-timeline")).not.toHaveAttribute("open");
-  first.unmount();
-
-  await renderSignedIn(fake, () => (
-    <TechnicalLevelContext.Provider value="technical">
-      <RunPage runId={runId} pollMs={POLL} />
-    </TechnicalLevelContext.Provider>
-  ));
-  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
-  expect(screen.getByTestId("run-details")).toHaveAttribute("open");
-  expect(screen.getByTestId("run-timeline")).toHaveAttribute("open");
-  expect(screen.getByRole("list", { name: "Full timeline" })).toBeVisible();
+  for (const level of ["non-technical", "technical"] as const) {
+    const shown = await renderSignedIn(fake, () => (
+      <TechnicalLevelContext.Provider value={level}>
+        <RunPage runId={runId} pollMs={POLL} />
+      </TechnicalLevelContext.Provider>
+    ));
+    await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+    expect(screen.getByTestId("run-summary")).toBeVisible();
+    expect(screen.queryByTestId("run-details")).toBeNull();
+    expect(screen.getByTestId("dock-fold")).toHaveAttribute("aria-expanded", "true");
+    expect(await openTimeline()).toBeVisible();
+    shown.unmount();
+  }
 });
 
 test("a done run: Continue in conversation is the primary, Try again beside it", async () => {

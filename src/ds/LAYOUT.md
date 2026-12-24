@@ -329,6 +329,36 @@ Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false)
 (`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
 is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured).
 
+## The run page's workbench
+
+A run page (`/runs/:id`, `src/screens/m09/RunWorkbench.tsx`, `runWorkbench.css`) is not an immersive view and has
+no `RightPanel`: under its header it lays out three panes in a grid. **Each part of the page has one place**; a second
+copy of anything is a bug.
+
+| Pane | Workflow run | Agent run |
+|---|---|---|
+| Main | The diagram (Drawing / List), its h2 "Steps" | The answer, once, at the top; then the trace, each step a button |
+| Right (`run-side`) | The run summary, or the chosen step (`WorkflowStepPanel`) | The run summary, or the chosen trace step (`AgentRunView`'s step panel) |
+| Bottom (`run-dock`) | "Timeline and logs": side by side from 1000 px of panel, tabs below; Only the selected step, Wrap, Download, fold | Events only, with the same tools |
+
+- **One selection**, the address's `?step=` (`runSelection.ts`): the diagram's node (drawing and list), the
+  timeline's row, the log's step links and the trace's step all read and set it, and carry `aria-current`. Choosing
+  from nothing pushes a history entry, moving between steps replaces it; Back to Run summary, Escape and browser Back
+  clear it, and focus returns to what opened it. A step id from an older link maps to its node.
+- **The chosen step's panel**: a head (Back to Run summary, Previous / Next, "Step N of M" with its state badge and
+  time), compact facts, then ONE Input | Output box (`IoBox`, ARIA tabs with roving focus and a filled active tab).
+  The box opens on Output, on Input while the step runs with no output yet, and keeps the person's choice across
+  steps (`?io=`).
+- **Sizes**: the right panel's width (336 to 640, default 440, 336 when the page is under 1100 px) and the bottom
+  panel's height (from 120) are dragged on their separators (`role="separator"`, arrows, Home / End to the least
+  and most, double click to the default) and kept in `localStorage` (`oaf.runs.workbench`), with the bottom panel's
+  fold. The grid reads them as `--oaf-bench-side`, `--oaf-bench-dock` and `--oaf-bench-h` (set at run time).
+- **F6 / Shift+F6** move between the header and each pane (`[data-pane-stop]`).
+- **Below 960 px** the panes stack (main, right, bottom) and the separators go; a chosen step is a pushed view that
+  replaces the main pane, never a modal (decision 20). The diagram opens on its List below 600 px.
+- **The clock** that words a working step's time lives in `RunStepsProvider` (`runStepWords.tsx`): only what reads a
+  step's words redraws each second.
+
 ## Pieces for the panel and the canvas
 
 What the agent and workflow pages need around the right panel, and the answer they show. Each shows in the ds gallery (`ds-gallery.html`;
@@ -396,6 +426,9 @@ tone and icon of the ribbon's Unpublished flag: on the agents list, the agent pa
 - `onEdgeClick(index)`: the same for a connection.
 - `selected`: the step drawn as selected, the one open in the panel. A new value replaces the selection (the person's
   clicks still select in between); `null` clears it; left out, the canvas keeps its own.
+- `current` (read-only, the run page): the chosen step, marked `aria-current` in the drawing and the outline.
+- `nodeStatus` (read-only): each step's state words ("Done · 2.4 s"), added to its accessible name ("Step triage,
+  Quick agent, Done · 2.4 s"). A read-only canvas's keyboard help never mentions Delete or moving a step.
 
 - `ref` (`CanvasHandle`): `focusNode(id)` focuses a drawn step (React Flow pans to it) and returns its element, `null`
   when it is not drawn (list view, a removed step). It is what a panel's `returnFocus` calls to give focus back to the

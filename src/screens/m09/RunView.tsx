@@ -20,12 +20,11 @@
  *    beside the run, never a modal; decision 20) and Copy report as its actions; the step it failed at
  *    and the cause's code under the technical details. What a waiting run waits on is answered here, in
  *    place (oaf-ui#108).
- * 4. **The answer**, as markdown, with Copy; the pull request it opened; and the files it kept, under the
- *    answer with a download each (oaf-ui#122; Details keeps the full list).
- * 5. **Steps**: one list of what a person would call steps (`AgentTrace`, `runSteps.ts`). A workflow run
- *    keeps its canvas there instead (`WorkflowRunView`).
- * 6. **Details**, folded: what the run is, its usage, its files and the full timeline. Open by default
- *    only for a technical reader (M15 rule 3).
+ * 4. **The workbench** (runs step 2, mockup ph3, `RunWorkbench`): each component of the run in one place.
+ *    A workflow run (`WorkflowRunView`): its diagram, the run summary or the chosen step, and "Timeline and logs".
+ *    An agent run (`AgentRunView`): the answer once at the top, as markdown with Copy, the pull request it opened
+ *    and the files it kept under it (oaf-ui#122), then the trace (`AgentTrace`); the run summary or the chosen
+ *    step; and "Events". The run summary holds what no other place shows: usage, every file, the run's id.
  *
  * Live like Chat's run card: one `useLiveRun` read follows the run's event stream (ADR 0015), falling
  * back to polling from the same position when the stream is refused or stays down.
@@ -41,7 +40,6 @@ import { useApi } from "../../api/react";
 import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Loading, LOADING_DELAY_MS, RouteFallback, Skeleton, useElapsed } from "../../ds/patterns/Loading";
 import { Markdown } from "../../ds/patterns/Markdown";
 import { useCopy } from "../../ds/patterns/copy";
@@ -58,7 +56,7 @@ import { Link, navigate } from "../../shell/router";
 import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
-import { AgentTrace } from "./AgentTrace";
+import { AgentRunView } from "./AgentRunView";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
 import { asksAPerson, conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
@@ -66,15 +64,16 @@ import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
 import { runOnDiagramPath } from "./PendingActionShared";
-import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
+import { useRunSelection } from "./runSelection";
+import { usePaneKeys } from "./RunWorkbench";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { LiveReadState, RunTimedOut } from "./LiveRun";
 import { mayOpen, readablePicture, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
-import { relativeTime, useRunName } from "./runTitle";
+import { relativeTime, useRunName, useRunHeading } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
 import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
@@ -372,7 +371,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   const empty = run !== undefined && stopped && ranEmpty(run);
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
-  const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} status={run.status} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
+  const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
   // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
   const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
   if (answer === null && pullRequest === null && structured === undefined) {
@@ -465,7 +464,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const tryAgain = useTryAgain(run);
   // The h1 is what ran, as the runs list names the row; the input's words stand under it.
   const name = useRunName(run?.definition);
-  const heading = run ? name : undefined;
+  // Undefined until the name is known (review of #264): the heading's placeholder stays meanwhile, rather than
+  // "Agent run" for a moment before the name.
+  const known = useRunHeading(run?.definition);
+  const heading = run ? known : undefined;
   const excerpt = run ? inputExcerpt(run) : null;
   const definitionPage = useDefinitionLinks(run).back;
   // The document title is the h1 as a screen reader hears it, "Run: Triage bot".
@@ -474,43 +476,36 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const unavailable = run === undefined && error !== null && isUnavailable("run", error);
   usePageTitle(unavailable ? undefined : heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
-  const detailsId = `run-details-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  // "More files in Details": open Details and take the person to its files.
+  const filesId = `run-files-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const selection = useRunSelection();
+  const page = useRef<HTMLElement>(null);
+  usePaneKeys(page);
+  // "More files": back to the run summary, where every file is, and to its files' heading.
   const showAllFiles = () => {
-    const disclosure = document.getElementById(detailsId);
-    if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
-    const heading = document.getElementById(`${detailsId}-files`);
-    heading?.scrollIntoView({ block: "start" });
-    heading?.focus();
+    selection.clear();
+    requestAnimationFrame(() => {
+      const heading = document.getElementById(`${filesId}-files`);
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus();
+    });
   };
 
   if (unavailable) return <DefinitionUnavailable kind="run" />;
 
-  const details = (timeline: ReactNode) =>
-    run && (
-      // Folded for everyone but a technical reader (M15 rule 3), who finds it open; the summary keeps the
-      // page's h2 so Details stays in the heading outline.
-      <Disclosure
-        id={detailsId}
-        technical
-        data-testid="run-details"
-        className="[&>div]:gap-stack-lg"
-        summary={<h2 className="text-ui font-medium text-fg-muted [summary:hover>&]:text-fg">{t("run_page.details.title")}</h2>}
-      >
-        <RunDetails run={run} events={events} />
-        {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
-        <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} sectionId={`${detailsId}-files`} />
-        <Disclosure bare technical data-testid="run-timeline" summary={<span className="text-ui">{t("run_page.details.timeline")}</span>}>
-          {timeline}
-        </Disclosure>
-      </Disclosure>
-    );
+  // The run summary's own parts: what no other place of the page shows (one place per component).
+  const summary = run && (
+    <>
+      {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
+      <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} sectionId={`${filesId}-files`} />
+      <RunDetails run={run} events={events} />
+    </>
+  );
 
   // Every run, of any kind and before it is read, has the runs pages' one width (LAYOUT.md "Page widths"): the
   // column keeps the list's edges, and does not move once the run's kind is known.
   return (
     <Page width="wide" className="oaf-explain-beside">
-      <header className="grid gap-2">
+      <header ref={page} className="grid gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
             <ArrowLeft aria-hidden className="size-4" />
@@ -530,7 +525,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="grid min-w-0 flex-1 basis-64 gap-stack-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
+              <h1 tabIndex={-1} data-pane-stop="" className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
                 <span className="sr-only">{t("run_page.heading_prefix")}</span>
                 {/* A run that cannot be read is named by the only thing known about it, its id. While it
                     loads the heading is a placeholder the width of a title, and its words are for
@@ -555,7 +550,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 {t("run_page.quoted", { text: excerpt })}
               </p>
             )}
-            {run ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
+            {run && name !== undefined ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
           </div>
           {run && (
             // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
@@ -607,15 +602,30 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 
       {run && <DataNotKept run={run} />}
-      <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
-      {run && <HostsNotOpened run={run} />}
+      {/* An agent run says it under its answer, in the trace's pane; a workflow run, which has no answer, here. */}
+      {run && workflow && <HostsNotOpened run={run} />}
 
-      {run && !workflow && <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={idleConversation} />}
-      {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} reveal={reveal} />)}
+      {run && !workflow && (
+        <AgentRunView
+          run={run}
+          events={events}
+          pollMs={pollMs}
+          conversationIdle={idleConversation}
+          error={error !== null}
+          reveal={reveal}
+          summary={summary}
+          answer={
+            <>
+              <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
+              <HostsNotOpened run={run} />
+            </>
+          }
+        />
+      )}
 
       {run && workflow && (
         <Suspense fallback={<RouteFallback />}>
-          <WorkflowRunView run={run} events={events} pollMs={pollMs} details={details} reveal={reveal} />
+          <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} />
         </Suspense>
       )}
 
