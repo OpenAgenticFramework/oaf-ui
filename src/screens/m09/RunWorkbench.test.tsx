@@ -70,6 +70,25 @@ test("choosing a step puts it in the address, marks it everywhere and opens its 
   for (const other of within(log).getAllByRole("button", { name: "Open step intake" })) expect(other).not.toHaveAttribute("aria-current");
 });
 
+test("the drawing marks the chosen step however it was chosen, and Enter on a node opens it", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const node = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
+  // Chosen from the timeline, not the drawing: its node shows the selected ring all the same.
+  fireEvent.click(document.querySelector<HTMLElement>('[data-testid=timeline-row][data-node="triage"]')!);
+  await waitFor(() => expect(params().get("step")).toBe("triage"));
+  await waitFor(() => expect(node("triage")).toHaveClass("selected"));
+  // Enter on another node opens that step, as the node's help says.
+  node("intake").focus();
+  fireEvent.keyDown(node("intake"), { key: "Enter" });
+  await waitFor(() => expect(params().get("step")).toBe("intake"));
+  await waitFor(() => expect(node("intake")).toHaveClass("selected"));
+  expect(node("triage")).not.toHaveClass("selected");
+  // Back to the summary: no node stays marked.
+  fireEvent.click(screen.getByTestId("step-back"));
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  await waitFor(() => expect(node("intake")).not.toHaveClass("selected"));
+});
+
 test("the Input | Output box is ARIA tabs: arrows move and choose, and the choice is kept from step to step", { timeout: 30_000 }, async () => {
   await openWorkflowRun();
   const user = userEvent.setup();

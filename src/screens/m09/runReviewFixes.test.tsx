@@ -14,7 +14,7 @@ import { plantE1Run } from "../../api/fake.workflowRuns";
 import { createI18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
-import { RunStepsProvider, useStepWords } from "./runStepWords";
+import { clockTicks, RunStepsProvider, useStepWords } from "./runStepWords";
 import type { WorkflowRunModel } from "./workflowRun";
 
 const WAIT = { timeout: 8000 };
@@ -88,6 +88,14 @@ test("the clock lives in the steps' provider: a tick redraws the working step, n
   act(() => vi.advanceTimersByTime(3000));
   expect(screen.getByTestId("words-fetch")).toHaveTextContent(/3 s/);
   expect(commits.length).toBe(before);
+});
+
+test("the clock ticks while a step works, and keeps still while the run only waits on a person or is over", () => {
+  const run = (state: string) => ({ nodes: new Map([["fetch", { nodeId: "fetch", state }], ["ask", { nodeId: "ask", state: "done" }]]) }) as unknown as WorkflowRunModel;
+  expect(clockTicks(run("running"), false)).toBe(true);
+  expect(clockTicks(run("waiting_for_person"), false)).toBe(false);
+  expect(clockTicks(run("running"), true)).toBe(false);
+  expect(clockTicks(run("done"), false)).toBe(false);
 });
 
 test("a run's step is named with its state and time, and the read-only canvas never says press Delete", { timeout: 30_000 }, async () => {

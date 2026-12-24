@@ -124,6 +124,16 @@ export function RunStepsProvider({ source, clock, children }: { source: Omit<Run
   );
 }
 
+/**
+ * Whether the run page's clock ticks: while the run goes on and one of its steps is working. A step that waits on a
+ * person has no time to count each second, so a run that only waits keeps still (review of oaf-ui#264).
+ */
+export function clockTicks(model: WorkflowRunModel, over: boolean): boolean {
+  if (over) return false;
+  for (const row of model.nodes.values()) if (row.state === "running") return true;
+  return false;
+}
+
 function ClockedSteps({ source, clock, children }: { source: Omit<RunStepsSource, "timing">; clock: { model: WorkflowRunModel; ticking: boolean }; children: ReactNode }) {
   const now = useNow(clock.ticking);
   const timing = useNodeTiming(source.views, clock.model, clock.ticking, now);

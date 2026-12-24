@@ -177,8 +177,9 @@ function MilestoneRow({
 }) {
   const words = <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />;
   if (onSelect) {
-    // Chosen, its calls show in the right panel; here the step stays one line, with what carries a link of its own.
-    const inline = step.steps.filter((s) => s.kind === "child" || s.kind === "approval");
+    // Its calls show in the right panel when chosen; here the step stays one line, with a child run or an approval
+    // (they carry a link) until it is chosen: then they show only in the right panel, so each lives in one place.
+    const inline = current ? [] : step.steps.filter((s) => s.kind === "child" || s.kind === "approval");
     return (
       <div data-testid="run-step" data-kind={step.kind} data-state={step.state} data-fresh={fresh || undefined} className={cn("grid min-w-0 gap-stack-xs wrap-anywhere", fresh && "fb-enter")}>
         <button
