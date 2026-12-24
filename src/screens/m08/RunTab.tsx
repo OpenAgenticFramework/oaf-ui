@@ -25,7 +25,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles, withoutFiles } from "../../api/attachments";
+import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi, useMyActions } from "../../api/react";
@@ -263,17 +263,20 @@ export function RunTab(props: RunTabProps) {
   const takesFiles = mode === "form" && admitsFiles(schema);
   const formKey = `${target}:${node?.id ?? ""}`;
   const [shownFor, setShownFor] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [runs, setRuns] = useState<Started[]>(() => readKept(workflow.id));
+  // Open after a reload: the runs come back, what was typed in the form does not (oaf-ui#271).
+  const [folded, setFolded] = useState(false);
   if (shownFor !== formKey) {
     setShownFor(formKey);
     setValues(initialValues(fields, schema));
     setProblems({});
     setTried(false);
     setAskJson(false);
+    // Another form, emptied: open, so nobody runs it unseen.
+    setFolded(false);
   }
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [runs, setRuns] = useState<Started[]>(() => readKept(workflow.id));
-  const [folded, setFolded] = useState(() => runs.length > 0);
   useEffect(() => writeKept(workflow.id, runs), [workflow.id, runs]);
   // A restored run's input, as the run gives it back (its bubble, and Run again).
   const [inputs, setInputs] = useState<Record<string, Record<string, unknown> | undefined>>({});
@@ -331,7 +334,11 @@ export function RunTab(props: RunTabProps) {
       if (body.error.code === "workflow.test_input_required") {
         setAskJson(true);
         setFolded(false);
-      } else setError(body);
+      } else {
+        setError(body);
+        // The input was refused: the field to fix is in sight.
+        if (body.error.code === "request.validation") setFolded(false);
+      }
       return false;
     } finally {
       setBusy(false);
@@ -344,16 +351,23 @@ export function RunTab(props: RunTabProps) {
   const readForm = (): { input: Record<string, unknown> | undefined; given: boolean } | null => {
     if (jsonAsked) {
       setTried(true);
+      if (parsed === null) setFolded(false);
       return parsed === null ? null : { input: parsed, given: true };
     }
     if (mode === "form" && fields.length > 0) {
       const read = readValues(fields, values);
       setProblems(read.problems);
-      if (Object.keys(read.problems).length > 0) return null;
+      if (Object.keys(read.problems).length > 0) {
+        setFolded(false); // The field that stops the run is in sight.
+        return null;
+      }
       return { input: read.value, given: true };
     }
     return { input: undefined, given: false };
   };
+  /** The folded form's line: the input Run sends, which is the form's and not the last run's. Attached
+   *  files are listed under it. */
+  const nextInput = jsonAsked ? (parsed ?? undefined) : mode === "form" && fields.length > 0 ? readValues(fields, values).value : undefined;
   const submit = async () => {
     if (!target || busy) return;
     const read = readForm();
@@ -466,7 +480,7 @@ export function RunTab(props: RunTabProps) {
             {folded && last ? (
               <p className="text-sm text-fg-muted wrap-anywhere">
                 <span className="font-medium text-fg">{t("workflowCanvas.run.next_run")}</span> {node ? `${kindName(node)} · ` : ""}
-                {inputLine(t, withoutFiles(inputOf(last)))}
+                {inputLine(t, nextInput)}
               </p>
             ) : (
               <>
