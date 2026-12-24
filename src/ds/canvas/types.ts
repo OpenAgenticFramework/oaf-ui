@@ -75,6 +75,16 @@ export interface CanvasProps {
    * own. `Canvas` only.
    */
   selected?: string | null;
+  /**
+   * The step the page shows in its panel (the run page's chosen step, `?step=`): marked `aria-current` on its node
+   * and on its row in the outline, so every place that names the step says which one is shown.
+   */
+  current?: string | null;
+  /**
+   * Run mode: each step's state and time in words ("Done · 1.4 s"), said after its name and kind in its accessible
+   * name, so a keyboard user hears what the drawing shows.
+   */
+  nodeStatus?: Readonly<Record<string, string>>;
   /** The accessible name of the canvas or outline, e.g. the workflow's name. */
   label: string;
   /**

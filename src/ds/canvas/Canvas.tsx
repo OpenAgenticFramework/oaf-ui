@@ -79,13 +79,15 @@ type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string
 type FlowNode = Node<FlowNodeData, "oaf">;
 
 /** React Flow's own texts (its keyboard help, live messages and controls), from our catalogues. */
-export function flowLabels(t: Translate) {
+export function flowLabels(t: Translate, editing = true) {
   return {
-    "node.a11yDescription.default": t("canvas.flow.node_help"),
-    "node.a11yDescription.keyboardDisabled": t("canvas.flow.node_help_move"),
+    // A canvas that cannot be edited never says "press Delete" (review of oaf-ui#264): Enter or Space opens a step.
+    // React Flow says `keyboardDisabled` while its keyboard help is on (always, here): both are read-only's words.
+    "node.a11yDescription.default": t(editing ? "canvas.flow.node_help" : "canvas.flow.node_help_readonly"),
+    "node.a11yDescription.keyboardDisabled": t(editing ? "canvas.flow.node_help_move" : "canvas.flow.node_help_readonly"),
     "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }: { direction: string; x: number; y: number }) =>
       t("canvas.flow.moved", { direction: t(`canvas.flow.direction.${direction}`), x: Math.round(x), y: Math.round(y) }),
-    "edge.a11yDescription.default": t("canvas.flow.edge_help"),
+    "edge.a11yDescription.default": t(editing ? "canvas.flow.edge_help" : "canvas.flow.edge_help_readonly"),
     "controls.ariaLabel": t("canvas.flow.controls"),
     "controls.zoomIn.ariaLabel": t("canvas.flow.zoom_in"),
     "controls.zoomOut.ariaLabel": t("canvas.flow.zoom_out"),
@@ -386,6 +388,8 @@ interface NodeInputs {
   selected: boolean;
   position: XYPosition;
   measured: { width: number; height: number } | undefined;
+  current: boolean;
+  status: string | undefined;
 }
 
 function sameProblems(a: readonly GraphProblem[], b: readonly GraphProblem[]): boolean {
@@ -402,6 +406,8 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
     d.mode === next.mode &&
     (d.unused ?? false) === next.unused &&
     prev.selected === next.selected &&
+    (prev.domAttributes?.["aria-current"] === "true") === next.current &&
+    d.status === next.status &&
     prev.position.x === next.position.x &&
     prev.position.y === next.position.y &&
     prev.measured?.width === next.measured?.width &&
@@ -421,7 +427,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
 function toFlowNodes(
   graph: WorkflowGraph,
   kinds: NodeKindIndex,
-  props: Pick<CanvasProps, "problems" | "states" | "looks" | "mode" | "unused">,
+  props: Pick<CanvasProps, "problems" | "states" | "looks" | "mode" | "unused" | "current" | "nodeStatus">,
   t: Translate,
   selected: ReadonlySet<string>,
   drag: Readonly<Record<string, XYPosition>>,
@@ -445,6 +451,8 @@ function toFlowNodes(
       selected: selected.has(node.id),
       position: drag[node.id] ?? node.position,
       measured: measured[node.id],
+      current: props.current === node.id,
+      status: props.nodeStatus?.[node.id],
     };
     const prev = cache.get(node.id);
     if (prev && sameInputs(prev, inputs)) {
@@ -460,8 +468,14 @@ function toFlowNodes(
       selected: inputs.selected,
       // The focus ring is the shape's (`NodeShape`), not the wrapper's rectangle (canvas.css).
       className: "oaf-shape-focus",
-      ariaLabel: t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
-      data: { node, kind, problems: inputs.problems, state: inputs.state, look: inputs.look, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
+      // A run's step is named with its state and time ("Step fetch, HTTP request, Done · 1.4 s"), so a keyboard
+      // reaches what the drawing shows (review of oaf-ui#264).
+      ariaLabel: inputs.status
+        ? t("canvas.node_label_status", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug, status: inputs.status })
+        : t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
+      // The step the page shows in its panel (`current`).
+      domAttributes: inputs.current ? { "aria-current": "true" } : undefined,
+      data: { node, kind, problems: inputs.problems, state: inputs.state, look: inputs.look, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs, status: inputs.status },
     };
     cache.set(node.id, next);
     out.push(next);
@@ -599,10 +613,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   // Drawn nodes by id, reused while their inputs are unchanged. A new translation function (the
   // language changed) starts a new cache, since every node's label is in it.
   const nodeCache = useMemo(() => ({ for: t, nodes: new Map<string, FlowNode>() }), [t]);
-  const { problems, states, looks, unused } = props;
+  const { problems, states, looks, unused, current, nodeStatus } = props;
   const nodes = useMemo(
-    () => toFlowNodes(graph, kinds, { problems, states, looks, mode, unused }, t, selected, drag, measured, nodeCache.nodes),
-    [graph, kinds, problems, states, looks, mode, unused, t, selected, drag, measured, nodeCache],
+    () => toFlowNodes(graph, kinds, { problems, states, looks, mode, unused, current, nodeStatus }, t, selected, drag, measured, nodeCache.nodes),
+    [graph, kinds, problems, states, looks, mode, unused, current, nodeStatus, t, selected, drag, measured, nodeCache],
   );
 
   const edges = useMemo(
@@ -723,7 +737,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     },
     [onEdgeClick],
   );
-  const ariaLabels = useMemo(() => flowLabels(t), [t]);
+  const ariaLabels = useMemo(() => flowLabels(t, editing), [t, editing]);
   const onMoveStart = useCallback(
     (event: unknown) => {
       // A move the canvas makes has no event behind it; the person's drag, wheel (a pan, or a zoom with Ctrl or
