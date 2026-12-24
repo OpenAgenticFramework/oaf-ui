@@ -33,6 +33,9 @@
   border-radius: var(--oaf-radius-lg);
 }
 .oaf-bench-pane > .oaf-bench-clip {
+  /* The containing block of what it holds, so something placed absolutely inside (screen-reader-only words) is
+     clipped here and never stretches the page (review #279: a long answer made the page 3202 px tall). */
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -44,8 +47,10 @@
 .oaf-bench-pane[data-pane="side"] { grid-area: side; }
 .oaf-bench-pane[data-pane="dock"] { grid-area: dock; }
 
-/* A pane's scrolling part: what is left under its head. */
+/* A pane's scrolling part: what is left under its head. Positioned for the same reason as the clip: what it holds
+   scrolls with it. */
 .oaf-bench-scroll {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
