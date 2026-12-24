@@ -78,6 +78,7 @@ import { relativeTime, useRunName, useRunHeading } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
 import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
+import { useParentStep, type ParentStep } from "./parentStep";
 
 addCatalogue(runPageWords);
 
@@ -192,7 +193,7 @@ function HeadingSkeleton() {
   return shown ? <Skeleton className="h-8 w-80 max-w-full" /> : null;
 }
 
-function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
+function RunMeta({ run, name, fromStep }: { run: Run; name: string | undefined; fromStep: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
@@ -223,7 +224,8 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
       </span>,
     );
   }
-  if (starter) items.push(<span key="who" data-testid="run-starter">{starter}</span>);
+  // Started by a workflow step: "Back to step" says it, with the way there (one place, the user's decision 2).
+  if (starter && !fromStep) items.push(<span key="who" data-testid="run-starter">{starter}</span>);
   if (run.started_at)
     items.push(
       // How long ago; the exact start is said once, in the run summary (review #279, one place).
@@ -375,7 +377,10 @@ function answerShown(run: Run | undefined, events: RunEvent[], stopped: boolean)
  * The answer, then what came with it: the pull request and the files. A run that kept files and gave no
  * answer still shows its files here, under their own h2, since they are what it made.
  */
-function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: Run | undefined; events: RunEvent[]; stopped: boolean; pollMs: number; onShowAllFiles: () => void }) {
+/** The workflow step that started an agent run, named for its links. */
+type StepLink = ParentStep & { workflowName: string };
+
+function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: { run: Run | undefined; events: RunEvent[]; stopped: boolean; pollMs: number; onShowAllFiles: () => void; step: StepLink | null }) {
   const t = useT();
   const answer = answerOf(run, events);
   const empty = run !== undefined && stopped && ranEmpty(run);
@@ -413,6 +418,15 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
             <ExternalLink aria-hidden className="size-3.5" />
           </a>
           {pullRequest.branch !== null && <span className="font-mono text-xs break-all text-fg-muted">{t("runs.run.pull_request_branch", { branch: pullRequest.branch })}</span>}
+        </p>
+      )}
+      {step && (
+        // Two records of one result, each page showing it once and linking to the other (the user's decision 3).
+        <p data-testid="run-answer-step-output" className="text-sm text-fg-muted">
+          {t("run_page.answer_also")}{" "}
+          <Link href={`/runs/${encodeURIComponent(step.workflowRunId)}?step=${encodeURIComponent(step.nodeId)}&io=output`} className="font-medium text-accent underline underline-offset-4">
+            {t("run_page.answer_step_output", { step: step.nodeId, run: step.workflowName })}
+          </Link>
         </p>
       )}
       {files(3)}
@@ -483,6 +497,24 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const [progressSlot, setProgressSlot] = useState<HTMLElement | null>(null);
   const slots = useMemo(() => ({ io: ioSlot, progress: progressSlot }), [ioSlot, progressSlot]);
   const definitionPage = useDefinitionLinks(run).back;
+  // Arriving at "#run-answer-heading" (a workflow step's Output links here): the answer's heading takes focus once
+  // it is drawn. Looked for a few seconds at most: a run without an answer has no heading.
+  useEffect(() => {
+    if (window.location.hash !== `#${ANSWER_HEADING}`) return;
+    let frame = 0;
+    let tries = 0;
+    const focus = () => {
+      const heading = document.getElementById(ANSWER_HEADING);
+      if (heading) heading.focus();
+      else if (tries++ < 300) frame = requestAnimationFrame(focus);
+    };
+    frame = requestAnimationFrame(focus);
+    return () => cancelAnimationFrame(frame);
+  }, [runId]);
+  // The workflow step that started this agent run, when its data says so (runs step 2d).
+  const parentStep = useParentStep(run);
+  const parentName = useRunName(parentStep?.workflow);
+  const stepLink: StepLink | null = parentStep && parentName ? { ...parentStep, workflowName: parentName } : null;
   // The document title is the h1 as a screen reader hears it, "Run: Triage bot".
   // A run that is not there or that this person may not open: one page for both (`DefinitionUnavailable`), which
   // sets its own title; a run already on the page keeps showing, with the refusal as a line.
@@ -527,6 +559,18 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       <RunHeaderSlotsContext.Provider value={slots}>
         <header ref={page} className="grid gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            {/* Started by a workflow step, however the run was opened: the way back to that step comes first (ph3b,
+                the user's decision 2). The step's page chooses it and focuses its heading. */}
+            {stepLink && (
+              <Link
+                href={`/runs/${encodeURIComponent(stepLink.workflowRunId)}?step=${encodeURIComponent(stepLink.nodeId)}`}
+                data-testid="run-back-step"
+                className="inline-flex min-w-0 items-center gap-1 font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                <span className="wrap-anywhere">{t("run_page.back_step", { step: stepLink.nodeId, run: stepLink.workflowName })}</span>
+              </Link>
+            )}
             <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
               <ArrowLeft aria-hidden className="size-4" />
               {t("run_page.back")}
@@ -566,7 +610,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               </div>
               {/* The run's Input and Result rows (ph3b), filled by the agent or workflow view: they hold the data. */}
               <div ref={setIoSlot} data-testid="run-io-slot" className="empty:hidden" />
-              {run && name !== undefined ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
+              {run && name !== undefined ? <RunMeta run={run} name={name} fromStep={stepLink !== null} /> : !error && <RunLoading />}
             </div>
             {run && (
               // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
@@ -637,7 +681,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             answered={answerShown(run, events, stopped)}
             answer={
               <>
-                <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
+                <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} step={stepLink} />
                 <HostsNotOpened run={run} />
               </>
             }

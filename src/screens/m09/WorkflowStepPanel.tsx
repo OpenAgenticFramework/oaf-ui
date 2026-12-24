@@ -15,7 +15,7 @@
  * - A failure is shown by its code through the catalogue, and the step's own message beside it as text (never
  *   parsed); a step waiting for a person links to its request; a skipped one says why.
  */
-import { CircleAlert, ListFilter } from "lucide-react";
+import { ArrowRight, CircleAlert, ListFilter } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
@@ -27,6 +27,8 @@ import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { quotableCode } from "./events";
+import { childRunOf } from "./parentStep";
+import { ANSWER_HEADING } from "./RunIoRows";
 import { IoBox, type IoContent } from "./IoBox";
 import { formatDuration } from "./recentRuns";
 import { ioFor, type IoTab } from "./runSelection";
@@ -116,6 +118,8 @@ export function WorkflowStepPanel(props: {
   const pendingActionId = props.view?.pendingActionId ?? null;
   const progress = props.view?.progress ?? null;
   const totals = nodeTotals(run);
+  // The agent run an agent step started: its output's `run` (M08 `agent.published`), the last attempt's that names one.
+  const agentRun = props.callsModel ? ([...props.steps].reverse().map((row) => childRunOf(row.output)).find((id) => id !== null) ?? null) : null;
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const byAttempt = new Map(props.steps.map((s) => [attemptKey(s), s]));
   const attempts = run?.attempts ?? [];
@@ -191,6 +195,13 @@ export function WorkflowStepPanel(props: {
             </Fact>
           </dl>
         )}
+        {agentRun && (
+          // A plain link: one history entry, and Back returns to this step (ph3b, "Open its agent run").
+          <Link href={`/runs/${encodeURIComponent(agentRun)}`} data-testid="node-agent-run" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-accent underline underline-offset-4">
+            {t("run_page.step.open_agent_run")}
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        )}
         {attempts.length === 1 && <AttemptError attempt={attempts[0]} />}
         {attempts.length > 1 && (
           <fieldset className="grid gap-1">
@@ -239,6 +250,15 @@ export function WorkflowStepPanel(props: {
           tab={tab}
           onTab={props.onIo}
         />
+        {agentRun && tab === "output" && dataKept && (
+          // Two records of one result, linked to each other (the user's decision 3): the agent run's answer.
+          <p data-testid="step-output-agent-answer" className="text-sm text-fg-muted">
+            {t("run_page.step.output_also")}{" "}
+            <Link href={`/runs/${encodeURIComponent(agentRun)}#${ANSWER_HEADING}`} className="font-medium text-accent underline underline-offset-4">
+              {t("run_page.step.output_agent_answer")}
+            </Link>
+          </p>
+        )}
       </div>
     </section>
   );
