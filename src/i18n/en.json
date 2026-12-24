@@ -733,6 +733,7 @@
       "key_invalid": "A conversation key must be 1 to 120 letters, digits or the characters . _ : -"
     },
     "tool": {
+      "assistant_only": "“{tool}” works only inside the OAF assistant. Take it out, then try again.",
       "file_too_large": "That file is too large to read.",
       "path_outside_workspace": "That path is outside the run's workspace.",
       "host_not_allowed": "This agent may not reach that site. Add the site to the agent's allowed hosts."

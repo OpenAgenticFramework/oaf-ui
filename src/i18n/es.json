@@ -733,6 +733,7 @@
       "key_invalid": "Una clave de conversación debe tener de 1 a 120 letras, dígitos o los caracteres . _ : -"
     },
     "tool": {
+      "assistant_only": "“{tool}” solo funciona dentro del asistente de OAF. Quítala e inténtalo de nuevo.",
       "file_too_large": "Ese archivo es demasiado grande para leerlo.",
       "path_outside_workspace": "Esa ruta está fuera del espacio de trabajo de la ejecución.",
       "host_not_allowed": "Este agente no puede acceder a ese sitio. Agrega el sitio a los hosts permitidos del agente."
