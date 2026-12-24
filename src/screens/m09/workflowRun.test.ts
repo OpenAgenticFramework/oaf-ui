@@ -146,14 +146,15 @@ test("log lines go to the node of their step", () => {
   expect(model.nodes.get("intake")?.logs).toEqual([]);
 });
 
-test("a step row is read by M09's column names; anything of another type is absent", () => {
-  expect(stepRowOf({ step_id: "s1", node_id: "a", item_index: 2, attempt: 1, input: { x: 1 }, output: null, error: { code: "step.timeout" } })).toMatchObject({
+test("a step row is read by the real Step's fields; anything of another type is absent", () => {
+  expect(stepRowOf({ id: "s1", node_id: "a", item_index: 2, attempt: 1, seq: 4, outputs: null })).toMatchObject({
     stepId: "s1",
     nodeId: "a",
     itemIndex: 2,
-    hasInput: true,
+    seq: 4,
     hasOutput: false,
-    errorCode: "step.timeout",
   });
-  expect(stepRowOf({ step_id: 7, node_id: ["a"], item_index: "2" })).toMatchObject({ stepId: null, nodeId: null, itemIndex: null, hasInput: false });
+  expect(stepRowOf({ id: 7, node_id: ["a"], item_index: "2" })).toMatchObject({ stepId: null, nodeId: null, itemIndex: null, hasOutput: false });
+  // Fields the service never sends are not read (runs step 2e).
+  expect(stepRowOf({ step_id: "s1", input: { x: 1 }, output: [{ x: 1 }], error: { code: "step.timeout" } })).toMatchObject({ stepId: null, hasOutput: false });
 });
