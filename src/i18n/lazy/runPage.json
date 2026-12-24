@@ -142,7 +142,6 @@
       },
       "timeline": {
         "title": "Timeline",
-        "row": "{name}, {state}",
         "span": "Timeline, 0 to {time}"
       }
     }
@@ -290,7 +289,6 @@
       },
       "timeline": {
         "title": "Línea de tiempo",
-        "row": "{name}, {state}",
         "span": "Línea de tiempo, de 0 a {time}"
       }
     }

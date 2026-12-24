@@ -38,7 +38,6 @@ function Row({ nodeId, model, runStart, span, current, onSelect }: { nodeId: str
         type="button"
         onClick={() => onSelect(nodeId)}
         aria-current={current ? "true" : undefined}
-        aria-label={t("run_page.timeline.row", { name: nodeId, state: words?.label ?? "" })}
         data-testid="timeline-row"
         data-node={nodeId}
         className="oaf-current grid w-full grid-cols-[minmax(6rem,1fr)_minmax(4rem,1.4fr)_auto] items-center gap-3 px-inset-md py-1.5 text-start text-sm text-fg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
