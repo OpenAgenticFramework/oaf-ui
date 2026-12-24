@@ -7,7 +7,8 @@
  *
  * - `fieldsOf(items)` lists the field paths of real items (the last run's output of a node, or a
  *   pinned sample), with the JSON type seen, for the field picker and for completion.
- * - `fieldReference(path)` is what the picker writes: a holed reference, `{{ item.a.b }}`.
+ * - `fieldReference(path, type)` is what the picker writes: a holed reference, `{{ item.a.b }}`, or for a
+ *   list or an object the whole expression `item.a.b`, since a hole always gives text (ADR 0003).
  *   `defaultReference(path, text, type)` is "use a default when missing": the optional form
  *   `{{ item.?a.?b.orValue(<default>) }}` (P4S-8: `default(x, d)` is not in the language).
  * - `tokenize(text)` splits an expression for highlighting: text outside holes, hole marks, and inside
@@ -90,31 +91,47 @@ export function selector(path: readonly string[], optional = false): string {
   return out;
 }
 
-/** The picker's reference: `{{ item.<path> }}`. */
-export const fieldReference = (path: readonly string[]): string => `{{ ${selector(path)} }}`;
+/** A list or an object keeps its type only as a whole expression: in a hole it becomes text. */
+const isWhole = (type: FieldType | undefined): boolean => type === "array" || type === "object";
+const written = (expression: string, whole: boolean): string => (whole ? expression : `{{ ${expression} }}`);
 
-/** A CEL literal for a default typed as text: a number or a boolean for a field of that type, else a string. */
+/** The picker's reference: `{{ item.<path> }}`, or `item.<path>` for a list or an object. */
+export const fieldReference = (path: readonly string[], type?: FieldType): string => written(selector(path), isWhole(type));
+
+/** A CEL literal for a default typed as text: of the field's type when the text is one, else a string.
+ *  A list's or an object's is its JSON, or the empty one. */
 export function defaultLiteral(text: string, type: FieldType | undefined): string {
   const trimmed = text.trim();
   if (type === "number" && trimmed !== "" && Number.isFinite(Number(trimmed))) return String(Number(trimmed));
   if (type === "boolean" && (trimmed === "true" || trimmed === "false")) return trimmed;
+  if (isWhole(type)) {
+    try {
+      const value: unknown = JSON.parse(trimmed);
+      if (typeOf(value) === type) return JSON.stringify(value);
+    } catch {
+      // Not JSON: the empty one.
+    }
+    return type === "array" ? "[]" : "{}";
+  }
   return JSON.stringify(text);
 }
 
-/** "Use a default when missing": `{{ item.?a.?b.orValue(<default>) }}`. */
-export const defaultReference = (path: readonly string[], text: string, type?: FieldType): string =>
-  `{{ ${selector(path, true)}.orValue(${defaultLiteral(text, type)}) }}`;
+/** "Use a default when missing": `{{ item.?a.?b.orValue(<default>) }}`; `whole` keeps a whole expression whole. */
+export const defaultReference = (path: readonly string[], text: string, type?: FieldType, whole = false): string =>
+  written(`${selector(path, true)}.orValue(${defaultLiteral(text, type)})`, whole || isWhole(type));
 
 /** The field path a mapping value references, when it is exactly what the picker (or the default form) writes. */
-export function referencedPath(value: string): { path: string[]; optional: boolean } | null {
-  const m = /^\{\{\s*(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(\.orValue\(.*\))?\s*\}\}$/.exec(value.trim());
+export function referencedPath(value: string): { path: string[]; optional: boolean; whole: boolean } | null {
+  const text = value.trim();
+  const hole = /^\{\{(.*)\}\}$/s.exec(text);
+  const m = /^(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(\.orValue\(.*\))?$/.exec((hole ? hole[1] : text).trim());
   if (!m) return null;
   const path: string[] = [];
   const seg = /\.\??([A-Za-z_][A-Za-z0-9_]*)|\[\??("(?:[^"\\]|\\.)*")\]/g;
   let s: RegExpExecArray | null;
   const body = m[1].slice("item".length);
   while ((s = seg.exec(body))) path.push(s[1] ?? (JSON.parse(s[2]) as string));
-  return { path, optional: m[2] !== undefined };
+  return { path, optional: m[2] !== undefined, whole: hole === null };
 }
 
 /** A key the mapping does not have yet, from `base` (a field's last segment), valid as a mapping key. */

@@ -16,6 +16,18 @@ test("the picker writes a holed reference; a non-identifier key is indexed", () 
   expect(fieldReference(["contact", "first-name"])).toBe('{{ item.contact["first-name"] }}');
 });
 
+test("a list or an object is picked whole: a hole would make it text (oaf-ui#272)", () => {
+  expect(fieldReference(["files"], "array")).toBe("item.files");
+  expect(fieldReference(["contact"], "object")).toBe("item.contact");
+  expect(fieldReference(["score"], "number")).toBe("{{ item.score }}");
+  expect(defaultReference(["files"], "", "array")).toBe("item.?files.orValue([])");
+  expect(defaultReference(["files"], '["a"]', "array")).toBe('item.?files.orValue(["a"])');
+  expect(defaultReference(["files"], "{}", "array")).toBe("item.?files.orValue([])");
+  expect(defaultReference(["contact"], "nobody", "object")).toBe("item.?contact.orValue({})");
+  // A whole expression somebody typed stays whole, so a number keeps its type.
+  expect(defaultReference(["score"], "0", "number", true)).toBe("item.?score.orValue(0)");
+});
+
 test("use a default when missing writes the optional form, the literal typed by the field's type", () => {
   expect(defaultReference(["contact", "email"], "none")).toBe('{{ item.?contact.?email.orValue("none") }}');
   expect(defaultReference(["score"], "0", "number")).toBe("{{ item.?score.orValue(0) }}");
@@ -25,8 +37,10 @@ test("use a default when missing writes the optional form, the literal typed by 
 });
 
 test("referencedPath reads back what the picker and the default form write, and nothing else", () => {
-  expect(referencedPath(fieldReference(["contact", "first-name"]))).toEqual({ path: ["contact", "first-name"], optional: false });
-  expect(referencedPath(defaultReference(["contact", "email"], "x"))).toEqual({ path: ["contact", "email"], optional: true });
+  expect(referencedPath(fieldReference(["contact", "first-name"]))).toEqual({ path: ["contact", "first-name"], optional: false, whole: false });
+  expect(referencedPath(defaultReference(["contact", "email"], "x"))).toEqual({ path: ["contact", "email"], optional: true, whole: false });
+  expect(referencedPath(fieldReference(["tags"], "array"))).toEqual({ path: ["tags"], optional: false, whole: true });
+  expect(referencedPath(defaultReference(["tags"], "", "array"))).toEqual({ path: ["tags"], optional: true, whole: true });
   expect(referencedPath("{{ item.a }} and {{ item.b }}")).toBeNull();
   expect(referencedPath("item.a + 1")).toBeNull();
 });

@@ -46,6 +46,25 @@ test("test_mapping_flags_field_missing_from_current_sample, and re-checks when t
   expect(fake.workflowSamples.expressionBodies.filter((b) => b.path.endsWith("check")).at(-1)?.body).toEqual({ expression: "{{ item.email }}", sample_id: ids.oldSample });
 });
 
+test("a list or an object picked, for a field or as a new one, is written whole, and so is its default (oaf-ui#272)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const ids = plantLeadRouting(fake);
+  const onChange = vi.fn();
+  await panel(fake, ids.leads, onChange);
+  const row = await screen.findByTestId("mapping-row");
+  const pick = within(row).getByLabelText("Pick a field");
+  await waitFor(() => expect(pick).toBeEnabled());
+  const object = (within(pick).getAllByRole("option") as HTMLOptionElement[]).find((o) => /^contact \(/.test(o.textContent ?? ""))!;
+  await user.selectOptions(pick, object);
+  const fields = () => (onChange.mock.lastCall![0] as WorkflowGraph).edges[0].mapping?.fields;
+  expect(fields()).toEqual({ email: "item.contact" });
+  await user.click(within(row).getByRole("button", { name: "Use a default when missing" }));
+  expect(fields()).toEqual({ email: "item.?contact.orValue({})" });
+  await user.selectOptions(screen.getByLabelText("Add a field from the data"), object.textContent!);
+  expect(fields()).toEqual({ email: "item.?contact.orValue({})", contact: "item.contact" });
+});
+
 test("test_picker_writes_holed_field_reference, and the default form", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
