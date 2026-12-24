@@ -935,7 +935,8 @@
       "root_already_pinned": "Esa raíz ya está fijada."
     },
     "engine": {
-      "llm_error": "El proveedor del modelo devolvió un error. Vuelve a intentarlo o revisa la conexión del modelo."
+      "llm_error": "El proveedor del modelo devolvió un error. Vuelve a intentarlo o revisa la conexión del modelo.",
+      "page_not_read": "El agente no leyó la página que recibió. En sus instrucciones, dile que lea la dirección."
     }
   },
   "ds": {

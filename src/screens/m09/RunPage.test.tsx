@@ -138,6 +138,24 @@ test("a run that ended on a refused site names the cause and the fix, not a faul
   expect(within(alert).getByTestId("banner-technical")).toHaveTextContent("tool.host_not_allowed");
 });
 
+test("a run whose agent never read the page it was given says so, and what to change, in both languages (oaf-engines#72)", async () => {
+  const said = { en: /did not read the page.*tell it to read the address/, es: /no leyó la página.*dile que lea la dirección/ };
+  for (const lang of ["en", "es"] as const) expect(i18n.getFixedT(lang)("errors.engine.page_not_read")).toMatch(said[lang]);
+
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed" });
+  fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.run.failed")!.payload.reason = "engine.page_not_read";
+  fake.playRunToEnd(runId);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.querySelector("p.font-semibold")?.textContent).toMatch(said.en);
+  expect(alert).not.toHaveTextContent("Something went wrong");
+  expect(alert).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(alert).getByText(i18n.getFixedT("en")("runs.failure.change_then_again"))).toBeVisible();
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent("engine.page_not_read");
+});
+
 test("a run that is not there says it can't be found, and nothing keeps polling", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <RunPage runId="run_missing" pollMs={POLL} />);
