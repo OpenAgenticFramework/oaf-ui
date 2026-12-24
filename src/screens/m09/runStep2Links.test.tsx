@@ -5,7 +5,7 @@
  * Review #280's open items on the run header's Input and Result rows (runs step 2d): a workflow run whose pinned
  * version cannot be read keeps its rows; the Result line never shows a raw run id; a last step that failed says so.
  */
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { errorResponse, FakeApi } from "../../api/fake";
 import { E1_GRAPH, e1Script, e1StepRows } from "../../api/fake.workflowRuns";
@@ -79,18 +79,33 @@ test("after the browser's Back from a header link, focus is not lost and the add
   const link = await screen.findByTestId("run-io-result-link", {}, WAIT);
   link.focus();
   fireEvent.click(link);
-  await waitFor(() => expect(new URLSearchParams(window.location.search).get("step")).toBe("notify"));
+  const query = () => new URLSearchParams(window.location.search);
+  await waitFor(() => expect(query().get("step")).toBe("notify"));
+  // The Output choice is part of the step's history entry (review #283 P3).
+  expect(query().get("io")).toBe("output");
   await waitFor(() => expect(document.activeElement?.id).toBe("step-notify"));
-  // The link of the step already chosen: the step's heading takes focus again and the page says so.
+  // The link of the step already chosen: the step's heading takes focus again and the page says so again, in a new
+  // message (review #283 P3).
+  const said = screen.getByTestId("run-announcer").firstElementChild;
   (document.activeElement as HTMLElement).blur();
   fireEvent.click(screen.getByTestId("run-io-result-link"));
   await waitFor(() => expect(document.activeElement?.id).toBe("step-notify"));
-  await act(async () => {
-    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
-    window.history.back();
-    await popped;
-  });
-  await waitFor(() => expect(new URLSearchParams(window.location.search).get("step")).toBeNull());
-  expect(new URLSearchParams(window.location.search).get("io")).toBeNull();
+  await waitFor(() => expect(screen.getByTestId("run-announcer").firstElementChild).not.toBe(said));
+  expect(screen.getByTestId("run-announcer")).toHaveTextContent(/^Step notify shown, \d+ of \d+\.$/);
+  // Choosing it again adds no history entry: one Back leaves the step.
+  const move = async (go: () => void) =>
+    act(async () => {
+      const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+      go();
+      await popped;
+    });
+  await move(() => window.history.back());
+  await waitFor(() => expect(query().get("step")).toBeNull());
+  expect(query().get("io")).toBeNull();
   await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  // Forward comes back to the step on its Output tab.
+  await move(() => window.history.forward());
+  await waitFor(() => expect(query().get("step")).toBe("notify"));
+  expect(query().get("io")).toBe("output");
+  expect(within(await screen.findByTestId("node-run-panel")).getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
 });

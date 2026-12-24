@@ -6,11 +6,12 @@
  * items are under `outputs.<port>.items`, there is no `output` or `input`, and a row is named by its `id`. Where the
  * events do not carry a step's output, the step's Output tab and the header's Input row read it from the rows.
  */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { plantE1Run } from "../../api/fake.workflowRuns";
-import { stepOf } from "../../api/fake.steps";
+import { mapItems, stepOf } from "../../api/fake.steps";
 import { nodeOutputItems } from "../m08/runItems";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
@@ -63,4 +64,30 @@ test("where the events carry no output, a step's Output tab shows its items from
   const panel = await chooseStep("triage");
   fireEvent.mouseDown(within(panel).getByRole("tab", { name: "Output" }), { button: 0 });
   await waitFor(() => expect(panel).toHaveTextContent("urgent"), WAIT);
+});
+
+test("the parent run and its steps, read once for the Back to step link, are not read again when the tab gets focus back (review #283 P3)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId: workflowRunId } = plantE1Run(fake, { advance: true });
+  const child = fake.plantTraceRun({ parentRunId: workflowRunId, awaited: true, steps: [{ type: "run.output.produced", payload: { answer: "urgent" } }] });
+  for (const row of fake.runSteps.get(workflowRunId) ?? []) if (row.node_id === "triage" && row.status === "succeeded") mapItems(row, (item) => ({ ...item, run: child }));
+  window.history.replaceState(null, "", `/runs/${child}`);
+  await renderSignedIn(fake, () => <RunPage runId={child} pollMs={POLL} />);
+  await screen.findByTestId("run-back-step", {}, WAIT);
+  const reads = () => fake.requests.filter((r) => r.method === "GET" && (r.path === `/v1/runs/${workflowRunId}` || r.path === `/v1/runs/${workflowRunId}/steps`)).length;
+  const before = reads();
+  // Two minutes later, past the queries' freshness, the person comes back to the tab.
+  const now = Date.now();
+  const later = vi.spyOn(Date, "now").mockReturnValue(now + 120_000);
+  try {
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((done) => setTimeout(done, 300));
+    expect(reads()).toBe(before);
+  } finally {
+    later.mockRestore();
+    focusManager.setFocused(undefined);
+  }
 });
