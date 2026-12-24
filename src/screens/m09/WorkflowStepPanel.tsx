@@ -272,7 +272,11 @@ export function WorkflowStepPanel(props: {
 
 /**
  * The items a step's output holds, numbered as the run numbers them, each with the agent run it names: an attempt over
- * one item is that item (`itemIndex`), else the items in order. Items kept by reference are not listed.
+ * one item is that item (`itemIndex`). Otherwise the output is the answers of the items that succeeded, in item order,
+ * then an error item (`{error: {item_index}}`) for each item that failed (oaf-orchestrator `finish_children`,
+ * `_complete`): an error item is its `item_index`, and the answers take the other numbers in order. When the error
+ * items do not say which items failed, the answers' numbers are not known, so they get no link rather than a wrong
+ * one. Items kept by reference are not listed.
  */
 function itemsOf(output: unknown, itemIndex: number | null): IoItem[] {
   const isItem = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -280,7 +284,19 @@ function itemsOf(output: unknown, itemIndex: number | null): IoItem[] {
   if (Array.isArray(output)) items = output.filter(isItem);
   else if (isItem(output) && Object.values(output).every(Array.isArray)) items = Object.values(output).flat().filter(isItem);
   else items = isItem(output) && !("ref" in output) ? [output] : [];
-  return items.map((value, at) => ({ n: items.length === 1 && itemIndex !== null ? itemIndex + 1 : at + 1, value, run: runsNamedIn(value)[0] ?? null }));
+  if (items.length === 1 && itemIndex !== null) return [{ n: itemIndex + 1, value: items[0], run: runsNamedIn(items[0])[0] ?? null }];
+  const failedAt = (item: Record<string, unknown>) => (isItem(item.error) ? item.error.item_index : undefined);
+  const failed = items.filter((item) => isItem(item.error)).map(failedAt);
+  const known = failed.every((at) => typeof at === "number" && Number.isInteger(at) && at >= 0 && at < items.length) && new Set(failed).size === failed.length;
+  const free = Array.from({ length: items.length }, (_, at) => at).filter((at) => !failed.includes(at));
+  let next = 0;
+  return items.map((value, at) => {
+    if (isItem(value.error)) {
+      const index = failedAt(value);
+      return { n: known && typeof index === "number" ? index + 1 : at + 1, value, run: null };
+    }
+    return { n: known ? free[next++] + 1 : at + 1, value, run: known ? (runsNamedIn(value)[0] ?? null) : null };
+  });
 }
 
 /**

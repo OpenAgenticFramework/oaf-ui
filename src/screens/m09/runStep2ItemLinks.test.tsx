@@ -11,7 +11,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { plantMultiItemRun } from "../../api/fake.workflowRuns";
+import { plantMultiItemRun, plantOneRowItemsRun } from "../../api/fake.workflowRuns";
 import words from "../../i18n/lazy/runPage.json";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
@@ -85,6 +85,20 @@ test("the agent run of item 2 goes back to its step, and says its answer is that
   expect(await screen.findByRole("link", { name: "Back to step triage in Support intake" }, WAIT)).toHaveAttribute("href", `/runs/${runId}?step=triage`);
   const also = await screen.findByTestId("run-answer-step-output", {}, WAIT);
   expect(within(also).getByRole("link")).toHaveAttribute("href", `/runs/${runId}?step=triage&io=output`);
+});
+
+test("a step recorded as one row numbers each item as the run did, its failed item listed last, so no link names the wrong item", { timeout: 40_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId, children } = plantOneRowItemsRun(fake);
+  await openRun(fake, runId);
+  const panel = await chooseStep("triage");
+  expect(within(panel).queryByTestId("node-agent-run")).toBeNull();
+  fireEvent.mouseDown(within(panel).getByRole("tab", { name: "Output" }), { button: 0 });
+  const rows = await within(within(panel).getByTestId("io-output")).findAllByTestId("io-item", {}, WAIT);
+  expect(rows.map((row) => row.textContent?.match(/^Item \d+/)?.[0])).toEqual(["Item 2", "Item 3", "Item 1"]);
+  expect(within(rows[0]).getByRole("link", { name: "Open the agent run of item 2" })).toHaveAttribute("href", `/runs/${children[0]}`);
+  expect(within(rows[1]).getByRole("link", { name: "Open the agent run of item 3" })).toHaveAttribute("href", `/runs/${children[1]}`);
+  expect(within(rows[2]).queryByRole("link")).toBeNull();
 });
 
 test("the item link's words name the item, in English and Spanish", () => {

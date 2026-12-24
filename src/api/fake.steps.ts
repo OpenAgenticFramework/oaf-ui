@@ -115,32 +115,49 @@ export function checkStepList(rows: readonly Step[]): string[] {
 }
 
 const STEP_EVENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  "run.step.started": ["run_id", "step_id", "node_id", "item_index", "attempt", "input"],
-  "run.step.succeeded": ["run_id", "step_id", "output", "duration_ms", "tokens"],
-  "run.step.failed": ["run_id", "step_id", "error", "will_retry"],
+  "run.step.started": ["run_id", "step_id", "node_id", "item_index", "attempt", "input", "input_ref"],
+  "run.step.succeeded": ["run_id", "step_id", "node_id", "attempt", "output", "output_refs", "port", "duration_ms", "tokens"],
+  "run.step.failed": ["run_id", "step_id", "node_id", "attempt", "error", "will_retry"],
   "run.step.skipped": ["run_id", "step_id", "node_id", "reason"],
+  "run.step.waiting": ["step_id", "node_id", "kind"],
 };
 
 /**
  * Whether a `run.step.*` event has the fields of M09's event table (OpenAgenticFramework
- * docs/architecture/contracts/M09-orchestrator.md, lines 1384-1387) and no other: a started step's `input` (the
- * mapped items, M09 amendment "the node's run.step.started input stays the mapped items") is the one field the table
- * leaves out. A succeeded step's `output` is its port's items as a list, as every live event read in review #284 was,
- * or their reference (`ItemsRef`, inferred: no live event was by reference); a summary-only run's has none.
+ * docs/architecture/contracts/M09-orchestrator.md, lines 1384-1387) or of what oaf-orchestrator sends (interpreter.py
+ * `_started`, `_emit`, `report`, `_fail_at`, `_fail_loop`, `_park`), and no other. The orchestrator adds fields the
+ * table leaves out: `node_id` and `attempt` on a succeeded or failed step, a succeeded step's `port` and
+ * `output_refs` (its ports kept by reference, `ItemsRef`), a started step's `input` and `input_ref`, and the
+ * `run.step.waiting` event; a loop's failure may name no step. A succeeded step's `output` is its ports' items as one
+ * list, as every live event read in reviews #284 and #285 was, or their reference (`ItemsRef`, inferred: the
+ * orchestrator keeps a reference in `output_refs`); a summary-only run's has none.
  */
 export function isStepEvent(event: unknown): boolean {
   if (!isObject(event) || typeof event.type !== "string" || !isObject(event.payload)) return false;
   const fields = STEP_EVENT_FIELDS[event.type];
   if (!fields) return !event.type.startsWith("run.step.");
   const p = event.payload;
-  if (!Object.keys(p).every((k) => fields.includes(k) && p[k] !== undefined) || typeof p.step_id !== "string") return false;
+  if (!Object.keys(p).every((k) => fields.includes(k) && p[k] !== undefined)) return false;
+  if (typeof p.step_id !== "string" && !(event.type === "run.step.failed" && p.step_id === null)) return false;
+  const attempt = p.attempt === undefined || (isInt(p.attempt) && p.attempt >= 1);
+  const node = p.node_id === undefined || typeof p.node_id === "string";
   switch (event.type) {
     case "run.step.started":
-      return isInt(p.attempt) && p.attempt >= 1 && (p.node_id === undefined || strOrNull(p.node_id)) && (p.item_index === undefined || intOrNull(p.item_index));
+      return isInt(p.attempt) && p.attempt >= 1 && (p.node_id === undefined || strOrNull(p.node_id)) && (p.item_index === undefined || intOrNull(p.item_index)) && (p.input_ref === undefined || isItemsRef(p.input_ref));
     case "run.step.succeeded":
-      return (p.output === undefined || p.output === null || (Array.isArray(p.output) && p.output.every(isObject)) || isItemsRef(p.output)) && (p.duration_ms === undefined || isInt(p.duration_ms)) && (p.tokens === undefined || intOrNull(p.tokens));
+      return (
+        attempt &&
+        node &&
+        (p.output === undefined || p.output === null || (Array.isArray(p.output) && p.output.every(isObject)) || isItemsRef(p.output)) &&
+        (p.output_refs === undefined || (isObject(p.output_refs) && Object.values(p.output_refs).every(isItemsRef))) &&
+        (p.port === undefined || typeof p.port === "string") &&
+        (p.duration_ms === undefined || isInt(p.duration_ms)) &&
+        (p.tokens === undefined || intOrNull(p.tokens))
+      );
     case "run.step.failed":
-      return isObject(p.error) && typeof p.will_retry === "boolean";
+      return attempt && node && isObject(p.error) && typeof p.will_retry === "boolean";
+    case "run.step.waiting":
+      return typeof p.node_id === "string" && typeof p.kind === "string";
     default:
       return typeof p.node_id === "string" && SKIP_REASONS.includes(p.reason as NonNullable<Step["skip_reason"]>);
   }

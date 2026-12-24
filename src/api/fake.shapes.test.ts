@@ -79,6 +79,27 @@ test("isStepEvent refuses the fake's old shapes and missing fields", () => {
   expect(isStepEvent({ type: "run.step.skipped", payload: { step_id: "stp_1", node_id: "a", reason: "bored" } })).toBe(false);
 });
 
+test("isStepEvent accepts the run.step.* events as the orchestrator sends them, with the fields M09's table leaves out", () => {
+  // oaf-orchestrator interpreter.py `_started`, `_emit`, `report`, `_fail_at`, `_fail_loop`, `_park`; the keys every live
+  // event on the dev instance had (review #285).
+  const ref = { kind: "items_ref", file_id: "fil_1", count: 9, size_bytes: 5 };
+  const live = [
+    { type: "run.step.started", payload: { step_id: "stp_1", node_id: "a", attempt: 1, input: [{ a: 1 }] } },
+    { type: "run.step.started", payload: { step_id: "stp_1", node_id: "a", attempt: 1, input: [], input_ref: ref } },
+    { type: "run.step.succeeded", payload: { step_id: "stp_1", node_id: "a", attempt: 1, output: [{ a: 1 }] } },
+    { type: "run.step.succeeded", payload: { step_id: "stp_1", node_id: "a", attempt: 2, output: [{ a: 1 }], port: "main" } },
+    { type: "run.step.succeeded", payload: { step_id: "stp_1", node_id: "a", attempt: 1, output: [], output_refs: { main: ref } } },
+    { type: "run.step.failed", payload: { step_id: "stp_1", node_id: "a", attempt: 1, error: { code: "step.timeout", message: "late" }, will_retry: true } },
+    { type: "run.step.failed", payload: { step_id: "stp_1", attempt: 2, error: { code: "step.timeout" }, will_retry: false } },
+    { type: "run.step.failed", payload: { step_id: null, error: { code: "loop.too_many" }, will_retry: false } },
+    { type: "run.step.waiting", payload: { step_id: "stp_1", node_id: "a", kind: "children" } },
+  ];
+  for (const e of live) expect(isStepEvent(e), JSON.stringify(e)).toBe(true);
+  expect(isStepEvent({ type: "run.step.waiting", payload: { step_id: "stp_1", node_id: "a" } })).toBe(false);
+  expect(isStepEvent({ type: "run.step.succeeded", payload: { step_id: "stp_1", output: [], output_refs: { main: [] } } })).toBe(false);
+  expect(isStepEvent({ type: "run.step.succeeded", payload: { step_id: "stp_1", output: [], port: 3 } })).toBe(false);
+});
+
 test("a shape-guard failure is recorded, so the test setup fails the test with the guard's message (review #284 P2-B)", async () => {
   const fake = new FakeApi();
   const { runId } = plantE1Run(fake, { advance: true });
