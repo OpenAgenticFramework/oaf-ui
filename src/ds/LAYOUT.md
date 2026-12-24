@@ -358,6 +358,17 @@ copy of anything is a bug.
   replaces the main pane, never a modal (decision 20). The diagram opens on its List below 600 px.
 - **The clock** that words a working step's time lives in `RunStepsProvider` (`runStepWords.tsx`): only what reads a
   step's words redraws each second.
+- **The header's Input and Result rows** (`RunIoRows.tsx`, runs step 2b): a labelled row for each, a line of the
+  value and a bordered link with the step's name and an arrow to the one place that holds it (accessible name
+  "Input: open the step intake"). Workflow run: Input links to the first step, Result to the last end step not skipped (a
+  note "Appears when ... ends" and no link before that). Agent run: Input links to the step that received it (its
+  Input tab), Result to the answer's heading (`#run-answer-heading`, focus moves there), never the answer's words. A
+  plain click chooses the step in place (on the tab named) and marks the link `aria-current`; a new-tab click keeps
+  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; the links are 24 px tall for a
+  fine pointer and 44 px for a coarse one (`pointer-coarse:`), at any width (user's decisions of 2026-12-24).
+- **The header's slots** (`RunHeaderSlotsContext`, `InHeader`): the header draws the places, under the title for the
+  rows and under the actions for a moving workflow run's "Step n of m"; the agent and workflow views fill them
+  through a portal, with data only they read.
 
 ## Pieces for the panel and the canvas
 
