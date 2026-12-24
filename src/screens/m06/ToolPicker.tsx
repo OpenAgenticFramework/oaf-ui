@@ -36,7 +36,8 @@ export function ToolPicker(props: { tools: ToolChoice[]; editable: boolean; tech
   const [adding, setAdding] = useState("");
   const byId = new Map((catalogue.data ?? []).map((tool) => [tool.tool_id, tool]));
   const chosen = new Set(props.tools.map((tool) => tool.tool_id));
-  const available = (catalogue.data ?? []).filter((tool) => !chosen.has(tool.tool_id));
+  // The assistant's own tools are in the catalogue for their names, and refused in an agent (oaf-api#175).
+  const available = (catalogue.data ?? []).filter((tool) => !tool.assistant_only && !chosen.has(tool.tool_id));
 
   const update = (index: number, change: Partial<ToolChoice>) =>
     props.onChange(props.tools.map((tool, i) => (i === index ? { ...tool, ...change } : tool)));

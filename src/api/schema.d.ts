@@ -6913,6 +6913,8 @@ export interface components {
             embedding_model?: string | null;
             /** Ok */
             ok: boolean;
+            /** Pages Without Text */
+            pages_without_text?: components["schemas"]["SourcePagesWithoutText"][];
             /** Reason Code */
             reason_code?: string | null;
             /**
@@ -8750,6 +8752,8 @@ export interface components {
             language: "english" | "spanish" | "simple";
             /** Name */
             name: string;
+            /** Pages Without Text */
+            pages_without_text?: number[];
             /**
              * Status
              * @enum {string}
@@ -11697,6 +11701,16 @@ export interface components {
             username: string;
         };
         /**
+         * SourcePagesWithoutText
+         * @description One source's PDF pages that gave no text: 1-based, each once, in order.
+         */
+        SourcePagesWithoutText: {
+            /** Pages */
+            pages: number[];
+            /** Source Id */
+            source_id: string;
+        };
+        /**
          * Specialisation
          * @description One agent type of ``listAgentSpecialisations`` (6.6), in every language the platform
          *     ships (``en`` and ``es``).
@@ -12545,9 +12559,11 @@ export interface components {
         };
         /**
          * ToolSummary
-         * @description One row of ``find_tools``: the latest schema version of a tool.
+         * @description The kernel's ``ToolSummary``, and whether only the assistant can use the tool.
          */
         ToolSummary: {
+            /** Assistant Only */
+            assistant_only?: boolean;
             /** Connection Kind */
             connection_kind?: string | null;
             /**
@@ -13459,8 +13475,8 @@ export interface components {
         /**
          * WorkflowTrio
          * @description How the workflow starts (``input``), what it does (``process``) and what it produces
-         *     (``output``): one slug each from a closed set, ``unclassified`` when nothing matched. Derived
-         *     from the graph by a fixed rule, never by a model.
+         *     (``output``): one slug each from a closed set. Derived from the graph by a fixed rule, never by
+         *     a model. ``unclassified`` stays in each set for compatibility; the rule no longer gives it.
          */
         WorkflowTrio: {
             /**

@@ -181,9 +181,9 @@ test("the tool is chosen by name; its id and version are sent, and the rest of t
   expect(changed.map((n) => n.settings)).toEqual([{ tool: { tool_id: "crm.find", schema_version: 3 }, connection_id: billing.id, args: { fields: { path: "'/v1/items'" } } }]);
 });
 
-test("a step with no tool asks for one, and an import or a tool two packages hold is not offered", async () => {
+test("a step with no tool asks for one, and an import, the assistant's own tool or a tool two packages hold is not offered", async () => {
   const { fake } = seeded();
-  fake.tools.push(summary("mcps_1.search", null, "mcp"), summary("api_1.list", null, "openapi"), summary("twice"), summary("twice", null, "extension"));
+  fake.tools.push(summary("mcps_1.search", null, "mcp"), summary("api_1.list", null, "openapi"), summary("twice"), summary("twice", null, "extension"), { ...summary("agents.list", null, "extension"), assistant_only: true });
   const { select, changed } = await toolSelect(fake, {});
   expect(options(select)).toEqual(["Choose a tool", "github.read_issue", "http.get", "mail.send", "web.fetch"]);
   expect(changed).toEqual([]);

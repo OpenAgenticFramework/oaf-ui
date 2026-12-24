@@ -333,8 +333,9 @@ export function AgentRunView({
       focusAnswer.current = false;
       focusAnswerHeading();
     } else if (focusBack.current || movedByHistory()) {
-      if (focusBack.current && opener.current?.isConnected) opener.current.focus();
-      else if (was !== null) focusStepOrigin(was);
+      if (was !== null) focusStepOrigin(was, opener.current);
+      else opener.current?.focus();
+      opener.current = null;
     }
     focusBack.current = false;
     // Only on a change of the chosen step; the words are read then.

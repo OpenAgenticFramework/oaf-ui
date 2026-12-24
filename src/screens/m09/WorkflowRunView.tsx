@@ -220,9 +220,11 @@ export default function WorkflowRunView({
     }
     announce(t("run_page.announce.summary"));
     if (focusBack.current || movedByHistory()) {
-      // The opener is gone when the step was a pushed view (a phone): the step's own row stands in for it.
-      if (focusBack.current && opener.current?.isConnected) opener.current.focus();
-      else if (was !== null) focusStepOrigin(was);
+      // What opened the step, by the page's Back or the browser's; the step's own node or row when it is gone (a
+      // pushed view on a phone, a drawing drawn anew).
+      if (was !== null) focusStepOrigin(was, opener.current);
+      else opener.current?.focus();
+      opener.current = null;
     }
     focusBack.current = false;
     // Only on a change of the chosen step; the words are read then.
