@@ -458,8 +458,19 @@ if (params.has("workflow_run")) {
     script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
     advance: true,
   });
+  // `triageRun` (runs step 2d): the agent run `past`'s triage step started, named by the step's output `run` (M08
+  // `agent.published`), its parent the workflow run: the two pages link to each other.
+  const triageAgent = fake.publishAgent({ name: "Triage helper" });
+  const triageRun = fake.plantTraceRun({
+    agentId: triageAgent.id,
+    parentRunId: past.runId,
+    awaited: true,
+    steps: [{ type: "run.output.produced", payload: { answer: "urgent" } }],
+  });
+  for (const row of fake.runSteps.get(past.runId) ?? []) if (row.node_id === "triage" && row.status === "succeeded") row.output = { ...(row.output as object), run: triageRun };
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
     stepWait,
+    triageRun,
     live: live.runId,
     past: past.runId,
     summary: summary.runId,

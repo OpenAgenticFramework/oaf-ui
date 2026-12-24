@@ -21,3 +21,37 @@ test("on a phone a run with no actions and no progress keeps no empty row under 
   });
   expect(box).toBe("none");
 });
+
+async function harnessRuns(page: import("@playwright/test").Page) {
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: Record<string, string> }).__oafWorkflowRuns);
+  return (await ids.jsonValue()) as Record<string, string>;
+}
+
+test("an agent run started by a workflow step goes back to that step, focused, and the browser's Back returns", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { past, triageRun } = await harnessRuns(page);
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${triageRun}`)}`);
+  const back = page.getByRole("link", { name: "Back to step triage in Support intake" });
+  await expect(back).toBeVisible({ timeout: 15_000 });
+  // One place: the meta line does not say "Another run" as well.
+  await expect(page.getByTestId("run-starter")).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/runs/${past}\\?step=triage`));
+  await expect(page.locator("#step-triage")).toBeFocused({ timeout: 15_000 });
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Back to step triage in Support intake" })).toBeVisible({ timeout: 15_000 });
+});
+
+test("a workflow agent step opens its agent run, and its Output reaches that run's answer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { past, triageRun } = await harnessRuns(page);
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}?step=triage&io=output`)}`);
+  const panel = page.getByTestId("node-run-panel");
+  await expect(panel.getByRole("link", { name: "Open its agent run" })).toHaveAttribute("href", `/runs/${triageRun}`, { timeout: 15_000 });
+  await panel.getByTestId("step-output-agent-answer").getByRole("link").click();
+  await expect(page.locator("#run-answer-heading")).toBeFocused({ timeout: 15_000 });
+  await expect(page.getByTestId("run-answer-step-output").getByRole("link")).toHaveAttribute("href", `/runs/${past}?step=triage&io=output`);
+  await page.goBack();
+  await expect(page.locator("#step-triage")).toBeVisible({ timeout: 15_000 });
+});
