@@ -169,9 +169,16 @@ export default function WorkflowRunView({
   const followFromHeader = useCallback(
     (id: string) => {
       selection.setIo("output");
+      if (id === selected) {
+        // The step already chosen: nothing changes, so the page says it again and its heading takes focus
+        // (review #280 P3-2).
+        announce(t("run_page.announce.step", { name: id, n: nodeIds.indexOf(id) + 1, total: nodeIds.length }));
+        document.getElementById(`step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+        return;
+      }
       choose(id);
     },
-    [selection, choose],
+    [selection, choose, selected, t, nodeIds],
   );
   const back = useCallback(() => {
     focusBack.current = true;

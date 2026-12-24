@@ -5,7 +5,7 @@
  * Review #280's open items on the run header's Input and Result rows (runs step 2d): a workflow run whose pinned
  * version cannot be read keeps its rows; the Result line never shows a raw run id; a last step that failed says so.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { errorResponse, FakeApi } from "../../api/fake";
 import { E1_GRAPH, e1Script, e1StepRows } from "../../api/fake.workflowRuns";
@@ -65,4 +65,25 @@ test("a run whose last step failed says that step failed, not that the run ended
     },
   ]);
   await waitFor(() => expect(screen.getByTestId("run-io-result-wait")).toHaveTextContent("No result: notify failed"), WAIT);
+});
+
+test("after the browser's Back from a header link, focus is not lost and the address has no step or tab (review #280 P3-2)", { timeout: 30_000 }, async () => {
+  await openE1();
+  const link = await screen.findByTestId("run-io-result-link", {}, WAIT);
+  link.focus();
+  fireEvent.click(link);
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("step")).toBe("notify"));
+  await waitFor(() => expect(document.activeElement?.id).toBe("step-notify"));
+  // The link of the step already chosen: the step's heading takes focus again and the page says so.
+  (document.activeElement as HTMLElement).blur();
+  fireEvent.click(screen.getByTestId("run-io-result-link"));
+  await waitFor(() => expect(document.activeElement?.id).toBe("step-notify"));
+  await act(async () => {
+    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+    window.history.back();
+    await popped;
+  });
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("step")).toBeNull());
+  expect(new URLSearchParams(window.location.search).get("io")).toBeNull();
+  await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 });

@@ -406,6 +406,12 @@ export function AgentRunView({
   // A header link (ph3b): the step it names, on the tab that holds the value.
   const followFromHeader = (id: string, io: "input" | "output") => {
     selection.setIo(io);
+    if (id === selected) {
+      // The step already chosen: the page says it again and its heading takes focus (review #280 P3-2).
+      announce(t("run_page.announce.step", { name: names.get(id) ?? id, n: at + 1, total: milestones.length }));
+      document.getElementById(`step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+      return;
+    }
     choose(id);
   };
   return (

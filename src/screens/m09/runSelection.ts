@@ -124,8 +124,9 @@ export function useRunSelection(): RunSelection {
   const select = useCallback((next: string) => {
     const current = param("step");
     if (current === next) return;
-    // The choice made before going back to the summary goes into the step's entry, so a reload keeps it.
-    const io = param("io") === null ? remembered() : null;
+    // The last choice made (a tab, or a header link's Output) goes into the step's entry, so a reload keeps it; one in
+    // the address and none remembered stays as it is.
+    const io = remembered();
     write(io === null ? { step: next } : { step: next, io }, current === null ? "push" : "replace");
   }, []);
   const clear = useCallback(() => {
@@ -139,7 +140,9 @@ export function useRunSelection(): RunSelection {
   }, []);
   const setIo = useCallback((next: IoTab) => {
     remember(next);
-    write({ io: next }, "replace");
+    // On the run summary the choice waits for the step it is for: written into the summary's entry, it stayed in the
+    // address after Back (review #280 P3-2). `select` puts the remembered choice into the step's entry.
+    if (param("step") !== null) write({ io: next }, "replace");
   }, []);
   return { step, io, select, clear, setIo };
 }
