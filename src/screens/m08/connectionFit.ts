@@ -35,9 +35,10 @@ export function stepTools(catalogue: readonly ToolSummary[]): ToolSummary[] {
   const key = (s: ToolSummary) => `${s.tool_id}@${s.schema_version}`;
   const times = new Map<string, number>();
   for (const s of catalogue) times.set(key(s), (times.get(key(s)) ?? 0) + 1);
+  // The assistant's own tools run only in its conversations, and a publish refuses them (oaf-api#175).
   // An imported operation cannot run in a step (OpenAgenticFramework#671), and one version listed
   // twice is two packages', which an id cannot tell apart: both stay writable as JSON.
-  return catalogue.filter((s) => (s.source === "builtin" || s.source === "extension") && times.get(key(s)) === 1).sort((a, b) => a.name.localeCompare(b.name));
+  return catalogue.filter((s) => !s.assistant_only && (s.source === "builtin" || s.source === "extension") && times.get(key(s)) === 1).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** What the tool takes: one kind, an HTTP kind or none, or none at all. */

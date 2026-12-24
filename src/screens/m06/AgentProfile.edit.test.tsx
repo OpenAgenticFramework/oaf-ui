@@ -286,6 +286,19 @@ test("approval_off_and_safe_after_untrusted_shown_on_profile", async () => {
   expect(within(rows[1]).queryByText("Runs without asking")).toBeNull();
 });
 
+test("the_assistants_own_tools_are_not_offered", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  fake.tools.push({ ...fake.tools[0], tool_id: "agents.list", name: "List agents", assistant_only: true });
+  const agent = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
+  const user = userEvent.setup();
+  await openSection(user, "AI & Tools");
+  await user.click(await screen.findByRole("combobox", { name: "Add a tool" }));
+  expect(await screen.findByRole("option", { name: "Send an email" })).toBeVisible();
+  expect(screen.queryByRole("option", { name: "List agents" })).toBeNull();
+});
+
 test("tools_are_added_and_their_switches_saved", async () => {
   const fake = new FakeApi();
   seed(fake);

@@ -42,6 +42,19 @@ describe("ApiErrorMessage feedback", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Estás sin conexión");
   });
 
+  test.each([
+    ["agent.setting_unsupported", { setting: "tools[0]", tool_id: "agents.list", tool_name: "List agents" }, "en", "“List agents” works only inside the OAF assistant. Take it out, then try again."],
+    ["tool.version_not_found", { node_id: "fetch", tool_id: "agents.list" }, "es", "“agents.list” solo funciona dentro del asistente de OAF."],
+  ] as const)("the assistant's own tool is named, whatever code refuses it (%s)", (code, details, lang, words) => {
+    wrap(<ApiErrorMessage error={{ error: { code, message: "x", message_key: `errors.${code}`, details: { ...details, reason: "assistant_only" }, request_id: "req_1" } }} />, lang);
+    expect(screen.getByRole("alert")).toHaveTextContent(words);
+  });
+
+  test("the same code without that reason keeps its own text", () => {
+    wrap(<ApiErrorMessage error={{ error: { code: "agent.setting_unsupported", message: "x", message_key: "errors.agent.setting_unsupported", details: { setting: "tools[0]" }, request_id: "req_1" } }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("The chosen engine does not support one of these settings.");
+  });
+
   test("ReadError keeps its alert and Try again", () => {
     wrap(<ReadError error={refusal} onRetry={() => {}} />);
     expect(screen.getByRole("alert")).toHaveClass("fb-enter");

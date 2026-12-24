@@ -28,6 +28,18 @@ function notAssigned(error: ApiErrorBody): { name: string; kind: "agent" | "work
   return { name, kind, connectionId };
 }
 
+/**
+ * A refusal because the tool is the assistant's own (oaf-api#175): `details.reason` says so and names
+ * the tool, whichever code carries it (saving or publishing an agent, publishing a workflow). The
+ * code's own text would blame the engine, or a version that went missing.
+ */
+function assistantOnlyTool(error: ApiErrorBody): string | null {
+  const { reason, tool_name: name, tool_id: id } = (error.error.details ?? {}) as Record<string, unknown>;
+  if (reason !== "assistant_only") return null;
+  const tool = typeof name === "string" && name !== "" ? name : id;
+  return typeof tool === "string" && tool !== "" ? tool : null;
+}
+
 type Secret = NonNullable<ReturnType<typeof notAssigned>>;
 
 function SecretLink({ secret }: { secret: Secret }) {
@@ -56,6 +68,8 @@ function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; 
   // `ui.unknown_error_key` is itself in the catalogue, but is never shown bare: it needs the id.
   const known = key !== "ui.unknown_error_key" && i18n.exists(key);
   const secret = known ? notAssigned(error) : null;
+  const assistantTool = assistantOnlyTool(error);
+  if (assistantTool !== null) return { text: t("errors.tool.assistant_only", { tool: assistantTool }), known: true, secret: null, requestId, offline };
   const text = secret
     ? t(`errors.connection.not_assigned_${secret.kind}`, { name: secret.name })
     : known
