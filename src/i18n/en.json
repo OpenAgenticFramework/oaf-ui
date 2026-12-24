@@ -1765,6 +1765,7 @@
         "took": "Took",
         "tokens": "Tokens",
         "no_tokens": "No model was called",
+        "tokens_not_reported": "Not reported",
         "tokens_value_one": "{count} token",
         "tokens_value_other": "{count} tokens",
         "retries": "Retries",

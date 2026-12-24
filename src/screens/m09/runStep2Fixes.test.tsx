@@ -9,7 +9,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, onTestFinished, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { plantE1Run } from "../../api/fake.workflowRuns";
+import { E1_GRAPH, e1Script, e1StepRows, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import { chooseStep } from "./runPage.testing";
@@ -140,4 +140,27 @@ test("the exact start time is said once, in the run summary; the header says how
   expect(when).toHaveAttribute("datetime");
   expect(when).not.toHaveAttribute("title");
   expect(within(screen.getByTestId("run-side")).getByText("Started")).toBeInTheDocument();
+});
+
+test("an agent step whose tokens were not counted says they were not reported, not that no model was called", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const workflowId = fake.workflows.draft("Support intake", E1_GRAPH).id;
+  fake.workflows.publishAsSomebody(workflowId);
+  // As a workflow agent step reports it on the live instance: its child agent run counts the tokens, the step does not.
+  const script = e1Script("pact_untokened").map((entry) => ({
+    ...entry,
+    events: entry.events.map((e) => (e.type === "run.step.succeeded" ? { ...e, payload: { ...e.payload, tokens: undefined } } : e)),
+  }));
+  const runId = fake.plantWorkflowRun({ workflowId, version: 1, script, steps: e1StepRows(), advance: true });
+  window.history.replaceState(null, "", `/runs/${runId}`);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  expect(await screen.findByTestId("run-total-tokens", {}, WAIT)).toHaveTextContent("Not reported");
+  const agent = await chooseStep("triage");
+  expect(within(agent).getByTestId("node-tokens")).toHaveTextContent("Not reported");
+  // A step that calls no model still says so.
+  fireEvent.click(within(agent).getByTestId("step-back"));
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  const trigger = await chooseStep("intake");
+  expect(within(trigger).getByTestId("node-tokens")).toHaveTextContent("No model was called");
 });

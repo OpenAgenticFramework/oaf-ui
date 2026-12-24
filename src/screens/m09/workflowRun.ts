@@ -336,3 +336,8 @@ export function stepRowOf(raw: Record<string, unknown>): StepRow {
     errorCode: errorCodeOf(raw.error),
   };
 }
+
+/** A step kind that runs an agent, whose model calls its agent run counts (M08: `agent.published`, `agent.quick`). */
+export function callsModel(slug: string): boolean {
+  return slug.startsWith("agent.");
+}

@@ -54,11 +54,11 @@ import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
-import { WorkflowStepPanel } from "./WorkflowStepPanel";
+import { TokensWords, WorkflowStepPanel } from "./WorkflowStepPanel";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
-import { nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
+import { callsModel, nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
 
@@ -296,6 +296,7 @@ export default function WorkflowRunView({
           key={selected}
           nodeId={selected}
           kindLabel={selectedKind ? t(selectedKind.label_key) : null}
+          callsModel={selectedNode ? callsModel(selectedNode.kind.slug) : false}
           index={Math.max(0, at)}
           total={nodeIds.length}
           run={model.nodes.get(selected)}
@@ -321,7 +322,7 @@ export default function WorkflowRunView({
       </div>
     ) : (
       <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
-        <WorkflowTotals model={model} />
+        <WorkflowTotals model={model} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
         {summary}
       </RunSummaryPanel>
     );
@@ -446,7 +447,7 @@ function WorkflowIoRows(props: {
 }
 
 /** The run's totals so far, from its steps (ph3: only what no other place says). */
-function WorkflowTotals({ model }: { model: ReturnType<typeof workflowRunModel> }) {
+function WorkflowTotals({ model, callsModel }: { model: ReturnType<typeof workflowRunModel>; callsModel: boolean }) {
   const t = useT();
   let tokens: number | null = null;
   let retries = 0;
@@ -462,7 +463,7 @@ function WorkflowTotals({ model }: { model: ReturnType<typeof workflowRunModel> 
       </h3>
       <dl className={FACTS_CLASS}>
         <Fact label={t("runs.workflow.panel.tokens")} testId="run-total-tokens">
-          {tokens === null ? t("runs.workflow.panel.no_tokens") : t("runs.workflow.panel.tokens_value", { count: tokens })}
+          <TokensWords tokens={tokens} callsModel={callsModel} />
         </Fact>
         <Fact label={t("runs.workflow.panel.retries")} testId="run-total-retries">
           {retries}

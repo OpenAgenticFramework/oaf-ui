@@ -86,6 +86,8 @@ function StepBadge({ nodeId, fallback }: { nodeId: string; fallback: NodeView["s
 export function WorkflowStepPanel(props: {
   nodeId: string;
   kindLabel: string | null;
+  /** An agent step: its model calls are counted in its agent run, not always on the step. */
+  callsModel?: boolean;
   /** The step's place among the run's steps, from 0, and how many there are. */
   index: number;
   total: number;
@@ -182,7 +184,7 @@ export function WorkflowStepPanel(props: {
               {totals.startedAt ? time.format(new Date(totals.startedAt)) : "—"}
             </Fact>
             <Fact label={t("runs.workflow.panel.tokens")} testId="node-tokens">
-              {totals.tokens === null ? t("runs.workflow.panel.no_tokens") : t("runs.workflow.panel.tokens_value", { count: totals.tokens })}
+              <TokensWords tokens={totals.tokens} callsModel={props.callsModel ?? false} />
             </Fact>
             <Fact label={t("runs.workflow.panel.retries")} testId="node-retries">
               {totals.retries}
@@ -240,4 +242,14 @@ export function WorkflowStepPanel(props: {
       </div>
     </section>
   );
+}
+
+/**
+ * A step's or a run's tokens. None counted means no model was called, except where an agent step is: a workflow agent
+ * step's model calls are counted in its agent run, so here they are only not reported (review #279).
+ */
+export function TokensWords({ tokens, callsModel }: { tokens: number | null; callsModel: boolean }) {
+  const t = useT();
+  if (tokens !== null) return <>{t("runs.workflow.panel.tokens_value", { count: tokens })}</>;
+  return <>{callsModel ? t("runs.workflow.panel.tokens_not_reported") : t("runs.workflow.panel.no_tokens")}</>;
 }
