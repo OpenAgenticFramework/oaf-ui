@@ -12,7 +12,7 @@ import { FakeApi } from "../../api/fake";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
-import { isEmptyValue, oneLine, RunIoRows } from "./RunIoRows";
+import { isEmptyValue, oneLine, RunIoRows, TITLE_CHARS } from "./RunIoRows";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "../../i18n";
 import words from "../../i18n/lazy/runPage.json";
@@ -100,6 +100,32 @@ test("an agent run's header: Input links to the step that received it, Result to
   expect(within(panel).getByRole("tab", { name: "Input" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("a run that answered and then ran out of time says Answered and links to the answer the page shows", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantTraceRun({ status: "timed_out", limitHit: "max_run_time", steps: [{ type: "run.output.produced", payload: { answer: "Here is what I found." } }] });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "timed_out"), WAIT);
+  await waitFor(() => expect(screen.getByTestId("run-answer")).toHaveTextContent("Here is what I found."), WAIT);
+  const rows = screen.getByTestId("run-io-rows");
+  expect(within(rows).getByTestId("run-io-result-value")).toHaveTextContent(/^Answered$/);
+  expect(within(rows).queryByText(/No answer/)).toBeNull();
+  expect(within(rows).getByTestId("run-io-result-link")).toHaveAttribute("href", "#run-answer-heading");
+});
+
+test("the Answer link from a chosen step that hides the main pane goes back to the run, then to the answer", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  fireEvent.click(screen.getByTestId("run-io-input-link"), { button: 0 });
+  await screen.findByTestId("agent-step-panel");
+  expect(params().get("step")).not.toBeNull();
+  // jsdom lays nothing out: the answer's heading has no box, as under 960 px with a step chosen.
+  fireEvent.click(screen.getByTestId("run-io-result-link"), { button: 0 });
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Answer" })).toHaveFocus());
+});
+
 test("one line of a value: a message, a lone string, plain fields joined, secrets masked, long text cut", () => {
   expect(oneLine({ message: "  Hello\n  there " })).toBe("Hello there");
   expect(oneLine([{ subject: "Refund now" }])).toBe("Refund now");
@@ -107,6 +133,8 @@ test("one line of a value: a message, a lone string, plain fields joined, secret
   expect(oneLine({ week: "2026-W51", currency: "EUR", rows: 3 })).toBe("week 2026-W51 · currency EUR · rows 3");
   expect(oneLine({ api_key: "abc", user: "x" })).not.toContain("abc");
   expect(oneLine("x".repeat(400))!.length).toBe(160);
+  // The tooltip holds the whole line.
+  expect(oneLine("x".repeat(400), TITLE_CHARS)).toBe("x".repeat(400));
   expect(oneLine(null)).toBeNull();
   expect(oneLine({})).toBeNull();
 });

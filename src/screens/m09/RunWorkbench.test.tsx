@@ -235,5 +235,7 @@ test("an agent run: the answer once at the top, a trace step chosen shows the sa
   fireEvent.mouseDown(within(screen.getByTestId("agent-step-panel")).getByRole("tab", { name: "Output" }), { button: 0 });
   await waitFor(() => expect(screen.getByTestId("agent-step-panel")).toHaveTextContent("The answer is shown once"));
   fireEvent.click(screen.getByTestId("io-go-answer"));
-  expect(screen.getByRole("heading", { name: "Answer" })).toHaveFocus();
+  // jsdom lays nothing out, so the answer reads as hidden behind the chosen step (as under 960 px): the step is
+  // let go first, then the answer's heading takes focus.
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Answer" })).toHaveFocus());
 });

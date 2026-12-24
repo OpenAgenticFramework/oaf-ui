@@ -87,3 +87,20 @@ test("a header link chooses its step in place, on its Output, with focus on the 
   await settled(page);
   expect(await axe(page)).toEqual([]);
 });
+
+test("on a phone, the Answer link from a chosen step goes back to the run and on to the answer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${HARNESS}?screens&providers&agent_trace&at=${encodeURIComponent("/runs")}`);
+  const ids = (await (await page.waitForFunction(() => (window as unknown as { __oafTraceRuns?: { parent: string } }).__oafTraceRuns)).jsonValue()) as { parent: string };
+  await page.goto(`${HARNESS}?screens&providers&agent_trace&theme=light&at=${encodeURIComponent(`/runs/${ids.parent}`)}`);
+  const answer = page.getByTestId("run-io-result-link");
+  await expect(answer).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("run-io-input-link").click();
+  await expect(page.getByTestId("agent-step-panel")).toBeVisible();
+  // The chosen step is pushed in place of the main pane: the answer is out of sight.
+  await expect(page.locator("#run-answer-heading")).toBeHidden();
+  await answer.click();
+  await expect(page.locator("#run-answer-heading")).toBeFocused();
+  await expect(page.getByTestId("agent-step-panel")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("step")).toBeNull();
+});

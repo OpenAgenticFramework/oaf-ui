@@ -46,23 +46,26 @@ export type IoRow = { value: string; full?: string; link?: IoRowLink } | { wait:
 
 /** How long a row's excerpt may be before it is cut (the full text is in its tooltip). */
 const ROW_CHARS = 160;
+/** How long the tooltip's line may be: the whole line of any value a person reads, not a whole file. */
+export const TITLE_CHARS = 2000;
 
 /**
  * One line of a value, for a header row: a string as it is; an object by its message or its one string, the value
- * of its one field, else its plain fields as "name value" joined by " · ", else its JSON. Masked like every payload; never more than a line.
+ * of its one field, else its plain fields as "name value" joined by " · ", else its JSON. Masked like every payload; never more than a line,
+ * cut at `max` characters: `ROW_CHARS` for the row, `TITLE_CHARS` for the tooltip that holds the whole line.
  */
-export function oneLine(value: unknown): string | null {
+export function oneLine(value: unknown, max: number = ROW_CHARS): string | null {
   const safe = masked(value);
   let text: string | null = null;
   if (typeof safe === "string") text = safe;
   else if (typeof safe === "number" || typeof safe === "boolean") text = String(safe);
-  else if (Array.isArray(safe)) text = safe.length === 0 ? null : safe.map((v) => oneLine(v)).filter(Boolean).join(" · ");
+  else if (Array.isArray(safe)) text = safe.length === 0 ? null : safe.map((v) => oneLine(v, max)).filter(Boolean).join(" · ");
   else if (safe && typeof safe === "object") {
     const entries = Object.entries(safe as Record<string, unknown>);
     const strings = entries.filter(([, v]) => typeof v === "string");
     if (typeof (safe as Record<string, unknown>).message === "string") text = (safe as Record<string, string>).message;
     else if (entries.length === 1 && strings.length === 1) text = strings[0][1] as string;
-    else if (entries.length === 1) text = oneLine(entries[0][1]);
+    else if (entries.length === 1) text = oneLine(entries[0][1], max);
     else {
       const plain = entries.filter(([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean");
       text = plain.length > 0 ? plain.map(([k, v]) => `${k} ${String(v)}`).join(" · ") : entries.length > 0 ? JSON.stringify(safe) : null;
@@ -70,7 +73,7 @@ export function oneLine(value: unknown): string | null {
   }
   const line = text?.replace(/\s+/g, " ").trim();
   if (!line) return null;
-  return line.length > ROW_CHARS ? `${line.slice(0, ROW_CHARS - 1).trimEnd()}…` : line;
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
 /** Whether a value holds nothing to say: nothing, an empty string, or objects and lists of nothing (`[{}]`). */
