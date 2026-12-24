@@ -935,7 +935,8 @@
       "root_already_pinned": "That root is already pinned."
     },
     "engine": {
-      "llm_error": "The model provider returned an error. Try again, or check the model's connection."
+      "llm_error": "The model provider returned an error. Try again, or check the model's connection.",
+      "page_not_read": "The agent did not read the page it was given. In its instructions, tell it to read the address."
     }
   },
   "ds": {

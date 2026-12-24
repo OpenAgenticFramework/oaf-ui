@@ -100,9 +100,10 @@ export function failureOf(run: Run, events: readonly { type: string; payload?: u
 
 /**
  * Run reasons whose catalogued words already say what to change, with no failed step behind them: a
- * site the agent may not reach (OpenAgenticFramework#180). `ownWordsOf` reads them as `run`.
+ * site the agent may not reach (OpenAgenticFramework#180), or a page the agent was given and never read
+ * (oaf-engines#72). `ownWordsOf` reads them as `run`.
  */
-const RUN_REASONS_WITH_A_FIX = new Set(["tool.host_not_allowed"]);
+const RUN_REASONS_WITH_A_FIX = new Set(["tool.host_not_allowed", "engine.page_not_read"]);
 
 /** The failure code `failureOf` gives a run whose failed step said why: its words are the cause's. */
 export const STEP_FAILED = "run.step_failed";
