@@ -155,7 +155,9 @@
         "answered": "Answered",
         "answered_not_kept": "Answered; the answer was not kept",
         "appears_answer": "Appears when the run answers",
-        "no_answer": "No answer: the run ended without one"
+        "no_answer": "No answer: the run ended without one",
+        "no_input": "No input given",
+        "no_output": "No output"
       }
     }
   },
@@ -315,7 +317,9 @@
         "answered": "Respondió",
         "answered_not_kept": "Respondió; la respuesta no se guardó",
         "appears_answer": "Aparece cuando la ejecución responda",
-        "no_answer": "Sin respuesta: la ejecución terminó sin una"
+        "no_answer": "Sin respuesta: la ejecución terminó sin una",
+        "no_input": "Sin entrada",
+        "no_output": "Sin salida"
       }
     }
   }

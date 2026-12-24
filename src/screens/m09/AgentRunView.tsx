@@ -26,7 +26,7 @@ import { RawTimeline } from "./RawTimeline";
 import { downloadText, RunDock } from "./RunDock";
 import { ioFor, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
-import { ANSWER_HEADING, InHeader, oneLine, RunIoRows, type IoRow } from "./RunIoRows";
+import { ANSWER_HEADING, InHeader, isEmptyValue, oneLine, RunIoRows, type IoRow } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { RunWorkbench } from "./RunWorkbench";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
@@ -209,7 +209,7 @@ function AgentIoRows({
   const first = milestones[0];
   const words = oneLine(run.input);
   const input: IoRow = {
-    value: words ?? t("run_page.io_rows.no_words"),
+    value: words ?? t(isEmptyValue(run.input) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"),
     full: words ?? undefined,
     link: first
       ? {

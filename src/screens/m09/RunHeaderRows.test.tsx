@@ -12,7 +12,7 @@ import { FakeApi } from "../../api/fake";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
-import { oneLine, RunIoRows } from "./RunIoRows";
+import { isEmptyValue, oneLine, RunIoRows } from "./RunIoRows";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "../../i18n";
 import words from "../../i18n/lazy/runPage.json";
@@ -109,6 +109,11 @@ test("one line of a value: a message, a lone string, plain fields joined, secret
   expect(oneLine("x".repeat(400))!.length).toBe(160);
   expect(oneLine(null)).toBeNull();
   expect(oneLine({})).toBeNull();
+});
+
+test("an empty value is said as such, not as something to open", () => {
+  for (const empty of [null, undefined, "", " ", {}, [], [{}], { body: {} }]) expect(isEmptyValue(empty), JSON.stringify(empty)).toBe(true);
+  for (const full of [0, false, "a", [1], { a: "b" }, [{ a: null, b: 2 }]]) expect(isEmptyValue(full), JSON.stringify(full)).toBe(false);
 });
 
 test("the rows in Spanish", async () => {

@@ -73,6 +73,15 @@ export function oneLine(value: unknown): string | null {
   return line.length > ROW_CHARS ? `${line.slice(0, ROW_CHARS - 1).trimEnd()}…` : line;
 }
 
+/** Whether a value holds nothing to say: nothing, an empty string, or objects and lists of nothing (`[{}]`). */
+export function isEmptyValue(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "string") return value.trim() === "";
+  if (Array.isArray(value)) return value.every(isEmptyValue);
+  if (typeof value === "object") return Object.values(value as Record<string, unknown>).every(isEmptyValue);
+  return false;
+}
+
 function RowLink({ link }: { link: IoRowLink }) {
   const Arrow = link.arrow === "down" ? ArrowDown : ArrowRight;
   const follow = (e: MouseEvent<HTMLAnchorElement>) => {
