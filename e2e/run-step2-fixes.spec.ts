@@ -39,27 +39,31 @@ test("a long agent answer scrolls inside the main pane; the page stays the viewp
 // whole at 0.62 (runLayout.test.ts); this harness's six steps in three rows need 0.54, under the readable floor, so
 // there they stay readable and scroll. At 1280x900 they fit, which this test holds in a browser. From 1440 px wide
 // the drawing is never fitted (A10, m09-workflow-run.spec.ts:198): the next test holds that side of the boundary.
-test("when the drawing fits its pane at a readable zoom it is shown whole: every step and the zoom controls in view", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
-  const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: { past: string } }).__oafWorkflowRuns);
-  const { past } = (await ids.jsonValue()) as { past: string };
-  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
-  const nodes = page.getByTestId("run-canvas").locator(".react-flow__node");
-  await expect(nodes).toHaveCount(6);
-  // How far anything of the drawing reaches past the pane's bottom (0 when all of it is in view), once laid out.
-  const overflow = () =>
-    page.evaluate(() => {
-      const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!;
-      const bottom = pane.getBoundingClientRect().bottom;
-      const parts = [...document.querySelectorAll("[data-testid=run-canvas] .react-flow__node, .react-flow__controls")];
-      return {
-        past: Math.max(0, ...parts.map((el) => el.getBoundingClientRect().bottom - bottom)),
-        scrolls: pane.scrollHeight > pane.clientHeight + 1,
-      };
-    });
-  await expect.poll(async () => JSON.stringify(await overflow()), { timeout: 5000 }).toMatch(/^\{"past":[0-2](\.\d+)?,"scrolls":false\}$/);
-});
+for (const motion of ["no-preference", "reduce"] as const) {
+  test(`when the drawing fits its pane at a readable zoom it is shown whole: every step and the zoom controls in view (motion ${motion})`, async ({ page }) => {
+    // The pane settles after the drawing first opens (the header's rows, the bottom panel): the fit follows it.
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+    const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: { past: string } }).__oafWorkflowRuns);
+    const { past } = (await ids.jsonValue()) as { past: string };
+    await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
+    const nodes = page.getByTestId("run-canvas").locator(".react-flow__node");
+    await expect(nodes).toHaveCount(6);
+    // How far anything of the drawing reaches past the pane's bottom (0 when all of it is in view), once laid out.
+    const overflow = () =>
+      page.evaluate(() => {
+        const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!;
+        const bottom = pane.getBoundingClientRect().bottom;
+        const parts = [...document.querySelectorAll("[data-testid=run-canvas] .react-flow__node, .react-flow__controls")];
+        return {
+          past: Math.max(0, ...parts.map((el) => el.getBoundingClientRect().bottom - bottom)),
+          scrolls: pane.scrollHeight > pane.clientHeight + 1,
+        };
+      });
+    await expect.poll(async () => JSON.stringify(await overflow()), { timeout: 5000 }).toMatch(/^\{"past":[0-2](\.\d+)?,"scrolls":false\}$/);
+  });
+}
 
 test("from 1440 px wide the drawing is not fitted to its pane: its steps stay at 0.9 or more (A10) and it scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
