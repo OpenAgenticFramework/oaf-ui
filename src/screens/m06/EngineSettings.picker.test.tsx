@@ -31,6 +31,8 @@ function withOpencode(fake: FakeApi) {
       optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
     { engine_id: "engine_a.qwen_code", version: "0.30.0", can_resume: false, needs_git_checkout: false, needs_workspace: true,
       optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
+    { engine_id: "engine_a.pi", version: "1.11.0", can_resume: false, needs_git_checkout: false, needs_workspace: true,
+      optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
     { engine_id: "engine_a.claude_code", version: "0.117.1", can_resume: false, needs_git_checkout: false, needs_workspace: true,
       optional_events: [], supported_settings: [], supported_provider_protocols: ["anthropic_messages"] },
   );
@@ -61,7 +63,7 @@ test("offers each engine the release lists, newest version only", async () => {
   await harness();
   await userEvent.click(await screen.findByLabelText("Engine that runs it"));
   const names = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
-  expect(names).toEqual(["Standard", "plain", "Coding (opencode)", "Coding (Qwen Code)", "Coding (Claude Code)"]);
+  expect(names).toEqual(["Standard", "plain", "Coding (opencode)", "Coding (Qwen Code)", "Coding (Pi)", "Coding (Claude Code)"]);
 });
 
 test("the default stays minimal", async () => {
