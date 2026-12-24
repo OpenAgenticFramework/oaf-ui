@@ -30,7 +30,7 @@
  * back to polling from the same position when the stream is refused or stays down.
  */
 import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
-import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -57,6 +57,7 @@ import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { AgentRunView } from "./AgentRunView";
+import { ANSWER_HEADING, RunHeaderSlotsContext } from "./RunIoRows";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
 import { asksAPerson, conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
@@ -361,12 +362,21 @@ function CopyButton({ text }: { text: string }) {
 }
 
 /**
+ * Whether the main pane shows an answer under its "Answer" heading (`AnswerSection`): a text, a pull request or
+ * structured data. The header's Result row says "Answered" and links there only then, so it never contradicts the
+ * page (an assistant run that answered and then timed out, a run whose output was empty).
+ */
+function answerShown(run: Run | undefined, events: RunEvent[], stopped: boolean): boolean {
+  const empty = run !== undefined && stopped && ranEmpty(run);
+  return answerOf(run, events) !== null || pullRequestOf(run, events) !== null || (!empty && structuredOf(run, events) !== undefined);
+}
+
+/**
  * The answer, then what came with it: the pull request and the files. A run that kept files and gave no
  * answer still shows its files here, under their own h2, since they are what it made.
  */
 function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: Run | undefined; events: RunEvent[]; stopped: boolean; pollMs: number; onShowAllFiles: () => void }) {
   const t = useT();
-  const id = useId();
   const answer = answerOf(run, events);
   const empty = run !== undefined && stopped && ranEmpty(run);
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
@@ -384,9 +394,9 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   }
   const copyText = answer ?? (structured !== undefined ? JSON.stringify(structured, null, 2) : (pullRequest?.url ?? ""));
   return (
-    <section aria-labelledby={`${id}-answer`} data-testid="run-answer" className="grid gap-2">
+    <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={`${id}-answer`} className="text-lg font-semibold text-fg">
+        <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>
         {copyText !== "" && <CopyButton text={copyText} />}
@@ -468,7 +478,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // "Agent run" for a moment before the name.
   const known = useRunHeading(run?.definition);
   const heading = run ? known : undefined;
-  const excerpt = run ? inputExcerpt(run) : null;
+  // The header's slots the views fill (ph3b): the Input / Result rows and the progress.
+  const [ioSlot, setIoSlot] = useState<HTMLElement | null>(null);
+  const [progressSlot, setProgressSlot] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ io: ioSlot, progress: progressSlot }), [ioSlot, progressSlot]);
   const definitionPage = useDefinitionLinks(run).back;
   // The document title is the h1 as a screen reader hears it, "Run: Triage bot".
   // A run that is not there or that this person may not open: one page for both (`DefinitionUnavailable`), which
@@ -505,136 +518,139 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // column keeps the list's edges, and does not move once the run's kind is known.
   return (
     <Page width="wide" className="oaf-explain-beside">
-      <header ref={page} className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-            <ArrowLeft aria-hidden className="size-4" />
-            {t("run_page.back")}
-          </Link>
-          {/* Back to what ran, when the person may open it; the run's list is still one link away. */}
-          {definitionPage !== null && name && (
-            <Link href={definitionPage} data-testid="run-back-definition" className="inline-flex min-w-0 items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-              <ArrowLeft aria-hidden className="size-4 shrink-0" />
-              {/* The arrow says "back" to the eye; the words say it in a list of links. */}
-              <span className="sr-only">{t("run_page.back_to")}</span>{" "}
-              <span className="wrap-anywhere">{name}</span>
+      <RunHeaderSlotsContext.Provider value={slots}>
+        <header ref={page} className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+              <ArrowLeft aria-hidden className="size-4" />
+              {t("run_page.back")}
             </Link>
-          )}
-        </div>
-        {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
-        <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">
-          <div className="grid min-w-0 flex-1 basis-64 gap-stack-sm">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 tabIndex={-1} data-pane-stop="" className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
-                <span className="sr-only">{t("run_page.heading_prefix")}</span>
-                {/* A run that cannot be read is named by the only thing known about it, its id. While it
-                    loads the heading is a placeholder the width of a title, and its words are for
-                    screen readers (F-022): the label under it says what is loading. */}
-                {heading ?? (error ? t("run_page.unread", { id: runId }) : <span className="sr-only">{t("run_page.loading_title")}</span>)}
-              </h1>
-              {heading === undefined && !error && <HeadingSkeleton />}
-              {run && (
-                <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
-                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
-                  {empty && (
-                    <span data-testid="run-empty-output">
-                      <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
-                    </span>
-                  )}
-                </span>
-              )}
-            </div>
-            {/* What it was asked, under the name: the input's words, quoted, on as many lines as they need. */}
-            {excerpt !== null && (
-              <p className="max-w-prose text-ui wrap-anywhere text-fg" data-testid="run-excerpt">
-                {t("run_page.quoted", { text: excerpt })}
-              </p>
+            {/* Back to what ran, when the person may open it; the run's list is still one link away. */}
+            {definitionPage !== null && name && (
+              <Link href={definitionPage} data-testid="run-back-definition" className="inline-flex min-w-0 items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                {/* The arrow says "back" to the eye; the words say it in a list of links. */}
+                <span className="sr-only">{t("run_page.back_to")}</span>{" "}
+                <span className="wrap-anywhere">{name}</span>
+              </Link>
             )}
-            {run && name !== undefined ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
           </div>
-          {run && (
-            // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
-            // under the title on a phone. Not unmounted, so Cancel's open confirmation survives the run ending.
-            <div className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="run-actions">
-              <HeaderActions run={run} tryAgain={tryAgain} />
+          {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
+          <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            <div className="grid min-w-0 flex-1 basis-64 gap-stack-sm">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <h1 tabIndex={-1} data-pane-stop="" className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
+                  <span className="sr-only">{t("run_page.heading_prefix")}</span>
+                  {/* A run that cannot be read is named by the only thing known about it, its id. While it
+                      loads the heading is a placeholder the width of a title, and its words are for
+                      screen readers (F-022): the label under it says what is loading. */}
+                  {heading ?? (error ? t("run_page.unread", { id: runId }) : <span className="sr-only">{t("run_page.loading_title")}</span>)}
+                </h1>
+                {heading === undefined && !error && <HeadingSkeleton />}
+                {run && (
+                  <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
+                    <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
+                    {empty && (
+                      <span data-testid="run-empty-output">
+                        <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+              {/* The run's Input and Result rows (ph3b), filled by the agent or workflow view: they hold the data. */}
+              <div ref={setIoSlot} data-testid="run-io-slot" className="empty:hidden" />
+              {run && name !== undefined ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
             </div>
-          )}
-        </div>
-        {tryAgain.error && <ApiErrorMessage error={tryAgain.error} />}
-      </header>
+            {run && (
+              // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
+              // under the title on a phone. Not unmounted, so Cancel's open confirmation survives the run ending.
+              <div className="grid justify-items-end gap-2 max-sm:justify-items-start">
+                <div className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="run-actions">
+                  <HeaderActions run={run} tryAgain={tryAgain} />
+                </div>
+                {/* A moving workflow run's "Step n of m", under the actions (ph3b), filled by its view. */}
+                <div ref={setProgressSlot} data-testid="run-progress-slot" className="w-full min-w-64 empty:hidden" />
+              </div>
+            )}
+          </div>
+          {tryAgain.error && <ApiErrorMessage error={tryAgain.error} />}
+        </header>
 
-      <LiveReadState retrying={retrying} offline={offline} transport={transport} over={run !== undefined && isRunOver(run)} pollMs={pollMs} />
-      {/* The read's own refusal before anything else: a run that could not be read at all is a page that
-          failed (the banner); a later read refused while the run is on the page stays a line. */}
-      {error && (run ? <ApiErrorMessage error={error} /> : <ApiErrorBanner error={error} data-testid="run-unread" />)}
-      {/* The failure, once (proposal §4.6): the run's own words for everyone, where it failed for the
-          operator, and Explain (oaf-ui#21) beside the run. */}
-      {/* A limit stopped it (approved 7c): a warning that names the limit, not a failure. Try again is the
-          header's main action. */}
-      {run?.status === "timed_out" && <RunTimedOut run={run} events={events} />}
-      {failure && run?.status !== "timed_out" && (
-        <ApiErrorBanner
-          error={failure}
-          data-testid="run-failure"
-          // A step that failed with a code: its catalogued words are the next thing to read, and what to
-          // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
-          nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t(ownWords.from === "run" ? "runs.failure.change_then_again" : "runs.failure.fix_then_again"))}
-          actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
-          technical={
-            <Suspense fallback={<RouteFallback />}>
-              <RunFailureCause events={events} part="where" titleCode={failure.error.code} />
-            </Suspense>
-          }
-        >
-          {/* A reason with its own title (`agent_not_pinned`) needs no more: its title already says
-              what to change. */}
-          {ownWords?.from === "step" ? (
-            <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
-          ) : ownWords?.from === "reason" || ownWords?.from === "run" ? null : (
-            <Suspense fallback={<RouteFallback />}>
-              <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
-            </Suspense>
-          )}
-          {/* Shows the step's rows in Details' timeline, in place: no dialog (decision 20). */}
-          <ShowInTimeline runId={runId} cause={cause} onShow={showStep} />
-        </ApiErrorBanner>
-      )}
-      {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
+        <LiveReadState retrying={retrying} offline={offline} transport={transport} over={run !== undefined && isRunOver(run)} pollMs={pollMs} />
+        {/* The read's own refusal before anything else: a run that could not be read at all is a page that
+            failed (the banner); a later read refused while the run is on the page stays a line. */}
+        {error && (run ? <ApiErrorMessage error={error} /> : <ApiErrorBanner error={error} data-testid="run-unread" />)}
+        {/* The failure, once (proposal §4.6): the run's own words for everyone, where it failed for the
+            operator, and Explain (oaf-ui#21) beside the run. */}
+        {/* A limit stopped it (approved 7c): a warning that names the limit, not a failure. Try again is the
+            header's main action. */}
+        {run?.status === "timed_out" && <RunTimedOut run={run} events={events} />}
+        {failure && run?.status !== "timed_out" && (
+          <ApiErrorBanner
+            error={failure}
+            data-testid="run-failure"
+            // A step that failed with a code: its catalogued words are the next thing to read, and what to
+            // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
+            nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t(ownWords.from === "run" ? "runs.failure.change_then_again" : "runs.failure.fix_then_again"))}
+            actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
+            technical={
+              <Suspense fallback={<RouteFallback />}>
+                <RunFailureCause events={events} part="where" titleCode={failure.error.code} />
+              </Suspense>
+            }
+          >
+            {/* A reason with its own title (`agent_not_pinned`) needs no more: its title already says
+                what to change. */}
+            {ownWords?.from === "step" ? (
+              <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
+            ) : ownWords?.from === "reason" || ownWords?.from === "run" ? null : (
+              <Suspense fallback={<RouteFallback />}>
+                <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
+              </Suspense>
+            )}
+            {/* Shows the step's rows in Details' timeline, in place: no dialog (decision 20). */}
+            <ShowInTimeline runId={runId} cause={cause} onShow={showStep} />
+          </ApiErrorBanner>
+        )}
+        {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 
-      {run && <DataNotKept run={run} />}
-      {/* An agent run says it under its answer, in the trace's pane; a workflow run, which has no answer, here. */}
-      {run && workflow && <HostsNotOpened run={run} />}
+        {run && <DataNotKept run={run} />}
+        {/* An agent run says it under its answer, in the trace's pane; a workflow run, which has no answer, here. */}
+        {run && workflow && <HostsNotOpened run={run} />}
 
-      {run && !workflow && (
-        <AgentRunView
-          run={run}
-          events={events}
-          pollMs={pollMs}
-          conversationIdle={idleConversation}
-          error={error !== null}
-          reveal={reveal}
-          summary={summary}
-          answer={
-            <>
-              <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
-              <HostsNotOpened run={run} />
-            </>
-          }
-        />
-      )}
+        {run && !workflow && (
+          <AgentRunView
+            run={run}
+            events={events}
+            pollMs={pollMs}
+            conversationIdle={idleConversation}
+            error={error !== null}
+            reveal={reveal}
+            summary={summary}
+            answered={answerShown(run, events, stopped)}
+            answer={
+              <>
+                <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
+                <HostsNotOpened run={run} />
+              </>
+            }
+          />
+        )}
 
-      {run && workflow && (
-        <Suspense fallback={<RouteFallback />}>
-          <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} />
-        </Suspense>
-      )}
+        {run && workflow && (
+          <Suspense fallback={<RouteFallback />}>
+            <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} />
+          </Suspense>
+        )}
 
-      {/* Fixed beside the page, out of its flow; the page ends at the panel's edge while it is open. */}
-      {run?.status === "failed" && explain.openedAt !== null && (
-        <Suspense fallback={<RouteFallback />}>
-          <ExplainSidePanel session={explain.session} id={explain.id} openedAt={explain.openedAt} onClose={explain.close} />
-        </Suspense>
-      )}
+        {/* Fixed beside the page, out of its flow; the page ends at the panel's edge while it is open. */}
+        {run?.status === "failed" && explain.openedAt !== null && (
+          <Suspense fallback={<RouteFallback />}>
+            <ExplainSidePanel session={explain.session} id={explain.id} openedAt={explain.openedAt} onClose={explain.close} />
+          </Suspense>
+        )}
+      </RunHeaderSlotsContext.Provider>
     </Page>
   );
 }

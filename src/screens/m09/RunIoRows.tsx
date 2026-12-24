@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The run header's Input and Result rows** (runs step 2b, ph3b answer 4): a labelled row for each, with a one-line
+ * excerpt of the value and a link to the one place that holds it in full: the step whose box shows it, or the
+ * answer at the top of the main pane. While the value does not exist yet the row says when it will, with no link.
+ *
+ * The user's decisions (2026-12-24, ph3b answers), all kept in this component:
+ * - two rows below 1600 px of viewport, ONE line from 1600 px;
+ * - each link shows the step's name only, bordered, with an arrow; its accessible name is longer and starts with
+ *   the row's label ("Input: open the step start");
+ * - the links are compact (24 px) for a fine pointer and 44 px tall for a coarse one (touch), whatever the width.
+ *   Not `h-control-sm`: that token also grows under 600 px of width with a fine pointer.
+ *
+ * The header places the rows (`RunHeaderSlots`); the workflow and agent views fill them.
+ */
+import { ArrowDown, ArrowRight, CircleDashed } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createContext, useContext } from "react";
+import { cn } from "../../ds/cn";
+import { useT } from "../../i18n";
+import { masked } from "./payload";
+
+/** The id of the answer's heading: one answer per page, so the header's "Answer" link can point at it. */
+export const ANSWER_HEADING = "run-answer-heading";
+
+/** Where a row's link goes: a step (a real address, so a new tab works) or the answer heading. */
+export interface IoRowLink {
+  /** The visible words: the step's name, or "Answer". */
+  name: string;
+  /** The accessible name; it starts with `name` (WCAG 2.5.3). */
+  label: string;
+  href: string;
+  /** A plain click: select in place (the address changes through the selection). */
+  onFollow(): void;
+  /** The step it points at is the chosen one. */
+  current?: boolean;
+  /** "down" for the answer, which is on this page above. */
+  arrow?: "right" | "down";
+  testId: string;
+}
+
+export type IoRow = { value: string; full?: string; link?: IoRowLink } | { wait: string };
+
+/** How long a row's excerpt may be before it is cut (the full text is in its tooltip). */
+const ROW_CHARS = 160;
+/** How long the tooltip's line may be: the whole line of any value a person reads, not a whole file. */
+export const TITLE_CHARS = 2000;
+
+/**
+ * One line of a value, for a header row: a string as it is; an object by its message or its one string, the value
+ * of its one field, else its plain fields as "name value" joined by " · ", else its JSON. Masked like every payload; never more than a line,
+ * cut at `max` characters: `ROW_CHARS` for the row, `TITLE_CHARS` for the tooltip that holds the whole line.
+ */
+export function oneLine(value: unknown, max: number = ROW_CHARS): string | null {
+  const safe = masked(value);
+  let text: string | null = null;
+  if (typeof safe === "string") text = safe;
+  else if (typeof safe === "number" || typeof safe === "boolean") text = String(safe);
+  else if (Array.isArray(safe)) text = safe.length === 0 ? null : safe.map((v) => oneLine(v, max)).filter(Boolean).join(" · ");
+  else if (safe && typeof safe === "object") {
+    const entries = Object.entries(safe as Record<string, unknown>);
+    const strings = entries.filter(([, v]) => typeof v === "string");
+    if (typeof (safe as Record<string, unknown>).message === "string") text = (safe as Record<string, string>).message;
+    else if (entries.length === 1 && strings.length === 1) text = strings[0][1] as string;
+    else if (entries.length === 1) text = oneLine(entries[0][1], max);
+    else {
+      const plain = entries.filter(([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean");
+      text = plain.length > 0 ? plain.map(([k, v]) => `${k} ${String(v)}`).join(" · ") : entries.length > 0 ? JSON.stringify(safe) : null;
+    }
+  }
+  const line = text?.replace(/\s+/g, " ").trim();
+  if (!line) return null;
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
+/** Whether a value holds nothing to say: nothing, an empty string, or objects and lists of nothing (`[{}]`). */
+export function isEmptyValue(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "string") return value.trim() === "";
+  if (Array.isArray(value)) return value.every(isEmptyValue);
+  if (typeof value === "object") return Object.values(value as Record<string, unknown>).every(isEmptyValue);
+  return false;
+}
+
+function RowLink({ link }: { link: IoRowLink }) {
+  const Arrow = link.arrow === "down" ? ArrowDown : ArrowRight;
+  const follow = (e: MouseEvent<HTMLAnchorElement>) => {
+    // A new tab or window keeps the address; only a plain click selects in place.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    link.onFollow();
+  };
+  return (
+    <a
+      href={link.href}
+      onClick={follow}
+      aria-label={link.label}
+      title={link.label}
+      aria-current={link.current ? "true" : undefined}
+      data-testid={link.testId}
+      className={cn(
+        "inline-flex h-[var(--oaf-ref-size-24)] flex-none items-center pointer-coarse:h-[var(--oaf-ref-size-44)] gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm text-caption font-semibold whitespace-nowrap text-accent",
+        "hover:border-accent hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        "aria-[current=true]:border-accent aria-[current=true]:bg-selected forced-colors:border-[LinkText] forced-colors:text-[LinkText]",
+      )}
+    >
+      <span className="underline underline-offset-2">{link.name}</span>
+      <Arrow aria-hidden className="size-icon-sm" />
+    </a>
+  );
+}
+
+/** The two rows, as a description list named "Run input and result". */
+export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
+  const t = useT();
+  const row = (label: string, r: IoRow, testId: string) => (
+    <div className="grid min-w-0 grid-cols-1 items-center gap-x-2 gap-y-0.5 py-0.5 sm:min-h-[26px] sm:grid-cols-[3.5rem_minmax(0,auto)] sm:py-0 min-[1600px]:max-w-[50%]" data-testid={testId}>
+      <dt className="text-caption font-semibold text-fg-muted">{label}</dt>
+      <dd className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-nowrap">
+        {"wait" in r ? (
+          <span className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted" data-testid={`${testId}-wait`}>
+            <CircleDashed aria-hidden className="size-icon-sm flex-none" />
+            {r.wait}
+          </span>
+        ) : (
+          <>
+            <span title={r.full ?? r.value} className="line-clamp-2 max-w-[80ch] min-w-0 text-sm text-fg sm:line-clamp-none sm:truncate" data-testid={`${testId}-value`}>
+              {r.value}
+            </span>
+            {r.link && <RowLink link={r.link} />}
+          </>
+        )}
+      </dd>
+    </div>
+  );
+  return (
+    // Two rows; from 1600 px of viewport both on one line (the user's decision), each at most half of it.
+    <dl aria-label={t("run_page.io_rows.label")} className="grid gap-0.5 min-[1600px]:flex min-[1600px]:items-center min-[1600px]:gap-x-8" data-testid="run-io-rows">
+      {row(t("run_page.io_rows.input"), input, "run-io-input")}
+      {row(t("run_page.io_rows.result"), result, "run-io-result")}
+    </dl>
+  );
+}
+
+/**
+ * The places in the run header the views fill: the Input / Result rows under the title, and the progress under the
+ * actions (ph3b). The header owns where they are; a view owns what is in them, from data only it has (the
+ * workflow's steps are read inside its lazily loaded view).
+ */
+export interface RunHeaderSlots {
+  io: HTMLElement | null;
+  progress: HTMLElement | null;
+}
+
+export const RunHeaderSlotsContext = createContext<RunHeaderSlots>({ io: null, progress: null });
+
+/** Renders `children` in the header's slot `which`, once the header has drawn it. */
+export function InHeader({ which, children }: { which: keyof RunHeaderSlots; children: ReactNode }) {
+  const slot = useContext(RunHeaderSlotsContext)[which];
+  return slot ? createPortal(children, slot) : null;
+}

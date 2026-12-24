@@ -124,10 +124,7 @@
         "title": "Run summary",
         "hint_workflow": "Nothing selected. Choose a step on the diagram, in the timeline or in the log to see its input and output here.",
         "hint_agent": "Nothing selected. Choose a step in the trace or in Events to see its input and output here.",
-        "totals": "Totals so far",
-        "io_title": "Run input and result",
-        "input_is": "The run's input is the output of",
-        "result_is": "Its result is the output of"
+        "totals": "Totals so far"
       },
       "dock": {
         "tools": "{name} tools",
@@ -143,6 +140,24 @@
       "timeline": {
         "title": "Timeline",
         "span": "Timeline, 0 to {time}"
+      },
+      "io_rows": {
+        "label": "Run input and result",
+        "input": "Input",
+        "result": "Result",
+        "input_link": "Input: open the step {step}",
+        "result_link": "Result: open the step {step}",
+        "no_words": "No words to show; open the step to see it",
+        "appears": "Appears when {step} ends",
+        "no_result": "No result: the run ended before {step} did",
+        "answer": "Answer",
+        "answer_link": "Answer: go to the answer at the top of the page",
+        "answered": "Answered",
+        "answered_not_kept": "Answered; the answer was not kept",
+        "appears_answer": "Appears when the run answers",
+        "no_answer": "No answer: the run ended without one",
+        "no_input": "No input given",
+        "no_output": "No output"
       }
     }
   },
@@ -271,10 +286,7 @@
         "title": "Resumen de la ejecución",
         "hint_workflow": "Nada seleccionado. Elige un paso en el diagrama, en la línea de tiempo o en el registro para ver aquí su entrada y su salida.",
         "hint_agent": "Nada seleccionado. Elige un paso en la traza o en Eventos para ver aquí su entrada y su salida.",
-        "totals": "Totales hasta ahora",
-        "io_title": "Entrada y resultado de la ejecución",
-        "input_is": "La entrada de la ejecución es la salida de",
-        "result_is": "Su resultado es la salida de"
+        "totals": "Totales hasta ahora"
       },
       "dock": {
         "tools": "Herramientas de {name}",
@@ -290,6 +302,24 @@
       "timeline": {
         "title": "Línea de tiempo",
         "span": "Línea de tiempo, de 0 a {time}"
+      },
+      "io_rows": {
+        "label": "Entrada y resultado de la ejecución",
+        "input": "Entrada",
+        "result": "Resultado",
+        "input_link": "Entrada: abrir el paso {step}",
+        "result_link": "Resultado: abrir el paso {step}",
+        "no_words": "Sin texto que mostrar; abre el paso para verlo",
+        "appears": "Aparece cuando termine {step}",
+        "no_result": "Sin resultado: la ejecución terminó antes que {step}",
+        "answer": "Respuesta",
+        "answer_link": "Respuesta: ir a la respuesta al inicio de la página",
+        "answered": "Respondió",
+        "answered_not_kept": "Respondió; la respuesta no se guardó",
+        "appears_answer": "Aparece cuando la ejecución responda",
+        "no_answer": "Sin respuesta: la ejecución terminó sin una",
+        "no_input": "Sin entrada",
+        "no_output": "Sin salida"
       }
     }
   }
