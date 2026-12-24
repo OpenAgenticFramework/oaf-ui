@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import { NODE_HEIGHT, NODE_WIDTH, type WorkflowGraph } from "../../ds/canvas";
 import { downRoute, facingSides, lanePath, LANE_OFFSET } from "./RunCanvas";
-import { bandedGraph, columnsFor, columnsOf, CONTROLS_ROOM, MAX_STAGE, MIN_STAGE, READABLE, stageHeightFor } from "./runLayout";
+import { bandedGraph, columnsFor, columnsOf, CONTROLS_ROOM, fitIn, MAX_STAGE, MIN_FIT_ZOOM, MIN_STAGE, READABLE, stageHeightFor } from "./runLayout";
 
 /** "Website to CSV" as the run page draws it: five steps in one row, 296 px apart. */
 function chain(n = 5): WorkflowGraph {
@@ -127,4 +127,20 @@ test("the columns leave the zoom controls their room on narrow stages", () => {
     if (cols > 1) expect((width - drawingWidth * zoom) / 2).toBeGreaterThanOrEqual(CONTROLS_ROOM);
   }
   expect(columnsFor(560)).toBe(1);
+});
+
+test("in a pane shorter than the drawing, the drawing is fitted whole while a step stays readable (review #279)", () => {
+  // The run page at 1280x800 (measured): the main pane is 630 px wide and 280 px tall under its head.
+  const width = 630;
+  const readable = bandedGraph(chain(), columnsFor(width));
+  expect(stageHeightFor(readable, width)).toBeGreaterThan(280);
+  // Fitted to the pane: the whole drawing in view, at no less than the canvas's readable floor (0.6).
+  const fit = fitIn(chain(), width, 280);
+  expect(fit.height).toBe(280);
+  expect(fitZoom(bandedGraph(chain(), fit.perBand), width, fit.height)).toBeGreaterThanOrEqual(MIN_FIT_ZOOM);
+  // A pane too short for that keeps the readable drawing, which scrolls in it.
+  expect(fitIn(chain(), width, 120)).toEqual({ perBand: columnsFor(width), height: stageHeightFor(readable, width) });
+  // Not measured yet (a test's document), or tall enough: as before.
+  expect(fitIn(chain(), width, 0)).toEqual({ perBand: columnsFor(width), height: stageHeightFor(readable, width) });
+  expect(fitIn(chain(), width, 2000).height).toBe(stageHeightFor(readable, width));
 });
