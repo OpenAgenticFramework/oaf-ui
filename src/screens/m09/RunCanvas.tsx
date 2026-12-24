@@ -214,6 +214,10 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
   const height = fit ? fit.height : DEFAULT_STAGE;
   // Fitted to the pane (the whole drawing in view) or drawn readable (it scrolls): a change between them refits.
   const fitted = fitsPane && fit !== null && room > 0 && fit.height === Math.round(room);
+  // A drawing once fitted keeps following its pane: the pane settles after opening, and a fit that no longer holds
+  // leaves a remounted canvas fitted to the old size. One never fitted opens as before (A10 from 1440 px).
+  const [wasFitted, setWasFitted] = useState(false);
+  if (fitted && !wasFitted) setWasFitted(true);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-[52px] flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-2 ps-inset-md pe-inset-sm">
@@ -234,7 +238,7 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
           <div ref={stage} style={{ height, minHeight: "100%" }} className="[&>.oaf-canvas]:min-h-0 [&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
             {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
                 is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-            {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+            {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted || wasFitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
           </div>
         </div>
       ) : (

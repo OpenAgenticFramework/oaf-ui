@@ -78,3 +78,23 @@ test("from 1440 px wide the drawing is not fitted to its pane: its steps stay at
     .toBeGreaterThanOrEqual(0.9 * 224 - 1);
   expect(await page.locator("[data-pane=main] .oaf-bench-scroll").first().evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
+
+test("at 1280x800, where the drawing no longer fits once its pane settles, it opens readable from its first step", async ({ page }) => {
+  // The pane is 342 px tall for a moment (fitted), then 280 (not fitted): the drawing must not keep the old fit.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: { past: string } }).__oafWorkflowRuns);
+  const { past } = (await ids.jsonValue()) as { past: string };
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
+  await expect(page.getByTestId("run-canvas").locator(".react-flow__node")).toHaveCount(6);
+  const first = () =>
+    page.evaluate(() => {
+      const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!;
+      const top = pane.getBoundingClientRect().top;
+      const node = document.querySelector('[data-testid=run-canvas] .react-flow__node[data-id="intake"]')!.getBoundingClientRect();
+      return JSON.stringify({ scrolled: pane.scrollTop > 0, inView: node.top >= top - 1 && node.bottom <= pane.getBoundingClientRect().bottom, readable: node.width >= 0.6 * 224 - 1 });
+    });
+  await page.waitForTimeout(1500);
+  await expect.poll(first, { timeout: 5000 }).toBe(JSON.stringify({ scrolled: false, inView: true, readable: true }));
+});
