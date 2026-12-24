@@ -268,9 +268,9 @@ test("a_malformed_git_setting_reads_as_absent_rather_than_being_coerced", () => 
   }
 });
 
-const KNOWN: GitContext = { eligible: ["conn_1", "conn_2"], engineSupportsGit: true, storedMalformed: false };
+const KNOWN: GitContext = { eligible: ["conn_1", "conn_2"], engineSupportsGit: true, storedMalformed: false, builtinTools: new Set(["files.read", "git.open_pull_request"]) };
 /** Nothing known yet: a read in flight must never produce a refusal. */
-const UNKNOWN: GitContext = { eligible: null, engineSupportsGit: null, storedMalformed: false };
+const UNKNOWN: GitContext = { eligible: null, engineSupportsGit: null, storedMalformed: false, builtinTools: null };
 
 test("the_pair_is_valid_only_whole_and_the_ref_is_bounded_as_oaf_api_bounds_it", () => {
   const v = draftValues(agent);
@@ -315,6 +315,12 @@ test("a_tool_that_needs_a_checkout_refuses_the_save_rather_than_only_warning", (
   // which is a different rule, so it must not demand a checkout here.
   const githubOnly = { ...withTool, tools: [{ tool_id: "github.post_pull_request_review", schema_version: 1, approval_off: false, safe_after_untrusted: false }] };
   expect(gitSettingProblem(githubOnly, KNOWN)).toBeNull();
+  // Only a built-in needs one, as oaf-api judges it: a package's `files.*` tool reads the run's files.
+  const reads = (tool_id: string) => ({ ...withTool, tools: [{ tool_id, schema_version: 1, approval_off: false, safe_after_untrusted: false }] });
+  expect(gitSettingProblem(reads("files.read"), KNOWN)).toBe("tool_needs_checkout");
+  expect(gitSettingProblem(reads("files.read_text"), KNOWN)).toBeNull();
+  // The catalogue not read yet refuses nothing.
+  expect(gitSettingProblem(reads("files.read"), UNKNOWN)).toBeNull();
 });
 
 test("an_engine_that_does_not_declare_git_refuses_a_git_setting", () => {

@@ -78,6 +78,7 @@ import {
   spendValid,
   wholeCountValid,
   type DraftValues,
+  builtinToolIds,
   type GitContext,
 } from "./draft";
 import { useEngines, useGitConnections } from "./engineGit";
@@ -299,8 +300,9 @@ export default function AgentProfile({
   // What the agent page's diagram reads besides the agent (slice C3a): the tool catalogue for each tool's
   // effect, the published agents for the sub-agents' names, the triggers, and the knowledge (under the
   // key the Edit tab's section reads and refreshes; only for people who may edit and test, since the
-  // service refuses the draft's knowledge to the rest). Not in the builder.
-  const toolCatalogue = useTools(canvas && (agent?.tools.length ?? 0) > 0);
+  // service refuses the draft's knowledge to the rest). Not in the builder, except the catalogue, which the
+  // save gate reads there too.
+  const toolCatalogue = useTools((agent?.tools.length ?? 0) > 0 || (edits?.tools?.length ?? 0) > 0);
   const childAgents = usePublishedAgents(canvas && (agent?.child_agents.length ?? 0) > 0);
   const entry = useEntryPermissions();
   const triggers = useAgentTriggers(agentId, canvas && entry.read && agent !== undefined);
@@ -356,6 +358,7 @@ export default function AgentProfile({
         eligible: gitConnections.isSuccess ? (gitConnections.data ?? []).map((c) => c.id) : null,
         engineSupportsGit: engineList.isSuccess ? !!engineHere?.supported_settings.includes("git") : null,
         storedMalformed: gitStoredMalformed(agent),
+        builtinTools: builtinToolIds(toolCatalogue.data),
       }
     : null;
   const valid =

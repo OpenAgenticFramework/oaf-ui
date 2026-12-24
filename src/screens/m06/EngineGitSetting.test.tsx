@@ -33,6 +33,8 @@ function seed(fake: FakeApi) {
   // rows here are the shape the API serves rather than a hand-written approximation of it.
   fake.connections.plant({ name: "Website repo", kind: "github_token" });
   fake.connections.plant({ name: "Mailbox", kind: "imap_smtp" });
+  // Only a built-in tool needs a checkout, and the catalogue is what says which are (oaf-ui#269).
+  fake.tools.push({ tool_id: "git.open_pull_request", name: "git.open_pull_request", description: "", effect: "write_act", source: "builtin", schema_version: 1, connection_kind: null, general: false });
 }
 
 /**
