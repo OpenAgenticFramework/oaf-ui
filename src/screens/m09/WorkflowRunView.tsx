@@ -336,11 +336,15 @@ export default function WorkflowRunView({
           <RunProgress states={states} over={over} />
         </InHeader>
       )}
-      {graph && (
-        <InHeader which="io">
+      <InHeader which="io">
+        {graph ? (
           <WorkflowIoRows run={run} graph={graph} model={model} states={states} over={over} stepRows={steps.data ?? []} selected={selected} onFollow={followFromHeader} />
-        </InHeader>
-      )}
+        ) : (
+          // The pinned version cannot be read (a deleted workflow): the run's own input and output, with no step to
+          // link to (review #280 P2-1). While the version loads this shows too, and the linked rows replace it.
+          <PlainIoRows run={run} over={over} />
+        )}
+      </InHeader>
       <RunWorkbench
         main={main}
         side={side}
@@ -439,10 +443,27 @@ function WorkflowIoRows(props: {
     const output = outputOf(props.model, props.stepRows, last);
     const words = oneLine(output);
     result = { value: words ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: oneLine(output, TITLE_CHARS) ?? undefined, link: link(last, "result") };
+  } else if (props.over && lastState === "failed") {
+    // The last step itself failed: that is why there is no result (review #280 P3-1).
+    result = { wait: t("run_page.io_rows.last_failed", { step: last }) };
   } else if (props.over) {
     result = { wait: t("run_page.io_rows.no_result", { step: last }) };
   } else {
     result = { wait: t("run_page.io_rows.appears", { step: last }) };
+  }
+  return <RunIoRows input={input} result={result} />;
+}
+
+/** The Input and Result rows of a workflow run without its graph: its own input and output, no links. */
+function PlainIoRows({ run, over }: { run: Run; over: boolean }) {
+  const t = useT();
+  const given = run.input;
+  const input: IoRow = { value: oneLine(given) ?? t(isEmptyValue(given) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"), full: oneLine(given, TITLE_CHARS) ?? undefined };
+  let result: IoRow;
+  if (!over) result = { wait: t("run_page.io_rows.appears_run") };
+  else {
+    const output = run.output;
+    result = { value: oneLine(output) ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: oneLine(output, TITLE_CHARS) ?? undefined };
   }
   return <RunIoRows input={input} result={result} />;
 }
