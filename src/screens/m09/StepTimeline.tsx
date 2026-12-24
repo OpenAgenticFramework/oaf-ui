@@ -26,7 +26,6 @@ function startOf(model: WorkflowRunModel, nodeId: string): number | null {
 }
 
 function Row({ nodeId, model, runStart, span, current, onSelect }: { nodeId: string; model: WorkflowRunModel; runStart: number | null; span: number; current: boolean; onSelect(id: string): void }) {
-  const t = useT();
   const words = useStepWords(nodeId);
   const ms = useStepMs(nodeId);
   const start = startOf(model, nodeId);
