@@ -45,6 +45,7 @@ const ENGINE_NAMES: Record<string, string> = {
   minimal: "agents.profile.engine_name_minimal",
   "engine_a.opencode": "agents.profile.engine_name_opencode",
   "engine_a.qwen_code": "agents.profile.engine_name_qwen_code",
+  "engine_a.pi": "agents.profile.engine_name_pi",
   "engine_a.claude_code": "agents.profile.engine_name_claude_code",
 };
 
