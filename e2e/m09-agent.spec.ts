@@ -10,7 +10,7 @@
  * by address (the harness rebuilds the same fake, with the same ids, on every load).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { openRunDetails, openSteps } from "./run-page-helpers";
+import { chooseTraceStep, openRunDetails, openSteps } from "./run-page-helpers";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
@@ -25,7 +25,6 @@ async function ids(page: Page): Promise<Ids> {
 async function openRun(page: Page, runId: string, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&providers&agent_trace${query}&at=${encodeURIComponent(`/runs/${runId}`)}`);
   await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
-  // The calls are folded under their steps (oaf-ui#116): opened here, as a person would.
   await expect(page.getByTestId("run-step").first()).toBeVisible();
   await openSteps(page);
 }
@@ -33,7 +32,16 @@ async function openRun(page: Page, runId: string, query = "&theme=light") {
 test("trace_shows_answered_model_when_it_differs", async ({ page }) => {
   const { parent } = await ids(page);
   await openRun(page, parent);
-  const call = page.getByTestId("trace-llm").first();
+  // A step's model calls are in its panel, once (runs step 2): the thinking step whose call fell back.
+  const thinking = await page.locator("[data-trace-step]").filter({ hasText: /^Thinking/ }).count();
+  let call = page.getByTestId("trace-llm-fallback");
+  for (let n = 0; n < thinking; n++) {
+    const panel = await chooseTraceStep(page, "Thinking", n);
+    if ((await panel.getByTestId("trace-llm-fallback").count()) > 0) {
+      call = panel.getByTestId("trace-llm").filter({ has: page.getByTestId("trace-llm-fallback") });
+      break;
+    }
+  }
   await expect(call).toContainText("answered by model-2");
   await expect(call.getByTestId("trace-llm-fallback")).toHaveText("Asked for model-1; model-2 answered instead.");
 });
@@ -43,7 +51,7 @@ test("engine_without_tool_events_says_so", async ({ page }) => {
   // claim either way. The note itself is covered by AgentTrace.test.tsx with a descriptor's list.
   const { parent } = await ids(page);
   await openRun(page, parent);
-  await expect(page.getByTestId("trace-tool")).toHaveCount(2);
+  await expect(page.locator("[data-trace-step]").filter({ hasText: /^Used / })).toHaveCount(2);
   await expect(page.getByTestId("trace-engine-note")).toHaveCount(0);
 });
 
@@ -67,12 +75,14 @@ test("limit_named_on_timed_out_run", async ({ page }) => {
 test("tool_calls_usage_and_the_approval_by_tool", async ({ page }) => {
   const { parent, waiting } = await ids(page);
   await openRun(page, parent);
-  const fetchRow = page.getByTestId("trace-tool").first();
+  // The chosen step's call in its panel; its data in the one Input | Output box.
+  const fetch = await chooseTraceStep(page, "Used web.fetch");
+  const fetchRow = fetch.getByTestId("trace-tool");
   await expect(fetchRow).toContainText("Fetch a web page");
   await expect(fetchRow.getByText("Outside content")).toBeVisible();
-  await fetchRow.getByRole("button", { name: "Show details" }).click();
-  await expect(fetchRow.locator("pre")).toContainText("Refunds within 30 days.");
-  await expect(page.getByTestId("trace-text-only")).toBeVisible();
+  await expect(fetch.getByTestId("io-output")).toContainText("Refunds within 30 days.");
+  const search = await chooseTraceStep(page, "Used knowledge.search");
+  await expect(search.getByTestId("trace-text-only")).toBeVisible();
   await openRunDetails(page);
   await expect(page.getByTestId("run-usage-own")).toHaveText("120 tokens in, 30 out");
   await expect(page.getByTestId("run-usage-tree")).toContainText("160 tokens in, 38 out");
@@ -94,14 +104,18 @@ for (const theme of ["light", "dark"] as const) {
       await settled(page);
       expect(await axe(page), `${theme} ${id}`).toEqual([]);
     }
-    // The trace by keyboard: Tab reaches a tool's details and Enter opens them.
+    // The trace by keyboard: Enter on a step opens it in the right panel, its heading focused, and the
+    // Input | Output box's tabs move with the arrows.
     await openRun(page, run.parent, `&theme=${theme}`);
-    const details = page.getByTestId("trace-tool").first().getByRole("button", { name: "Show details" });
-    await details.focus();
+    const step = page.locator("[data-trace-step]").filter({ hasText: /^Used web.fetch/ });
+    await step.focus();
     await page.keyboard.press("Enter");
-    // The same button, now "Hide details" and expanded.
-    await expect(page.getByTestId("trace-tool").first().getByRole("button", { name: "Hide details" })).toHaveAttribute("aria-expanded", "true");
+    const panel = page.getByTestId("agent-step-panel");
+    await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
+    await panel.getByRole("tab", { name: "Output" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(panel.getByRole("tab", { name: "Input" })).toHaveAttribute("aria-selected", "true");
     await settled(page);
-    expect(await axe(page), `${theme} details open`).toEqual([]);
+    expect(await axe(page), `${theme} step open`).toEqual([]);
   });
 }

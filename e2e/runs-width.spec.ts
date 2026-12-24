@@ -114,17 +114,18 @@ test("on a very wide screen the list and the run pages stop together at 2240, ce
   }
 });
 
-test("a workflow run's drawing is as wide as the column, and each step says its state with its time", async ({ page }) => {
+test("a workflow run's drawing starts at the column's edge, the right panel ends at it, and each step says its state with its time", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { past } = await workflowRunIds(page);
   await open(page, `/runs/${past}`);
   const canvas = page.getByTestId("run-canvas");
   await expect(canvas.locator("[data-node][data-state]")).toHaveCount(6);
-  // No card around it: the drawing's edges are the column's.
+  // No card around it: the drawing starts at the column's edge, and the right panel beside it ends at the other.
   const column = await edges(page);
   const box = (await canvas.boundingBox())!;
+  const side = (await page.getByTestId("run-side").boundingBox())!;
   expect(Math.abs(box.x - column.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(box.x + box.width - column.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(side.x + side.width - column.right)).toBeLessThanOrEqual(1);
   // "Done · 1.4 s" on every step that ran, as the workflow page's run overlay says it.
   const triage = canvas.locator('[data-node="triage"] [data-testid=run-step]');
   await expect(triage).toHaveText(/^Done · \d+(\.\d)? s$/);

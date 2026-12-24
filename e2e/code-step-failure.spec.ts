@@ -30,9 +30,10 @@ async function openRun(page: Page, path: string, theme: "light" | "dark" = "ligh
 const marked = (page: Page) => page.locator("[data-step][data-highlighted]");
 
 async function expectShown(page: Page, step: string) {
-  // Details and the timeline inside it are open, with the step's rows marked.
-  await expect(page.getByTestId("run-details")).toHaveAttribute("open", "");
-  await expect(page.getByTestId("run-timeline")).toHaveAttribute("open", "");
+  // The step is chosen beside the diagram and the bottom panel shows its log, with the step's rows marked.
+  await expect(page.getByTestId("node-run-panel")).toBeVisible();
+  const log = page.getByTestId("workflow-timeline");
+  await expect(log).toBeVisible();
   const rows = marked(page);
   expect(await rows.count()).toBeGreaterThan(1);
   for (const row of await rows.all()) await expect(row).toHaveAttribute("data-step", step);
@@ -43,7 +44,7 @@ async function expectShown(page: Page, step: string) {
   await expect(page.locator("[data-step][aria-current='true']")).toHaveCount(1);
   await expect(failed).toBeInViewport();
   await expect(failed).toBeFocused();
-  await expect(page.getByRole("list", { name: "Full timeline" })).toContainText("KeyError: 'city'");
+  await expect(log).toContainText("KeyError: 'city'");
   // A page, not a dialog (decision 20).
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
@@ -65,8 +66,12 @@ test("the banner says it in words and Show in timeline opens that step in the ti
   const address = page.url();
   await link.click();
   await expectShown(page, step);
-  // It acted in place: the address is the one the page had.
-  expect(page.url()).toBe(address);
+  // It acted in place: the address only gained the chosen step, so browser Back closes it.
+  const now = new URL(page.url());
+  expect(now.pathname).toBe(new URL(address).pathname);
+  expect(now.searchParams.get("step")).toBe(await page.getByTestId("node-run-panel").getAttribute("data-node"));
+  await page.goBack();
+  await expect(page.getByTestId("run-summary")).toBeVisible();
 });
 
 test("the same view opens from another page through the run's address with ?step=", async ({ page }) => {
