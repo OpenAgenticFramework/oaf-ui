@@ -200,7 +200,6 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const href = useDefinitionLinks(run).meta;
   // The uploaded picture, from the readable list the page already reads for the name.
   const picture = readablePicture(useReadable(), run.definition.id);
-  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
   const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
@@ -227,7 +226,8 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   if (starter) items.push(<span key="who" data-testid="run-starter">{starter}</span>);
   if (run.started_at)
     items.push(
-      <time key="when" dateTime={run.started_at} title={full.format(new Date(run.started_at))}>
+      // How long ago; the exact start is said once, in the run summary (review #279, one place).
+      <time key="when" dateTime={run.started_at}>
         {relativeTime(run.started_at, i18n.language)}
       </time>,
     );
@@ -496,11 +496,17 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // "More files": back to the run summary, where every file is, and to its files' heading.
   const showAllFiles = () => {
     selection.clear();
-    requestAnimationFrame(() => {
+    // Going back to the summary may wait for the browser (history.back): look for its Files heading each frame until
+    // it is drawn, for up to a second (review #279: one frame was not enough while a step was open).
+    let frames = 60;
+    const reach = () => {
       const heading = document.getElementById(`${filesId}-files`);
-      heading?.scrollIntoView({ block: "start" });
-      heading?.focus();
-    });
+      if (heading) {
+        heading.scrollIntoView({ block: "start" });
+        heading.focus();
+      } else if (--frames > 0) requestAnimationFrame(reach);
+    };
+    requestAnimationFrame(reach);
   };
 
   if (unavailable) return <DefinitionUnavailable kind="run" />;

@@ -105,6 +105,7 @@
         "events_one": "{count} event in Events",
         "events_other": "{count} events in Events",
         "show_only": "Show only these",
+        "show_only_events": "Show only these",
         "choose": "Select step {name}",
         "calls": "Calls",
         "kind": {
@@ -124,7 +125,8 @@
         "title": "Run summary",
         "hint_workflow": "Nothing selected. Choose a step on the diagram, in the timeline or in the log to see its input and output here.",
         "hint_agent": "Nothing selected. Choose a step in the trace or in Events to see its input and output here.",
-        "totals": "Totals so far"
+        "totals": "Totals so far",
+        "totals_final": "Totals"
       },
       "dock": {
         "tools": "{name} tools",
@@ -158,6 +160,14 @@
         "no_answer": "No answer: the run ended without one",
         "no_input": "No input given",
         "no_output": "No output"
+      },
+      "announce": {
+        "step": "Step {name} shown, {n} of {total}.",
+        "summary": "Run summary shown.",
+        "only_lines_one": "The log shows only step {name}: {count} line.",
+        "only_lines_other": "The log shows only step {name}: {count} lines.",
+        "only_events_one": "Events shows only step {name}: {count} event.",
+        "only_events_other": "Events shows only step {name}: {count} events."
       }
     }
   },
@@ -267,6 +277,7 @@
         "events_one": "{count} evento en Eventos",
         "events_other": "{count} eventos en Eventos",
         "show_only": "Mostrar solo estas",
+        "show_only_events": "Mostrar solo estos",
         "choose": "Seleccionar el paso {name}",
         "calls": "Llamadas",
         "kind": {
@@ -286,7 +297,8 @@
         "title": "Resumen de la ejecución",
         "hint_workflow": "Nada seleccionado. Elige un paso en el diagrama, en la línea de tiempo o en el registro para ver aquí su entrada y su salida.",
         "hint_agent": "Nada seleccionado. Elige un paso en la traza o en Eventos para ver aquí su entrada y su salida.",
-        "totals": "Totales hasta ahora"
+        "totals": "Totales hasta ahora",
+        "totals_final": "Totales"
       },
       "dock": {
         "tools": "Herramientas de {name}",
@@ -320,6 +332,14 @@
         "no_answer": "Sin respuesta: la ejecución terminó sin una",
         "no_input": "Sin entrada",
         "no_output": "Sin salida"
+      },
+      "announce": {
+        "step": "Paso {name} a la vista, {n} de {total}.",
+        "summary": "Resumen de la ejecución a la vista.",
+        "only_lines_one": "El registro muestra solo el paso {name}: {count} línea.",
+        "only_lines_other": "El registro muestra solo el paso {name}: {count} líneas.",
+        "only_events_one": "Eventos muestra solo el paso {name}: {count} evento.",
+        "only_events_other": "Eventos muestra solo el paso {name}: {count} eventos."
       }
     }
   }

@@ -98,6 +98,11 @@ export interface CanvasProps {
    */
   readableZoom?: boolean;
   /**
+   * When the canvas changes size, the whole graph is fitted again, until the person moves the view (`attend`).
+   * For a stage sized to hold the graph whole (the run page's fitted drawing), whose pane settles after opening.
+   */
+  refit?: boolean;
+  /**
    * The canvas opens at the reading size (zoom 0.9 to 1, `readableViewport`) instead of fitting the whole
    * graph: a graph that does not fit opens at its start and is panned, and a wider screen shows more of
    * it at the same size (WF-5). "Fit the workflow on screen" still shows all of it, and a control next to

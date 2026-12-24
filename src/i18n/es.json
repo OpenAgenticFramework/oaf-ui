@@ -1766,6 +1766,7 @@
         "took": "Tardó",
         "tokens": "Tokens",
         "no_tokens": "No se llamó a ningún modelo",
+        "tokens_not_reported": "Sin informar",
         "tokens_value_one": "{count} token",
         "tokens_value_other": "{count} tokens",
         "retries": "Reintentos",

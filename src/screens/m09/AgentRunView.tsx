@@ -24,7 +24,8 @@ import { IoBox, type IoContent } from "./IoBox";
 import { LlmCallRow } from "./LlmCallRow";
 import { RawTimeline } from "./RawTimeline";
 import { downloadText, RunDock } from "./RunDock";
-import { ioFor, useRunSelection, type IoTab } from "./runSelection";
+import { announce } from "./runAnnounce";
+import { focusStepOrigin, ioFor, movedByHistory, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ANSWER_HEADING, InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
@@ -58,8 +59,20 @@ export function eventSteps(milestones: readonly Milestone[], events: readonly Ru
     const at = m.id === "preparing" ? 0 : m.id === "end" ? endIndex(events) : (index.get(m.id) ?? -1);
     if (at >= 0) startAt.set(m.id, at);
   }
-  const starts = milestones.filter((m) => startAt.has(m.id)).map((m) => ({ id: m.id, at: startAt.get(m.id)! }));
+  const starts = milestones.filter((m) => startAt.has(m.id)).map((m) => ({ id: m.id, kind: m.kind, at: startAt.get(m.id)! }));
   starts.sort((a, b) => a.at - b.at);
+  // A model call's step is named by its completed event; it starts at the call's `started` event just before, which
+  // belongs to it, not to the step before (review #279).
+  starts.forEach((s, k) => {
+    if (s.kind !== "thinking") return;
+    const floor = k > 0 ? starts[k - 1].at : -1;
+    for (let j = s.at - 1; j > floor; j--) {
+      if (events[j].type === "run.llm_call.started") {
+        s.at = j;
+        break;
+      }
+    }
+  });
   const out = new Map<string, string>();
   let k = -1;
   events.forEach((e, i) => {
@@ -175,7 +188,7 @@ function AgentStepPanel({
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="step-event-count">
             <span>{t("run_page.step.events", { count: eventCount })}</span>
             <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={onShowEvents}>
-              {t("run_page.step.show_only")}
+              {t("run_page.step.show_only_events")}
             </Button>
           </p>
         )}
@@ -302,17 +315,31 @@ export function AgentRunView({
     focusBack.current = true;
     selection.clear();
   }, [selection]);
+  // What was shown before, to say the change and to find what opened it after the browser's Back.
+  const shown = useRef(selected);
   useEffect(() => {
-    if (selected !== null && focusPanel.current) {
+    const was = shown.current;
+    shown.current = selected;
+    if (selected === was) return;
+    if (selected !== null) {
+      announce(t("run_page.announce.step", { name: names.get(selected) ?? selected, n: at + 1, total: milestones.length }));
+      if (focusPanel.current || movedByHistory()) document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
       focusPanel.current = false;
-      document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
-    } else if (selected === null && focusAnswer.current) {
+      return;
+    }
+    announce(t("run_page.announce.summary"));
+    if (focusAnswer.current) {
+      // "Answer" from a step that hid the main pane: the step let go, the answer's heading takes focus.
       focusAnswer.current = false;
       focusAnswerHeading();
-    } else if (selected === null && focusBack.current) {
-      focusBack.current = false;
-      if (opener.current?.isConnected) opener.current.focus();
+    } else if (focusBack.current || movedByHistory()) {
+      if (was !== null) focusStepOrigin(was, opener.current);
+      else opener.current?.focus();
+      opener.current = null;
     }
+    focusBack.current = false;
+    // Only on a change of the chosen step; the words are read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   // Under 960 px a chosen step is pushed in place of the main pane, which hides the answer: back to the run's
   // summary first (as the step's Back does), then the answer's heading takes focus.
@@ -366,6 +393,7 @@ export function AgentRunView({
         eventCount={eventCount}
         onShowEvents={() => {
           setOnly(true);
+          announce(t("run_page.announce.only_events", { count: eventCount, name: names.get(step.id) ?? step.id }));
           requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=run-events]")?.focus());
         }}
         onGoToAnswer={goToAnswer}

@@ -107,3 +107,31 @@ export function stageHeightFor(graph: WorkflowGraph, width: number): number {
   const zoom = Math.min(1, w > 0 ? (width * FIT_SHARE) / w : 1);
   return Math.round(Math.min(MAX_STAGE, Math.max(MIN_STAGE, (h * zoom) / FIT_SHARE)));
 }
+
+/** The least zoom the run canvas fits at (`readableZoom`: the canvas's `FIT_VIEW_READABLE.minZoom`). */
+export const MIN_FIT_ZOOM = 0.6;
+
+/** The zoom the canvas fits `graph` at on a stage `width` x `height` (10% padding a side, at most 1). */
+function fitZoom(graph: WorkflowGraph, width: number, height: number): number {
+  const { width: w, height: h } = extent(graph);
+  return Math.min(1, w > 0 ? (width * FIT_SHARE) / w : 1, h > 0 ? (height * FIT_SHARE) / h : 1);
+}
+
+/**
+ * How the run drawing is laid out in a pane `room` px tall (review #279, ph3: the whole diagram in view): its steps
+ * per band and the stage's height. When the readable drawing (`columnsFor`, `stageHeightFor`) is taller than the
+ * pane, the steps per band that fit the pane at the largest zoom are taken, with the stage the pane's height, as long
+ * as that zoom is `MIN_FIT_ZOOM` or more; otherwise the readable drawing stays and scrolls in the pane. Not measured
+ * (`room` 0, a test's document): the readable drawing.
+ */
+export function fitIn(graph: WorkflowGraph, width: number, room: number): { perBand: number; height: number } {
+  const perBand = columnsFor(width);
+  const height = stageHeightFor(bandedGraph(graph, perBand), width);
+  if (room <= 0 || height <= room) return { perBand, height };
+  let best = { perBand, zoom: 0 };
+  for (let n = 1; n <= Math.max(1, graph.nodes.length); n++) {
+    const zoom = fitZoom(bandedGraph(graph, n), width, room);
+    if (zoom > best.zoom) best = { perBand: n, zoom };
+  }
+  return best.zoom >= MIN_FIT_ZOOM ? { perBand: best.perBand, height: Math.round(room) } : { perBand, height };
+}

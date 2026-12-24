@@ -359,6 +359,26 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; f
   return null;
 }
 
+/** Fits the whole graph again when the canvas changes size, unless the person moved the view (`CanvasProps.refit`). */
+function RefitOnResize(props: { options: { maxZoom?: number; minZoom?: number }; follow: RefObject<Follow> }) {
+  const flow = useReactFlow();
+  const ready = useNodesInitialized();
+  const width = useStore(viewWidth);
+  const height = useStore(viewHeight);
+  const size = useRef<string | null>(null);
+  const { options, follow } = props;
+  useEffect(() => {
+    if (!ready || !width || !height) return;
+    const now = `${width}x${height}`;
+    const was = size.current;
+    size.current = now;
+    // The first size is the opening one, which `fitView` already fitted.
+    if (was === null || was === now || follow.current.moved) return;
+    void flow.fitView(options);
+  }, [ready, width, height, options, follow, flow]);
+  return null;
+}
+
 /** The control that goes back to the reading size after "Fit". */
 function ReadableStart(props: { onUse(): void }) {
   const t = useT();
@@ -832,6 +852,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               minZoom={0.2}
             >
               <ViewportStart startReadable={startReadable} target={attention} follow={follow} run={props.attend ? props.attendKey : undefined} />
+              {props.refit && !startReadable && <RefitOnResize options={fitOptions} follow={follow} />}
               <Background gap={24} size={1} />
               {/* With `startReadable`, "Fit" shows the whole graph however small; the button after it goes
                   back to the reading size. */}

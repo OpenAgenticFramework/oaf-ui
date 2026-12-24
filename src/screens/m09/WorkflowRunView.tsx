@@ -47,17 +47,18 @@ import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
 import { RunCanvas } from "./RunCanvas";
 import { downloadText, RunDock } from "./RunDock";
-import { useRunSelection } from "./runSelection";
+import { announce } from "./runAnnounce";
+import { focusStepOrigin, movedByHistory, useRunSelection } from "./runSelection";
 import { clockTicks, RunStepsProvider } from "./runStepWords";
 import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
-import { WorkflowStepPanel } from "./WorkflowStepPanel";
+import { TokensWords, WorkflowStepPanel } from "./WorkflowStepPanel";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
-import { nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
+import { callsModel, nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
 
@@ -194,14 +195,29 @@ export default function WorkflowRunView({
     selection.clear();
   }, [selection]);
   const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  // What was shown before, to say the change and to find what opened it after the browser's Back.
+  const shown = useRef(selected);
   useEffect(() => {
-    if (selected !== null && focusPanel.current) {
+    const was = shown.current;
+    shown.current = selected;
+    if (selected === was) return;
+    if (selected !== null) {
+      announce(t("run_page.announce.step", { name: selected, n: nodeIds.indexOf(selected) + 1, total: nodeIds.length }));
+      if (focusPanel.current || movedByHistory()) document.getElementById(headingOf(selected))?.focus();
       focusPanel.current = false;
-      document.getElementById(headingOf(selected))?.focus();
-    } else if (selected === null && focusBack.current) {
-      focusBack.current = false;
-      if (opener.current?.isConnected) opener.current.focus();
+      return;
     }
+    announce(t("run_page.announce.summary"));
+    if (focusBack.current || movedByHistory()) {
+      // What opened the step, by the page's Back or the browser's; the step's own node or row when it is gone (a
+      // pushed view on a phone, a drawing drawn anew).
+      if (was !== null) focusStepOrigin(was, opener.current);
+      else opener.current?.focus();
+      opener.current = null;
+    }
+    focusBack.current = false;
+    // Only on a change of the chosen step; the words are read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
   // The bottom panel's state: its tab while narrow, and the log's tools.
@@ -225,6 +241,7 @@ export default function WorkflowRunView({
   }, [revealN, model.nodeOfStep.size]);
   const showLog = () => {
     setOnly(true);
+    if (selected !== null) announce(t("run_page.announce.only_lines", { count: logCount, name: selected }));
     setDockTab("logs");
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=workflow-timeline]")?.closest<HTMLElement>(".oaf-bench-scroll")?.focus());
   };
@@ -281,6 +298,7 @@ export default function WorkflowRunView({
           key={selected}
           nodeId={selected}
           kindLabel={selectedKind ? t(selectedKind.label_key) : null}
+          callsModel={selectedNode ? callsModel(selectedNode.kind.slug) : false}
           index={Math.max(0, at)}
           total={nodeIds.length}
           run={model.nodes.get(selected)}
@@ -306,7 +324,7 @@ export default function WorkflowRunView({
       </div>
     ) : (
       <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
-        <WorkflowTotals model={model} />
+        <WorkflowTotals model={model} over={over} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
         {summary}
       </RunSummaryPanel>
     );
@@ -431,7 +449,7 @@ function WorkflowIoRows(props: {
 }
 
 /** The run's totals so far, from its steps (ph3: only what no other place says). */
-function WorkflowTotals({ model }: { model: ReturnType<typeof workflowRunModel> }) {
+function WorkflowTotals({ model, over, callsModel }: { model: ReturnType<typeof workflowRunModel>; over: boolean; callsModel: boolean }) {
   const t = useT();
   let tokens: number | null = null;
   let retries = 0;
@@ -443,11 +461,11 @@ function WorkflowTotals({ model }: { model: ReturnType<typeof workflowRunModel> 
   return (
     <section aria-labelledby="run-totals" className="grid gap-2" data-testid="run-totals">
       <h3 id="run-totals" className="text-sm font-semibold text-fg">
-        {t("run_page.summary.totals")}
+        {over ? t("run_page.summary.totals_final") : t("run_page.summary.totals")}
       </h3>
       <dl className={FACTS_CLASS}>
         <Fact label={t("runs.workflow.panel.tokens")} testId="run-total-tokens">
-          {tokens === null ? t("runs.workflow.panel.no_tokens") : t("runs.workflow.panel.tokens_value", { count: tokens })}
+          <TokensWords tokens={tokens} callsModel={callsModel} />
         </Fact>
         <Fact label={t("runs.workflow.panel.retries")} testId="run-total-retries">
           {retries}

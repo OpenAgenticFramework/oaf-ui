@@ -28,8 +28,9 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { Canvas, CanvasOutline, NODE_HEIGHT, NODE_WIDTH, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
+import { useMediaQuery } from "../../ds/components/layoutShared";
 import { useT } from "../../i18n";
-import { bandedGraph, columnsFor, stageHeightFor } from "./runLayout";
+import { bandedGraph, fitIn } from "./runLayout";
 import { RunStepContent, RunStepMeta, RunStepsProvider, useHasRunSteps, useStepLabels, type RunStepsSource } from "./runStepWords";
 import type { NodeView } from "./workflowRun";
 
@@ -120,6 +121,9 @@ export function FacingEdge(props: EdgeProps) {
 }
 
 /** The stage's height before its width is known, and where nothing is laid out. */
+/** Where the run drawing is fitted to its pane rather than drawn readable (see RunCanvasBody). */
+export const FIT_QUERY = "(max-width: 1439px)";
+
 const DEFAULT_STAGE = 480;
 
 export function RunCanvas(props: {
@@ -172,28 +176,48 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
   // The stage's width, read before the first paint and again when it changes; 0 where nothing is laid
   // out (a test's document), which draws the graph as it is.
   const stage = useRef<HTMLDivElement>(null);
+  // The pane's room under its head: the drawing is fitted whole in it when a step stays readable (review #279).
+  const pane = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
+  const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
+    const roomOf = () => pane.current?.clientHeight ?? 0;
     setWidth(el.clientWidth);
+    setRoom(roomOf());
     if (typeof ResizeObserver === "undefined") return;
     // A new width changes the stage's height, which this observer sees too: the state is set on the
-    // next frame, and only for a new width, so the observer never loops on its own change.
+    // next frame, and only for a new size, so the observer never loops on its own change.
     let frame = 0;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setWidth((w) => (w === el.clientWidth ? w : el.clientWidth)));
+      frame = requestAnimationFrame(() => {
+        setWidth((w) => (w === el.clientWidth ? w : el.clientWidth));
+        setRoom((r) => (r === roomOf() ? r : roomOf()));
+      });
     });
     observer.observe(el);
+    if (pane.current) observer.observe(pane.current);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
   }, [view]);
-  const perBand = width ? columnsFor(width) : Infinity;
+  // Below 1440 px (phones, small laptops) a drawing taller than its pane is fitted whole, down to zoom 0.6; from
+  // 1440 up the steps stay at the readable 0.9 or more (oaf-ui#145, A10) and scroll. The PO's call (2c), open to
+  // the user.
+  const fitsPane = useMediaQuery(FIT_QUERY);
+  const fit = width ? fitIn(props.graph, width, fitsPane ? room : 0) : null;
+  const perBand = fit ? fit.perBand : Infinity;
   const drawn = useMemo(() => (Number.isFinite(perBand) ? bandedGraph(props.graph, perBand) : props.graph), [props.graph, perBand]);
-  const height = width ? stageHeightFor(drawn, width) : DEFAULT_STAGE;
+  const height = fit ? fit.height : DEFAULT_STAGE;
+  // Fitted to the pane (the whole drawing in view) or drawn readable (it scrolls): a change between them refits.
+  const fitted = fitsPane && fit !== null && room > 0 && fit.height === Math.round(room);
+  // A drawing once fitted keeps following its pane: the pane settles after opening, and a fit that no longer holds
+  // leaves a remounted canvas fitted to the old size. One never fitted opens as before (A10 from 1440 px).
+  const [wasFitted, setWasFitted] = useState(false);
+  if (fitted && !wasFitted) setWasFitted(true);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-[52px] flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-2 ps-inset-md pe-inset-sm">
@@ -210,11 +234,11 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
       </div>
       {view === "drawing" ? (
         // The drawing fills the pane; a run drawn taller than the pane scrolls in it.
-        <div className="oaf-bench-scroll">
-          <div ref={stage} style={{ height, minHeight: "100%" }} className="[&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
+        <div ref={pane} className="oaf-bench-scroll">
+          <div ref={stage} style={{ height, minHeight: "100%" }} className="[&>.oaf-canvas]:min-h-0 [&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
             {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
                 is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-            {width !== null && <Canvas key={String(perBand)} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+            {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted || wasFitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
           </div>
         </div>
       ) : (

@@ -17,6 +17,7 @@
  * Under 960 px the panes stack inside the page and a chosen step is a view pushed in place of the main pane, never
  * a modal (decision 20).
  */
+import { RunAnnouncer } from "./runAnnounce";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useT } from "../../i18n";
 import "./runWorkbench.css";
@@ -197,6 +198,7 @@ export function RunWorkbench({
       data-folded={fold.folded || undefined}
       onKeyDown={onKeyDown}
     >
+      <RunAnnouncer />
       <div className="oaf-bench-pane" data-pane="main">
         <div className="oaf-bench-clip">{main}</div>
       </div>
