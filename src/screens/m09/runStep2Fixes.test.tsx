@@ -13,6 +13,9 @@ import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import { chooseStep } from "./runPage.testing";
+import type { RunEvent } from "../../api/runs";
+import { eventSteps } from "./AgentRunView";
+import type { Milestone } from "./runSteps";
 
 const POLL = 5;
 const WAIT = { timeout: 8000 };
@@ -120,4 +123,12 @@ test("\"See them in the run summary\" reaches the files while a step is open", {
   await screen.findByTestId("agent-step-panel");
   fireEvent.click(await screen.findByTestId("run-answer-files-more", {}, WAIT));
   await waitFor(() => expect(within(screen.getByTestId("run-side")).getByRole("heading", { name: "Files" })).toHaveFocus(), WAIT);
+});
+
+test("an agent's events belong to the step they start: a model call's start is Thinking's, not the step before", () => {
+  const ev = (id: string, type: string) => ({ id, type, time: "2026-12-24T10:00:00Z", payload: {} }) as unknown as RunEvent;
+  const events = [ev("e1", "run.run.started"), ev("e2", "run.llm_call.started"), ev("e3", "run.llm_call.completed"), ev("e4", "run.tool_call.started"), ev("e5", "run.tool_call.completed"), ev("e6", "run.llm_call.started"), ev("e7", "run.llm_call.completed")];
+  const step = (id: string, kind: string) => ({ id, kind }) as unknown as Milestone;
+  const owners = eventSteps([step("preparing", "preparing"), step("e3", "thinking"), step("e4", "tool"), step("e7", "thinking")], events);
+  expect(Object.fromEntries(owners)).toEqual({ e1: "preparing", e2: "e3", e3: "e3", e4: "e4", e5: "e4", e6: "e7", e7: "e7" });
 });

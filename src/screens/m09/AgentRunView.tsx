@@ -59,8 +59,20 @@ export function eventSteps(milestones: readonly Milestone[], events: readonly Ru
     const at = m.id === "preparing" ? 0 : m.id === "end" ? endIndex(events) : (index.get(m.id) ?? -1);
     if (at >= 0) startAt.set(m.id, at);
   }
-  const starts = milestones.filter((m) => startAt.has(m.id)).map((m) => ({ id: m.id, at: startAt.get(m.id)! }));
+  const starts = milestones.filter((m) => startAt.has(m.id)).map((m) => ({ id: m.id, kind: m.kind, at: startAt.get(m.id)! }));
   starts.sort((a, b) => a.at - b.at);
+  // A model call's step is named by its completed event; it starts at the call's `started` event just before, which
+  // belongs to it, not to the step before (review #279).
+  starts.forEach((s, k) => {
+    if (s.kind !== "thinking") return;
+    const floor = k > 0 ? starts[k - 1].at : -1;
+    for (let j = s.at - 1; j > floor; j--) {
+      if (events[j].type === "run.llm_call.started") {
+        s.at = j;
+        break;
+      }
+    }
+  });
   const out = new Map<string, string>();
   let k = -1;
   events.forEach((e, i) => {
