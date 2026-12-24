@@ -15,6 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
+import { mapItems } from "../api/fake.steps";
 import { e1Script, lineRows, lineScript, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
@@ -467,7 +468,7 @@ if (params.has("workflow_run")) {
     awaited: true,
     steps: [{ type: "run.output.produced", payload: { answer: "urgent" } }],
   });
-  for (const row of fake.runSteps.get(past.runId) ?? []) if (row.node_id === "triage" && row.status === "succeeded") row.output = { ...(row.output as object), run: triageRun };
+  for (const row of fake.runSteps.get(past.runId) ?? []) if (row.node_id === "triage" && row.status === "succeeded") mapItems(row, (item) => ({ ...item, run: triageRun }));
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
     stepWait,
     triageRun,

@@ -16,6 +16,7 @@ import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
 import { FAKE_NODE_KINDS, FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
+import { isStep, stepOf, type Step, type StepSeed } from "./fake.steps";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -1545,22 +1546,25 @@ export class FakeApi {
     return runId;
   }
 
-  /** `listRunSteps` rows by run id (M09 section 1's `steps` columns), for the workflow runs planted. */
-  readonly runSteps = new Map<string, Record<string, unknown>[]>();
+  /**
+   * `listRunSteps` rows by run id, for the workflow runs planted, in the real `Step` shape (`fake.steps.ts`). Every row
+   * listed is checked: a row of another shape fails the test or harness run that reads it (review #283 P1-A).
+   */
+  readonly runSteps = new Map<string, Step[]>();
   /** How many of the next `listRunSteps` reads fail with a 503, as a service that is restarting does. */
   runStepsFailures = 0;
 
   /**
    * Plants a workflow run of `workflowId` at `version` playing `script`, one entry per read of its
-   * events, with `steps` as its `listRunSteps` rows (a row is listed once its step has started).
-   * `advance: true` plays it to the end at once: a past run. A summary-only run keeps no data: its
-   * rows carry no input or output and its log lines are not in the stream (M09 section 4).
+   * events, with `steps` as its `listRunSteps` rows (a row is listed once its step has started; the fake gives each
+   * its `run_id` and `seq`). `advance: true` plays it to the end at once: a past run. A summary-only run keeps no
+   * data: its rows' `outputs` are null and its log lines are not in the stream (M09 section 4).
    */
   plantWorkflowRun(opts: {
     workflowId: string;
     version: number | null;
     script: ScriptEntry[];
-    steps?: Record<string, unknown>[];
+    steps?: StepSeed[];
     summaryOnly?: boolean;
     testSnapshotId?: string;
     advance?: boolean;
@@ -1575,7 +1579,7 @@ export class FakeApi {
     }));
     if (opts.summaryOnly) Object.assign(state.run, { summary_only: true, data_kept: false, input: null });
     if (opts.version === null || opts.testSnapshotId) state.run.test = true;
-    this.runSteps.set(state.run.id, (opts.steps ?? []).map((row) => (opts.summaryOnly ? { ...row, input: null, output: null } : { ...row })));
+    this.runSteps.set(state.run.id, (opts.steps ?? []).map((seed, at) => stepOf(state.run.id, at + 1, seed, this.clock(), opts.summaryOnly)));
     if (opts.advance) this.advanceRun(state, Infinity);
     return state.run.id;
   }
@@ -1587,10 +1591,10 @@ export class FakeApi {
   }
 
   /** Replaces the script of a run just started (not yet read) and its `listRunSteps` rows: a harness's own run. */
-  replaceRunScript(runId: string, entries: ScriptEntry[], steps: Record<string, unknown>[] = []): void {
+  replaceRunScript(runId: string, entries: ScriptEntry[], steps: StepSeed[] = []): void {
     const state = this.runs.get(runId)!;
     state.script = entries.map((e) => ({ status: e.status as FakeRunStatus, events: e.events }));
-    this.runSteps.set(runId, steps.map((row) => ({ ...row })));
+    this.runSteps.set(runId, steps.map((seed, at) => stepOf(runId, at + 1, seed, this.clock(), state.run.summary_only)));
   }
 
   /** Ends a planted run that was left running, with `steps` first: a child finishing behind the screen. */
@@ -4916,7 +4920,10 @@ export class FakeApi {
       }
       // A step is listed once it has started (or been skipped): what the stream has said so far.
       const seen = new Set(state.events.map((e) => (e.payload as { step_id?: unknown }).step_id).filter((v): v is string => typeof v === "string"));
-      return pageOf((this.runSteps.get(steps[1]) ?? []).filter((r) => seen.has(r.step_id as string)), req, "scur");
+      const rows = (this.runSteps.get(steps[1]) ?? []).filter((r) => seen.has(r.id));
+      const odd = rows.find((r) => !isStep(r));
+      if (odd) throw new Error(`listRunSteps: this row is not a Step (oaf-api's document, fake.steps.ts): ${JSON.stringify(odd)}`);
+      return pageOf(rows, req, "scur");
     }
     const events = /^\/v1\/runs\/([^/]+)\/events$/.exec(path);
     const cancel = /^\/v1\/runs\/([^/]+)\/cancel$/.exec(path);

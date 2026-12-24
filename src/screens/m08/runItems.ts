@@ -16,7 +16,8 @@ export function nodeOutputItems(steps: readonly Record<string, unknown>[], nodeI
   const last = new Map<string, Record<string, unknown>>();
   for (const row of steps) {
     if (row.node_id !== nodeId) continue;
-    const key = `${String(row.step_id)}\u0000${String(row.item_index ?? "")}`;
+    // One entry per item (the node row's is `null`), its last attempt: a retry is a row of its own (M09 `Step`).
+    const key = String(row.item_index ?? "");
     const before = last.get(key);
     if (!before || (num(row.attempt) ?? 0) >= (num(before.attempt) ?? 0)) last.set(key, row);
   }
@@ -35,17 +36,15 @@ export function nodeOutputItems(steps: readonly Record<string, unknown>[], nodeI
 const isItem = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === "object" && !Array.isArray(x);
 
 /**
- * What one step row output: the real service's `outputs` (a map from port to `{count, items}`, the items
- * inline or, over the threshold, a reference that is not readable here), taking `port` when the step has it,
- * else its `main`, else every port; and the older `output` (one object, or a list) the fake still sends.
- * Test pass, WF-4: reading only `output` made every run of the real service look like it had no items.
+ * What one step row output: the service's `outputs` (a map from port to `{count, items}`, the items inline or, over
+ * the threshold, a reference that is not readable here), taking `port` when the step has it, else its `main`, else
+ * every port. Test pass, WF-4: reading the fake's old `output` made every run of the real service look like it had
+ * no items; the fake now sends `outputs` too (runs step 2e).
  */
 function outputsOf(row: Record<string, unknown>, port?: string): unknown[] {
   const ports = row.outputs;
-  if (ports !== null && typeof ports === "object" && !Array.isArray(ports)) {
-    const byPort = ports as Record<string, unknown>;
-    const names = port !== undefined && port in byPort ? [port] : "main" in byPort ? ["main"] : Object.keys(byPort);
-    return names.map((name) => (byPort[name] as { items?: unknown } | null)?.items).filter(Array.isArray);
-  }
-  return [row.output];
+  if (ports === null || typeof ports !== "object" || Array.isArray(ports)) return [];
+  const byPort = ports as Record<string, unknown>;
+  const names = port !== undefined && port in byPort ? [port] : "main" in byPort ? ["main"] : Object.keys(byPort);
+  return names.map((name) => (byPort[name] as { items?: unknown } | null)?.items).filter(Array.isArray);
 }

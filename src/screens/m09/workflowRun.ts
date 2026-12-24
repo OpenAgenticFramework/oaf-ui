@@ -303,10 +303,11 @@ export function nodeTotals(row: NodeRun | undefined): { startedAt: string | null
 }
 
 /**
- * One row of `listRunSteps`, read by the field names of M09 section 1's `steps` table.
+ * One row of `listRunSteps`, read by the fields of the real `Step` (oaf-api's document, `Step` in `schema.d.ts`; M09
+ * section 2 *Models*): `id`, `seq`, and the items under `outputs.<port>` as `{count, items}`. A row carries no input,
+ * error or `output` (runs step 2e: the fake sent them, so the screen read fields the service never sends).
  *
- * oaf-api's document declares the items as open objects (no kernel `Step` model yet), so each field is
- * read for what it is and anything else is ignored; a field that is missing or of another type reads
+ * Each field is read for what it is and anything else is ignored; a field that is missing or of another type reads
  * as absent rather than as a value this screen made up.
  */
 export interface StepRow {
@@ -315,29 +316,40 @@ export interface StepRow {
   itemIndex: number | null;
   attempt: number | null;
   status: string | null;
-  input: unknown;
+  /** The row's items by port, `{<port>: items}` as a `run.step.succeeded` event's `output`; a port kept by reference
+   * is `{<port>: {ref}}`. Undefined when the row keeps none (summary-only, or not ended). */
   output: unknown;
-  hasInput: boolean;
   hasOutput: boolean;
-  errorCode: string | null;
   /** The row's place in the run (M09 `Step.seq`, strictly increasing), when the service gives it. */
   seq?: number | null;
   /** The row's items by output port as the service sends them (M09 `Step.outputs`: `{<port>: {count, items}}`). */
   outputs?: unknown;
 }
 
+/** `outputs` as the screen shows a step's output: each port's items, or the reference they are kept by. */
+function outputOfRow(outputs: unknown): unknown {
+  if (outputs === null || typeof outputs !== "object" || Array.isArray(outputs)) return undefined;
+  const byPort: Record<string, unknown> = {};
+  for (const [port, value] of Object.entries(outputs as Record<string, unknown>)) {
+    if (value === null || typeof value !== "object") continue;
+    const items = (value as { items?: unknown }).items;
+    if (Array.isArray(items)) byPort[port] = items;
+    else if (items !== null && typeof items === "object") byPort[port] = { ref: items };
+    else byPort[port] = value;
+  }
+  return Object.keys(byPort).length > 0 ? byPort : undefined;
+}
+
 export function stepRowOf(raw: Record<string, unknown>): StepRow {
+  const output = outputOfRow(raw.outputs);
   return {
-    stepId: str(raw.step_id) ?? str(raw.id),
+    stepId: str(raw.id),
     nodeId: str(raw.node_id),
     itemIndex: int(raw.item_index),
     attempt: int(raw.attempt),
     status: str(raw.status),
-    input: raw.input,
-    output: raw.output,
-    hasInput: raw.input !== undefined && raw.input !== null,
-    hasOutput: raw.output !== undefined && raw.output !== null,
-    errorCode: errorCodeOf(raw.error),
+    output,
+    hasOutput: output !== undefined,
     seq: int(raw.seq),
     outputs: raw.outputs,
   };

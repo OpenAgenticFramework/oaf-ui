@@ -27,6 +27,7 @@
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { nodeOutputItems } from "../screens/m08/runItems";
 import type { FakeApi } from "./fake";
+import type { Step } from "./fake.steps";
 import type { FakeWorkflows } from "./fake.workflows";
 import type { components } from "./schema";
 
@@ -42,7 +43,7 @@ export interface SamplesHost {
   page<T>(items: T[], prefix: string): Response;
   workflows: FakeWorkflows;
   /** A run the caller may see, its data and its `listRunSteps` rows; `null` for an unknown one. */
-  run(runId: string): { input: Item | null; dataKept: boolean; steps: Record<string, unknown>[] } | null;
+  run(runId: string): { input: Item | null; dataKept: boolean; steps: readonly Step[] } | null;
 }
 
 export interface SamplesRequest {
@@ -416,7 +417,7 @@ export function plantIntakeRun(fake: FakeApi, workflowId: string, items: Item[],
       { status: "running", events: [{ type: "run.run.started", payload: {} }, { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } }] },
       { status: "succeeded", events: [{ type: "run.step.succeeded", payload: { step_id: "stp_intake", duration_ms: 3 } }, { type: "run.run.succeeded", payload: {} }] },
     ],
-    steps: [{ step_id: "stp_intake", node_id: "intake", item_index: null, attempt: 1, status: "succeeded", input: { body: items }, output: items }],
+    steps: [{ id: "stp_intake", node_id: "intake", status: "succeeded", items }],
   });
 }
 

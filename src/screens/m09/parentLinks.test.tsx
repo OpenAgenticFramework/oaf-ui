@@ -10,6 +10,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { mapItems } from "../../api/fake.steps";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
@@ -35,15 +36,15 @@ test("a step's output names its agent run only by a run id: in an item, a list o
 test("a step row's items are read as the service sends them, `outputs.<port>.items`, every item in order", () => {
   const outputs = { main: { count: 2, items: [{ answer: "a", run: "run_1" }, { answer: "b", run: "run_2" }] } };
   expect(childRunOf(outputs)).toBe("run_1");
-  expect(childRunsOf({ output: undefined, outputs })).toEqual(["run_1", "run_2"]);
-  // Items kept by reference are not read; a row without `outputs` falls back to `output`.
-  expect(childRunsOf({ output: undefined, outputs: { main: { count: 900, file_id: "fil_1", kind: "items_ref" } } })).toEqual([]);
-  expect(childRunsOf({ output: { answer: "a", run: "run_3" }, outputs: null })).toEqual(["run_3"]);
+  expect(childRunsOf({ outputs })).toEqual(["run_1", "run_2"]);
+  // Items kept by reference are not read; a row that keeps no items (summary-only, not ended) names no run.
+  expect(childRunsOf({ outputs: { main: { count: 900, items: { kind: "items_ref", file_id: "fil_1", count: 900, size_bytes: 5 } } } })).toEqual([]);
+  expect(childRunsOf({ outputs: null })).toEqual([]);
 });
 
 /**
- * E1 played to the end with its rows as the service sends them (review #283): no `output`, the items under
- * `outputs.<port>.items`, a `seq` each. The triage step ran two items (per_item), this agent run the second; the
+ * E1 played to the end with its rows as the service sends them (review #283; the fake's rows have that shape since
+ * runs step 2e): the items under `outputs.<port>.items`, a `seq` each. The triage step ran two items (per_item), this agent run the second; the
  * `urgent` step after it passed the item on, so it names the run too, and is listed first with a later `seq`.
  */
 function plantServiceRows(opts: { byReference?: boolean } = {}) {
@@ -55,13 +56,11 @@ function plantServiceRows(opts: { byReference?: boolean } = {}) {
   rows.forEach((row, at) => {
     row.seq = at + 1;
     if (row.node_id === "triage" && row.status === "succeeded") {
-      delete row.output;
       row.outputs = opts.byReference
-        ? { main: { count: 2, items: { kind: "items_ref", file_id: "fil_items", count: 2 } } }
+        ? { main: { count: 2, items: { kind: "items_ref", file_id: "fil_items", count: 2, size_bytes: 512 } } }
         : { main: { count: 2, items: [{ answer: "cold", data: null, files: [], run: "run_other" }, item] } };
     }
     if (row.node_id === "urgent") {
-      delete row.output;
       row.outputs = { true: { count: 1, items: [item] } };
       row.seq = 100;
     }
@@ -104,7 +103,7 @@ function plantLinked(link: (child: string) => unknown, opts: { parentIsAgent?: b
   const parent = opts.parentIsAgent ? fake.plantRun({ outcome: "succeeded" }) : workflowRunId;
   const child = fake.plantTraceRun({ parentRunId: parent, awaited: true, steps: [{ type: "run.output.produced", payload: { answer: "urgent" } }] });
   for (const row of fake.runSteps.get(workflowRunId) ?? []) {
-    if (row.node_id === (opts.node ?? "triage") && row.status === "succeeded") row.output = { ...(row.output as object), run: link(child) };
+    if (row.node_id === (opts.node ?? "triage") && row.status === "succeeded") mapItems(row, (item) => ({ ...item, run: link(child) }));
   }
   return { fake, workflowRunId, child };
 }
