@@ -6,7 +6,8 @@
  * it reaches the next step. A connection with no mapping passes items unchanged (`mapping: null`).
  *
  * - **Real fields to pick from**: the last run's output of the step the connection leaves, or a
- *   pinned sample of that step. The picker writes a holed reference, `{{ item.<path> }}`; "use a
+ *   pinned sample of that step. The picker writes a holed reference, `{{ item.<path> }}`, or `item.<path>`
+ *   for a list or an object, which a hole would turn into text; "use a
  *   default when missing" writes the optional form `{{ item.?<path>.orValue(<default>) }}`.
  * - **Rename and reshape**: each output field has its own name (`Mapping.fields` keys) and any
  *   expression, typed in the expression box (highlighting, completion of the item's field names).
@@ -148,9 +149,9 @@ export function EdgeMappingPanel({
     onChange(withMapping(graph, index, Object.fromEntries(next.map((r) => [r.key, r.value]))));
   };
   const update = (rowId: number, patch: Partial<Row>) => commit(rows.map((r) => (r.id === rowId ? { ...r, ...patch } : r)));
-  const add = (path: readonly string[] | null) => {
-    const key = freeKey(path?.at(-1) ?? "field", rows.map((r) => r.key));
-    const row = { id: nextId, key, value: path ? fieldReference(path) : "" };
+  const add = (field: FieldInfo | null) => {
+    const key = freeKey(field?.path.at(-1) ?? "field", rows.map((r) => r.key));
+    const row = { id: nextId, key, value: field ? fieldReference(field.path, field.type) : "" };
     setNextId((n) => n + 1);
     setActiveRow(row.id);
     commit([...rows, row]);
@@ -262,7 +263,7 @@ export function EdgeMappingPanel({
               disabled={fields.length === 0 || rows.length >= MAX_MAPPING_FIELDS}
               onChange={(e) => {
                 const f = fields[Number(e.target.value)];
-                if (f) add(f.path);
+                if (f) add(f);
               }}
             >
               <option value="">{fields.length === 0 ? t("workflows.mapping.no_fields") : t("workflows.mapping.choose_field")}</option>
@@ -394,7 +395,7 @@ function MappingRow({
               disabled={fields.length === 0}
               onChange={(e) => {
                 const f = fields[Number(e.target.value)];
-                if (f) onChange({ value: fieldReference(f.path) });
+                if (f) onChange({ value: fieldReference(f.path, f.type) });
               }}
             >
               <option value="">{fields.length === 0 ? t("workflows.mapping.no_fields") : t("workflows.mapping.choose_field")}</option>
@@ -411,7 +412,7 @@ function MappingRow({
                 {t("workflows.mapping.default_value")}
                 <Input value={defaultText} onChange={(e) => setDefaultText(e.target.value)} className="w-36" />
               </label>
-              <Button variant="secondary" size="sm" onClick={() => onChange({ value: defaultReference(referenced.path, defaultText, fieldType) })}>
+              <Button variant="secondary" size="sm" onClick={() => onChange({ value: defaultReference(referenced.path, defaultText, fieldType, referenced.whole) })}>
                 {t("workflows.mapping.use_default")}
               </Button>
             </div>
