@@ -48,7 +48,7 @@ import { Placement } from "../m15/placement";
 import { RunCanvas } from "./RunCanvas";
 import { downloadText, RunDock } from "./RunDock";
 import { useRunSelection } from "./runSelection";
-import { RunStepsProvider } from "./runStepWords";
+import { clockTicks, RunStepsProvider } from "./runStepWords";
 import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
@@ -158,7 +158,7 @@ export default function WorkflowRunView({
   // only those nodes.
   const states = useMemo(() => nodeStates(views), [views]);
   const stepSource = useMemo(() => ({ views, over }), [views, over]);
-  const clock = useMemo(() => ({ model, ticking: !over }), [model, over]);
+  const clock = useMemo(() => ({ model, ticking: clockTicks(model, over) }), [model, over]);
   const index = useMemo(() => indexKinds(kinds.data ?? []), [kinds.data]);
 
   // The one selection: `?step=` names a node, or (an older link) one of its step ids.

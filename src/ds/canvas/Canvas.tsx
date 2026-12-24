@@ -761,6 +761,19 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     },
     [follow, attending],
   );
+  // Outside edit mode Enter or Space on a step opens it, as a click does (`canvas.flow.node_help_readonly`). React
+  // Flow's own keys only select it.
+  const onKeyOpenStep = useCallback(
+    (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (editing || !STEP_SELECT_KEYS.has(e.key)) return;
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.classList.contains("react-flow__node") || !el.dataset.id) return;
+      e.preventDefault();
+      if (onNodeClick) onNodeClick(el.dataset.id);
+      else onOpen?.({ type: "node", id: el.dataset.id });
+    },
+    [editing, onNodeClick, onOpen],
+  );
   const fitOptions = props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW;
   const rootRef = useRef<HTMLElement>(null);
   useImperativeHandle(
@@ -780,6 +793,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
       ref={rootRef}
       onFocusCapture={props.attend ? onFocusStep : undefined}
       onKeyDownCapture={props.attend ? onKeySelectStep : undefined}
+      onKeyDown={onKeyOpenStep}
       aria-label={label}
       className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas"
       data-mode={mode}

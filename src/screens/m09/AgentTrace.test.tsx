@@ -104,6 +104,13 @@ test("child_run_visible_inside_parent", async () => {
   await waitFor(() => expect(within(row).getByTestId("run-agent")).toHaveTextContent("Lookup helper"));
   expect(within(row).getByText("Done")).toBeVisible();
   expect(within(row).getByRole("link", { name: `Open ${child}` })).toHaveAttribute("href", `/runs/${child}`);
+  // Chosen, the step's child run moves to the right panel: it shows in one place, not under the trace step too.
+  const step = row.closest<HTMLElement>('[data-testid="run-step"]')!;
+  fireEvent.click(within(step).getAllByRole("button")[0]);
+  const panel = await screen.findByTestId("agent-step-panel");
+  await waitFor(() => expect(within(panel).getByRole("link", { name: `Open ${child}` })).toBeVisible());
+  expect(screen.getAllByRole("link", { name: `Open ${child}` })).toHaveLength(1);
+  expect(screen.getAllByTestId("trace-child")).toHaveLength(1);
 });
 
 test("limit_named_on_timed_out_run", async () => {
