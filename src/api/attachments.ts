@@ -41,6 +41,30 @@ export function withoutFiles(input: Record<string, unknown> | undefined): Record
 }
 
 /**
+ * A stored user turn as the person sent it. The engine keeps a turn as one text: the message, a blank
+ * line, then every other input key as one line of JSON. When that JSON names attached files they are
+ * said by name, and any other key stays in the text; every other text is returned as it is.
+ */
+export function readStoredTurn(text: string): { text: string; files: readonly FileRef[] } {
+  const asIs = { text, files: [] };
+  const gap = text.lastIndexOf("\n\n");
+  const message = gap === -1 ? "" : text.slice(0, gap);
+  let others: unknown;
+  try {
+    others = JSON.parse(gap === -1 ? text : text.slice(gap + 2));
+  } catch {
+    return asIs;
+  }
+  if (typeof others !== "object" || others === null || Array.isArray(others)) return asIs;
+  const input = others as Record<string, unknown>;
+  const files = input[FILES_INPUT_FIELD];
+  if (fileNames(files) === null) return asIs;
+  const rest = withoutFiles(input)!;
+  const left = Object.keys(rest).length === 0 ? "" : JSON.stringify(rest);
+  return { text: [message, left].filter((part) => part !== "").join("\n\n"), files: files as FileRef[] };
+}
+
+/**
  * Whether a start with this declared input takes attached files: a schema that closes its object
  * (`additionalProperties: false`), limits what else it holds, or uses `files` for something of its own
  * would have the start refused, so no file is offered there.

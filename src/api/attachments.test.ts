@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { expect, test } from "vitest";
-import { admitsFiles, fileNames, withFiles } from "./attachments";
+import { admitsFiles, fileNames, readStoredTurn, withFiles } from "./attachments";
 
 const ref = (name: string) => ({ $file: `fil_${name}`, name, content_type: "application/pdf", size: 4 });
 
@@ -27,4 +27,18 @@ test("a declared input takes files only when the start would not be refused for 
   expect(admitsFiles({ type: "object", properties: { topic: { type: "string" } }, additionalProperties: false })).toBe(false);
   expect(admitsFiles({ type: "object", additionalProperties: { type: "string" } })).toBe(false);
   expect(admitsFiles({ type: "object", properties: { files: { type: "string" } } })).toBe(false);
+});
+
+test("a stored turn is read back as the message and its files", () => {
+  // As the engine writes it: Python's json.dumps, keys sorted, after a blank line.
+  const stored = '{"files": [{"$file": "fil_a.pdf", "content_type": "application/pdf", "name": "a.pdf", "size": 4}]}';
+  expect(readStoredTurn(`Read it\n\nall of it\n\n${stored}`)).toEqual({ text: "Read it\n\nall of it", files: [ref("a.pdf")] });
+  expect(readStoredTurn(stored)).toEqual({ text: "", files: [ref("a.pdf")] });
+  // Another key sent beside the files is still shown.
+  expect(readStoredTurn(`Read it\n\n${stored.replace("{", '{"due": "May", ')}`)).toEqual({ text: 'Read it\n\n{"due":"May"}', files: [ref("a.pdf")] });
+});
+
+test("a stored turn that names no files is left exactly as it is", () => {
+  for (const text of ["Read it", "One\n\nTwo", 'Use this\n\n{"files": ["a.pdf"]}', 'Use this\n\n{"a": 1}', "Use this\n\n[1]", "Use this\n\nnull", "7", ""])
+    expect(readStoredTurn(text)).toEqual({ text, files: [] });
 });
