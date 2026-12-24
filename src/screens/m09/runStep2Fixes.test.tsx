@@ -100,6 +100,21 @@ test("after the browser's Back focus goes to the step's node, and after Forward 
   await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "triage" })).toHaveFocus());
 });
 
+test("after the browser's Back focus goes to what opened the step: a timeline row stays the timeline row", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const row = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('[data-testid=timeline-row][data-node="triage"]');
+    expect(el).not.toBeNull();
+    return el!;
+  }, WAIT);
+  row.focus();
+  fireEvent.click(row);
+  await waitFor(() => expect(params().get("step")).toBe("triage"));
+  await browserBack();
+  await waitFor(() => expect(params().get("step")).toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-testid=timeline-row][data-node="triage"]')).toHaveFocus());
+});
+
 test("the page says a step chosen, the summary shown and the log filtered, in its status region", { timeout: 30_000 }, async () => {
   await openWorkflowRun();
   const said = () => screen.getByTestId("run-announcer").textContent;

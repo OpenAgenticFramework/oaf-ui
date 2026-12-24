@@ -154,18 +154,42 @@ export function ioFor(chosen: IoTab | null, step: { working: boolean; hasOutput:
 }
 
 /**
- * Puts focus back on what stands for step `id` on the page, the first of them that is shown: its node on the
- * Drawing, its row's "Open step" in the List, its trace step, its timeline row. It is brought into view, so on a
- * phone the browser's Back lands on the row the person left, not at the top (review #279).
+ * Puts focus back on what opened step `id`, when the page still has it, or else on what stands for the step: its node
+ * on the Drawing, its row's "Open step" in the List, its trace step, its timeline row; the first of them that is
+ * shown. It is brought into view, so on a phone the browser's Back lands on the row the person left, not at the top
+ * (review #279).
+ *
+ * Under 960 px the chosen step hid the main pane, which is shown and laid out again only after the step let go, and
+ * the drawing is drawn anew then: so this waits, up to about a second, until the target is shown and keeps focus on
+ * it while it settles. It stops as soon as the person moves focus elsewhere.
  */
-export function focusStepOrigin(id: string): boolean {
+export function focusStepOrigin(id: string, opener: HTMLElement | null = null): void {
+  // A click that moved no focus leaves the page's body as the opener: the step's own node or row stands in then.
+  if (opener === document.body) opener = null;
   const key = CSS.escape(id);
-  const candidates = [`.react-flow__node[data-id="${key}"]`, `li[data-node="${key}"] [data-open-step]`, `[data-trace-step="${key}"]`, `[data-testid=timeline-row][data-node="${key}"]`];
-  const found = candidates.flatMap((selector) => [...document.querySelectorAll<HTMLElement>(selector)]);
-  // A shown one first (the Drawing or the List, whichever is on); any, where nothing is laid out.
-  const el = found.find((e) => e.getClientRects().length > 0) ?? found[0];
-  if (!el) return false;
-  el.focus({ preventScroll: true });
-  el.scrollIntoView?.({ block: "nearest" });
-  return true;
+  const selectors = [`.react-flow__node[data-id="${key}"]`, `li[data-node="${key}"] [data-open-step]`, `[data-trace-step="${key}"]`, `[data-testid=timeline-row][data-node="${key}"]`];
+  const shown = (el: HTMLElement) => el.getClientRects().length > 0;
+  const target = (): { el: HTMLElement; shown: boolean } | null => {
+    const found = [opener, ...selectors.flatMap((selector) => [...document.querySelectorAll<HTMLElement>(selector)])].filter((el): el is HTMLElement => el !== null && el.isConnected);
+    const visible = found.find(shown);
+    // Any, where nothing is laid out (yet, or at all).
+    return visible ? { el: visible, shown: true } : found[0] ? { el: found[0], shown: false } : null;
+  };
+  let given: HTMLElement | null = null;
+  let frames = 60;
+  let held = 0;
+  const step = () => {
+    const now = document.activeElement;
+    // The person moved on: their focus is theirs.
+    if (given !== null && now !== given && now !== null && now !== document.body) return;
+    const found = target();
+    if (found !== null && now !== found.el) {
+      given = found.el;
+      held = 0;
+      found.el.focus({ preventScroll: true });
+      if (found.shown) found.el.scrollIntoView?.({ block: "nearest" });
+    } else if (found?.shown && ++held >= 3) return;
+    if (--frames > 0) requestAnimationFrame(step);
+  };
+  step();
 }

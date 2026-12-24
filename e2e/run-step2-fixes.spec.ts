@@ -98,3 +98,32 @@ test("at 1280x800, where the drawing no longer fits once its pane settles, it op
   await page.waitForTimeout(1500);
   await expect.poll(first, { timeout: 5000 }).toBe(JSON.stringify({ scrolled: false, inView: true, readable: true }));
 });
+
+// Under 960 px a chosen step is pushed in place of the main pane, so the drawing is hidden while it is open and comes
+// back (laid out again) after Back: focus waits for the node to be shown, then stays on it (review #282).
+for (const width of [800, 390] as const) {
+  test(`at ${width} px wide, after the browser's Back and the step's Back, focus lands on the step's node and stays`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+    const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: { past: string } }).__oafWorkflowRuns);
+    const { past } = (await ids.jsonValue()) as { past: string };
+    await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
+    // A phone opens on the List: the person switches to the Drawing.
+    if (width < 600) await page.getByRole("button", { name: "Drawing", exact: true }).click();
+    const node = page.getByTestId("run-canvas").locator(".react-flow__node").first();
+    await expect(node).toBeVisible();
+    const id = await node.getAttribute("data-id");
+    const focusedNode = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.closest(".react-flow__node")?.getAttribute("data-id") ?? null);
+    for (const how of ["browser", "page"] as const) {
+      await page.getByTestId("run-canvas").locator(`.react-flow__node[data-id="${id}"]`).click();
+      await expect(page).toHaveURL(/step=/);
+      if (how === "browser") await page.goBack();
+      else await page.getByTestId("step-back").click();
+      await expect(page).not.toHaveURL(/step=/);
+      await expect.poll(focusedNode, { timeout: 3000 }).toBe(id);
+      // Still there once the drawing has settled.
+      await page.waitForTimeout(600);
+      expect(await focusedNode()).toBe(id);
+    }
+  });
+}
