@@ -316,8 +316,9 @@ export interface StepRow {
   itemIndex: number | null;
   attempt: number | null;
   status: string | null;
-  /** The row's items by port, `{<port>: items}` as a `run.step.succeeded` event's `output`; a port kept by reference
-   * is `{<port>: {ref}}`. Undefined when the row keeps none (summary-only, or not ended). */
+  /** The items of the row's port (`port`, else `main`, else its only port), as a `run.step.succeeded` event's
+   * `output` reads: the list of items; `{ref}` when they are kept by reference. Undefined when the row keeps none
+   * (summary-only, not ended, or ended with no items: `outputs` is `{}`). */
   output: unknown;
   hasOutput: boolean;
   /** The row's place in the run (M09 `Step.seq`, strictly increasing), when the service gives it. */
@@ -326,22 +327,26 @@ export interface StepRow {
   outputs?: unknown;
 }
 
-/** `outputs` as the screen shows a step's output: each port's items, or the reference they are kept by. */
-function outputOfRow(outputs: unknown): unknown {
+/**
+ * A row's `outputs` as the screen shows a step's output, the way its `run.step.succeeded` event's `output` is read
+ * (`dataOf`): the live service sends there the plain list of the port's items, not a map by port (review #284, 94 of
+ * 94 events on the instance). The row's own port is taken, else `main`, else the only port it has.
+ */
+function outputOfRow(outputs: unknown, port: string | null): unknown {
   if (outputs === null || typeof outputs !== "object" || Array.isArray(outputs)) return undefined;
-  const byPort: Record<string, unknown> = {};
-  for (const [port, value] of Object.entries(outputs as Record<string, unknown>)) {
-    if (value === null || typeof value !== "object") continue;
-    const items = (value as { items?: unknown }).items;
-    if (Array.isArray(items)) byPort[port] = items;
-    else if (items !== null && typeof items === "object") byPort[port] = { ref: items };
-    else byPort[port] = value;
-  }
-  return Object.keys(byPort).length > 0 ? byPort : undefined;
+  const byPort = outputs as Record<string, unknown>;
+  const names = Object.keys(byPort);
+  const name = port !== null && port in byPort ? port : "main" in byPort ? "main" : names.length === 1 ? names[0] : undefined;
+  const value = name === undefined ? undefined : byPort[name];
+  if (value === null || typeof value !== "object") return undefined;
+  const items = (value as { items?: unknown }).items;
+  if (Array.isArray(items)) return items;
+  if (items !== null && typeof items === "object") return { ref: items };
+  return value;
 }
 
 export function stepRowOf(raw: Record<string, unknown>): StepRow {
-  const output = outputOfRow(raw.outputs);
+  const output = outputOfRow(raw.outputs, str(raw.port));
   return {
     stepId: str(raw.id),
     nodeId: str(raw.node_id),
