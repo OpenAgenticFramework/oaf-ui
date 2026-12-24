@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Run, RunEvent } from "../../api/runs";
+import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
@@ -26,6 +26,7 @@ import { RawTimeline } from "./RawTimeline";
 import { downloadText, RunDock } from "./RunDock";
 import { ioFor, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
+import { ANSWER_HEADING, InHeader, oneLine, RunIoRows, type IoRow } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { RunWorkbench } from "./RunWorkbench";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
@@ -184,6 +185,62 @@ function AgentStepPanel({
   );
 }
 
+/**
+ * **The agent run's Input and Result rows** in the header (ph3b, user answer 4): the input's words with a link to the
+ * step that received it (its Input tab); the result as a short line with a link that moves focus to the Answer
+ * heading at the top of the main pane. The answer's text is never repeated here (user answer 5).
+ */
+function AgentIoRows({
+  run,
+  milestones,
+  names,
+  selected,
+  onFollow,
+  onGoToAnswer,
+}: {
+  run: Run;
+  milestones: readonly Milestone[];
+  names: ReadonlyMap<string, string>;
+  selected: string | null;
+  onFollow(id: string, io: "input" | "output"): void;
+  onGoToAnswer(): void;
+}) {
+  const t = useT();
+  const first = milestones[0];
+  const words = oneLine(run.input);
+  const input: IoRow = {
+    value: words ?? t("run_page.io_rows.no_words"),
+    full: words ?? undefined,
+    link: first
+      ? {
+          name: names.get(first.id) ?? first.id,
+          label: t("run_page.io_rows.input_link", { step: names.get(first.id) ?? first.id }),
+          href: `?step=${encodeURIComponent(first.id)}&io=input`,
+          onFollow: () => onFollow(first.id, "input"),
+          current: selected === first.id,
+          testId: "run-io-input-link",
+        }
+      : undefined,
+  };
+  const answered = milestones.find((m) => m.kind === "answered" && m.state === "done");
+  const kept = run.data_kept && !run.summary_only;
+  let result: IoRow;
+  if (answered && kept) {
+    const answer = t("run_page.io_rows.answer");
+    result = {
+      value: t("run_page.io_rows.answered"),
+      link: { name: answer, label: t("run_page.io_rows.answer_link"), href: `#${ANSWER_HEADING}`, onFollow: onGoToAnswer, arrow: "down", testId: "run-io-result-link" },
+    };
+  } else if (answered) {
+    result = { value: t("run_page.io_rows.answered_not_kept") };
+  } else if (isRunOver(run)) {
+    result = { wait: t("run_page.io_rows.no_answer") };
+  } else {
+    result = { wait: t("run_page.io_rows.appears_answer") };
+  }
+  return <RunIoRows input={input} result={result} />;
+}
+
 export function AgentRunView({
   run,
   events,
@@ -296,30 +353,40 @@ export function AgentRunView({
       {summary}
     </RunSummaryPanel>
   );
+  // A header link (ph3b): the step it names, on the tab that holds the value.
+  const followFromHeader = (id: string, io: "input" | "output") => {
+    selection.setIo(io);
+    choose(id);
+  };
   return (
-    <RunWorkbench
-      main={main}
-      side={side}
-      pushed={step !== null}
-      onEscape={back}
-      dockLabel={title}
-      dock={(fold) => (
-        <RunDock
-          title={title}
-          tab="events"
-          onTab={() => {}}
-          fold={fold}
-          tools={{
-            only: only && selected !== null,
-            onOnly: setOnly,
-            canOnly: selected !== null,
-            wrap,
-            onWrap: setWrap,
-            onDownload: () => downloadText("run-events.txt", events.map((e) => [e.time, e.type, names.get(owners.get(e.id) ?? "") ?? ""].filter(Boolean).join("  ")).join("\n")),
-          }}
-          parts={[{ id: "events", label: title, count: events.length, content: <RawTimeline run={run} events={events} error={error} reveal={reveal} stepOf={stepOf} selected={selected} only={only} wrap={wrap} onSelect={choose} /> }]}
-        />
-      )}
-    />
+    <>
+      <InHeader which="io">
+        <AgentIoRows run={run} milestones={milestones} names={names} selected={selected} onFollow={followFromHeader} onGoToAnswer={goToAnswer} />
+      </InHeader>
+      <RunWorkbench
+        main={main}
+        side={side}
+        pushed={step !== null}
+        onEscape={back}
+        dockLabel={title}
+        dock={(fold) => (
+          <RunDock
+            title={title}
+            tab="events"
+            onTab={() => {}}
+            fold={fold}
+            tools={{
+              only: only && selected !== null,
+              onOnly: setOnly,
+              canOnly: selected !== null,
+              wrap,
+              onWrap: setWrap,
+              onDownload: () => downloadText("run-events.txt", events.map((e) => [e.time, e.type, names.get(owners.get(e.id) ?? "") ?? ""].filter(Boolean).join("  ")).join("\n")),
+            }}
+            parts={[{ id: "events", label: title, count: events.length, content: <RawTimeline run={run} events={events} error={error} reveal={reveal} stepOf={stepOf} selected={selected} only={only} wrap={wrap} onSelect={choose} /> }]}
+          />
+        )}
+      />
+    </>
   );
 }

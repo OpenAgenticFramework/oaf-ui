@@ -54,6 +54,7 @@ import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
 import { WorkflowStepPanel } from "./WorkflowStepPanel";
+import { InHeader, oneLine, RunIoRows, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
 import { nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
@@ -180,6 +181,14 @@ export default function WorkflowRunView({
     },
     [selection],
   );
+  // A header link (ph3b): the step it names, on its Output tab.
+  const followFromHeader = useCallback(
+    (id: string) => {
+      selection.setIo("output");
+      choose(id);
+    },
+    [selection, choose],
+  );
   const back = useCallback(() => {
     focusBack.current = true;
     selection.clear();
@@ -298,7 +307,6 @@ export default function WorkflowRunView({
     ) : (
       <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
         <WorkflowTotals model={model} />
-        {graph && <RunIoPointers graph={graph} onSelect={choose} />}
         {summary}
       </RunSummaryPanel>
     );
@@ -306,7 +314,16 @@ export default function WorkflowRunView({
   const dockTitle = t("run_page.dock.timeline_and_logs");
   return (
     <RunStepsProvider source={stepSource} clock={clock}>
-      {graph && <RunProgress states={states} over={over} />}
+      {graph && (
+        <InHeader which="progress">
+          <RunProgress states={states} over={over} />
+        </InHeader>
+      )}
+      {graph && (
+        <InHeader which="io">
+          <WorkflowIoRows run={run} graph={graph} model={model} states={states} over={over} stepRows={steps.data ?? []} selected={selected} onFollow={followFromHeader} />
+        </InHeader>
+      )}
       <RunWorkbench
         main={main}
         side={side}
@@ -350,31 +367,65 @@ function logText(events: readonly RunEvent[], model: ReturnType<typeof workflowR
 }
 
 /**
- * Where the run's input and result are (ph3, "Run input and result"): pointers, not copies. The input is what its
- * first step (the trigger) put out; the result is what its last step puts out.
+ * The steps whose output is the run's input and its result: its first step (the trigger), and its last one: the last
+ * step in reading order that feeds no other and was not skipped (a branch not taken holds no result).
  */
-function RunIoPointers({ graph, onSelect }: { graph: WorkflowGraph; onSelect(id: string): void }) {
-  const t = useT();
+function ioSteps(graph: WorkflowGraph, states: Readonly<Record<string, RunNodeState>>): { first: string; last: string } | null {
   const order = readingOrder(graph);
   const feeds = new Set(graph.edges.map((e) => e.from_node));
   const first = order[0]?.id;
-  const last = [...order].reverse().find((n) => !feeds.has(n.id))?.id;
-  if (!first || !last) return null;
-  const link = (id: string) => (
-    <button type="button" onClick={() => onSelect(id)} className="font-medium text-accent underline-offset-4 hover:underline" data-testid={`run-pointer-${id}`}>
-      {id}
-    </button>
-  );
-  return (
-    <section aria-labelledby="run-io-pointers" className="grid gap-2" data-testid="run-io-pointers">
-      <h3 id="run-io-pointers" className="text-sm font-semibold text-fg">
-        {t("run_page.summary.io_title")}
-      </h3>
-      <p className="text-sm text-fg">
-        {t("run_page.summary.input_is")} {link(first)}. {t("run_page.summary.result_is")} {link(last)}.
-      </p>
-    </section>
-  );
+  const ends = [...order].reverse().filter((n) => !feeds.has(n.id));
+  const last = (ends.find((n) => states[n.id] !== "skipped") ?? ends[0])?.id;
+  return first && last ? { first, last } : null;
+}
+
+/** What a step put out last: its last attempt's output, from the events or from its kept step rows. */
+function outputOf(model: ReturnType<typeof workflowRunModel>, stepRows: readonly StepRow[], node: string): unknown {
+  const attempt = model.nodes.get(node)?.attempts.at(-1);
+  if (attempt?.output !== undefined) return attempt.output;
+  return stepRows.filter((r) => r.nodeId === node && r.hasOutput).at(-1)?.output;
+}
+
+/**
+ * **The workflow run's Input and Result rows** in the header (ph3b, user answer 4): the input's words and a link to
+ * the first step, whose output it is; the result's words and a link to the last step once it has ended, a note
+ * that says when it will appear before that. Each link chooses its step on the Output tab, in place.
+ */
+function WorkflowIoRows(props: {
+  run: Run;
+  graph: WorkflowGraph;
+  model: ReturnType<typeof workflowRunModel>;
+  states: Readonly<Record<string, RunNodeState>>;
+  over: boolean;
+  stepRows: readonly StepRow[];
+  selected: string | null;
+  onFollow(node: string): void;
+}) {
+  const t = useT();
+  const steps = ioSteps(props.graph, props.states);
+  if (!steps) return null;
+  const { first, last } = steps;
+  const link = (node: string, which: "input" | "result"): IoRowLink => ({
+    name: node,
+    label: t(`run_page.io_rows.${which}_link`, { step: node }),
+    href: `?step=${encodeURIComponent(node)}&io=output`,
+    onFollow: () => props.onFollow(node),
+    current: props.selected === node,
+    testId: `run-io-${which}-link`,
+  });
+  const inputWords = oneLine(props.run.input) ?? oneLine(outputOf(props.model, props.stepRows, first));
+  const input: IoRow = { value: inputWords ?? t("run_page.io_rows.no_words"), full: inputWords ?? undefined, link: link(first, "input") };
+  const lastState = props.states[last];
+  let result: IoRow;
+  if (lastState === "done") {
+    const words = oneLine(outputOf(props.model, props.stepRows, last));
+    result = { value: words ?? t("run_page.io_rows.no_words"), full: words ?? undefined, link: link(last, "result") };
+  } else if (props.over) {
+    result = { wait: t("run_page.io_rows.no_result", { step: last }) };
+  } else {
+    result = { wait: t("run_page.io_rows.appears", { step: last }) };
+  }
+  return <RunIoRows input={input} result={result} />;
 }
 
 /** The run's totals so far, from its steps (ph3: only what no other place says). */

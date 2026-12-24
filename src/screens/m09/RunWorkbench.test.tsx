@@ -39,8 +39,8 @@ test("a workflow run opens on its run summary: no Steps tab, no folded Details, 
   const side = screen.getByTestId("run-side");
   expect(within(side).getByRole("heading", { level: 2, name: "Run summary" })).toBeInTheDocument();
   expect(within(side).getByTestId("run-totals")).toHaveTextContent("212 tokens");
-  // Pointers to where the run's input and result are, not copies of them.
-  expect(within(side).getByTestId("run-io-pointers")).toHaveTextContent("The run's input is the output of intake");
+  // Where the run's input and result are is said once, in the header's rows (runs step 2b), not in the summary.
+  expect(within(side).queryByTestId("run-io-pointers")).toBeNull();
   expect(screen.queryByTestId("run-details")).toBeNull();
   expect(screen.queryByRole("tab", { name: /^Steps/ })).toBeNull();
   const dock = screen.getByTestId("dock");
