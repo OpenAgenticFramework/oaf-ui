@@ -11,6 +11,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { E1_GRAPH, e1Script, e1StepRows, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
+import { i18n } from "../../i18n";
 import RunPage from "./RunPage";
 import { chooseStep } from "./runPage.testing";
 import type { RunEvent } from "../../api/runs";
@@ -163,4 +164,26 @@ test("an agent step whose tokens were not counted says they were not reported, n
   await waitFor(() => expect(params().get("step")).toBeNull());
   const trigger = await chooseStep("intake");
   expect(within(trigger).getByTestId("node-tokens")).toHaveTextContent("No model was called");
+});
+
+test("in Spanish, an agent step's events are shown with \"Mostrar solo estos\" (events are masculine)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  window.history.replaceState(null, "", `/runs/${runId}`);
+  await i18n.changeLanguage("es");
+  onTestFinished(async () => {
+    await i18n.changeLanguage("en");
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const steps = await screen.findByTestId("run-steps", {}, WAIT);
+  const buttons = within(steps).getAllByRole("button");
+  fireEvent.click(buttons[buttons.length - 1]);
+  const count = await screen.findByTestId("step-event-count", {}, WAIT);
+  expect(within(count).getByRole("button")).toHaveTextContent(/^Mostrar solo estos$/);
+});
+
+test("a finished workflow run's totals are its totals, not \"so far\"", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  expect(await screen.findByRole("heading", { name: "Totals" }, WAIT)).toBeInTheDocument();
+  expect(screen.queryByText("Totals so far")).toBeNull();
 });

@@ -322,7 +322,7 @@ export default function WorkflowRunView({
       </div>
     ) : (
       <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
-        <WorkflowTotals model={model} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
+        <WorkflowTotals model={model} over={over} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
         {summary}
       </RunSummaryPanel>
     );
@@ -447,7 +447,7 @@ function WorkflowIoRows(props: {
 }
 
 /** The run's totals so far, from its steps (ph3: only what no other place says). */
-function WorkflowTotals({ model, callsModel }: { model: ReturnType<typeof workflowRunModel>; callsModel: boolean }) {
+function WorkflowTotals({ model, over, callsModel }: { model: ReturnType<typeof workflowRunModel>; over: boolean; callsModel: boolean }) {
   const t = useT();
   let tokens: number | null = null;
   let retries = 0;
@@ -459,7 +459,7 @@ function WorkflowTotals({ model, callsModel }: { model: ReturnType<typeof workfl
   return (
     <section aria-labelledby="run-totals" className="grid gap-2" data-testid="run-totals">
       <h3 id="run-totals" className="text-sm font-semibold text-fg">
-        {t("run_page.summary.totals")}
+        {over ? t("run_page.summary.totals_final") : t("run_page.summary.totals")}
       </h3>
       <dl className={FACTS_CLASS}>
         <Fact label={t("runs.workflow.panel.tokens")} testId="run-total-tokens">

@@ -188,7 +188,7 @@ function AgentStepPanel({
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="step-event-count">
             <span>{t("run_page.step.events", { count: eventCount })}</span>
             <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={onShowEvents}>
-              {t("run_page.step.show_only")}
+              {t("run_page.step.show_only_events")}
             </Button>
           </p>
         )}
