@@ -136,3 +136,24 @@
   .oaf-bench-pane > .oaf-bench-clip { overflow: visible; }
   .oaf-bench-scroll { overflow: visible; }
 }
+
+/*
+ * The run drawing's zoom controls stay inside the visible pane (review #282 P2-1): a drawing taller than the pane
+ * scrolls in it, and the controls stick to the pane's bottom instead of the stage's, which can be hundreds of
+ * pixels lower. `overflow: clip` (not `hidden`) on the canvas and its React Flow root keeps them from being the
+ * sticky box, so the pane's scroller is; the root is a column so the controls sit last, at its bottom.
+ */
+.oaf-run-stage > .oaf-canvas,
+.oaf-run-stage .react-flow {
+  overflow: clip !important;
+}
+.oaf-run-stage .react-flow {
+  display: flex;
+  flex-direction: column;
+}
+.oaf-run-stage .react-flow__controls.react-flow__panel {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  align-self: flex-start;
+}

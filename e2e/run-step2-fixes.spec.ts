@@ -56,12 +56,15 @@ for (const motion of ["no-preference", "reduce"] as const) {
         const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!;
         const bottom = pane.getBoundingClientRect().bottom;
         const parts = [...document.querySelectorAll("[data-testid=run-canvas] .react-flow__node, .react-flow__controls")];
+        const nodes = [...document.querySelectorAll("[data-testid=run-canvas] .react-flow__node")];
         return {
           past: Math.max(0, ...parts.map((el) => el.getBoundingClientRect().bottom - bottom)),
           scrolls: pane.scrollHeight > pane.clientHeight + 1,
+          // Never under the 0.6 floor: a 224 px step is drawn 134 px wide or more (review #282 P3).
+          floor: nodes.every((n) => n.getBoundingClientRect().width >= 0.6 * 224 - 1),
         };
       });
-    await expect.poll(async () => JSON.stringify(await overflow()), { timeout: 5000 }).toMatch(/^\{"past":[0-2](\.\d+)?,"scrolls":false\}$/);
+    await expect.poll(async () => JSON.stringify(await overflow()), { timeout: 5000 }).toMatch(/^\{"past":[0-2](\.\d+)?,"scrolls":false,"floor":true\}$/);
   });
 }
 
@@ -97,4 +100,45 @@ test("at 1280x800, where the drawing no longer fits once its pane settles, it op
     });
   await page.waitForTimeout(1500);
   await expect.poll(first, { timeout: 5000 }).toBe(JSON.stringify({ scrolled: false, inView: true, readable: true }));
+});
+
+/** The harness's ended six-step run, opened at `width` x `height`. */
+async function openSixSteps(page: import("@playwright/test").Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: { past: string } }).__oafWorkflowRuns);
+  const { past } = (await ids.jsonValue()) as { past: string };
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
+  await expect(page.getByTestId("run-canvas").locator(".react-flow__node")).toHaveCount(6);
+}
+
+for (const [width, height] of [[1280, 800], [1366, 768]] as const) {
+  test(`at ${width}x${height}, a drawing that cannot fit at 0.6 keeps its zoom controls inside the visible pane (review #282 P2-1)`, async ({ page }) => {
+    await openSixSteps(page, width, height);
+    const inside = () =>
+      page.evaluate(() => {
+        const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!.getBoundingClientRect();
+        const controls = document.querySelector("[data-testid=run-canvas] .react-flow__controls")!.getBoundingClientRect();
+        return controls.top >= pane.top - 1 && controls.bottom <= pane.bottom + 1 && controls.left >= pane.left - 1 && controls.right <= pane.right + 1;
+      });
+    await page.waitForTimeout(1500);
+    await expect.poll(inside, { timeout: 5000 }).toBe(true);
+  });
+}
+
+test("at 1439 px wide the drawing is still fitted whole (the boundary's other side from 1440, review #282 P3)", async ({ page }) => {
+  await openSixSteps(page, 1439, 900);
+  const fitted = () =>
+    page.evaluate(() => {
+      const pane = document.querySelector("[data-pane=main] .oaf-bench-scroll")!;
+      const box = pane.getBoundingClientRect();
+      const nodes = [...document.querySelectorAll("[data-testid=run-canvas] .react-flow__node")].map((n) => n.getBoundingClientRect());
+      return JSON.stringify({
+        scrolls: pane.scrollHeight > pane.clientHeight + 1,
+        inside: nodes.every((n) => n.top >= box.top - 1 && n.bottom <= box.bottom + 2),
+        floor: nodes.every((n) => n.width >= 0.6 * 224 - 1),
+      });
+    });
+  await page.waitForTimeout(1500);
+  await expect.poll(fitted, { timeout: 5000 }).toBe(JSON.stringify({ scrolls: false, inside: true, floor: true }));
 });
