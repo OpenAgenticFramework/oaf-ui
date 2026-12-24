@@ -287,6 +287,48 @@ test("a reload keeps the runs started here, without their input in storage (oaf-
   expect(await screen.findAllByText("topic: Spanish", {}, { timeout: 5_000 })).not.toHaveLength(0);
 });
 
+test("after a reload the form is open and empty, and claims nothing of the last run (oaf-ui#271)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake, "trigger.manual", { input_schema: { type: "object", properties: { message: { type: "string", title: "Message" } } } });
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await user.type(within(await form()).getByLabelText(/Message/), "read it");
+  await user.click(await runButton());
+  await screen.findByTestId("live-run");
+  first.unmount();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  // The run's card is back with what it was given; the form claims none of it.
+  expect(await screen.findByText("message: read it", {}, { timeout: 5_000 })).toBeVisible();
+  const f = await form();
+  expect(within(f).queryByText("Next run:")).toBeNull();
+  expect(within(f).getByLabelText(/Message/)).toHaveValue("");
+  expect(f).not.toHaveTextContent("read it");
+});
+
+test("the folded line is what Run sends, not the last run's input, and a missing field opens the form (oaf-ui#271)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake, "trigger.manual", TOPIC);
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await user.type(within(await form()).getByLabelText(/Topic/), "Spanish");
+  await user.click(await runButton());
+  await screen.findByTestId("live-run");
+  expect(await within(await form()).findByText("Next run:")).toBeVisible();
+  expect(await form()).toHaveTextContent("topic: Spanish");
+  first.unmount();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  // Run again sends the first run's input and folds the form, which itself holds nothing.
+  await user.click(await screen.findByRole("button", { name: "Run again" }, { timeout: 10_000 }));
+  expect(await within(await form()).findByText("Next run:")).toBeVisible();
+  expect(await form()).not.toHaveTextContent("Spanish");
+  const sent = () => fake.requestsTo("/v1/runs", "POST").map((r) => (r.body as { input?: unknown }).input);
+  expect(sent()).toEqual([{ topic: "Spanish" }, { topic: "Spanish" }]);
+  await waitFor(async () => expect(await runButton()).not.toHaveAttribute("aria-busy", "true"));
+  await user.click(await runButton());
+  expect(within(await form()).getByLabelText(/Topic/)).toBeVisible();
+  expect(sent()).toHaveLength(2);
+});
+
 test("a step's agent never published is said before the run, and Publish there fixes it (oaf-ui#142, A3)", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
