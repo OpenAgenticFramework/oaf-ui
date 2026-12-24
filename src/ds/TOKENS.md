@@ -210,6 +210,9 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
+- Run page workbench: `--oaf-bench-side` (the right panel's width), `--oaf-bench-dock` (the bottom panel's height) and
+  `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
+  by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
   `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
   `--oaf-shell-ribbon-room` (112, kept clear for the Menu ribbon), `--oaf-canvas-ribbon-room` (128, for the panel's
