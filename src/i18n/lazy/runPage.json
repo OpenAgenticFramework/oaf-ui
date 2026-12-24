@@ -3,8 +3,10 @@
     "run_page": {
       "back": "Runs",
       "back_to": "Back to",
+      "back_step": "Back to step {step} in {run}",
+      "answer_also": "This answer is also",
+      "answer_step_output": "the Output of step {step} in {run}",
       "heading_prefix": "Run: ",
-      "quoted": "“{text}”",
       "meta": {
         "label": "About this run",
         "version": "Published v{version}",
@@ -106,6 +108,9 @@
         "events_other": "{count} events in Events",
         "show_only": "Show only these",
         "show_only_events": "Show only these",
+        "open_agent_run": "Open its agent run",
+        "output_also": "This output is also",
+        "output_agent_answer": "the answer of its agent run",
         "choose": "Select step {name}",
         "calls": "Calls",
         "kind": {
@@ -152,6 +157,8 @@
         "no_words": "No words to show; open the step to see it",
         "appears": "Appears when {step} ends",
         "no_result": "No result: the run ended before {step} did",
+        "last_failed": "No result: {step} failed",
+        "appears_run": "Appears when the run ends",
         "answer": "Answer",
         "answer_link": "Answer: go to the answer at the top of the page",
         "answered": "Answered",
@@ -175,8 +182,10 @@
     "run_page": {
       "back": "Ejecuciones",
       "back_to": "Volver a",
+      "back_step": "Volver al paso {step} en {run}",
+      "answer_also": "Esta respuesta también es",
+      "answer_step_output": "la Salida del paso {step} en {run}",
       "heading_prefix": "Ejecución: ",
-      "quoted": "«{text}»",
       "meta": {
         "label": "Sobre esta ejecución",
         "version": "Publicado v{version}",
@@ -278,6 +287,9 @@
         "events_other": "{count} eventos en Eventos",
         "show_only": "Mostrar solo estas",
         "show_only_events": "Mostrar solo estos",
+        "open_agent_run": "Abrir su ejecución de agente",
+        "output_also": "Esta salida también es",
+        "output_agent_answer": "la respuesta de su ejecución de agente",
         "choose": "Seleccionar el paso {name}",
         "calls": "Llamadas",
         "kind": {
@@ -324,6 +336,8 @@
         "no_words": "Sin texto que mostrar; abre el paso para verlo",
         "appears": "Aparece cuando termine {step}",
         "no_result": "Sin resultado: la ejecución terminó antes que {step}",
+        "last_failed": "Sin resultado: {step} falló",
+        "appears_run": "Aparece cuando termine la ejecución",
         "answer": "Respuesta",
         "answer_link": "Respuesta: ir a la respuesta al inicio de la página",
         "answered": "Respondió",

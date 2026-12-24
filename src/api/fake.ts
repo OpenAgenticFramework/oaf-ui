@@ -1538,6 +1538,8 @@ export class FakeApi {
       parent_run_id: opts.parentRunId ?? null,
       root_run_id: opts.parentRunId ? (this.runs.get(opts.parentRunId)?.run.root_run_id ?? opts.parentRunId) : runId,
       awaited: opts.awaited ?? false,
+      // A run another run started says so (M09 `started_by`, kind `run`).
+      ...(opts.parentRunId ? { started_by: { kind: "run", id: opts.parentRunId } } : {}),
     });
     this.advanceRun(state, Infinity);
     return runId;

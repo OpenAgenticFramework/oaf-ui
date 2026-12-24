@@ -33,7 +33,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { components } from "../../api/schema";
-import type { ApiClient } from "../../api/client";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
@@ -55,29 +54,13 @@ import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
 import { TokensWords, WorkflowStepPanel } from "./WorkflowStepPanel";
+import { listAllRunSteps } from "./parentStep";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
-import { callsModel, nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
+import { callsModel, nodeStates, nodeTotals, resolveNodes, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
-
-/** `listRunSteps` pages are at most 200; fifty pages is far past any run this view draws. */
-const STEPS_PAGE = 200;
-const MAX_STEP_PAGES = 50;
-
-async function listAllRunSteps(client: ApiClient, runId: string): Promise<StepRow[]> {
-  const out: StepRow[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < MAX_STEP_PAGES; page++) {
-    const { data, error } = await client.GET("/v1/runs/{run_id}/steps", { params: { path: { run_id: runId }, query: { limit: STEPS_PAGE, cursor } } });
-    if (!data) throw error;
-    out.push(...data.items.map(stepRowOf));
-    if (!data.next_cursor) return out;
-    cursor = data.next_cursor;
-  }
-  return out;
-}
 
 /** The pinned graph as the run view draws it: laid out when its saved positions overlap (`Placement`). */
 export function runGraphOf(frozen: Pick<FrozenWorkflow, "nodes" | "edges">): WorkflowGraph {
@@ -186,9 +169,16 @@ export default function WorkflowRunView({
   const followFromHeader = useCallback(
     (id: string) => {
       selection.setIo("output");
+      if (id === selected) {
+        // The step already chosen: nothing changes, so the page says it again and its heading takes focus
+        // (review #280 P3-2).
+        announce(t("run_page.announce.step", { name: id, n: nodeIds.indexOf(id) + 1, total: nodeIds.length }));
+        document.getElementById(`step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+        return;
+      }
       choose(id);
     },
-    [selection, choose],
+    [selection, choose, selected, t, nodeIds],
   );
   const back = useCallback(() => {
     focusBack.current = true;
@@ -197,6 +187,27 @@ export default function WorkflowRunView({
   const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   // What was shown before, to say the change and to find what opened it after the browser's Back.
   const shown = useRef(selected);
+  // Arriving with a step in the address ("Back to step" on its agent run, a shared link): the step is said and its
+  // heading takes focus once its panel is drawn (ph3b notes, "Back to step").
+  useEffect(() => {
+    const arrived = shown.current;
+    if (arrived === null) return;
+    announce(t("run_page.announce.step", { name: arrived, n: nodeIds.indexOf(arrived) + 1, total: nodeIds.length }));
+    let frame = 0;
+    let tries = 0;
+    const focus = () => {
+      // Something on the page took focus on purpose (the failed row "Show in timeline" reveals): it keeps it.
+      const active = document.activeElement;
+      if (active && active !== document.body && active.tagName !== "H1") return;
+      const heading = document.getElementById(headingOf(arrived));
+      if (heading) heading.focus();
+      else if (tries++ < 120) frame = requestAnimationFrame(focus);
+    };
+    frame = requestAnimationFrame(focus);
+    return () => cancelAnimationFrame(frame);
+    // Once, on arriving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const was = shown.current;
     shown.current = selected;
@@ -337,11 +348,15 @@ export default function WorkflowRunView({
           <RunProgress states={states} over={over} />
         </InHeader>
       )}
-      {graph && (
-        <InHeader which="io">
+      <InHeader which="io">
+        {graph ? (
           <WorkflowIoRows run={run} graph={graph} model={model} states={states} over={over} stepRows={steps.data ?? []} selected={selected} onFollow={followFromHeader} />
-        </InHeader>
-      )}
+        ) : (
+          // The pinned version cannot be read (a deleted workflow): the run's own input and output, with no step to
+          // link to (review #280 P2-1). While the version loads this shows too, and the linked rows replace it.
+          <PlainIoRows run={run} over={over} />
+        )}
+      </InHeader>
       <RunWorkbench
         main={main}
         side={side}
@@ -440,10 +455,27 @@ function WorkflowIoRows(props: {
     const output = outputOf(props.model, props.stepRows, last);
     const words = oneLine(output);
     result = { value: words ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: oneLine(output, TITLE_CHARS) ?? undefined, link: link(last, "result") };
+  } else if (props.over && lastState === "failed") {
+    // The last step itself failed: that is why there is no result (review #280 P3-1).
+    result = { wait: t("run_page.io_rows.last_failed", { step: last }) };
   } else if (props.over) {
     result = { wait: t("run_page.io_rows.no_result", { step: last }) };
   } else {
     result = { wait: t("run_page.io_rows.appears", { step: last }) };
+  }
+  return <RunIoRows input={input} result={result} />;
+}
+
+/** The Input and Result rows of a workflow run without its graph: its own input and output, no links. */
+function PlainIoRows({ run, over }: { run: Run; over: boolean }) {
+  const t = useT();
+  const given = run.input;
+  const input: IoRow = { value: oneLine(given) ?? t(isEmptyValue(given) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"), full: oneLine(given, TITLE_CHARS) ?? undefined };
+  let result: IoRow;
+  if (!over) result = { wait: t("run_page.io_rows.appears_run") };
+  else {
+    const output = run.output;
+    result = { value: oneLine(output) ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: oneLine(output, TITLE_CHARS) ?? undefined };
   }
   return <RunIoRows input={input} result={result} />;
 }

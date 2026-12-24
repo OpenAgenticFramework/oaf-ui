@@ -235,7 +235,7 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
       {view === "drawing" ? (
         // The drawing fills the pane; a run drawn taller than the pane scrolls in it.
         <div ref={pane} className="oaf-bench-scroll">
-          <div ref={stage} style={{ height, minHeight: "100%" }} className="[&>.oaf-canvas]:min-h-0 [&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
+          <div ref={stage} style={{ height, minHeight: "100%" }} className="oaf-run-stage [&>.oaf-canvas]:min-h-0 [&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
             {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
                 is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
             {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted || wasFitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}

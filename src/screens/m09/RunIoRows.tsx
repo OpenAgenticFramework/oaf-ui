@@ -49,6 +49,16 @@ const ROW_CHARS = 160;
 /** How long the tooltip's line may be: the whole line of any value a person reads, not a whole file. */
 export const TITLE_CHARS = 2000;
 
+/** A run's id as the service makes them, which a header line never shows (review #280 P2-4). */
+const RUN_ID = /^run_[A-Za-z0-9]+$/;
+/** Fields of an agent step's output item that hold no words: the files it kept and the run that answered. */
+const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["files", "run"]);
+
+/** For the JSON fallback: no `files` or `run` field and no run id at any depth. */
+function hideIds(key: string, value: unknown): unknown {
+  return HIDDEN_FIELDS.has(key) || (typeof value === "string" && RUN_ID.test(value)) ? undefined : value;
+}
+
 /**
  * One line of a value, for a header row: a string as it is; an object by its message or its one string, the value
  * of its one field, else its plain fields as "name value" joined by " · ", else its JSON. Masked like every payload; never more than a line,
@@ -57,18 +67,25 @@ export const TITLE_CHARS = 2000;
 export function oneLine(value: unknown, max: number = ROW_CHARS): string | null {
   const safe = masked(value);
   let text: string | null = null;
-  if (typeof safe === "string") text = safe;
+  if (typeof safe === "string") text = RUN_ID.test(safe) ? null : safe;
   else if (typeof safe === "number" || typeof safe === "boolean") text = String(safe);
   else if (Array.isArray(safe)) text = safe.length === 0 ? null : safe.map((v) => oneLine(v, max)).filter(Boolean).join(" · ");
   else if (safe && typeof safe === "object") {
     const entries = Object.entries(safe as Record<string, unknown>);
     const strings = entries.filter(([, v]) => typeof v === "string");
+    const answer = (safe as Record<string, unknown>).answer;
     if (typeof (safe as Record<string, unknown>).message === "string") text = (safe as Record<string, string>).message;
-    else if (entries.length === 1 && strings.length === 1) text = strings[0][1] as string;
-    else if (entries.length === 1) text = oneLine(entries[0][1], max);
+    // An agent step's output item (`{answer, data, files, run}`, M08): its answer is the line (review #280 P2-4).
+    else if (typeof answer === "string" && answer.trim() !== "") text = answer;
+    else if (entries.length === 1 && strings.length === 1 && !HIDDEN_FIELDS.has(entries[0][0])) text = oneLine(strings[0][1], max);
+    // A wrapper (`{data: {...}}`, `{main: [...]}`): its one value. A lone number or yes/no keeps its name below.
+    else if (entries.length === 1 && (entries[0][1] === null || typeof entries[0][1] === "object")) text = oneLine(entries[0][1], max);
     else {
-      const plain = entries.filter(([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean");
-      text = plain.length > 0 ? plain.map(([k, v]) => `${k} ${String(v)}`).join(" · ") : entries.length > 0 ? JSON.stringify(safe) : null;
+      // Never a raw id: a run's id, or the files and run an agent step names, are not words for a person.
+      const plain = entries.filter(([k, v]) => !HIDDEN_FIELDS.has(k) && (typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && !RUN_ID.test(v))));
+      const rest = entries.filter(([k, v]) => !HIDDEN_FIELDS.has(k) && !(typeof v === "string" && RUN_ID.test(v)));
+      if (plain.length === 1 && typeof plain[0][1] === "string") text = plain[0][1];
+      else text = plain.length > 0 ? plain.map(([k, v]) => `${k} ${String(v)}`).join(" · ") : rest.length > 0 ? JSON.stringify(Object.fromEntries(rest), hideIds) : null;
     }
   }
   const line = text?.replace(/\s+/g, " ").trim();
