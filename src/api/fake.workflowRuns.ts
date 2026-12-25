@@ -269,15 +269,28 @@ export function plantOneRowItemsRun(fake: FakeApi, name = "Row intake"): { workf
 }
 
 /**
+ * An agent run's `n` model calls, each after a tool call's start and end: 3 events a call (M07 `run.tool_call.*`,
+ * `run.llm_call.completed`), each call reporting 2 tokens in and 1 out, as a long agent run sends them.
+ */
+function agentCalls(n: number): ScriptEntry["events"] {
+  return Array.from({ length: n }, (_, call) => [
+    { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { call }, untrusted: false } },
+    { type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, output: { call }, error: null, untrusted: false } },
+    { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 10, usage: { input_tokens: 2, output_tokens: 1 } } },
+  ]).flat();
+}
+
+/**
  * E1 as the live service runs it (runs step 2g, review #285 P2-C), published as `name`: the events and rows of
  * oaf-orchestrator 6946487, with no `duration_ms` or `tokens` on any event. The agent step `triage` is one node row that
  * took 21 s, whose output is the answer of each of its `items` (1 or 3),
  * each naming the agent run that answered it. Each agent run started with `model-1` and reported 120 tokens in and 30
- * out (`run.engine.started`, `run.engine.finished`). The intake row took 4 s.
+ * out (`run.engine.started`, `run.engine.finished`), or with `calls`, made that many model calls first and reported
+ * their sum: a run longer than one page of events. The intake row took 4 s.
  */
 export function plantLiveAgentStepRun(
   fake: FakeApi,
-  opts: { items?: 1 | 3; name?: string } = {},
+  opts: { items?: 1 | 3; name?: string; calls?: number } = {},
 ): { workflowId: string; runId: string; children: string[] } {
   const id = fake.workflows.draft(opts.name ?? "Live intake", E1_GRAPH).id;
   fake.workflows.publishAsSomebody(id);
@@ -296,8 +309,9 @@ export function plantLiveAgentStepRun(
     ...rest,
   ];
   const runId = fake.plantWorkflowRun({ workflowId: id, version: 1, script, steps: rows, advance: true });
-  const usage = { type: "run.engine.finished", payload: { usage: { input_tokens: 120, output_tokens: 30 } } };
-  const children = answers.map((answer) => fake.plantTraceRun({ parentRunId: runId, awaited: true, steps: [{ type: "run.output.produced", payload: { answer } }, usage] }));
+  const calls = agentCalls(opts.calls ?? 0);
+  const usage = { type: "run.engine.finished", payload: { usage: opts.calls ? { input_tokens: 2 * opts.calls, output_tokens: opts.calls } : { input_tokens: 120, output_tokens: 30 } } };
+  const children = answers.map((answer) => fake.plantTraceRun({ parentRunId: runId, awaited: true, steps: [...calls, { type: "run.output.produced", payload: { answer } }, usage] }));
   const named = output(children);
   for (const event of fake.runs.get(runId)!.events) if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload.output = named;
   for (const row of fake.runSteps.get(runId) ?? []) if (row.id === "stp_triage") mapItems(row, (item) => named.find((n) => n.answer === item.answer) ?? item);

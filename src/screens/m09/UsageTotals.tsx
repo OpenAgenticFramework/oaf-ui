@@ -19,6 +19,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { useApi } from "../../api/react";
+import { readWholeRun } from "../../api/runEvents";
 import { isRunOver, type RunEvent, type RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
 import { addTokens, usageOf } from "./trace";
@@ -92,9 +93,8 @@ export function UsageTotals({
         const child = queue.shift()!;
         total.runs += 1;
         if (!isRunOver(child)) total.running += 1;
-        const { data, error } = await client.GET("/v1/runs/{run_id}/events", { params: { path: { run_id: child.id } } });
-        if (!data) throw error;
-        const tokens = usageOf(data.items)?.tokens ?? null;
+        // Every page of the child: its engine's total comes last (review #286 P2).
+        const tokens = usageOf(await readWholeRun(client, child.id))?.tokens ?? null;
         if (tokens === null || tokens === "unknown") total.unknown += 1;
         else addTokens(total, tokens);
         queue.push(...(await children(child.id, maxTree - total.runs - queue.length)));

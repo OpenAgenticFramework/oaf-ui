@@ -26,6 +26,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
+import { readWholeRun } from "../../api/runEvents";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
@@ -101,11 +102,11 @@ function useAgentUsage(runId: string | null) {
     // The step's output names its agent run once the step has ended, and so has the run: what it reported stays.
     staleTime: Infinity,
     retry: false,
-    queryFn: async (): Promise<AgentUsage> => {
-      const { data, error } = await client.GET("/v1/runs/{run_id}/events", { params: { path: { run_id: runId! } } });
-      if (!data) throw error;
-      const usage = usageOf(data.items);
-      return { tokens: usage?.tokens ?? null, fromCalls: usage?.from === "calls", model: engineOf(data.items)?.model ?? null };
+    // Every page of the run: its engine's total comes last, and a part of the run is never shown as the whole.
+    queryFn: async ({ signal }): Promise<AgentUsage> => {
+      const events = await readWholeRun(client, runId!, signal);
+      const usage = usageOf(events);
+      return { tokens: usage?.tokens ?? null, fromCalls: usage?.from === "calls", model: engineOf(events)?.model ?? null };
     },
   });
 }
