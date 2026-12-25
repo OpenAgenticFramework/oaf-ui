@@ -104,7 +104,8 @@ test("test_past_run_opens_read_only_identically", async ({ page }) => {
   await frame(page, "triage").dragTo(page.getByTestId("run-canvas"), { targetPosition: { x: 20, y: 20 } });
   expect(await node.getAttribute("style")).toEqual(before);
   await frame(page, "triage").click();
-  await expect(panel(page, "triage").getByTestId("node-tokens")).toHaveText("212 tokens");
+  // Its tokens are its one agent run's (review #285 P2-C), and that run reported none.
+  await expect(panel(page, "triage").getByTestId("node-tokens")).toHaveText("Not reported");
 });
 
 test("test_summary_only_run_says_data_not_kept", async ({ page }) => {
