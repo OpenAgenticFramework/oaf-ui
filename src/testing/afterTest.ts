@@ -14,12 +14,15 @@ import { resetNetworkStatus } from "../api/networkStatus";
 export function afterTest(): void {
   // The refusals are read last, after everything is undone, so one refusal fails its own test and not the next one
   // too (review #285 P2-A).
+  let failed: unknown = null;
   try {
     undo();
-  } finally {
-    const refused = takeShapeFailures();
-    if (refused.length) throw new Error(`The fake refused a shape the API never sends:\n${refused.join("\n")}`);
+  } catch (error) {
+    failed = error;
   }
+  const refused = takeShapeFailures();
+  if (refused.length) throw new Error(`The fake refused a shape the API never sends:\n${refused.join("\n")}`);
+  if (failed !== null) throw failed;
 }
 
 function undo(): void {
