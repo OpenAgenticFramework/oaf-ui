@@ -23,6 +23,42 @@ export function eventKey(type: string): string {
   return `runs.event.${label}`;
 }
 
+/**
+ * What a `run.run.waiting` waits for, by its payload's `wait_kind` (M09 `waits`), when nobody has to act: the run
+ * its step started, a set time, an outside event, a message in a conversation (the words the conversation badge
+ * uses). `pending_action`, a missing kind and a kind this build does not know keep "Needs you", the header's rule
+ * too (`waitHintOf`): a wait that does not say what it is may be a real approval.
+ */
+const WAIT_LABEL: Record<string, EventLabel> = {
+  child: "run_waiting_child",
+  timer: "run_waiting_timer",
+  event: "run_waiting_event",
+  input: "run_waiting_input",
+};
+
+/**
+ * An event's catalogue key from its type and payload (runs step 2i): `eventKey`, except that a run's wait is named
+ * by what it waits for. `wakeAt` is a timer's time, only when `wake_at` is a valid time.
+ */
+export function eventLabelOf(type: string, payload: unknown): { key: string; wakeAt: Date | null } {
+  if (type !== "run.run.waiting") return { key: eventKey(type), wakeAt: null };
+  const p = payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  const kind = typeof p.wait_kind === "string" && Object.hasOwn(WAIT_LABEL, p.wait_kind) ? p.wait_kind : null;
+  if (kind === null) return { key: eventKey(type), wakeAt: null };
+  const wake = kind === "timer" && typeof p.wake_at === "string" ? new Date(p.wake_at) : null;
+  return { key: `runs.event.${WAIT_LABEL[kind]}`, wakeAt: wake !== null && Number.isFinite(wake.getTime()) ? wake : null };
+}
+
+/**
+ * An event's words on a timeline, the same in both (a workflow run's Logs and an agent run's events): its key's
+ * words, or its type when the catalogue has none, and a timer's time in the row's own format (`time`).
+ */
+export function eventWords(event: RunEvent, t: (key: string) => string, exists: (key: string) => boolean, time: Intl.DateTimeFormat): string {
+  const { key, wakeAt } = eventLabelOf(event.type, event.payload);
+  const words = exists(key) ? t(key) : event.type;
+  return wakeAt === null ? words : `${words} · ${time.format(wakeAt)}`;
+}
+
 /** A label the catalogue has for a run event, `runs.event.<label>`. */
 type EventLabel = keyof (typeof en)["runs"]["event"];
 

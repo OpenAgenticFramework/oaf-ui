@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
-import { detailText, eventDetail, eventKey } from "./events";
+import { detailText, eventDetail, eventWords } from "./events";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
 import type { WorkflowRunModel } from "./workflowRun";
@@ -57,7 +57,6 @@ export function RunTimeline({
       ) : (
         <ol aria-label={t("run_page.dock.logs")} data-testid="workflow-timeline" className="grid gap-stack-sm">
           {shown.map((event) => {
-            const key = eventKey(event.type);
             const node = nodeOf(event, model);
             const detail = eventDetail(event);
             return (
@@ -65,7 +64,9 @@ export function RunTimeline({
                 <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
                   {time.format(new Date(event.time))}
                 </time>
-                <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
+                <span data-testid="event-words" className="text-sm text-fg">
+                  {eventWords(event, t, (key) => i18n.exists(key), time)}
+                </span>
                 {node !== null && (
                   <Button
                     variant="link"
