@@ -12,6 +12,7 @@
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
 type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };
@@ -176,6 +177,25 @@ test("a workflow run waiting for its agent step reads Working, not Needs you (oa
   const row = page.locator(`tr[data-run-id="${stepWait}"]`);
   await expect(row.locator("[data-waiting-on]")).toHaveAttribute("data-waiting-on", "step");
   await expect(row).toContainText("Working");
+});
+
+test("the log names each wait by what it waits for: Needs you only for a person (runs step 2i)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { stepWait, waiting } = await ids(page);
+  // Waiting while its agent step's run works: the header says Working, and so does the log.
+  await openRun(page, stepWait);
+  await expect(page.getByTestId("run-status")).toContainText("Working");
+  let log = await openTimeline(page);
+  await expect(log.getByTestId("event-words").last()).toHaveText("Waiting for the run it started");
+  await expect(log).not.toContainText("Needs you");
+  // At its approval: the agent run waits before it read as theirs, and only the approval reads Needs you.
+  await openRun(page, waiting);
+  await expect(page.getByTestId("run-status")).toContainText("Needs you");
+  log = await openTimeline(page);
+  const words = log.getByTestId("event-words");
+  await expect(words.last()).toHaveText("Needs you");
+  await expect(words.filter({ hasText: /^Needs you$/ })).toHaveCount(1);
+  expect(await words.filter({ hasText: /^Waiting for the run it started$/ }).count()).toBeGreaterThanOrEqual(1);
 });
 
 test("the run's drawing fills the main pane beside the right panel, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {

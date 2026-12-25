@@ -21,7 +21,7 @@ import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { cn } from "../../ds/cn";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
-import { closedToolStarts, detailText, eventDetail, eventKey, quotableCode, toolRowOf } from "./events";
+import { closedToolStarts, detailText, eventDetail, eventWords, quotableCode, toolRowOf } from "./events";
 import { useFreshIds } from "./trace";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
@@ -63,7 +63,6 @@ export function RawTimeline({
   return (
     <ol aria-label={t("run_page.dock.events")} data-testid="run-events" className={cn("grid gap-stack-sm px-inset-md py-2", !wrap && "overflow-x-auto [&_li]:flex-nowrap [&_li_span]:whitespace-nowrap")}>
       {shown.map((event) => {
-        const key = eventKey(event.type);
         const step = stepOf?.(event) ?? null;
         const detail = eventDetail(event);
         const tool = toolRowOf(event);
@@ -73,7 +72,9 @@ export function RawTimeline({
               <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
                 {time.format(new Date(event.time))}
               </time>
-              <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
+              <span data-testid="event-words" className="text-sm text-fg">
+                {eventWords(event, t, (key) => i18n.exists(key), time)}
+              </span>
               {step && onSelect && (
                 <Button
                   variant="link"
