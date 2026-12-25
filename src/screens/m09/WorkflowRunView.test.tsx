@@ -292,11 +292,20 @@ test("a per-item node with items left shows running n of m, on the canvas and in
     version: 1,
     advance: true,
     script: [
+      // Each item's agent run started; item 1's ended, and the run waits on item 2's (review #286 P2).
       {
-        status: "running",
+        status: "waiting",
         events: [
           { type: "run.step.started", payload: { step_id: "s_0", node_id: "triage", item_index: 0, attempt: 1 } },
+          { type: "run.child.started", payload: { child_run_id: "run_item_0", awaited: true } },
+          { type: "run.step.waiting", payload: { step_id: "s_0", node_id: "triage", kind: "children" } },
           { type: "run.step.started", payload: { step_id: "s_1", node_id: "triage", item_index: 1, attempt: 1 } },
+          { type: "run.child.started", payload: { child_run_id: "run_item_1", awaited: true } },
+          { type: "run.step.waiting", payload: { step_id: "s_1", node_id: "triage", kind: "children" } },
+          { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: "run_item_0" } },
+          { type: "run.child.resolved", payload: { child_run_id: "run_item_0", outcome: "succeeded" } },
+          { type: "run.run.resumed", payload: { wait_kind: "child" } },
+          { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: "run_item_1" } },
           { type: "run.step.succeeded", payload: { step_id: "s_0", node_id: "triage", attempt: 1, output: [{}] } },
         ],
       },

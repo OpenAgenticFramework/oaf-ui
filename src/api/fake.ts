@@ -16,7 +16,7 @@ import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
 import { FAKE_NODE_KINDS, FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
-import { checkStepList, isStep, isStepEvent, recordShapeFailure, stepsOf, type Step, type StepSeed } from "./fake.steps";
+import { checkAgentWaits, checkStepList, isStep, isStepEvent, recordShapeFailure, stepsOf, type Step, type StepSeed } from "./fake.steps";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -5144,9 +5144,25 @@ export class FakeApi {
       recordShapeFailure(message);
       throw new Error(message);
     }
+    // And around each agent step, the child's events and the run's own wait, over the stream so far (review #286 P2).
+    const stream = JSON.parse(JSON.stringify(state.events)) as { type: string; payload: Record<string, unknown> }[];
+    const waits = checkAgentWaits(stream, this.runView(state).status, this.agentNodesOf(state));
+    if (waits.length) {
+      const message = `readRunEvents: this run's agent steps are not sent as the service sends them (fake.steps.ts checkAgentWaits): ${waits.join("; ")}`;
+      recordShapeFailure(message);
+      throw new Error(message);
+    }
     return json({ items, reset });
   }
 
+  /** The nodes of a workflow run's graph that run an agent (`agent.*` kinds), for `checkAgentWaits`. */
+  private agentNodesOf(state: FakeRunState): Set<string> {
+    const definition = state.run.definition;
+    if (definition.kind !== "workflow" || !definition.id) return new Set();
+    const frozen = this.workflows.versions.get(definition.id)?.find((v) => v.version === definition.version)?.frozen;
+    const nodes = frozen?.nodes ?? this.workflows.row(definition.id)?.graph.nodes ?? [];
+    return new Set(nodes.filter((n) => n.kind.slug.startsWith("agent.")).map((n) => n.id));
+  }
 
   /** How many whole steps of the script a caller holding this cursor has already been given. */
   private stepsBehind(state: FakeRunState, seq: number): number {

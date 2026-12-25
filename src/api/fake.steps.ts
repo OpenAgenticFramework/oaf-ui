@@ -172,6 +172,83 @@ export function isStepEvent(event: unknown): boolean {
   }
 }
 
+/** How a child run can end: `run.child.resolved`'s `outcome` is the child's end (oaf-orchestrator migration 0004f). */
+const CHILD_ENDS: readonly unknown[] = ["succeeded", "failed", "cancelled", "timed_out"];
+const RUN_ENDS: readonly string[] = ["succeeded", "failed", "cancelled", "timed_out"];
+
+type StreamEvent = { type: string; payload: Record<string, unknown> };
+
+/**
+ * What a run's stream must send around an agent step, as every live agent step does (review #286 P2; oaf-orchestrator
+ * `children.py`, `interpreter/store.py` `_waiting_event`, migration 0004f), checked over the whole stream so far:
+ * - `run.child.started` names its child (`child_run_id`) and says whether it is `awaited`, and comes before the step's
+ *   `run.step.waiting` (`kind: "children"`): a step waits only on agent runs already started.
+ * - The run itself waits next: the first `run.run.*` event after that step wait is `run.run.waiting` with `wait_kind:
+ *   "child"`, naming a child. While that is the run's last wait, the run reads `waiting` (`status`), unless it ended.
+ * - Before the step ends, its child's end (`run.child.resolved`, with the child's end as `outcome`) and then the run's
+ *   `run.run.resumed` (`wait_kind: "child"`).
+ * - A step of an agent node (`agentNodes`) that succeeded waited on its agent run: an agent step without its child's
+ *   events is refused. One that failed may not have started one (5 live failed agent steps did not).
+ * Returns what is wrong, empty when nothing is.
+ */
+export function checkAgentWaits(events: readonly StreamEvent[], status: string, agentNodes: ReadonlySet<string> = new Set()): string[] {
+  const wrong: string[] = [];
+  let childrenStarted = 0;
+  let stepWaits = 0;
+  let onChild = false;
+  const nodeOfStep = new Map<string, string>();
+  const waitedAt = new Map<string, number>();
+  events.forEach((event, at) => {
+    const p = event.payload ?? {};
+    const step = typeof p.step_id === "string" ? p.step_id : "";
+    switch (event.type) {
+      case "run.child.started":
+        if (typeof p.child_run_id !== "string" || typeof p.awaited !== "boolean") wrong.push(`run.child.started names its child and says whether it is awaited: ${JSON.stringify(p)}`);
+        childrenStarted += 1;
+        break;
+      case "run.child.resolved":
+        if (typeof p.child_run_id !== "string" || !CHILD_ENDS.includes(p.outcome)) wrong.push(`run.child.resolved names its child and how it ended: ${JSON.stringify(p)}`);
+        break;
+      case "run.run.waiting":
+        onChild = p.wait_kind === "child";
+        if (onChild && typeof p.child_run_id !== "string") wrong.push(`run.run.waiting on a child names it (child_run_id): ${JSON.stringify(p)}`);
+        break;
+      case "run.run.resumed":
+        onChild = false;
+        break;
+      case "run.step.started":
+        if (typeof p.node_id === "string") nodeOfStep.set(step, p.node_id);
+        break;
+      case "run.step.waiting": {
+        if (p.kind !== "children") break;
+        stepWaits += 1;
+        if (stepWaits > childrenStarted) wrong.push(`step ${step} waits on agent runs that were not started (no run.child.started before it)`);
+        const next = events.slice(at + 1).find((e) => e.type.startsWith("run.run."));
+        if (next && !(next.type === "run.run.waiting" && next.payload.wait_kind === "child")) wrong.push(`step ${step} waits on its agent runs, but the run does not wait on a child next (run.run.waiting, wait_kind child)`);
+        waitedAt.set(step, at);
+        break;
+      }
+      case "run.step.succeeded":
+      case "run.step.failed": {
+        const from = waitedAt.get(step);
+        if (from === undefined) {
+          const node = typeof p.node_id === "string" ? p.node_id : nodeOfStep.get(step);
+          if (event.type === "run.step.succeeded" && node !== undefined && agentNodes.has(node)) wrong.push(`agent step ${step} (${node}) succeeded without waiting on an agent run (run.step.waiting, kind children)`);
+          break;
+        }
+        waitedAt.delete(step);
+        const between = events.slice(from + 1, at);
+        const resolved = between.findIndex((e) => e.type === "run.child.resolved");
+        if (resolved < 0 || !between.slice(resolved + 1).some((e) => e.type === "run.run.resumed" && e.payload.wait_kind === "child"))
+          wrong.push(`step ${step} ended without its agent run's end (run.child.resolved) and then the run's resume (run.run.resumed, wait_kind child)`);
+        break;
+      }
+    }
+  });
+  if (onChild && status !== "waiting" && !RUN_ENDS.includes(status)) wrong.push(`the run waits on a child (run.run.waiting, wait_kind child) but reads ${status}, not waiting`);
+  return wrong;
+}
+
 const failures: string[] = [];
 const listeners = new Set<(message: string) => void>();
 
