@@ -94,13 +94,17 @@ export function isStep(row: unknown): row is Step {
 /**
  * The rules between a row's fields (M09 `Step`, and the kernel's row check, review #284 P2-C): an item row names its
  * node row and is never `node_finished`; a node row names no parent; a row that has not ended has no outputs and no
- * end.
+ * end. A row has its timing (M09 `Step`: `started_at` is `None` only while `queued`, `ended_at` only until the row
+ * ends): one that ran has a start and one that ended has an end, so a fake never shows a step with no time that the
+ * service cannot send. A skipped or cancelled row may never have started.
  */
 function acrossFields(row: Step): boolean {
   const item = row.item_index !== null;
   if (item !== (row.parent_step_id !== null)) return false;
   if (item && row.node_finished) return false;
   if (!ENDED.has(row.status) && (row.outputs !== null || row.ended_at !== null)) return false;
+  if (ENDED.has(row.status) && row.ended_at === null) return false;
+  if (row.status !== "queued" && row.status !== "skipped" && row.status !== "cancelled" && row.started_at === null) return false;
   return true;
 }
 
@@ -210,8 +214,8 @@ export interface StepSeed {
   items?: Item[] | null;
   /** The output as the service sends it, when the seed needs more than one port or items by reference. */
   outputs?: Step["outputs"];
-  /** How long the step took: its row ends this long after it started. `null`: a row with no timing at all. */
-  took_ms?: number | null;
+  /** How long the step took: its row ends this long after it started. */
+  took_ms?: number;
 }
 
 const ENDED: ReadonlySet<Step["status"]> = new Set(["succeeded", "failed", "skipped", "cancelled"]);
@@ -237,8 +241,8 @@ export function stepOf(runId: string, seq: number, seed: StepSeed, at: string, s
     port,
     outputs,
     skip_reason: seed.status === "skipped" ? (seed.skip_reason ?? "branch_not_taken") : null,
-    started_at: seed.status === "queued" || seed.took_ms === null ? null : at,
-    ended_at: ended && seed.took_ms !== null ? new Date(Date.parse(at) + (seed.took_ms ?? 0)).toISOString() : null,
+    started_at: seed.status === "queued" ? null : at,
+    ended_at: ended ? new Date(Date.parse(at) + (seed.took_ms ?? 0)).toISOString() : null,
   };
 }
 

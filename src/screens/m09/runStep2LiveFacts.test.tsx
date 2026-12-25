@@ -6,7 +6,8 @@
  *
  * The step panel read both from `run.step.succeeded`'s `duration_ms` and `tokens`, which the service never sends, so
  * a live panel never showed them while every fake test did. Now:
- * - **Duration** is the step row's own timing (M09 `Step.started_at`, `Step.ended_at`); a row without it shows none.
+ * - **Duration** is the step row's own timing (M09 `Step.started_at`, `Step.ended_at`). A row that ran always has it, so
+ *   the fake sends none without it (review #286); `stepRowsMs` still shows no time for one (`recentRuns.test.tsx`).
  * - **Tokens** are the child agent run's usage (M07 `run.engine.finished` `usage`), and its **model** the one its engine
  *   started with (`run.engine.started` `model`). One place per component (the PO's decision): a step shows tokens only
  *   when it has exactly one linked agent run; with two or more they are not summed at step level, each item's agent run
@@ -37,15 +38,6 @@ test("a live-shaped agent step shows its row's duration and its agent run's toke
   await waitFor(() => expect(within(panel).getByTestId("step-place")).toHaveTextContent(/Done · 21 s$/), WAIT);
   await waitFor(() => expect(within(panel).getByTestId("node-tokens")).toHaveTextContent("120 tokens in, 30 out"), WAIT);
   expect(within(panel).getByTestId("node-model")).toHaveTextContent("model-1");
-});
-
-test("a step whose row has no timing shows no duration, even though its events have times", { timeout: 40_000 }, async () => {
-  const fake = new FakeApi();
-  const { runId } = plantLiveAgentStepRun(fake, { items: 1, timing: false });
-  const panel = await openStep(fake, runId, "triage");
-  await waitFor(() => expect(within(panel).getByTestId("node-tokens")).toHaveTextContent("120 tokens in, 30 out"), WAIT);
-  expect(within(panel).getByTestId("step-place")).toHaveTextContent(/Done$/);
-  expect(within(panel).getByTestId("step-place")).not.toHaveTextContent("·");
 });
 
 test("a step over several items shows its duration but no step tokens: each item's agent run has its own", { timeout: 40_000 }, async () => {

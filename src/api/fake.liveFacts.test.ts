@@ -102,3 +102,20 @@ test("a succeeded row with no items keeps {main: {count: 0, items: []}}; {} only
     expect(isStep(row), status).toBe(true);
   }
 });
+
+test("the guard refuses a row that ran with no start, and one that ended with no end (review #286)", () => {
+  const at = "2026-12-24T10:00:00Z";
+  for (const status of ["succeeded", "failed", "skipped", "cancelled"] as const) {
+    const row = stepOf("run_1", 1, { id: "stp_1", node_id: "a", status, took_ms: 21_000 }, at);
+    expect(row.ended_at, status).toBe("2026-12-24T10:00:21.000Z");
+    expect(isStep({ ...row, ended_at: null }), status).toBe(false);
+  }
+  for (const status of ["running", "waiting", "succeeded", "failed"] as const) {
+    const row = stepOf("run_1", 1, { id: "stp_1", node_id: "a", status }, at);
+    expect(isStep(row), status).toBe(true);
+    expect(isStep({ ...row, started_at: null }), status).toBe(false);
+  }
+  // Queued: not started yet. Skipped or cancelled: may never have started.
+  expect(isStep(stepOf("run_1", 1, { id: "stp_1", node_id: "a", status: "queued" }, at))).toBe(true);
+  for (const status of ["skipped", "cancelled"] as const) expect(isStep({ ...stepOf("run_1", 1, { id: "stp_1", node_id: "a", status }, at), started_at: null }), status).toBe(true);
+});
