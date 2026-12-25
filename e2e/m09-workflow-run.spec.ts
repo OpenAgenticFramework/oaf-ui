@@ -198,6 +198,24 @@ test("the log names each wait by what it waits for: Needs you only for a person 
   expect(await words.filter({ hasText: /^Waiting for the run it started$/ }).count()).toBeGreaterThanOrEqual(1);
 });
 
+test("a step's wait row says what the step waits for: a person at the approval, another run at the agent step (runs step 2j)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { waiting } = await ids(page);
+  await openRun(page, waiting);
+  const log = await openTimeline(page);
+  const rows = log.getByRole("listitem");
+  // The approval step parks for a person, then the run waits: "Waiting for a person · sign_off", then "Needs you".
+  await expect(rows.last().getByTestId("event-words")).toHaveText("Needs you");
+  const approval = rows.nth((await rows.count()) - 2);
+  await expect(approval.getByTestId("event-words")).toHaveText("Waiting for a person");
+  await expect(approval.getByRole("button", { name: "Open step sign_off" })).toBeVisible();
+  // The agent step's waits keep their words, with their step.
+  const agent = rows.filter({ has: page.getByTestId("event-words").filter({ hasText: /^Waiting for another run$/ }) });
+  expect(await agent.count()).toBeGreaterThanOrEqual(1);
+  for (const row of await agent.all()) await expect(row.getByRole("button", { name: "Open step triage" })).toBeVisible();
+  await expect(log.getByTestId("event-words").filter({ hasText: /^Waiting$/ })).toHaveCount(0);
+});
+
 test("the run's drawing fills the main pane beside the right panel, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { past } = await ids(page);

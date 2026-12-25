@@ -55,6 +55,7 @@ const succeeded = (step: string, node: string, output: Record<string, unknown>[]
 });
 /** An agent step parked while its agent runs work (interpreter.py `_park`, 22 live events in review #285). */
 const waitingForChildren = (step: string, node: string) => ({ type: "run.step.waiting", payload: { step_id: step, node_id: node, kind: "children" } });
+const waitingForPerson = (step: string, node: string) => ({ type: "run.step.waiting", payload: { step_id: step, node_id: node, kind: "pending_action" } });
 
 /**
  * What the run sends around an agent step's agent runs, in the order every live agent step sends it (review #286 P2;
@@ -118,7 +119,8 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
       status: "running",
       events: [succeeded("stp_urgent", "urgent", [{ priority: "high" }], { port: "true" }), { type: "run.step.skipped", payload: { step_id: "stp_reply", node_id: "reply", reason: "branch_not_taken" } }, started("stp_sign_off", "sign_off")],
     },
-    { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: actionId } }] },
+    // The approval step parks for a person (oaf-orchestrator `human.py`, `kind: "pending_action"`), then the run waits.
+    { status: "waiting", events: [waitingForPerson("stp_sign_off", "sign_off"), { type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: actionId } }] },
   ];
   if (until === "waiting") return head;
   return [
@@ -190,7 +192,7 @@ export function lineScript(nodes: readonly string[], opts: { to: number; from?: 
     out.push({ status: "running", events: [succeeded(stepOf(nodes[i]), nodes[i]), started(stepOf(nodes[i + 1]), nodes[i + 1])] });
   }
   if (opts.end === "waiting") {
-    out.push({ status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: opts.waitingOn } }] });
+    out.push({ status: "waiting", events: [waitingForPerson(stepOf(nodes[opts.to]), nodes[opts.to]), { type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: opts.waitingOn } }] });
   }
   if (opts.end === "failed") {
     out.push({

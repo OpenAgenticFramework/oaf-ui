@@ -1515,6 +1515,10 @@
       "box_lost": "The run's workspace was lost",
       "llm_call_started": "A model call started",
       "step_waiting": "Waiting for another run",
+      "step_waiting_person": "Waiting for a person",
+      "step_waiting_timer": "Waiting until a set time",
+      "step_waiting_event": "Waiting for an event",
+      "step_waiting_any": "Waiting",
       "box_exited": "The run's workspace stopped",
       "run_generation_assigned": "The platform release for this run was set",
       "exit_code": "exit code {code}"

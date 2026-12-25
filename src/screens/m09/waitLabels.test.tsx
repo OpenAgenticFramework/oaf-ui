@@ -58,7 +58,7 @@ test("a wait that does not say its kind, or names one this build does not know, 
 
 test("every other event keeps its own key, whatever its payload says", () => {
   expect(eventLabelOf("run.run.resumed", { wait_kind: "child" })).toEqual({ key: "runs.event.run_resumed", wakeAt: null });
-  expect(eventLabelOf("run.step.waiting", { wait_kind: "timer", wake_at: WAKE })).toEqual({ key: "runs.event.step_waiting", wakeAt: null });
+  expect(eventLabelOf("run.step.started", { wait_kind: "timer", wake_at: WAKE })).toEqual({ key: "runs.event.step_started", wakeAt: null });
 });
 
 test("a timer's wake_at is its time only when it is a valid time", () => {

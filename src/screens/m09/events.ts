@@ -37,26 +37,54 @@ const WAIT_LABEL: Record<string, EventLabel> = {
 };
 
 /**
- * An event's catalogue key from its type and payload (runs step 2i): `eventKey`, except that a run's wait is named
- * by what it waits for. `wakeAt` is a timer's time, only when `wake_at` is a valid time.
+ * What a step waits for, by its `run.step.waiting` payload's `kind` (runs step 2j; oaf-orchestrator `frontier.py`:
+ * `children`, `timer`, `event`, `pending_action`; M09's event table does not list this event). `children` keeps its
+ * words, the run(s) it started. A kind it does not say, or one this build does not know, reads a neutral "Waiting":
+ * the run's own wait row after it keeps "Needs you" when it may be a person's turn, so the step row need not guess.
+ */
+const STEP_WAIT_LABEL: Record<string, EventLabel> = {
+  children: "step_waiting",
+  pending_action: "step_waiting_person",
+  timer: "step_waiting_timer",
+  event: "step_waiting_event",
+};
+
+/**
+ * An event's catalogue key from its type and payload (runs steps 2i and 2j): `eventKey`, except that a run's wait
+ * and a step's wait are named by what they wait for. `wakeAt` is a run timer's time, only when `wake_at` is a valid
+ * time.
  */
 export function eventLabelOf(type: string, payload: unknown): { key: string; wakeAt: Date | null } {
-  if (type !== "run.run.waiting") return { key: eventKey(type), wakeAt: null };
   const p = payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  if (type === "run.step.waiting") {
+    const kind = typeof p.kind === "string" && Object.hasOwn(STEP_WAIT_LABEL, p.kind) ? p.kind : null;
+    return { key: `runs.event.${kind === null ? "step_waiting_any" : STEP_WAIT_LABEL[kind]}`, wakeAt: null };
+  }
+  if (type !== "run.run.waiting") return { key: eventKey(type), wakeAt: null };
   const kind = typeof p.wait_kind === "string" && Object.hasOwn(WAIT_LABEL, p.wait_kind) ? p.wait_kind : null;
   if (kind === null) return { key: eventKey(type), wakeAt: null };
   const wake = kind === "timer" && typeof p.wake_at === "string" ? new Date(p.wake_at) : null;
   return { key: `runs.event.${WAIT_LABEL[kind]}`, wakeAt: wake !== null && Number.isFinite(wake.getTime()) ? wake : null };
 }
 
+/** Whether two moments fall on the same calendar day in the browser's zone. */
+function sameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
 /**
  * An event's words on a timeline, the same in both (a workflow run's Logs and an agent run's events): its key's
- * words, or its type when the catalogue has none, and a timer's time in the row's own format (`time`).
+ * words, or its type when the catalogue has none, and a timer's time in the row's own format (`time`). A timer due
+ * on another day than the row's own (both in the browser's zone) shows its date too, in the same language (runs step
+ * 2j), so one due tomorrow does not read like one due today.
  */
 export function eventWords(event: RunEvent, t: (key: string) => string, exists: (key: string) => boolean, time: Intl.DateTimeFormat): string {
   const { key, wakeAt } = eventLabelOf(event.type, event.payload);
   const words = exists(key) ? t(key) : event.type;
-  return wakeAt === null ? words : `${words} · ${time.format(wakeAt)}`;
+  if (wakeAt === null) return words;
+  if (sameLocalDay(wakeAt, new Date(event.time))) return `${words} · ${time.format(wakeAt)}`;
+  const dated = new Intl.DateTimeFormat(time.resolvedOptions().locale, { dateStyle: "medium", timeStyle: "medium" });
+  return `${words} · ${dated.format(wakeAt)}`;
 }
 
 /** A label the catalogue has for a run event, `runs.event.<label>`. */
