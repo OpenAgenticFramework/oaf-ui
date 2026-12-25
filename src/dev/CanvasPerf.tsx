@@ -81,7 +81,7 @@ export function CanvasPerf() {
           seq += 1;
           const step = open.get(node);
           const next = step
-            ? event(seq, "run.step.succeeded", { step_id: step, duration_ms: 5 })
+            ? event(seq, "run.step.succeeded", { step_id: step, node_id: node, attempt: 1, output: [] })
             : event(seq, "run.step.started", { step_id: `stp_${seq}`, node_id: node, attempt: 1 });
           if (step) open.delete(node);
           else open.set(node, `stp_${seq}`);

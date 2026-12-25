@@ -49,7 +49,7 @@ test("a step whose items started two agent runs links each item's row in its Out
     const link = within(row).getByRole("link", { name: `Open the agent run of item ${n}` });
     expect(link).toHaveAttribute("href", `/runs/${child}`);
   }
-  // The third item is kept by reference: shown as such, with no link at all.
+  // The third item names no agent run of its own: shown, with no link at all.
   const third = await showItem(panel, 3);
   expect(within(third).queryByRole("link")).toBeNull();
 });

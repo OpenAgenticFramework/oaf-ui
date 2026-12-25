@@ -38,7 +38,8 @@ test("a workflow run opens on its run summary: no Steps tab, no folded Details, 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
   const side = screen.getByTestId("run-side");
   expect(within(side).getByRole("heading", { level: 2, name: "Run summary" })).toBeInTheDocument();
-  expect(within(side).getByTestId("run-totals")).toHaveTextContent("212 tokens");
+  // The service sends no tokens on a step's events (review #285 P2-B): the total does not make one up.
+  expect(within(side).getByTestId("run-totals")).toHaveTextContent("TokensNot reported");
   // Where the run's input and result are is said once, in the header's rows (runs step 2b), not in the summary.
   expect(within(side).queryByTestId("run-io-pointers")).toBeNull();
   expect(screen.queryByTestId("run-details")).toBeNull();

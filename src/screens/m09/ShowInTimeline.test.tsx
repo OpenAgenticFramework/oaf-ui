@@ -43,7 +43,7 @@ function plantCodeFailure(error: Record<string, unknown> = { code: "step.code_er
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "s1", output: [{}] } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", node_id: "intake", attempt: 1, output: [{}] } },
           { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
           { type: "run.log.appended", payload: { step_id: "s2", line: TRACEBACK } },
           { type: "run.step.failed", payload: { step_id: "s2", will_retry: false, error } },

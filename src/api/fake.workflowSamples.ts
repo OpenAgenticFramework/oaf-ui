@@ -415,7 +415,7 @@ export function plantIntakeRun(fake: FakeApi, workflowId: string, items: Item[],
     summaryOnly,
     script: [
       { status: "running", events: [{ type: "run.run.started", payload: {} }, { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } }] },
-      { status: "succeeded", events: [{ type: "run.step.succeeded", payload: { step_id: "stp_intake", duration_ms: 3 } }, { type: "run.run.succeeded", payload: {} }] },
+      { status: "succeeded", events: [{ type: "run.step.succeeded", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1, ...(summaryOnly ? {} : { output: items }) } }, { type: "run.run.succeeded", payload: {} }] },
     ],
     steps: [{ id: "stp_intake", node_id: "intake", status: "succeeded", items }],
   });

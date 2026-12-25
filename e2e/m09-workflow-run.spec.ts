@@ -61,7 +61,8 @@ test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   }
   await frame(page, "triage").click();
   const triage = panel(page, "triage");
-  await expect(triage.getByTestId("node-tokens")).toHaveText("212 tokens");
+  // No tokens on a step's events (review #285 P2-B), and this item names no agent run.
+  await expect(triage.getByTestId("node-tokens")).toHaveText("Not reported");
   await expect(triage.getByTestId("node-retries")).toHaveText("1");
   await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
   await expect(triage.getByTestId("node-attempt").first()).toContainText("The step took longer than its time limit.");

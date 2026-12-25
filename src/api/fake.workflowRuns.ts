@@ -44,11 +44,17 @@ const started = (step: string, node: string, item: number | null = null, attempt
   type: "run.step.started",
   payload: { step_id: step, node_id: node, ...(item === null ? {} : { item_index: item }), attempt, input: [{ subject: "Refund now" }] },
 });
-/** As the service sends it: the items out of the step's port, as a list (all 94 live events of review #284 P2-A). */
-const succeeded = (step: string, duration: number, tokens?: number, output: Record<string, unknown>[] = [{ subject: "Refund now" }]) => ({
+/**
+ * As the service sends it (oaf-orchestrator interpreter.py `_emit`; review #285 P2-B): the step's node and attempt, the
+ * items out of its port as a list (all 94 live events of reviews #284 and #285), its `port` when it chose one, and no
+ * `duration_ms` or `tokens`, which the service never sends.
+ */
+const succeeded = (step: string, node: string, output: Record<string, unknown>[] = [{ subject: "Refund now" }], opts: { attempt?: number; port?: string } = {}) => ({
   type: "run.step.succeeded",
-  payload: { step_id: step, output, duration_ms: duration, ...(tokens === undefined ? {} : { tokens }) },
+  payload: { step_id: step, node_id: node, attempt: opts.attempt ?? 1, output, ...(opts.port === undefined ? {} : { port: opts.port }) },
 });
+/** An agent step parked while its agent runs work (interpreter.py `_park`, 22 live events in review #285). */
+const waitingForChildren = (step: string, node: string) => ({ type: "run.step.waiting", payload: { step_id: step, node_id: node, kind: "children" } });
 
 /**
  * E1's events, poll by poll. `until` stops the script early: `"waiting"` leaves the run waiting on the
@@ -60,29 +66,30 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
     { status: "queued", events: [{ type: "run.run.queued", payload: {} }] },
     { status: "starting", events: [{ type: "run.run.starting", payload: { attempt: 1 } }] },
     { status: "running", events: [{ type: "run.run.started", payload: {} }, started("stp_intake", "intake")] },
-    { status: "running", events: [succeeded("stp_intake", 4), started("stp_triage", "triage", 0)] },
+    { status: "running", events: [succeeded("stp_intake", "intake"), started("stp_triage", "triage", 0), waitingForChildren("stp_triage", "triage")] },
     {
       status: "running",
       events: [
         { type: "run.log.appended", payload: { step_id: "stp_triage", line: "Asking the model to sort the ticket" } },
         { type: "run.step.failed", payload: { step_id: "stp_triage", error: { code: "step.timeout" }, will_retry: true } },
         started("stp_triage", "triage", 0, 2),
+        waitingForChildren("stp_triage", "triage"),
       ],
     },
-    { status: "running", events: [succeeded("stp_triage", 1840, 212, [{ answer: "urgent", data: { priority: "high" } }]), started("stp_urgent", "urgent", 0)] },
+    { status: "running", events: [succeeded("stp_triage", "triage", [{ answer: "urgent", data: { priority: "high" } }], { attempt: 2 }), started("stp_urgent", "urgent", 0)] },
     {
       status: "running",
-      events: [succeeded("stp_urgent", 2), { type: "run.step.skipped", payload: { step_id: "stp_reply", node_id: "reply", reason: "branch_not_taken" } }, started("stp_sign_off", "sign_off")],
+      events: [succeeded("stp_urgent", "urgent", [{ priority: "high" }], { port: "true" }), { type: "run.step.skipped", payload: { step_id: "stp_reply", node_id: "reply", reason: "branch_not_taken" } }, started("stp_sign_off", "sign_off")],
     },
     { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: actionId } }] },
   ];
   if (until === "waiting") return head;
   return [
     ...head,
-    { status: "running", events: [{ type: "run.run.resumed", payload: { wait_kind: "pending_action" } }, succeeded("stp_sign_off", 61_000), started("stp_notify", "notify", 0)] },
+    { status: "running", events: [{ type: "run.run.resumed", payload: { wait_kind: "pending_action" } }, succeeded("stp_sign_off", "sign_off", [{ priority: "high" }], { port: "approved" }), started("stp_notify", "notify", 0)] },
     {
       status: "succeeded",
-      events: [succeeded("stp_notify", 35), { type: "run.output.produced", payload: { data: { routed: true } } }, { type: "run.run.succeeded", payload: {} }],
+      events: [succeeded("stp_notify", "notify", [{ sent: true }]), { type: "run.output.produced", payload: { data: { routed: true } } }, { type: "run.run.succeeded", payload: {} }],
     },
   ];
 }
@@ -143,7 +150,7 @@ export function lineScript(nodes: readonly string[], opts: { to: number; from?: 
     );
   }
   for (let i = from; i < opts.to; i++) {
-    out.push({ status: "running", events: [succeeded(stepOf(nodes[i]), 20 + i), started(stepOf(nodes[i + 1]), nodes[i + 1])] });
+    out.push({ status: "running", events: [succeeded(stepOf(nodes[i]), nodes[i]), started(stepOf(nodes[i + 1]), nodes[i + 1])] });
   }
   if (opts.end === "waiting") {
     out.push({ status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: opts.waitingOn } }] });
@@ -172,25 +179,24 @@ const triageItem = (answer: string, run: string | null) => ({ answer, data: { pr
 
 /**
  * E1 with its agent step run over three items (per_item, runs step 2f): item 1 and item 2 each answered by the agent
- * run in `runs` (`null`: an item that names no run), item 3 kept by reference, unread. The triage rows are item rows
+ * run in `runs` (`null`: an item that names no run), item 3 naming no run of its own. An agent step is never kept by
+ * reference (review #285 P2-B: over the size limit it fails with `step.output_too_large`). The triage rows are item rows
  * with ids of their own, a shape M09's `Step` allows but oaf-orchestrator does not write today: it records such a step
  * as one node row (`plantOneRowItemsRun`).
  */
 export function multiItemScript(actionId: string, runs: readonly [string | null, string | null]): ScriptEntry[] {
   const script = e1Script(actionId);
-  // Items kept by reference: the event names the reference (inferred; no live event was by reference).
-  const ref = { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 };
+  const steps = ["stp_triage_1", "stp_triage_2", "stp_triage_3"];
   script[3] = {
     status: "running",
-    events: [succeeded("stp_intake", 4, undefined, [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }]), started("stp_triage_1", "triage", 0), started("stp_triage_2", "triage", 1), started("stp_triage_3", "triage", 2)],
+    events: [
+      succeeded("stp_intake", "intake", [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }]),
+      ...steps.flatMap((step, item) => [started(step, "triage", item), waitingForChildren(step, "triage")]),
+    ],
   };
   script[4] = {
     status: "running",
-    events: [
-      succeeded("stp_triage_1", 1840, 212, [triageItem("urgent", runs[0])]),
-      succeeded("stp_triage_2", 1610, 190, [triageItem("cold", runs[1])]),
-      { type: "run.step.succeeded", payload: { step_id: "stp_triage_3", output: ref, duration_ms: 1700, tokens: 201 } },
-    ],
+    events: [succeeded("stp_triage_1", "triage", [triageItem("urgent", runs[0])]), succeeded("stp_triage_2", "triage", [triageItem("cold", runs[1])]), succeeded("stp_triage_3", "triage", [triageItem("spam", null)])],
   };
   script[5] = { status: "running", events: [started("stp_urgent", "urgent", 0)] };
   return script;
@@ -203,7 +209,7 @@ export function multiItemRows(runs: readonly [string | null, string | null]): St
     { ...intake, items: [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }] },
     { id: "stp_triage_1", node_id: "triage", item_index: 0, status: "succeeded", items: [triageItem("urgent", runs[0])] },
     { id: "stp_triage_2", node_id: "triage", item_index: 1, status: "succeeded", items: [triageItem("cold", runs[1])] },
-    { id: "stp_triage_3", node_id: "triage", item_index: 2, status: "succeeded", outputs: { main: { count: 1, items: { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 } } } },
+    { id: "stp_triage_3", node_id: "triage", item_index: 2, status: "succeeded", items: [triageItem("spam", null)] },
     ...rest,
   ];
 }
@@ -223,9 +229,9 @@ export function plantMultiItemRun(fake: FakeApi, linked: 0 | 1 | 2 = 2, name = "
   const state = fake.runs.get(runId)!;
   for (const event of state.events) {
     const output = (event.payload as { output?: unknown }).output;
-    if (event.type === "run.step.succeeded" && Array.isArray(output)) event.payload.output = output.map((item: Record<string, unknown>) => ({ ...item, run: runOf(event.payload.step_id) }));
+    if (event.type === "run.step.succeeded" && Array.isArray(output) && event.payload.node_id === "triage") event.payload.output = output.map((item: Record<string, unknown>) => ({ ...item, run: runOf(event.payload.step_id) }));
   }
-  for (const row of fake.runSteps.get(runId) ?? []) mapItems(row, (item) => ({ ...item, run: runOf(row.id) }));
+  for (const row of fake.runSteps.get(runId) ?? []) if (row.node_id === "triage") mapItems(row, (item) => ({ ...item, run: runOf(row.id) }));
   fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });
   return { workflowId: id, runId, children };
 }
@@ -244,8 +250,8 @@ export function plantOneRowItemsRun(fake: FakeApi, name = "Row intake"): { workf
   const failed = { error: { code: "run.child_failed", message: "the child run ended failed", node_id: "triage", item_index: 0 } };
   const output = (runs: readonly (string | null)[]) => [triageItem("cold", runs[0]), triageItem("spam", runs[1]), failed];
   const script = e1Script(actionId);
-  script[3] = { status: "running", events: [succeeded("stp_intake", 4, undefined, subjects), started("stp_triage", "triage")] };
-  script[4] = { status: "running", events: [succeeded("stp_triage", 1840, undefined, output([null, null])), started("stp_urgent", "urgent", 0)] };
+  script[3] = { status: "running", events: [succeeded("stp_intake", "intake", subjects), started("stp_triage", "triage"), waitingForChildren("stp_triage", "triage")] };
+  script[4] = { status: "running", events: [succeeded("stp_triage", "triage", output([null, null])), started("stp_urgent", "urgent", 0)] };
   script[5] = { status: "running", events: [] };
   const [intake, , , ...rest] = e1StepRows();
   const rows: StepSeed[] = [

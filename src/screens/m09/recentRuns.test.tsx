@@ -133,7 +133,8 @@ test("a picked run is read with its pinned graph into each node's state and time
   const state = (id: string) => document.querySelector(`[data-node="${id}"]`)?.getAttribute("data-state");
   expect(state("intake")).toBe("done");
   expect(state("reply")).toBe("skipped");
-  expect(document.querySelector('[data-node="intake"]')).toHaveAttribute("data-ms", "4");
+  // The time between its events: a step's events carry no duration_ms (review #285 P2-B).
+  expect(document.querySelector('[data-node="intake"]')?.getAttribute("data-ms")).toMatch(/^\d+$/);
   // Read from the run's own version.
   expect(fake.requestsTo(`/v1/workflows/${fake.runs.get(runId)!.run.definition.id}/versions/1`, "GET").length).toBeGreaterThan(0);
 });

@@ -78,7 +78,7 @@ test("a step whose items started two agent runs links each item's row in its Out
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/runs/${itemRun2}`));
   await expect(page.getByRole("link", { name: "Back to step triage in Batch intake" })).toBeVisible({ timeout: 15_000 });
-  // The third item is kept by reference: no link.
+  // The third item names no agent run of its own: no link.
   await page.goBack();
   await expect(panel).toBeVisible({ timeout: 15_000 });
   await panel.getByRole("radio", { name: /^Item 3(?!\d)/ }).check();

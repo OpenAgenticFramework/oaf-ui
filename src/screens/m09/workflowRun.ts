@@ -87,10 +87,12 @@ function errorMessageOf(error: unknown): string | null {
   return null;
 }
 
-/** A payload field as data to show: what the event carried, with a by-reference port beside it. */
+/**
+ * A payload field as data to show: what the event carried, with a by-reference port beside it. The service keeps
+ * `output` (and `input`) a list and names a port kept by reference in `output_refs` (`input_ref`), never in their
+ * place (oaf-orchestrator interpreter.py `_emit`; review #285 P2-B).
+ */
 function dataOf(value: unknown, ref: unknown): unknown {
-  // An output kept by reference (an `ItemsRef` in place of the items) is named, not read, as a row's is.
-  if (value !== null && typeof value === "object" && !Array.isArray(value) && (value as { kind?: unknown }).kind === "items_ref") return { ref: value };
   if (ref === undefined || ref === null) return value === null ? undefined : value;
   return value === undefined || value === null ? { ref } : { items: value, ref };
 }

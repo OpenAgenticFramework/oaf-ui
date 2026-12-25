@@ -61,7 +61,11 @@ function isPortOutput(v: unknown): boolean {
   return (Array.isArray(v.items) && v.items.every(isObject)) || isItemsRef(v.items);
 }
 
-/** Whether `row` is a `Step` as the service sends it: exactly its fields, each of its type. */
+/**
+ * Whether `row` is a `Step` as the service sends it: exactly its fields, each of its type. A succeeded row always keeps
+ * its port's items, even none (`{main: {count: 0, items: []}}`, oaf-orchestrator `runs/steps.py`); `{}` is a failed,
+ * skipped or cancelled row's (review #285 P2-B).
+ */
 export function isStep(row: unknown): row is Step {
   if (!isObject(row)) return false;
   const keys = Object.keys(row);
@@ -79,7 +83,7 @@ export function isStep(row: unknown): row is Step {
     STATUSES.includes(row.status as Step["status"]) &&
     typeof row.node_finished === "boolean" &&
     strOrNull(row.port) &&
-    (row.outputs === null || (isObject(row.outputs) && Object.values(row.outputs).every(isPortOutput))) &&
+    (row.outputs === null || (isObject(row.outputs) && Object.values(row.outputs).every(isPortOutput) && (row.status !== "succeeded" || Object.keys(row.outputs).length > 0))) &&
     (row.skip_reason === null || SKIP_REASONS.includes(row.skip_reason as NonNullable<Step["skip_reason"]>)) &&
     strOrNull(row.started_at) &&
     strOrNull(row.ended_at) &&
@@ -116,7 +120,7 @@ export function checkStepList(rows: readonly Step[]): string[] {
 
 const STEP_EVENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "run.step.started": ["run_id", "step_id", "node_id", "item_index", "attempt", "input", "input_ref"],
-  "run.step.succeeded": ["run_id", "step_id", "node_id", "attempt", "output", "output_refs", "port", "duration_ms", "tokens"],
+  "run.step.succeeded": ["run_id", "step_id", "node_id", "attempt", "output", "output_refs", "port"],
   "run.step.failed": ["run_id", "step_id", "node_id", "attempt", "error", "will_retry"],
   "run.step.skipped": ["run_id", "step_id", "node_id", "reason"],
   "run.step.waiting": ["step_id", "node_id", "kind"],
@@ -128,9 +132,11 @@ const STEP_EVENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
  * `_started`, `_emit`, `report`, `_fail_at`, `_fail_loop`, `_park`), and no other. The orchestrator adds fields the
  * table leaves out: `node_id` and `attempt` on a succeeded or failed step, a succeeded step's `port` and
  * `output_refs` (its ports kept by reference, `ItemsRef`), a started step's `input` and `input_ref`, and the
- * `run.step.waiting` event; a loop's failure may name no step. A succeeded step's `output` is its ports' items as one
- * list, as every live event read in reviews #284 and #285 was, or their reference (`ItemsRef`, inferred: the
- * orchestrator keeps a reference in `output_refs`); a summary-only run's has none.
+ * `run.step.waiting` event; a loop's failure may name no step. A succeeded step always names its node and attempt, and
+ * its `output` is its ports' items as one list, as every live event read in reviews #284 and #285 was; a port kept by
+ * reference is named in `output_refs`, never in `output` (a summary-only run's has none). The table's `duration_ms`
+ * and `tokens` are refused: the service never sends them (review #285 P2-B), so a fake that did would show the screen
+ * a fact the live page never has.
  */
 export function isStepEvent(event: unknown): boolean {
   if (!isObject(event) || typeof event.type !== "string" || !isObject(event.payload)) return false;
@@ -146,13 +152,12 @@ export function isStepEvent(event: unknown): boolean {
       return isInt(p.attempt) && p.attempt >= 1 && (p.node_id === undefined || strOrNull(p.node_id)) && (p.item_index === undefined || intOrNull(p.item_index)) && (p.input_ref === undefined || isItemsRef(p.input_ref));
     case "run.step.succeeded":
       return (
-        attempt &&
-        node &&
-        (p.output === undefined || p.output === null || (Array.isArray(p.output) && p.output.every(isObject)) || isItemsRef(p.output)) &&
+        isInt(p.attempt) &&
+        p.attempt >= 1 &&
+        typeof p.node_id === "string" &&
+        (p.output === undefined || p.output === null || (Array.isArray(p.output) && p.output.every(isObject))) &&
         (p.output_refs === undefined || (isObject(p.output_refs) && Object.values(p.output_refs).every(isItemsRef))) &&
-        (p.port === undefined || typeof p.port === "string") &&
-        (p.duration_ms === undefined || isInt(p.duration_ms)) &&
-        (p.tokens === undefined || intOrNull(p.tokens))
+        (p.port === undefined || typeof p.port === "string")
       );
     case "run.step.failed":
       return attempt && node && isObject(p.error) && typeof p.will_retry === "boolean";
@@ -205,9 +210,10 @@ const ENDED: ReadonlySet<Step["status"]> = new Set(["succeeded", "failed", "skip
 export function stepOf(runId: string, seq: number, seed: StepSeed, at: string, summaryOnly = false): Step {
   const ended = ENDED.has(seed.status);
   const port = seed.port ?? null;
-  // An ended row with no items keeps `{}`, as the API sends it (review #284 P2-C); null is for a summary-only run and a
-  // row that has not ended.
-  const outputs = summaryOnly || !ended ? null : (seed.outputs ?? (seed.items ? { [port ?? "main"]: { count: seed.items.length, items: seed.items } } : {}));
+  // A succeeded row keeps its port's items, even none; a failed, skipped or cancelled one keeps `{}` (reviews #284 P2-C
+  // and #285 P2-B). null is for a summary-only run and a row that has not ended.
+  const items = seed.items ?? (seed.status === "succeeded" ? [] : null);
+  const outputs = summaryOnly || !ended ? null : (seed.outputs ?? (items ? { [port ?? "main"]: { count: items.length, items } } : {}));
   return {
     id: seed.id,
     run_id: runId,

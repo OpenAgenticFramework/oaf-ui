@@ -474,7 +474,7 @@ if (params.has("workflow_run")) {
   // A run with nothing to offer in its header (review #283 P3): triggered, so not run again by hand, and of a workflow
   // this person may not open, so no way to its canvas.
   const elsewhere = fake.plantWorkflowRun({ workflowId: "wf_somebody_elses", version: 1, script: e1Script("pact_elsewhere"), steps: e1StepRows(), advance: true });
-  // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one kept by reference.
+  // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one naming none.
   // Its own workflow, so the harness's counts of Support intake runs stay as they were.
   const items = plantMultiItemRun(fake, 2, "Batch intake");
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
@@ -514,7 +514,7 @@ if (params.has("code_step_failure")) {
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "stp_intake", output: [{}] } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1, output: [{}] } },
           { type: "run.step.started", payload: { step_id: "stp_triage", node_id: "triage", attempt: 1 } },
           ...lines,
           { type: "run.log.appended", payload: { step_id: "stp_triage", line: traceback } },
