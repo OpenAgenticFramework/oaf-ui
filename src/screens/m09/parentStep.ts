@@ -34,6 +34,17 @@ function runIn(item: unknown): string | null {
   return typeof run === "string" && RUN_ID.test(run) ? run : null;
 }
 
+/** A port's items: a list, or `{count, items}` as a row sends them (items kept by reference are not read here). */
+function portItems(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object" && Array.isArray((value as { items?: unknown }).items)) return (value as { items: unknown[] }).items;
+  return null;
+}
+
+/**
+ * The runs an output names: each item's own `run` only. An object is read as items by port only when every value is a
+ * port's items; any other object is one item, and a run inside its data is not its own (review #285 P3).
+ */
 function runsIn(output: unknown, out: string[]): void {
   if (Array.isArray(output)) {
     for (const item of output) {
@@ -42,18 +53,15 @@ function runsIn(output: unknown, out: string[]): void {
     }
     return;
   }
+  if (!output || typeof output !== "object") return;
   const own = runIn(output);
   if (own) {
     out.push(own);
     return;
   }
-  if (output && typeof output === "object") {
-    for (const items of Object.values(output)) {
-      if (Array.isArray(items)) runsIn(items, out);
-      // A port's items as the service sends them (`{count, items}`); items kept by reference are not read here.
-      else if (items && typeof items === "object" && Array.isArray((items as { items?: unknown }).items)) runsIn((items as { items: unknown[] }).items, out);
-    }
-  }
+  const ports = Object.values(output).map(portItems);
+  if ("run" in output || ports.length === 0 || ports.some((items) => items === null)) return;
+  for (const items of ports) runsIn(items, out);
 }
 
 /** Whether a row's `outputs` keeps a port's items by reference (M09 `ItemsRef`), which this page does not read. */

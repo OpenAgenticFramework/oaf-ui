@@ -240,14 +240,28 @@ export function mapItems(row: Step, change: (item: Item) => Item): void {
 }
 
 /**
+ * A made-up node row's status, from all its items (review #285 P3): failed if any failed; working while any is (queued
+ * only while all are); once all ended, skipped or cancelled only when all were, else succeeded.
+ */
+function nodeStatusOf(statuses: readonly Step["status"][]): Step["status"] {
+  if (statuses.includes("failed")) return "failed";
+  if (statuses.every((s) => s === "queued")) return "queued";
+  if (statuses.some((s) => !ENDED.has(s))) return statuses.includes("waiting") && !statuses.includes("running") && !statuses.includes("queued") ? "waiting" : "running";
+  for (const all of ["skipped", "cancelled"] as const) if (statuses.every((s) => s === all)) return all;
+  return "succeeded";
+}
+
+/**
  * A run's rows from its seeds, in order, each item row after the node row it names (M09 `Step`: one node row per node
  * per attempt, `item_index` null; the kernel refuses an item row without one, review #284 P2-C). A seed's item rows
- * that name no parent get one: the node row ended as its items did (failed if any failed), and keeps no items of its
- * own (`{}`; whether a live per_item node row repeats its items is not known).
+ * that name no parent get one: the node row's status is its items' together (`nodeStatusOf`), and it keeps no items of its
+ * own (an empty port once succeeded, `{}` otherwise; whether a live per_item node row repeats its items is not known, and
+ * oaf-orchestrator writes no item rows today).
  */
 export function stepsOf(runId: string, seeds: readonly StepSeed[], at: string, summaryOnly = false): Step[] {
   const rows: Step[] = [];
   const nodes = new Map<string, StepSeed>();
+  const items = new Map<StepSeed, Step["status"][]>();
   const all: StepSeed[] = [];
   for (const seed of seeds) {
     if ((seed.item_index ?? null) === null || seed.parent_step_id) {
@@ -259,10 +273,13 @@ export function stepsOf(runId: string, seeds: readonly StepSeed[], at: string, s
     if (!node) {
       node = { id: `${seed.id}_node${seed.attempt ?? 1}`, node_id: seed.node_id, attempt: seed.attempt ?? 1, status: seed.status, items: null };
       nodes.set(key, node);
+      items.set(node, []);
       all.push(node);
-    } else if (seed.status === "failed" || (ENDED.has(node.status) && !ENDED.has(seed.status))) node.status = seed.status;
+    }
+    items.get(node)!.push(seed.status);
     all.push({ ...seed, parent_step_id: node.id });
   }
+  for (const [node, statuses] of items) node.status = nodeStatusOf(statuses);
   all.forEach((seed, n) => rows.push(stepOf(runId, n + 1, seed, at, summaryOnly)));
   return rows;
 }
