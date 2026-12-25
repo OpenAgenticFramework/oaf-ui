@@ -9,8 +9,9 @@
  * by type and no newest-first order, so a figure from the end of a run (`run.engine.finished`) needs every page.
  *
  * What is read is all of the run or nothing: a refused page, or a stream rebuilt part way (`reset`), throws rather
- * than return the pages before it, and so does a run past `EVENTS_PAGES` pages. A caller never shows a part of a run
- * as the whole, and a query that throws keeps nothing in its cache.
+ * than return the pages before it, and so does a run past `EVENTS_PAGES` pages, and a read whose `signal` was aborted
+ * (each page is sent with it, review #287 P2-1). A caller never shows a part of a run as the whole, and a query that
+ * throws keeps nothing in its cache.
  */
 import type { ApiClient } from "./client";
 import { uiError } from "./errors";
@@ -24,9 +25,12 @@ export const EVENTS_PAGES = 50;
 export async function readWholeRun(client: ApiClient, runId: string, signal?: AbortSignal): Promise<RunEvent[]> {
   const events: RunEvent[] = [];
   for (let page = 0; page < EVENTS_PAGES; page++) {
+    // A reader no longer wanted stops here, between pages, whether or not its last request heard the abort.
+    signal?.throwIfAborted();
     const after = events.length > 0 ? eventCursor(events[events.length - 1]) : undefined;
     const { data, error } = await client.GET("/v1/runs/{run_id}/events", { params: { path: { run_id: runId }, query: { after, limit: EVENTS_PAGE } }, signal });
     if (!data) throw error;
+    signal?.throwIfAborted();
     // A position the service no longer knows: what was read belongs to a stream that was rebuilt.
     if (after !== undefined && data.reset) throw uiError("ui.stream_interrupted");
     events.push(...data.items);
