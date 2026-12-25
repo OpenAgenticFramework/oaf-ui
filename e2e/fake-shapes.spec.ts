@@ -4,7 +4,8 @@
 /**
  * The harness fake's shape guard reaches the e2e (reviews #284 P2-B and #285 P3): a row the API never sends is refused,
  * the page shows the steps' error, and the refusal is sent to the test as it happens (`fixtures.ts`), so it is not lost
- * when the page it happened on is reloaded or closed before the test ends.
+ * when the page it happened on is reloaded or closed before the test ends, nor when it was in a context the test made
+ * itself (`newContext`, review #286).
  */
 import { expect, test, type Page } from "./fixtures";
 
@@ -41,6 +42,14 @@ test("a refusal on a page the test then closes is still the test's", async ({ pa
   await refuseOnPage(page);
   await page.close();
   expect(shapeRefusals.length).toBeGreaterThan(0);
+});
+
+test("a refusal on a page of a context the test made itself (newContext) is still the test's", async ({ newContext, shapeRefusals }) => {
+  const context = await newContext({ baseURL: test.info().project.use.baseURL });
+  await refuseOnPage(await context.newPage());
+  await context.close();
+  expect(shapeRefusals.length).toBeGreaterThan(0);
+  expect(shapeRefusals[0]).toMatch(/this row is not a Step/);
 });
 
 test.describe("by default, as every other spec runs", () => {

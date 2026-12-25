@@ -173,8 +173,8 @@ test("a template that can send without asking shows 'Can ask for approval' on ho
   await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
 });
 
-test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ newContext }) => {
+  const context = await newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await visit(page, "/templates", "&theme=light");
   const header = card(page, "Newsletter").getByRole("img");
