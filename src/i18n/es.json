@@ -1515,6 +1515,10 @@
       "box_lost": "Se perdió el espacio de la ejecución",
       "llm_call_started": "Empezó una llamada al modelo",
       "step_waiting": "Esperando otra ejecución",
+      "step_waiting_person": "Esperando a una persona",
+      "step_waiting_timer": "Esperando hasta una hora fijada",
+      "step_waiting_event": "Esperando un evento",
+      "step_waiting_any": "En espera",
       "box_exited": "El espacio de la ejecución se detuvo",
       "run_generation_assigned": "Se fijó la versión de la plataforma para esta ejecución",
       "exit_code": "código de salida {code}"

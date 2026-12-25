@@ -122,6 +122,9 @@ export function checkStepList(rows: readonly Step[]): string[] {
   return wrong;
 }
 
+/** What a step can wait for: oaf-orchestrator `interpreter/frontier.py`, the parked step's `kind`. */
+const STEP_WAIT_KINDS: readonly unknown[] = ["children", "timer", "event", "pending_action"];
+
 const STEP_EVENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "run.step.started": ["run_id", "step_id", "node_id", "item_index", "attempt", "input", "input_ref"],
   "run.step.succeeded": ["run_id", "step_id", "node_id", "attempt", "output", "output_refs", "port"],
@@ -166,7 +169,7 @@ export function isStepEvent(event: unknown): boolean {
     case "run.step.failed":
       return attempt && node && isObject(p.error) && typeof p.will_retry === "boolean";
     case "run.step.waiting":
-      return typeof p.node_id === "string" && typeof p.kind === "string";
+      return typeof p.node_id === "string" && STEP_WAIT_KINDS.includes(p.kind);
     default:
       return typeof p.node_id === "string" && SKIP_REASONS.includes(p.reason as NonNullable<Step["skip_reason"]>);
   }
