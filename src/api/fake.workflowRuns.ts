@@ -100,13 +100,13 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
  */
 export function e1StepRows(): StepSeed[] {
   return [
-    { id: "stp_intake", node_id: "intake", status: "succeeded", items: [{ subject: "Refund now" }] },
-    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 1, status: "failed" },
-    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }] },
-    { id: "stp_urgent", node_id: "urgent", item_index: 0, status: "succeeded", port: "true", items: [{ priority: "high" }] },
+    { id: "stp_intake", node_id: "intake", status: "succeeded", items: [{ subject: "Refund now" }], took_ms: 4 },
+    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 1, status: "failed", took_ms: 30_000 },
+    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }], took_ms: 1840 },
+    { id: "stp_urgent", node_id: "urgent", item_index: 0, status: "succeeded", port: "true", items: [{ priority: "high" }], took_ms: 2 },
     { id: "stp_reply", node_id: "reply", status: "skipped", skip_reason: "branch_not_taken" },
-    { id: "stp_sign_off", node_id: "sign_off", status: "succeeded", port: "approved", items: [{ priority: "high" }] },
-    { id: "stp_notify", node_id: "notify", item_index: 0, status: "succeeded", items: [{ sent: true }] },
+    { id: "stp_sign_off", node_id: "sign_off", status: "succeeded", port: "approved", items: [{ priority: "high" }], took_ms: 61_000 },
+    { id: "stp_notify", node_id: "notify", item_index: 0, status: "succeeded", items: [{ sent: true }], took_ms: 35 },
   ];
 }
 
@@ -264,6 +264,43 @@ export function plantOneRowItemsRun(fake: FakeApi, name = "Row intake"): { workf
   const named = output(children);
   for (const event of fake.runs.get(runId)!.events) if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload.output = named;
   for (const row of fake.runSteps.get(runId) ?? []) if (row.id === "stp_triage") mapItems(row, (item) => named.find((n) => "answer" in n && n.answer === item.answer) ?? item);
+  fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });
+  return { workflowId: id, runId, children };
+}
+
+/**
+ * E1 as the live service runs it (runs step 2g, review #285 P2-C), published as `name`: the events and rows of
+ * oaf-orchestrator 6946487, with no `duration_ms` or `tokens` on any event. The agent step `triage` is one node row that
+ * took 21 s (`timing: false`: a row with no timing at all), whose output is the answer of each of its `items` (1 or 3),
+ * each naming the agent run that answered it. Each agent run started with `model-1` and reported 120 tokens in and 30
+ * out (`run.engine.started`, `run.engine.finished`). The intake row took 4 s.
+ */
+export function plantLiveAgentStepRun(
+  fake: FakeApi,
+  opts: { items?: 1 | 3; timing?: boolean; name?: string } = {},
+): { workflowId: string; runId: string; children: string[] } {
+  const id = fake.workflows.draft(opts.name ?? "Live intake", E1_GRAPH).id;
+  fake.workflows.publishAsSomebody(id);
+  const actionId = `pact_live_${fake.runs.size + 1}`;
+  const subjects = [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }].slice(0, opts.items ?? 1);
+  const answers = ["urgent", "cold", "spam"].slice(0, subjects.length);
+  const output = (runs: readonly (string | null)[]) => answers.map((answer, n) => triageItem(answer, runs[n] ?? null));
+  const script = e1Script(actionId);
+  script[3] = { status: "running", events: [succeeded("stp_intake", "intake", subjects, { port: "main" }), started("stp_triage", "triage"), waitingForChildren("stp_triage", "triage")] };
+  script[4] = { status: "running", events: [succeeded("stp_triage", "triage", output([]), { port: "main" }), started("stp_urgent", "urgent", 0)] };
+  script[5] = { status: "running", events: [] };
+  const [, , , ...rest] = e1StepRows();
+  const rows: StepSeed[] = [
+    { id: "stp_intake", node_id: "intake", status: "succeeded", port: "main", items: subjects, took_ms: 4000 },
+    { id: "stp_triage", node_id: "triage", status: "succeeded", port: "main", items: output([]), took_ms: opts.timing === false ? null : 21_000 },
+    ...rest,
+  ];
+  const runId = fake.plantWorkflowRun({ workflowId: id, version: 1, script, steps: rows, advance: true });
+  const usage = { type: "run.engine.finished", payload: { usage: { input_tokens: 120, output_tokens: 30 } } };
+  const children = answers.map((answer) => fake.plantTraceRun({ parentRunId: runId, awaited: true, steps: [{ type: "run.output.produced", payload: { answer } }, usage] }));
+  const named = output(children);
+  for (const event of fake.runs.get(runId)!.events) if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload.output = named;
+  for (const row of fake.runSteps.get(runId) ?? []) if (row.id === "stp_triage") mapItems(row, (item) => named.find((n) => n.answer === item.answer) ?? item);
   fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });
   return { workflowId: id, runId, children };
 }

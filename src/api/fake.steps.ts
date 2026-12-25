@@ -202,11 +202,13 @@ export interface StepSeed {
   items?: Item[] | null;
   /** The output as the service sends it, when the seed needs more than one port or items by reference. */
   outputs?: Step["outputs"];
+  /** How long the step took: its row ends this long after it started. `null`: a row with no timing at all. */
+  took_ms?: number | null;
 }
 
 const ENDED: ReadonlySet<Step["status"]> = new Set(["succeeded", "failed", "skipped", "cancelled"]);
 
-/** The `Step` row `seed` becomes in run `runId`, at `seq`, started and ended at `at` (its end only once it has). */
+/** The `Step` row `seed` becomes in run `runId`, at `seq`, started at `at` and ended `took_ms` later (once it has). */
 export function stepOf(runId: string, seq: number, seed: StepSeed, at: string, summaryOnly = false): Step {
   const ended = ENDED.has(seed.status);
   const port = seed.port ?? null;
@@ -227,8 +229,8 @@ export function stepOf(runId: string, seq: number, seed: StepSeed, at: string, s
     port,
     outputs,
     skip_reason: seed.status === "skipped" ? (seed.skip_reason ?? "branch_not_taken") : null,
-    started_at: seed.status === "queued" ? null : at,
-    ended_at: ended ? at : null,
+    started_at: seed.status === "queued" || seed.took_ms === null ? null : at,
+    ended_at: ended && seed.took_ms !== null ? new Date(Date.parse(at) + (seed.took_ms ?? 0)).toISOString() : null,
   };
 }
 
