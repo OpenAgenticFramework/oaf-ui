@@ -16,7 +16,7 @@ import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { mapItems, onShapeFailure, shapeFailures } from "../api/fake.steps";
-import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantMultiItemRun } from "../api/fake.workflowRuns";
+import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
@@ -491,6 +491,14 @@ if (params.has("workflow_run")) {
     waiting: waiting.runId,
     waitingAction: waiting.actionId,
   };
+}
+// `?live_facts` (runs step 2g, review #285 P2-C): E1 run as the live service runs it, with no duration or tokens on its
+// step events: "Live intake", whose agent step's one item names an agent run that reported its tokens, and "Live batch",
+// whose agent step ran three items, each with its own agent run. `window.__oafLiveFacts` names the two runs.
+if (params.has("live_facts")) {
+  const one = plantLiveAgentStepRun(fake, { items: 1, name: "Live intake" });
+  const many = plantLiveAgentStepRun(fake, { items: 3, name: "Live batch" });
+  (window as unknown as { __oafLiveFacts: Record<string, string> }).__oafLiveFacts = { one: one.runId, many: many.runId };
 }
 // `?shape_refusal` (review #284 P2-B): an E1 run with one row in the fake's old shape, which the fake refuses when the
 // run page lists its steps; `window.__oafShapeRun` names the run. The e2e checks the refusal reaches the spec.
