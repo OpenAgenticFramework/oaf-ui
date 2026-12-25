@@ -12,6 +12,10 @@
  * harness. `?planted_run` plants the agent run `run_1` first, `?workflow_run` the workflow runs after it.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { failOnShapeRefusals } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 const SEED = "&planted_run&workflow_run&theme=light";

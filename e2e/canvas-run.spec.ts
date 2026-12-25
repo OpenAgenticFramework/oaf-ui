@@ -16,7 +16,10 @@
  * "Triage bot" with its runs (`window.__oafTraceRuns`).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled } from "./helpers";
+import { axe, failOnShapeRefusals, settled } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";

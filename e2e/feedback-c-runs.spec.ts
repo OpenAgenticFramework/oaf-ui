@@ -14,7 +14,10 @@
  * each passes axe in both themes. Screenshots go to FEEDBACK_SHOTS when set (`c-runs-*.png`).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, failOnShapeRefusals, inTheme, settled } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 const SHOTS = process.env.FEEDBACK_SHOTS;

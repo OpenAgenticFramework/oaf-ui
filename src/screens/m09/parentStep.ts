@@ -72,6 +72,13 @@ export function childRunOf(output: unknown): string | null {
   return out[0] ?? null;
 }
 
+/** Every agent run a step's output names, in item order: an item, a list of items, or the items by port. */
+export function runsNamedIn(output: unknown): string[] {
+  const out: string[] = [];
+  runsIn(output, out);
+  return out;
+}
+
 /** Every agent run a step row's items name, in item order: its `outputs` as the service sends them. */
 export function childRunsOf(row: Pick<StepRow, "outputs">): string[] {
   const out: string[] = [];

@@ -11,7 +11,10 @@
  * the fake received is asserted to hold only an expression, a scope, ids and an item index.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled, showSteps } from "./helpers";
+import { axe, failOnShapeRefusals, settled, showSteps } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 interface Planted {
   leads: string;

@@ -17,8 +17,11 @@
  * measures is the move from the agent to the run page.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, failOnShapeRefusals, inTheme, settled } from "./helpers";
 import { chooseTraceStep, openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 const ANSWER = "Lima is the capital of Peru.";

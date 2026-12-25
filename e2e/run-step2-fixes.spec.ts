@@ -6,6 +6,10 @@
  * page never grows past the viewport on a wide screen.
  */
 import { expect, test } from "@playwright/test";
+import { failOnShapeRefusals } from "./helpers";
+
+// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
+failOnShapeRefusals(test);
 
 const HARNESS = "/ds-gallery.html";
 const open = `${HARNESS}?screens&planted_run&theme=light&at=${encodeURIComponent("/runs/run_1")}`;

@@ -27,9 +27,9 @@ import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { quotableCode } from "./events";
-import { childRunsOf } from "./parentStep";
+import { childRunsOf, runsNamedIn } from "./parentStep";
 import { ANSWER_HEADING } from "./RunIoRows";
-import { IoBox, type IoContent } from "./IoBox";
+import { IoBox, type IoContent, type IoItem } from "./IoBox";
 import { formatDuration } from "./recentRuns";
 import { ioFor, type IoTab } from "./runSelection";
 import { useStepWords } from "./runStepWords";
@@ -118,12 +118,14 @@ export function WorkflowStepPanel(props: {
   const pendingActionId = props.view?.pendingActionId ?? null;
   const progress = props.view?.progress ?? null;
   const totals = nodeTotals(run);
-  // The agent run an agent step started: its items' `run` (M08 `agent.published`, read from the row's `outputs`), the
-  // last attempt's that names one.
-  const agentRun = props.callsModel ? ([...props.steps].reverse().map((row) => childRunsOf(row)[0] ?? null).find((id) => id !== null) ?? null) : null;
+  const attempts = run?.attempts ?? [];
+  // The agent runs an agent step's items started: each item's `run` (M08 `agent.published`), from the rows' `outputs`
+  // and the attempts' events. One place per component (runs step 2f, the PO's decision): the step-level link shows
+  // only when exactly one item names a run; with two or more, each item's row in the Output box links to its own.
+  const stepRuns = props.callsModel ? [...new Set([...props.steps.flatMap((row) => childRunsOf(row)), ...attempts.flatMap((a) => runsNamedIn(a.output))])] : [];
+  const agentRun = stepRuns.length === 1 ? stepRuns[0] : null;
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const byAttempt = new Map(props.steps.map((s) => [attemptKey(s), s]));
-  const attempts = run?.attempts ?? [];
   // The attempt the box shows: the person's pick, else the last one (the one that counted).
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = attempts.find((a) => attemptKey(a) === picked) ?? attempts.at(-1);
@@ -131,6 +133,7 @@ export function WorkflowStepPanel(props: {
   // A step's input is in its events only: a step row carries none (M09 `Step`).
   const input = chosen?.input;
   const output = chosen?.output !== undefined ? chosen.output : row?.hasOutput ? row.output : undefined;
+  const outputItems = stepRuns.length > 1 && output !== undefined ? itemsOf(output, chosen?.itemIndex ?? null) : undefined;
   const working = state === "running" || state === "waiting_for_person";
   const tab = ioFor(props.io, { working, hasOutput: output !== undefined });
   const headingId = `step-${props.nodeId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
@@ -249,6 +252,7 @@ export function WorkflowStepPanel(props: {
         <IoBox
           input={dataKept && input !== undefined ? { value: input } : missing("input")}
           output={dataKept && output !== undefined ? { value: output } : missing("output")}
+          outputItems={dataKept ? outputItems : undefined}
           tab={tab}
           onTab={props.onIo}
         />
@@ -264,6 +268,35 @@ export function WorkflowStepPanel(props: {
       </div>
     </section>
   );
+}
+
+/**
+ * The items a step's output holds, numbered as the run numbers them, each with the agent run it names: an attempt over
+ * one item is that item (`itemIndex`). Otherwise the output is the answers of the items that succeeded, in item order,
+ * then an error item (`{error: {item_index}}`) for each item that failed (oaf-orchestrator `finish_children`,
+ * `_complete`): an error item is its `item_index`, and the answers take the other numbers in order. When the error
+ * items do not say which items failed, the answers' numbers are not known, so they get no link rather than a wrong
+ * one. Items kept by reference are not listed.
+ */
+function itemsOf(output: unknown, itemIndex: number | null): IoItem[] {
+  const isItem = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+  let items: Record<string, unknown>[];
+  if (Array.isArray(output)) items = output.filter(isItem);
+  else if (isItem(output) && Object.values(output).every(Array.isArray)) items = Object.values(output).flat().filter(isItem);
+  else items = isItem(output) && !("ref" in output) ? [output] : [];
+  if (items.length === 1 && itemIndex !== null) return [{ n: itemIndex + 1, value: items[0], run: runsNamedIn(items[0])[0] ?? null }];
+  const failedAt = (item: Record<string, unknown>) => (isItem(item.error) ? item.error.item_index : undefined);
+  const failed = items.filter((item) => isItem(item.error)).map(failedAt);
+  const known = failed.every((at) => typeof at === "number" && Number.isInteger(at) && at >= 0 && at < items.length) && new Set(failed).size === failed.length;
+  const free = Array.from({ length: items.length }, (_, at) => at).filter((at) => !failed.includes(at));
+  let next = 0;
+  return items.map((value, at) => {
+    if (isItem(value.error)) {
+      const index = failedAt(value);
+      return { n: known && typeof index === "number" ? index + 1 : at + 1, value, run: null };
+    }
+    return { n: known ? free[next++] + 1 : at + 1, value, run: known ? (runsNamedIn(value)[0] ?? null) : null };
+  });
 }
 
 /**

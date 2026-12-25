@@ -89,6 +89,8 @@ function errorMessageOf(error: unknown): string | null {
 
 /** A payload field as data to show: what the event carried, with a by-reference port beside it. */
 function dataOf(value: unknown, ref: unknown): unknown {
+  // An output kept by reference (an `ItemsRef` in place of the items) is named, not read, as a row's is.
+  if (value !== null && typeof value === "object" && !Array.isArray(value) && (value as { kind?: unknown }).kind === "items_ref") return { ref: value };
   if (ref === undefined || ref === null) return value === null ? undefined : value;
   return value === undefined || value === null ? { ref } : { items: value, ref };
 }
