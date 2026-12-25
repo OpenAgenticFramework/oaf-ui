@@ -9,7 +9,7 @@
  *
  * `at=` and not `path=`: these tests follow the modal to where it lands.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

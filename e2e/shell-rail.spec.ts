@@ -7,7 +7,7 @@
  * the phone overlay the navigation holds links only, and the toggle still collapses and expands it,
  * with axe in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

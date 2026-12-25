@@ -7,7 +7,7 @@
  * 1440 and on a phone; and an address naming the tab (`?tab=chat`) opens the phone's sheet on Chat
  * instead of folding it to its peek.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 

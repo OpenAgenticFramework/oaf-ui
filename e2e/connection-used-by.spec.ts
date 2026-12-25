@@ -12,7 +12,7 @@
  * The fake's answers are held to oaf-api's in `src/api/fake.readModels.test.ts`; the hidden count and a
  * failed read are covered in `src/screens/m05/ConnectionUsedBy.test.tsx`.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

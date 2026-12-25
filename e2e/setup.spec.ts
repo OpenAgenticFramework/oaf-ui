@@ -17,7 +17,7 @@
  * `FormData` does not survive serialisation under jsdom, so `src/screens/setup/SetupWizard.test.tsx`
  * can only assert the body's shape; the bytes are settled here.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

@@ -8,7 +8,7 @@
  * the diagram; the last-step line opens Steps. In light and dark at 1440, and on a phone (390), where the
  * panel is a bottom sheet over the diagram. With `SHOTS_DIR` set, each view is also saved there.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 import { builderPanel as panel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 

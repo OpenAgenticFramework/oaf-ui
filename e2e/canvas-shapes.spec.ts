@@ -7,7 +7,7 @@
  * diagram, the legend opens inline and Esc gives focus back, keyboard focus draws its ring in the node's
  * shape (not the rectangle), and under reduced motion the edges keep their arrowheads.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;

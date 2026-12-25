@@ -5,7 +5,7 @@
  * Platform health → Versions in a real browser, against `FakeApi` through the development harness
  * (`?versions`): a report reads like a pin, and a piece that does not report says so once.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("versions read like the pins, and Not reported is said once", async ({ page }) => {
   await page.goto(`/ds-gallery.html?screens&operator&versions&at=${encodeURIComponent("/operator/health")}`);

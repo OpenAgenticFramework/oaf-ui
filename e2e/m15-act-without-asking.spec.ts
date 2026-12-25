@@ -11,7 +11,7 @@
  * card, turns it off from the banner, and the next build asks again. A builder sees the banner, is
  * told to ask an admin, and has no toggle.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 import { startWorkflowBuild } from "./newWorkflow";
 import { startAgentBuild } from "./builder-helpers";

@@ -9,7 +9,7 @@
  * technical layer, nothing in the banner, the steps or the page overflows sideways, and the meta line
  * starts no line with a separator.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { openSteps } from "./run-page-helpers";
 import { inTheme, settled } from "./helpers";
 

@@ -169,10 +169,18 @@ export function isStepEvent(event: unknown): boolean {
 }
 
 const failures: string[] = [];
+const listeners = new Set<(message: string) => void>();
 
 /** Records a shape the fake refused, for the test or harness reading it to fail on (review #284 P2-B). */
 export function recordShapeFailure(message: string): void {
   failures.push(message);
+  for (const listener of listeners) listener(message);
+}
+
+/** Tells `listener` of each shape refused from now on (the harness sends them to its e2e, review #285 P3). */
+export function onShapeFailure(listener: (message: string) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** The shapes refused since the last call, cleared: the test setup's `afterEach` fails the test on any. */

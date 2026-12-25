@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const at = (path: string, theme: string) => `/ds-gallery.html?screens&role=admin&member&at=${encodeURIComponent(path)}&theme=${theme}`;

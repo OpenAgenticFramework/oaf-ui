@@ -7,7 +7,7 @@
  * the floating Menu button. Its wrapper takes no room (`display: contents`), so the spacing lives on the
  * banner itself.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 async function screenAt(page: Page, path: string) {
   await page.goto(`/ds-gallery.html?screens&path=${encodeURIComponent(path)}`);

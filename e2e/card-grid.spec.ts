@@ -8,7 +8,7 @@
  *
  * jsdom lays nothing out, so the columns are measured here, against `FakeApi` through the harness.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const CARD_MIN = 320;
 const GAP = 16;

@@ -10,7 +10,7 @@
  * part of a query string the test itself would have sent. `?approval` plants the actions;
  * `?approval_link=<id>` issues the link (see `src/dev/gallery-main.tsx`).
  */
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

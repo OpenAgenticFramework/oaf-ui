@@ -6,7 +6,7 @@
  * keyboard alone, both pass axe in both themes, and the pointer edits on the canvas reach the draft.
  * They run over the gallery's in-memory draft (`?canvas`); `window.__oafDraft.saves` is what reached it.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, settled, showSteps } from "./helpers";
 
 interface Graph {

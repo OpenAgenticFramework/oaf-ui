@@ -7,7 +7,7 @@
  * blocked tone, the network failure's offline variant, the empty state's tile, and the disabled look.
  * Under reduced motion nothing runs and the static picture is complete; axe-clean in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 async function gallery(page: Page, query = "") {

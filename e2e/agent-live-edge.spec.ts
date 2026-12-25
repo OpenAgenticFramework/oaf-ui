@@ -6,7 +6,7 @@
  * message to the published version, answered at once, shows the live flow along the edge in, in the
  * flow's direction, then the path it took; under reduced motion the live edge is drawn without motion.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 

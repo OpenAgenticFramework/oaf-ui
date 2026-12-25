@@ -9,7 +9,7 @@
  * - Ctrl + wheel, Cmd + wheel and a trackpad pinch (a wheel with `ctrlKey`, no key held) zoom.
  * - A wheel pan, a pinch zoom and a click on a step are the person's moves: the canvas stops following the run.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";

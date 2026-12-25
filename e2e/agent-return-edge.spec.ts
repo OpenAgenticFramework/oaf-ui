@@ -9,7 +9,7 @@
  * The live edge flows in its own direction, the other edge of its pair is dim; under reduced motion the live
  * edge is still, dashed, with its chevron; axe in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

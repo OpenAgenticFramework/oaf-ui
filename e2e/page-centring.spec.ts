@@ -11,11 +11,7 @@
  * jsdom draws no layout, so this is measured here, in the browser, against `FakeApi` through the
  * development harness.
  */
-import { expect, test, type Page } from "@playwright/test";
-import { failOnShapeRefusals } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type Page } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 

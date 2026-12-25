@@ -11,7 +11,7 @@
  * jsdom draws no layout, so this is measured here, against `FakeApi` through the development
  * harness. Each width leaves a screenshot in the test's output folder and in the report.
  */
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./fixtures";
 import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 import { startWorkflowBuild } from "./newWorkflow";
 

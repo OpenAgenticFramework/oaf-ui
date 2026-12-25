@@ -9,11 +9,8 @@
  * `?run_waits` stops every run started at a person's answer; `window.__oafRunAsks(runId)` plants what
  * the run asks. `?pending` plants `run_1` waiting on `pact_tool`.
  */
-import { expect, test, type Page } from "@playwright/test";
-import { axe, failOnShapeRefusals, inTheme, settled } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type Page } from "./fixtures";
+import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 

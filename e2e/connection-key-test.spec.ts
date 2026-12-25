@@ -10,7 +10,7 @@
  * The fake answers as the service does: a `public.` host's root needs no key, any other path there
  * does, and a stored secret containing `wrong` is refused (`src/api/fake.connections.ts`).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

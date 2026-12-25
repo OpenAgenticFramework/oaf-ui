@@ -13,7 +13,7 @@
  * And axe, light and dark, on each. Since oaf-ui#114 the page is a canvas page with one right panel: the tests are
  * under Edit › Tests, the runs in the Runs tab, the versions in Versions, and Publish in the panel's head.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;

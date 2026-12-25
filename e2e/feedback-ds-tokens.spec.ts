@@ -7,7 +7,7 @@
  * classes"); the activity and Needs you colours pass axe in both themes. The specimen is mounted on the gallery page,
  * which loads the app's stylesheet. Set FEEDBACK_SHOTS to a directory to save light, dark and reduced-motion shots.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme } from "./helpers";
 
 const SPECIMEN = `

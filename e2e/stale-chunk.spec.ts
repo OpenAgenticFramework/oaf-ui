@@ -11,7 +11,7 @@
  * the SPA's `index.html` as `text/html`, exactly what the old server config sent for a missing file;
  * after that the request reaches the current build, as it does once the page has reloaded onto it.
  */
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 // The workflows list: a lazy screen of its own (the builder's start page it used was retired, oaf-ui#121).

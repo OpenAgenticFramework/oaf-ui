@@ -7,7 +7,7 @@
  * development harness. `?usage` seeds the calls; `?spend_limit=passed|clear` a monthly limit this
  * month's spend has or has not reached.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

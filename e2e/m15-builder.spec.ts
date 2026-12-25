@@ -11,7 +11,7 @@
  * approved by the person on a card in the conversation. `window.__oafAgentAssistantCalls()` is every
  * API call its run made.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 

@@ -13,11 +13,8 @@
  * - axe in both themes with each open. With `SHOTS_DIR` set, screenshots at 1440 (light, dark) and 390.
  */
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { axe, failOnShapeRefusals, inTheme, settled } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type Page } from "./fixtures";
+import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const QUESTION_RUN = "Why did this run fail, and what can I do about it?";

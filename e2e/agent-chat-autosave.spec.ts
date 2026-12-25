@@ -15,7 +15,7 @@
  * `?profile` plants "Invoice reader" (Bruno Díaz is editing it), "Open draft" (nobody holds it) and
  * "Triage bot" (published). `__oafNetworkDown`, `__oafSaveBehind` and `__oafLockAs` act behind the screen.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

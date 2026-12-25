@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { mapItems, shapeFailures } from "../api/fake.steps";
+import { mapItems, onShapeFailure, shapeFailures } from "../api/fake.steps";
 import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
@@ -30,6 +30,8 @@ const signedOut = params.has("signedout");
 const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn: !signedOut });
 // The rows and events the fake refused as shapes the API never sends, for the e2e to fail on (review #284 P2-B).
 (window as unknown as { __oafShapeFailures: () => string[] }).__oafShapeFailures = () => [...shapeFailures()];
+// Each refusal goes to the e2e as it happens (`e2e/fixtures.ts`), so a reload or a closed page does not lose it.
+onShapeFailure((message) => void (window as unknown as { __oafReportShapeRefusal?: (m: string) => Promise<void> }).__oafReportShapeRefusal?.(message));
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark" || theme === "system") fake.me.theme = theme;
 // `?lang=es` is the signed-in person's stored language, which is what the shell applies.

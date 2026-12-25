@@ -13,7 +13,7 @@
  * response" is measured on the service side in `src/screens/m05/Connections.test.tsx`; here it is
  * measured on everything the browser holds.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

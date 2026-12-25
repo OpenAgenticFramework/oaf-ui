@@ -7,7 +7,7 @@
  * a workflow template opening its own form, New workflow's "From a template" landing on that same
  * form, and axe in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 import { newWorkflowDialog } from "./newWorkflow";
 

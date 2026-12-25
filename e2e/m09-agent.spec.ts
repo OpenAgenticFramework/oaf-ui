@@ -9,7 +9,7 @@
  * `?agent_trace` plants the runs; their ids are read from `window.__oafTraceRuns` and each is opened
  * by address (the harness rebuilds the same fake, with the same ids, on every load).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { chooseTraceStep, openRunDetails, openSteps } from "./run-page-helpers";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 

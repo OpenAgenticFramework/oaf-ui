@@ -9,7 +9,7 @@
  * the workspace) and "Memory bot" (published, agent-wide notes, two notes, the signed-in person's
  * thread, a member's thread and two API keys' threads under one key).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

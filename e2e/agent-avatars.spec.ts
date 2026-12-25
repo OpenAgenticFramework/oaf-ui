@@ -6,7 +6,7 @@
  * beside its name. Decorative: hidden from assistive technology, the name always there. Checked on the
  * places it ships in, against `FakeApi` through the gallery, with axe in both themes.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;

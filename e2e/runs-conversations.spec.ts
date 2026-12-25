@@ -9,7 +9,7 @@
  * waits on a person (see `gallery-main.tsx`). Both are `waiting` to M09; only the second waits on a
  * person, and only it may say so.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

@@ -5,7 +5,7 @@
  * What the browser specs share. Not collected as a suite: Playwright only picks up `*.spec.ts`.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type TestType } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -230,17 +230,4 @@ export async function showSteps(page: Page): Promise<void> {
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-}
-
-/**
- * Fails each test of the spec whose harness page refused a row or event the API never sends (review #284 P2-B): the
- * fake's shape guard, read after the test from the page it ended on, so a test that passed through the error the
- * screen showed still fails with the guard's message.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function failOnShapeRefusals(test: TestType<any, any>): void {
-  test.afterEach(async ({ page }: { page: Page }) => {
-    const refused = await page.evaluate(() => (window as unknown as { __oafShapeFailures?: () => string[] }).__oafShapeFailures?.() ?? []).catch(() => [] as string[]);
-    expect(refused, "the fake refused a shape the API never sends").toEqual([]);
-  });
 }

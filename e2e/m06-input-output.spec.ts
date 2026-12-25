@@ -8,7 +8,7 @@
  * `?agent_io` plants a draft "Star checker", a published "Stars report" whose input has `org`
  * defaulting to `SemClone`, and one ended run of it that answered with structured data.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

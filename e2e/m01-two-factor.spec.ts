@@ -9,7 +9,7 @@
  * first read being refused, so it is drawn by the whole root over a fake that refuses — with no
  * screen told in advance which one to be.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

@@ -5,7 +5,7 @@
  * The operator's server pages in one frame (oaf-ui#127): one Server entry in the menu, and the
  * console's sections as links on the page, from a wide screen down to a 390-px phone.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

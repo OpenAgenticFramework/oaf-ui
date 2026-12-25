@@ -8,7 +8,7 @@
  * its next step. `?down=<path>` makes every GET of that path fail as an unreachable service would, until
  * `window.__oafUp()`.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 async function gallery(page: Page, query = "") {

@@ -7,7 +7,7 @@
  * writes nothing, and offers to ask the assistant with a message put in the chat's box. Explain has
  * its own spec (`explain.spec.ts`).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
