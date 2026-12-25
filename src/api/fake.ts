@@ -16,7 +16,7 @@ import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
 import { FAKE_NODE_KINDS, FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
-import { checkStepList, isStep, isStepEvent, recordShapeFailure, stepsOf, type Step, type StepSeed } from "./fake.steps";
+import { checkAgentWaits, checkStepList, isStep, isStepEvent, recordShapeFailure, stepsOf, type Step, type StepSeed } from "./fake.steps";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -599,6 +599,10 @@ const LIST_LIMITS: Record<string, { max: number; status: 400 | 422 }> = {
   "/v1/pending-actions": { max: 200, status: 422 },
   "/v1/operator/workspaces": { max: 200, status: 400 },
 };
+
+/** `listRunEvents`' page when no `limit` is asked, and the most it serves (oaf-kernel `pagination.py`). */
+const RUN_EVENTS_DEFAULT_LIMIT = 50;
+const RUN_EVENTS_MAX_LIMIT = 200;
 
 /** The refusal the service gives a list call's `limit`, or `null` when it is in range or absent. */
 function badLimit(req: RecordedRequest): Response | null {
@@ -5107,7 +5111,7 @@ export class FakeApi {
   }
 
   /**
-   * `listRunEvents`: one step further than the caller already is, then everything after its cursor.
+   * `listRunEvents`: one step further than the caller already is, then up to `limit` events after its cursor.
    *
    * **How far the run has got is decided by the cursor the caller presents, not by how many times
    * this fake has been asked.** The difference is load-bearing. Under `StrictMode` a screen's effect
@@ -5118,6 +5122,11 @@ export class FakeApi {
    */
   private readRunEvents(state: FakeRunState, req: RecordedRequest): Response {
     const after = req.query.get("after");
+    const raw = req.query.get("limit");
+    const limit = raw === null ? RUN_EVENTS_DEFAULT_LIMIT : Number(raw);
+    if (raw !== null && !/^-?\d+$/.test(raw)) return errorResponse(422, "request.validation", {}, { errors: [{ loc: ["query", "limit"], type: "int_parsing" }] });
+    if (limit < 1 || limit > RUN_EVENTS_MAX_LIMIT)
+      return errorResponse(422, "request.validation", {}, { errors: [{ loc: ["query", "limit"], type: limit < 1 ? "greater_than_equal" : "less_than_equal" }] });
     if (after !== null && !/^[0-9]{1,19}\.[0-9]{1,19}$/.test(after)) return errorResponse(400, "run.event_cursor_invalid");
     // A cursor from another epoch names an event of a stream that was rebuilt: the caller is told to
     // drop what it holds and is answered from the start (ADR 0015 rule 7).
@@ -5125,7 +5134,9 @@ export class FakeApi {
     const reset = epoch !== state.epoch;
     const from = reset ? 0 : seq;
     if (!this.holdRuns) this.advanceRun(state, this.stepsBehind(state, from) + 1);
-    const items = state.events.filter((e) => e.seq > from);
+    // At most `limit` events, oldest first, 50 when not asked: the service's page (oaf-orchestrator `list_run_events`,
+    // oaf-kernel `DEFAULT_LIMIT` and `MAX_LIMIT`), which says nothing of a next page (review #286 P2).
+    const items = state.events.filter((e) => e.seq > from).slice(0, limit);
     // The run.step.* events in the contract's shape, checked as the rows are (review #284 P2-A, P2-B).
     const odd = items.find((e) => !isStepEvent(JSON.parse(JSON.stringify(e))));
     if (odd) {
@@ -5133,7 +5144,24 @@ export class FakeApi {
       recordShapeFailure(message);
       throw new Error(message);
     }
+    // And around each agent step, the child's events and the run's own wait, over the stream so far (review #286 P2).
+    const stream = JSON.parse(JSON.stringify(state.events)) as { type: string; payload: Record<string, unknown> }[];
+    const waits = checkAgentWaits(stream, this.runView(state).status, this.agentNodesOf(state));
+    if (waits.length) {
+      const message = `readRunEvents: this run's agent steps are not sent as the service sends them (fake.steps.ts checkAgentWaits): ${waits.join("; ")}`;
+      recordShapeFailure(message);
+      throw new Error(message);
+    }
     return json({ items, reset });
+  }
+
+  /** The nodes of a workflow run's graph that run an agent (`agent.*` kinds), for `checkAgentWaits`. */
+  private agentNodesOf(state: FakeRunState): Set<string> {
+    const definition = state.run.definition;
+    if (definition.kind !== "workflow" || !definition.id) return new Set();
+    const frozen = this.workflows.versions.get(definition.id)?.find((v) => v.version === definition.version)?.frozen;
+    const nodes = frozen?.nodes ?? this.workflows.row(definition.id)?.graph.nodes ?? [];
+    return new Set(nodes.filter((n) => n.kind.slug.startsWith("agent.")).map((n) => n.id));
   }
 
   /** How many whole steps of the script a caller holding this cursor has already been given. */

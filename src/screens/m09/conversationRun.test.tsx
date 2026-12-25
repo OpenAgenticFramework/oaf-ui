@@ -163,7 +163,8 @@ test("a workflow run waiting for its step reads Working, and Needs you only with
   const step = fake.plantWorkflowRun({
     workflowId,
     version: 1,
-    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    // E1 to its agent step, which waits on its agent run (`run.run.waiting`, `wait_kind: "child"`, review #286 P2).
+    script: e1Script("pact_none").slice(0, 4),
     advance: true,
   });
   await renderSignedIn(fake, () => <RunsList />);

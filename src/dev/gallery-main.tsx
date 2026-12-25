@@ -460,7 +460,8 @@ if (params.has("workflow_run")) {
   const stepWait = fake.plantWorkflowRun({
     workflowId: live.workflowId,
     version: 1,
-    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    // E1 to its agent step, which waits on its agent run (`run.run.waiting`, `wait_kind: "child"`, review #286 P2).
+    script: e1Script("pact_none").slice(0, 4),
     advance: true,
   });
   // `triageRun` (runs step 2d): the agent run `past`'s triage step started, named by the step's output `run` (M08
