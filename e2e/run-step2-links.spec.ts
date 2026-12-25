@@ -5,11 +5,7 @@
  * Review #280's items that need a real browser (runs step 2d): the header leaves no empty row on a phone when a
  * run has no actions.
  */
-import { expect, test } from "@playwright/test";
-import { failOnShapeRefusals } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -78,7 +74,7 @@ test("a step whose items started two agent runs links each item's row in its Out
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/runs/${itemRun2}`));
   await expect(page.getByRole("link", { name: "Back to step triage in Batch intake" })).toBeVisible({ timeout: 15_000 });
-  // The third item is kept by reference: no link.
+  // The third item names no agent run of its own: no link.
   await page.goBack();
   await expect(panel).toBeVisible({ timeout: 15_000 });
   await panel.getByRole("radio", { name: /^Item 3(?!\d)/ }).check();

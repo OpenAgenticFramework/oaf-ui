@@ -6,7 +6,7 @@
  * `FakeApi` through the development harness. `?entry_points` plants "Intake bot" with a webhook and
  * a schedule, one run of it and one of another agent, and a draft.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

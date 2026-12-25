@@ -8,7 +8,7 @@
  * blocked look of a run that cannot be opened. Under reduced motion nothing runs and the static twins
  * (dashed busy edge, still icons, the closed lock) are there; axe-clean in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const NOTICES = 'section[aria-label="Feedback notices"]';

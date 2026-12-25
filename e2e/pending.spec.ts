@@ -8,7 +8,7 @@
  * `?pending` plants a run waiting on a tool approval (`pact_tool`), an action the signed-in person
  * created (`pact_mine`), one somebody else created (`pact_other`) and one already approved.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

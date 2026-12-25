@@ -40,7 +40,7 @@ test("a workflow run's header: Input links to its first step, Result to its last
   expect(input).toHaveTextContent(/^intake$/);
   expect(input).toHaveAttribute("href", "?step=intake&io=output");
   const result = await within(rows).findByRole("link", { name: "Result: open the step notify" }, WAIT);
-  expect(within(rows).getByTestId("run-io-result-value")).toHaveTextContent("Refund now");
+  expect(within(rows).getByTestId("run-io-result-value")).toHaveTextContent("sent true");
   expect(result).toHaveTextContent(/^notify$/);
   // One place: the summary no longer says where the input and result are.
   expect(screen.queryByTestId("run-io-pointers")).toBeNull();

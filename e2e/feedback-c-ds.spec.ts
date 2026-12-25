@@ -14,7 +14,7 @@
  *
  * `FEEDBACK_SHOTS` (a folder) saves the screenshots the report links.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const SHOTS = process.env.FEEDBACK_SHOTS;

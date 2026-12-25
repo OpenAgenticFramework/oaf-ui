@@ -11,7 +11,7 @@
  * `window.__oafAssistantRunModel()` is the model the newest assistant run started with (the run's
  * `model_name` on the service), and `window.__oafAgentModel(name)` an agent's own model.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, openSection, settled } from "./helpers";
 import { startAgentBuild } from "./builder-helpers";
 

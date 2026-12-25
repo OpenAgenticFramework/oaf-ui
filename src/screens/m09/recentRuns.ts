@@ -29,7 +29,7 @@ import type { RunPickerItem, RunPickerLabels } from "../../ds/patterns/RunPicker
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Placement } from "../m15/placement";
 import { isUnavailable } from "../shared/DefinitionUnavailable";
-import { nodeStates, resolveNodes, workflowRunModel, type NodeRun, type NodeView, type WorkflowRunModel } from "./workflowRun";
+import { nodeStates, resolveNodes, stepRowsMs, workflowRunModel, type NodeRun, type NodeView, type StepRow, type WorkflowRunModel } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
 type DefinitionRef = components["schemas"]["DefinitionRef"];
@@ -155,20 +155,19 @@ export function useNow(active: boolean, everyMs = 1000): number {
 }
 
 /**
- * How long a node took, from its step attempts: one attempt's `durationMs` (or its end less its start);
- * several attempts, from the first start to the last end. A node still working counts up to `now`. `null`
- * for a node that never started, or one whose end is not known.
+ * How long a node took. With its `listRunSteps` rows (`rows`, the run page reads them), from their own timing only
+ * (`stepRowsMs`, review #285 P2-C): a node whose rows have none has no time. Without rows (the workflow page's canvas
+ * reads none), from when its step events were recorded: the first start to the last end. A node still working counts
+ * up to `now`. `null` for a node that never started, or one whose end is not known. A step's events carry no
+ * `duration_ms`: the service never sends it.
  */
-export function nodeDurationMs(row: NodeRun | undefined, now: number): number | null {
+export function nodeDurationMs(row: NodeRun | undefined, now: number, rows?: readonly StepRow[]): number | null {
   if (!row || row.attempts.length === 0) return null;
+  const working = row.state === "running" || row.state === "waiting_for_person";
+  if (rows) return stepRowsMs(rows, now, working);
   const start = Math.min(...row.attempts.map((a) => Date.parse(a.startedAt)));
   if (!Number.isFinite(start)) return null;
-  if (row.state === "running" || row.state === "waiting_for_person") return Math.max(0, now - start);
-  if (row.attempts.length === 1) {
-    const only = row.attempts[0];
-    if (only.durationMs !== null) return only.durationMs;
-    return only.endedAt === null ? null : Math.max(0, Date.parse(only.endedAt) - start);
-  }
+  if (working) return Math.max(0, now - start);
   const ends = row.attempts.map((a) => (a.endedAt === null ? NaN : Date.parse(a.endedAt)));
   if (ends.some((e) => !Number.isFinite(e))) return null;
   return Math.max(0, Math.max(...ends) - start);
@@ -249,20 +248,21 @@ export function useRunForCanvas(runId: string): CanvasRun {
 /**
  * Each node's time so far (`nodeDurationMs`), in ms; absent for a node that never started. While `ticking` (a run
  * that goes on) the clock is read again each second, so a working step's time moves. The run page's canvas and a
- * run on the workflow page's canvas read it the same way (`runStepWords.tsx`).
+ * run on the workflow page's canvas read it the same way (`runStepWords.tsx`); the run page passes its step rows
+ * (`steps`), whose timing is then the only source.
  */
-export function useNodeTiming(views: Readonly<Record<string, unknown>>, model: WorkflowRunModel, ticking: boolean, clock?: number): Record<string, number> {
+export function useNodeTiming(views: Readonly<Record<string, unknown>>, model: WorkflowRunModel, ticking: boolean, clock?: number, steps?: readonly StepRow[]): Record<string, number> {
   // A caller that keeps its own clock passes its reading; the hook's own clock then stays still.
   const own = useNow(ticking && clock === undefined);
   const now = clock ?? own;
   return useMemo(() => {
     const out: Record<string, number> = {};
     for (const id of Object.keys(views)) {
-      const ms = nodeDurationMs(model.nodes.get(id), now);
+      const ms = nodeDurationMs(model.nodes.get(id), now, steps?.filter((r) => r.nodeId === id));
       if (ms !== null) out[id] = ms;
     }
     return out;
-  }, [views, model, now]);
+  }, [views, model, now, steps]);
 }
 
 /** The pinned graph as the run page draws it: laid out when its saved positions overlap (`Placement`). */

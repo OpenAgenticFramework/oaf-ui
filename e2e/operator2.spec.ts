@@ -9,7 +9,7 @@
  * factor, so the first read is answered `auth.step_up_required` and the shell asks for a code, as
  * `require_operator(recent_second_factor=True)` does on the real service.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

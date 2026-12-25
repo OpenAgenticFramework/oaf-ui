@@ -6,7 +6,7 @@
  * (`?workflows`): on the canvas (the Delete key) and in the list of steps on a phone (390 wide), a step is
  * removed at once with no dialog, a notice offers Undo, and Undo brings the step back with its connection.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, showSteps } from "./helpers";
 
 interface Graph {

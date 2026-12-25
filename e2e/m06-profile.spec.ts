@@ -11,7 +11,7 @@
  * nobody holds ("Open draft") and a published agent ("Triage bot") whose one tool runs without asking
  * and is safe after untrusted input.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, AXE_SWEEP_BUDGET_MS, chooseAction, inTheme, menuActions, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

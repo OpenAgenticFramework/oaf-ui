@@ -39,10 +39,10 @@ export interface StepAttempt {
   itemIndex: number | null;
   attempt: number;
   state: "running" | "done" | "failed";
+  /** When its events were recorded (each event's `time`). A step's duration is its row's timing (`stepRowsMs`): the
+   * service sends no `duration_ms` or `tokens` on a step's events (review #285 P2-C). */
   startedAt: string;
   endedAt: string | null;
-  durationMs: number | null;
-  tokens: number | null;
   /** The failure's code (`step.*` or a tool's). */
   errorCode: string | null;
   /** The failure's own words, shown as text beside the code (OpenAgenticFramework#652). */
@@ -87,10 +87,12 @@ function errorMessageOf(error: unknown): string | null {
   return null;
 }
 
-/** A payload field as data to show: what the event carried, with a by-reference port beside it. */
+/**
+ * A payload field as data to show: what the event carried, with a by-reference port beside it. The service keeps
+ * `output` (and `input`) a list and names a port kept by reference in `output_refs` (`input_ref`), never in their
+ * place (oaf-orchestrator interpreter.py `_emit`; review #285 P2-B).
+ */
 function dataOf(value: unknown, ref: unknown): unknown {
-  // An output kept by reference (an `ItemsRef` in place of the items) is named, not read, as a row's is.
-  if (value !== null && typeof value === "object" && !Array.isArray(value) && (value as { kind?: unknown }).kind === "items_ref") return { ref: value };
   if (ref === undefined || ref === null) return value === null ? undefined : value;
   return value === undefined || value === null ? { ref } : { items: value, ref };
 }
@@ -140,8 +142,6 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
           state: "running",
           startedAt: event.time,
           endedAt: null,
-          durationMs: null,
-          tokens: null,
           errorCode: null,
           errorMessage: null,
           willRetry: false,
@@ -161,8 +161,6 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
         attempt.endedAt = event.time;
         if (event.type === "run.step.succeeded") {
           attempt.state = "done";
-          attempt.durationMs = int(p.duration_ms);
-          attempt.tokens = int(p.tokens);
           attempt.output = dataOf(p.output, p.output_refs);
         } else {
           attempt.state = "failed";
@@ -292,16 +290,30 @@ export function nodeStates(views: Readonly<Record<string, NodeView>>): Record<st
   return out;
 }
 
-/** A node's totals across its attempts: first start, last end, tokens and retries. */
-export function nodeTotals(row: NodeRun | undefined): { startedAt: string | null; endedAt: string | null; tokens: number | null; retries: number } {
-  if (!row || row.attempts.length === 0) return { startedAt: null, endedAt: null, tokens: null, retries: 0 };
+/** A node's totals across its attempts: first start, last end and retries. */
+export function nodeTotals(row: NodeRun | undefined): { startedAt: string | null; endedAt: string | null; retries: number } {
+  if (!row || row.attempts.length === 0) return { startedAt: null, endedAt: null, retries: 0 };
   const startedAt = row.attempts[0].startedAt;
   const open = row.attempts.some((a) => a.endedAt === null);
   const endedAt = open ? null : row.attempts.reduce<string | null>((m, a) => (a.endedAt !== null && (m === null || a.endedAt > m) ? a.endedAt : m), null);
-  const counted = row.attempts.filter((a) => a.tokens !== null);
-  const tokens = counted.length ? counted.reduce((s, a) => s + (a.tokens ?? 0), 0) : null;
   const retries = row.attempts.filter((a) => a.attempt > 1).length;
-  return { startedAt, endedAt, tokens, retries };
+  return { startedAt, endedAt, retries };
+}
+
+/**
+ * How long a step took, from its rows' own timing (M09 `Step.started_at`, `Step.ended_at`; review #285 P2-C): from the
+ * first row's start to the last row's end, over its attempts and items. A row still open counts up to `now` while the
+ * step works (`working`), and leaves the time unknown otherwise. `null` when no row has a start: a row without timing
+ * shows no duration, never one made up from elsewhere.
+ */
+export function stepRowsMs(rows: readonly Pick<StepRow, "startedAt" | "endedAt">[], now: number, working: boolean): number | null {
+  const starts = rows.map((r) => (r.startedAt === null ? NaN : Date.parse(r.startedAt))).filter(Number.isFinite);
+  if (starts.length === 0) return null;
+  const start = Math.min(...starts);
+  const open = rows.some((r) => r.startedAt !== null && r.endedAt === null);
+  if (open) return working ? Math.max(0, now - start) : null;
+  const ends = rows.map((r) => (r.endedAt === null ? NaN : Date.parse(r.endedAt))).filter(Number.isFinite);
+  return ends.length === 0 ? null : Math.max(0, Math.max(...ends) - start);
 }
 
 /**
@@ -325,6 +337,10 @@ export interface StepRow {
   hasOutput: boolean;
   /** The row's place in the run (M09 `Step.seq`, strictly increasing), when the service gives it. */
   seq?: number | null;
+  /** When the row started and ended (M09 `Step.started_at`, `null` while queued; `Step.ended_at`, `null` until it
+   * ends): the step's duration (`stepRowsMs`). */
+  startedAt: string | null;
+  endedAt: string | null;
   /** The row's items by output port as the service sends them (M09 `Step.outputs`: `{<port>: {count, items}}`). */
   outputs?: unknown;
 }
@@ -358,6 +374,8 @@ export function stepRowOf(raw: Record<string, unknown>): StepRow {
     output,
     hasOutput: output !== undefined,
     seq: int(raw.seq),
+    startedAt: str(raw.started_at),
+    endedAt: str(raw.ended_at),
     outputs: raw.outputs,
   };
 }

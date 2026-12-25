@@ -143,7 +143,8 @@ export default function WorkflowRunView({
   // only those nodes.
   const states = useMemo(() => nodeStates(views), [views]);
   const stepSource = useMemo(() => ({ views, over }), [views, over]);
-  const clock = useMemo(() => ({ model, ticking: clockTicks(model, over) }), [model, over]);
+  // Each step's time is its rows' own timing once they are read (review #285 P2-C).
+  const clock = useMemo(() => ({ model, ticking: clockTicks(model, over), steps: steps.data }), [model, over, steps.data]);
   const index = useMemo(() => indexKinds(kinds.data ?? []), [kinds.data]);
 
   // The one selection: `?step=` names a node, or (an older link) one of its step ids.
@@ -480,16 +481,14 @@ function PlainIoRows({ run, over }: { run: Run; over: boolean }) {
   return <RunIoRows input={input} result={result} />;
 }
 
-/** The run's totals so far, from its steps (ph3: only what no other place says). */
+/**
+ * The run's totals so far, from its steps (ph3: only what no other place says). Its tokens are not summed: the service
+ * reports none on a step (review #285 P2-C), and each agent run says its own.
+ */
 function WorkflowTotals({ model, over, callsModel }: { model: ReturnType<typeof workflowRunModel>; over: boolean; callsModel: boolean }) {
   const t = useT();
-  let tokens: number | null = null;
   let retries = 0;
-  for (const node of model.nodes.values()) {
-    const n = nodeTotals(node);
-    if (n.tokens !== null) tokens = (tokens ?? 0) + n.tokens;
-    retries += n.retries;
-  }
+  for (const node of model.nodes.values()) retries += nodeTotals(node).retries;
   return (
     <section aria-labelledby="run-totals" className="grid gap-2" data-testid="run-totals">
       <h3 id="run-totals" className="text-sm font-semibold text-fg">
@@ -497,7 +496,7 @@ function WorkflowTotals({ model, over, callsModel }: { model: ReturnType<typeof 
       </h3>
       <dl className={FACTS_CLASS}>
         <Fact label={t("runs.workflow.panel.tokens")} testId="run-total-tokens">
-          <TokensWords tokens={tokens} callsModel={callsModel} />
+          <TokensWords callsModel={callsModel} />
         </Fact>
         <Fact label={t("runs.workflow.panel.retries")} testId="run-total-retries">
           {retries}

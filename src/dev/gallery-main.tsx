@@ -15,8 +15,8 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { mapItems, shapeFailures } from "../api/fake.steps";
-import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantMultiItemRun } from "../api/fake.workflowRuns";
+import { mapItems, onShapeFailure, shapeFailures } from "../api/fake.steps";
+import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
@@ -30,6 +30,8 @@ const signedOut = params.has("signedout");
 const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn: !signedOut });
 // The rows and events the fake refused as shapes the API never sends, for the e2e to fail on (review #284 P2-B).
 (window as unknown as { __oafShapeFailures: () => string[] }).__oafShapeFailures = () => [...shapeFailures()];
+// Each refusal goes to the e2e as it happens (`e2e/fixtures.ts`), so a reload or a closed page does not lose it.
+onShapeFailure((message) => void (window as unknown as { __oafReportShapeRefusal?: (m: string) => Promise<void> }).__oafReportShapeRefusal?.(message));
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark" || theme === "system") fake.me.theme = theme;
 // `?lang=es` is the signed-in person's stored language, which is what the shell applies.
@@ -474,7 +476,7 @@ if (params.has("workflow_run")) {
   // A run with nothing to offer in its header (review #283 P3): triggered, so not run again by hand, and of a workflow
   // this person may not open, so no way to its canvas.
   const elsewhere = fake.plantWorkflowRun({ workflowId: "wf_somebody_elses", version: 1, script: e1Script("pact_elsewhere"), steps: e1StepRows(), advance: true });
-  // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one kept by reference.
+  // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one naming none.
   // Its own workflow, so the harness's counts of Support intake runs stay as they were.
   const items = plantMultiItemRun(fake, 2, "Batch intake");
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
@@ -489,6 +491,14 @@ if (params.has("workflow_run")) {
     waiting: waiting.runId,
     waitingAction: waiting.actionId,
   };
+}
+// `?live_facts` (runs step 2g, review #285 P2-C): E1 run as the live service runs it, with no duration or tokens on its
+// step events: "Live intake", whose agent step's one item names an agent run that reported its tokens, and "Live batch",
+// whose agent step ran three items, each with its own agent run. `window.__oafLiveFacts` names the two runs.
+if (params.has("live_facts")) {
+  const one = plantLiveAgentStepRun(fake, { items: 1, name: "Live intake" });
+  const many = plantLiveAgentStepRun(fake, { items: 3, name: "Live batch" });
+  (window as unknown as { __oafLiveFacts: Record<string, string> }).__oafLiveFacts = { one: one.runId, many: many.runId };
 }
 // `?shape_refusal` (review #284 P2-B): an E1 run with one row in the fake's old shape, which the fake refuses when the
 // run page lists its steps; `window.__oafShapeRun` names the run. The e2e checks the refusal reaches the spec.
@@ -514,7 +524,7 @@ if (params.has("code_step_failure")) {
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "stp_intake", output: [{}] } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1, output: [{}] } },
           { type: "run.step.started", payload: { step_id: "stp_triage", node_id: "triage", attempt: 1 } },
           ...lines,
           { type: "run.log.appended", payload: { step_id: "stp_triage", line: traceback } },

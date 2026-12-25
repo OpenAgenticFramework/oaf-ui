@@ -11,7 +11,7 @@
  * is `needs_provider`; a default without tool calling is `model_cannot_use_tools`), so each state
  * here is reached by putting the install in it rather than by telling the screen what to show.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

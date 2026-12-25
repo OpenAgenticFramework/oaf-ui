@@ -82,7 +82,8 @@ test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, a
     expect(within(panel).getByTestId("step-place")).toHaveTextContent(/^Step \d of 6Done · /);
   }
   const triage = await openStep(user, "triage");
-  expect(within(triage).getByTestId("node-tokens")).toHaveTextContent("212 tokens");
+  // The service sends no tokens on a step's events (review #285 P2-B), and this item names no agent run.
+  expect(within(triage).getByTestId("node-tokens")).toHaveTextContent("Not reported");
   expect(within(triage).getByTestId("node-retries")).toHaveTextContent("1");
   const attempts = within(triage).getAllByTestId("node-attempt");
   expect(attempts).toHaveLength(2);
@@ -236,7 +237,7 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1, input: [{ subject: "Refund now" }] } },
-          { type: "run.step.succeeded", payload: { step_id: "s1", output: [{ subject: "Refund now", api_key: "sk-live-123" }] } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", node_id: "intake", attempt: 1, output: [{ subject: "Refund now", api_key: "sk-live-123" }] } },
           { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", item_index: 0, attempt: 1, input: [{ subject: "Refund now" }] } },
           { type: "run.log.appended", payload: { line: "oaf-box: stopping with exit 70: broker.request_form_refused: PUT /v1/files/f1 (HTTP 403)" } },
           { type: "run.box.exited", payload: { reason: "exit 70" } },
@@ -296,7 +297,7 @@ test("a per-item node with items left shows running n of m, on the canvas and in
         events: [
           { type: "run.step.started", payload: { step_id: "s_0", node_id: "triage", item_index: 0, attempt: 1 } },
           { type: "run.step.started", payload: { step_id: "s_1", node_id: "triage", item_index: 1, attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "s_0", duration_ms: 4 } },
+          { type: "run.step.succeeded", payload: { step_id: "s_0", node_id: "triage", attempt: 1, output: [{}] } },
         ],
       },
     ],
@@ -391,7 +392,7 @@ test("a step whose agent is not published names the cause and the fix in the ban
         status: "running",
         events: [
           { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
-          { type: "run.step.succeeded", payload: { step_id: "s1", output: [{}] } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", node_id: "intake", attempt: 1, output: [{}] } },
           { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
           { type: "run.step.failed", payload: { step_id: "s2", will_retry: false, error: { code: "agent_not_pinned", message: words } } },
           { type: "run.engine.failed", payload: { code: "agent_not_pinned", step_id: "s2" } },

@@ -16,7 +16,7 @@
  * Only the screens this ticket builds are here. Members, teams, API keys, the audit log and usage
  * were trimmed out of oaf-ui#6 by the factory-first classification, and their specs land with them.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

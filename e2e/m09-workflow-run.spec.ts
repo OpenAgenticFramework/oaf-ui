@@ -10,11 +10,8 @@
  * `?workflow_run` plants the runs; their ids are read from `window.__oafWorkflowRuns` (the harness
  * rebuilds the same fake, with the same ids, on every load).
  */
-import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, failOnShapeRefusals, inTheme, settled } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type Page } from "./fixtures";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };
@@ -61,7 +58,8 @@ test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   }
   await frame(page, "triage").click();
   const triage = panel(page, "triage");
-  await expect(triage.getByTestId("node-tokens")).toHaveText("212 tokens");
+  // No tokens on a step's events (review #285 P2-B), and this item names no agent run.
+  await expect(triage.getByTestId("node-tokens")).toHaveText("Not reported");
   await expect(triage.getByTestId("node-retries")).toHaveText("1");
   await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
   await expect(triage.getByTestId("node-attempt").first()).toContainText("The step took longer than its time limit.");
@@ -106,7 +104,8 @@ test("test_past_run_opens_read_only_identically", async ({ page }) => {
   await frame(page, "triage").dragTo(page.getByTestId("run-canvas"), { targetPosition: { x: 20, y: 20 } });
   expect(await node.getAttribute("style")).toEqual(before);
   await frame(page, "triage").click();
-  await expect(panel(page, "triage").getByTestId("node-tokens")).toHaveText("212 tokens");
+  // Its tokens are its one agent run's (review #285 P2-C), and that run reported none.
+  await expect(panel(page, "triage").getByTestId("node-tokens")).toHaveText("Not reported");
 });
 
 test("test_summary_only_run_says_data_not_kept", async ({ page }) => {

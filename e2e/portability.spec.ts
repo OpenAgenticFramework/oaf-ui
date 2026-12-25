@@ -15,7 +15,7 @@
  * the provider and the tool left. The file carries no id of the install it came from, so an import
  * into an install that holds none of its items is the half of "another workspace" that can fail.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { readFile } from "node:fs/promises";
 import { axe, chooseAction, inTheme, settled } from "./helpers";
 

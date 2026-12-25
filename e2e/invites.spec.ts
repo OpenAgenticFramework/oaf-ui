@@ -6,7 +6,7 @@
  * the development harness: the invite link an admin passes on, and the sign-up policy, plus axe in
  * both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

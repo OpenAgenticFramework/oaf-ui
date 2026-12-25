@@ -11,7 +11,7 @@
  * the screen rather than something inferred. A reload is not measured here: the harness rebuilds its
  * fake on every load, so a reload would measure the harness. `AgentProfile.test.tsx` measures it.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

@@ -7,7 +7,7 @@
  * arrowhead at the target; a run's states stay distinct on top of it; and under `prefers-reduced-motion`
  * the motion stops while still dashes and the arrowhead keep the direction (src/ds/LAYOUT.md, "Diagram edges").
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 
 interface Flow {
   name: string;

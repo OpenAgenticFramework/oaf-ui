@@ -23,7 +23,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import stepWords from "../../i18n/lazy/runStep.json";
 import { Link } from "../../shell/router";
 import { formatDuration, useNodeTiming, useNow } from "./recentRuns";
-import type { NodeView, WorkflowRunModel } from "./workflowRun";
+import type { NodeView, StepRow, WorkflowRunModel } from "./workflowRun";
 
 addCatalogue(stepWords);
 
@@ -112,9 +112,18 @@ const StepsContext = createContext<StepsStore | null>(null);
  *
  * With `clock` the provider keeps the time itself (runs step 2, review of #264): each node's time is read from the
  * run's model again every second while `ticking`, here and nowhere above, so a tick redraws the steps that are
- * working and what reads the clock (`useStepsNow`), never the panels around them.
+ * working and what reads the clock (`useStepsNow`), never the panels around them. Its `steps`, the run's step rows once
+ * read, give each step's time from their own timing (review #285 P2-C).
  */
-export function RunStepsProvider({ source, clock, children }: { source: Omit<RunStepsSource, "timing"> & Partial<Pick<RunStepsSource, "timing">>; clock?: { model: WorkflowRunModel; ticking: boolean }; children: ReactNode }) {
+export function RunStepsProvider({
+  source,
+  clock,
+  children,
+}: {
+  source: Omit<RunStepsSource, "timing"> & Partial<Pick<RunStepsSource, "timing">>;
+  clock?: { model: WorkflowRunModel; ticking: boolean; steps?: readonly StepRow[] };
+  children: ReactNode;
+}) {
   return clock ? (
     <ClockedSteps source={source} clock={clock}>
       {children}
@@ -134,9 +143,9 @@ export function clockTicks(model: WorkflowRunModel, over: boolean): boolean {
   return false;
 }
 
-function ClockedSteps({ source, clock, children }: { source: Omit<RunStepsSource, "timing">; clock: { model: WorkflowRunModel; ticking: boolean }; children: ReactNode }) {
+function ClockedSteps({ source, clock, children }: { source: Omit<RunStepsSource, "timing">; clock: { model: WorkflowRunModel; ticking: boolean; steps?: readonly StepRow[] }; children: ReactNode }) {
   const now = useNow(clock.ticking);
-  const timing = useNodeTiming(source.views, clock.model, clock.ticking, now);
+  const timing = useNodeTiming(source.views, clock.model, clock.ticking, now, clock.steps);
   const full = useMemo(() => ({ views: source.views, over: source.over, timing }), [source.views, source.over, timing]);
   return (
     <StepsSource source={full} now={now}>

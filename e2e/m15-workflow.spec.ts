@@ -9,7 +9,7 @@
  * every API call its run made, which is what the Steps tab is held to. With `SHOTS_DIR` set, the views are
  * also saved there.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 import { expectLogMatchesCalls } from "./builder-helpers";
 import { startWorkflowBuild } from "./newWorkflow";

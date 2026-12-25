@@ -12,7 +12,7 @@
  *   any run is shown, does not count for the run on the Run tab.
  * - Keyboard focus is never moved.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";

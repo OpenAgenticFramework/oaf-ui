@@ -60,16 +60,16 @@ test("every run.step.* event the fake sends has the contract's fields, a succeed
     expect(steps.length, runId).toBeGreaterThan(0);
     for (const e of steps) expect(isStepEvent(e), JSON.stringify(e)).toBe(true);
     for (const e of steps.filter((s) => s.type === "run.step.succeeded" && s.payload.output !== undefined && s.payload.output !== null))
-      expect(Array.isArray(e.payload.output) || (e.payload.output as { kind?: unknown }).kind === "items_ref", JSON.stringify(e)).toBe(true);
+      expect(Array.isArray(e.payload.output), JSON.stringify(e)).toBe(true);
   }
   expect(takeShapeFailures()).toEqual([]);
 });
 
 test("isStepEvent refuses the fake's old shapes and missing fields", () => {
-  const ok = { type: "run.step.succeeded", payload: { step_id: "stp_1", output: [{ a: 1 }], duration_ms: 3 } };
+  const ok = { type: "run.step.succeeded", payload: { step_id: "stp_1", node_id: "a", attempt: 1, output: [{ a: 1 }] } };
   expect(isStepEvent(ok)).toBe(true);
   expect(isStepEvent({ ...ok, payload: { ...ok.payload, output: { main: [{ a: 1 }] } } })).toBe(false);
-  expect(isStepEvent({ ...ok, payload: { ...ok.payload, output: { kind: "items_ref", file_id: "fil_1", count: 9, size_bytes: 5 } } })).toBe(true);
+  expect(isStepEvent({ ...ok, payload: { ...ok.payload, output: { kind: "items_ref", file_id: "fil_1", count: 9, size_bytes: 5 } } })).toBe(false);
   expect(isStepEvent({ ...ok, payload: { output: [] } })).toBe(false);
   expect(isStepEvent({ type: "run.step.started", payload: { step_id: "stp_1", node_id: "a", attempt: 1 } })).toBe(true);
   expect(isStepEvent({ type: "run.step.started", payload: { step_id: "stp_1", node_id: "a" } })).toBe(false);
@@ -97,7 +97,7 @@ test("isStepEvent accepts the run.step.* events as the orchestrator sends them, 
   for (const e of live) expect(isStepEvent(e), JSON.stringify(e)).toBe(true);
   expect(isStepEvent({ type: "run.step.waiting", payload: { step_id: "stp_1", node_id: "a" } })).toBe(false);
   expect(isStepEvent({ type: "run.step.succeeded", payload: { step_id: "stp_1", output: [], output_refs: { main: [] } } })).toBe(false);
-  expect(isStepEvent({ type: "run.step.succeeded", payload: { step_id: "stp_1", output: [], port: 3 } })).toBe(false);
+  expect(isStepEvent({ type: "run.step.succeeded", payload: { step_id: "stp_1", node_id: "a", attempt: 1, output: [], port: 3 } })).toBe(false);
 });
 
 test("a shape-guard failure is recorded, so the test setup fails the test with the guard's message (review #284 P2-B)", async () => {

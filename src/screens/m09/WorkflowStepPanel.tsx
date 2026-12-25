@@ -5,20 +5,27 @@
  * **One step of a workflow run, in the right panel** (runs step 2, ph3; it replaces the panel beside the drawing,
  * oaf-ui#26): the head (`StepPanelHead`), what only this panel says, and the step's one Input | Output box.
  *
- * - **Facts**: when it started, its tokens and its retries. Its time is in its state ("Done · 38 s"), its log lines
- *   are in the bottom panel: here only how many there are, and "Show only these", which filters the log to them.
- * - **Each attempt per item**, when there is more than one: its state, time, tokens and error, as a choice of which
- *   attempt the box shows. A single attempt's error is shown under the facts.
+ * - **Facts**: when it started, its tokens, the model and its retries. Its time is in its state ("Done · 38 s", its
+ *   rows' own timing), its log lines are in the bottom panel: here only how many there are, and "Show only these",
+ *   which filters the log to them.
+ * - **Tokens and model are the agent run's** (review #285 P2-C): the service reports none on a step, so an agent step
+ *   reads them from the one agent run it started (M07 `run.engine.finished` `usage`, `run.engine.started` `model`). One
+ *   place per component (the PO's decision): with two or more agent runs they are not summed here, each item's agent
+ *   run shows its own. A fact with no source shows no value.
+ * - **Each attempt per item**, when there is more than one: its state, time (its row's) and error, as a choice of
+ *   which attempt the box shows. A single attempt's error is shown under the facts.
  * - **Input and output are data** (M09 section 4): a summary-only run keeps none, and the box says so instead of
  *   reading as a step that produced nothing. They come from the step's own `run.step.started` and
  *   `run.step.succeeded` events (OpenAgenticFramework#652), with a `listRunSteps` row's as a fallback.
  * - A failure is shown by its code through the catalogue, and the step's own message beside it as text (never
  *   parsed); a step waiting for a person links to its request; a skipped one says why.
  */
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, ListFilter } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
@@ -34,7 +41,8 @@ import { formatDuration } from "./recentRuns";
 import { ioFor, type IoTab } from "./runSelection";
 import { useStepWords } from "./runStepWords";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
-import { nodeTotals, type NodeRun, type NodeView, type StepAttempt, type StepRow } from "./workflowRun";
+import { engineOf, usageOf, type Tokens } from "./trace";
+import { nodeTotals, stepRowsMs, type NodeRun, type NodeView, type StepAttempt, type StepRow } from "./workflowRun";
 
 /** The longest error message the panel shows; the rest is in the copied output or the log. */
 const MAX_MESSAGE_SHOWN = 1000;
@@ -75,6 +83,41 @@ function AttemptError({ attempt }: { attempt: StepAttempt }) {
       )}
     </div>
   );
+}
+
+/** What an agent run reported of its model calls: its tokens (`usageOf`) and the model its engine started with. */
+interface AgentUsage {
+  tokens: Tokens | null;
+  fromCalls: boolean;
+  model: string | null;
+}
+
+/** The usage of the one agent run an agent step started, read from its events; nothing while `runId` is null. */
+function useAgentUsage(runId: string | null) {
+  const client = useApi();
+  return useQuery({
+    queryKey: ["step-agent-usage", runId ?? ""],
+    enabled: runId !== null,
+    // The step's output names its agent run once the step has ended, and so has the run: what it reported stays.
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async (): Promise<AgentUsage> => {
+      const { data, error } = await client.GET("/v1/runs/{run_id}/events", { params: { path: { run_id: runId! } } });
+      if (!data) throw error;
+      const usage = usageOf(data.items);
+      return { tokens: usage?.tokens ?? null, fromCalls: usage?.from === "calls", model: engineOf(data.items)?.model ?? null };
+    },
+  });
+}
+
+/** An agent step's tokens: its agent run's, or for several, where they are. */
+function StepTokens({ runs, usage, loading }: { runs: number; usage: AgentUsage | undefined; loading: boolean }) {
+  const t = useT();
+  if (runs > 1) return <>{t("runs.workflow.panel.tokens_each_item")}</>;
+  if (runs === 1 && loading) return <>—</>;
+  const tokens = usage?.tokens ?? null;
+  if (tokens === null || tokens === "unknown") return <>{t("runs.workflow.panel.tokens_not_reported")}</>;
+  return <>{t(usage?.fromCalls ? "runs.trace.tokens_from_calls" : "runs.trace.tokens", { input: tokens.input, output: tokens.output })}</>;
 }
 
 /** The step's words on the diagram ("Running · 32 s"), ticking with the canvas's clock. */
@@ -124,6 +167,7 @@ export function WorkflowStepPanel(props: {
   // only when exactly one item names a run; with two or more, each item's row in the Output box links to its own.
   const stepRuns = props.callsModel ? [...new Set([...props.steps.flatMap((row) => childRunsOf(row)), ...attempts.flatMap((a) => runsNamedIn(a.output))])] : [];
   const agentRun = stepRuns.length === 1 ? stepRuns[0] : null;
+  const usage = useAgentUsage(agentRun);
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const byAttempt = new Map(props.steps.map((s) => [attemptKey(s), s]));
   // The attempt the box shows: the person's pick, else the last one (the one that counted).
@@ -193,8 +237,13 @@ export function WorkflowStepPanel(props: {
               {totals.startedAt ? time.format(new Date(totals.startedAt)) : "—"}
             </Fact>
             <Fact label={t("runs.workflow.panel.tokens")} testId="node-tokens">
-              <TokensWords tokens={totals.tokens} callsModel={props.callsModel ?? false} />
+              {props.callsModel ? <StepTokens runs={stepRuns.length} usage={usage.data} loading={usage.isPending && agentRun !== null} /> : <TokensWords callsModel={false} />}
             </Fact>
+            {agentRun && usage.data?.model && (
+              <Fact label={t("runs.workflow.panel.model")} testId="node-model">
+                {usage.data.model}
+              </Fact>
+            )}
             <Fact label={t("runs.workflow.panel.retries")} testId="node-retries">
               {totals.retries}
             </Fact>
@@ -215,6 +264,9 @@ export function WorkflowStepPanel(props: {
               {attempts.map((a) => {
                 const key = attemptKey(a);
                 const on = chosen !== undefined && attemptKey(chosen) === key;
+                // Its own row's time, once it ended (review #285 P2-C); none when the row has no timing.
+                const its = byAttempt.get(key);
+                const ms = its ? stepRowsMs([its], 0, false) : null;
                 return (
                   <li key={key} data-testid="node-attempt" className={cn("grid gap-1 rounded-md border border-border p-2", on && "border-accent")}>
                     <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -222,8 +274,7 @@ export function WorkflowStepPanel(props: {
                       <span className="font-medium text-fg">{a.itemIndex === null ? t("runs.workflow.panel.all_items") : t("runs.workflow.panel.item", { index: a.itemIndex + 1 })}</span>
                       <span className="text-fg-muted">{t("runs.workflow.panel.attempt", { attempt: a.attempt })}</span>
                       <StatusBadge state={a.state} />
-                      {a.durationMs !== null && <span className="text-fg-muted">{formatDuration(a.durationMs, i18n.language)}</span>}
-                      {a.tokens !== null && <span className="text-fg-muted">{t("runs.workflow.panel.tokens_value", { count: a.tokens })}</span>}
+                      {ms !== null && <span className="text-fg-muted">{formatDuration(ms, i18n.language)}</span>}
                     </label>
                     <AttemptError attempt={a} />
                   </li>
@@ -300,11 +351,10 @@ function itemsOf(output: unknown, itemIndex: number | null): IoItem[] {
 }
 
 /**
- * A step's or a run's tokens. None counted means no model was called, except where an agent step is: a workflow agent
- * step's model calls are counted in its agent run, so here they are only not reported (review #279).
+ * Tokens the service does not report here: a step or run that calls no model called none; where an agent step is, its
+ * model calls are counted in its agent run, so here they are only not reported (reviews #279 and #285).
  */
-export function TokensWords({ tokens, callsModel }: { tokens: number | null; callsModel: boolean }) {
+export function TokensWords({ callsModel }: { callsModel: boolean }) {
   const t = useT();
-  if (tokens !== null) return <>{t("runs.workflow.panel.tokens_value", { count: tokens })}</>;
   return <>{callsModel ? t("runs.workflow.panel.tokens_not_reported") : t("runs.workflow.panel.no_tokens")}</>;
 }

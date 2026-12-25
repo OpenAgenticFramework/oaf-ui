@@ -10,7 +10,7 @@
  * them against that stack would assert the 503, not the screen. The compose-stack run is a follow-up
  * on oaf-api#128; what is proven here is the screen, the browser's own form behaviour, and axe.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

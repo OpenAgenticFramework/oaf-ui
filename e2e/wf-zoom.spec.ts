@@ -6,7 +6,7 @@
  * view opens at its start and is panned, a wider screen shows more of it at the same size, "Fit the
  * workflow on screen" shows all of it, and the control next to it goes back to the reading size.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const FIRST_PAINT_MS = 15_000;
 

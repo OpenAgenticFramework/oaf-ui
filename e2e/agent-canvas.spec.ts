@@ -10,7 +10,7 @@
  * `?profile` plants "Invoice reader" (a draft Bruno Díaz is editing), "Open draft" (nobody holds it) and
  * "Triage bot" (published, one tool).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

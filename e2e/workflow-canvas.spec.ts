@@ -10,7 +10,7 @@
  *   the run went through.
  * And axe, light and dark, on the Add step popover and on Run with a run card.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;

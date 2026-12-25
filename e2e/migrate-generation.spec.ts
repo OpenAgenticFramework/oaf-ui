@@ -9,7 +9,7 @@
  * the reason to go ahead over the failing one is asked there, in line. Axe in light and dark, and on a
  * phone nothing is cut off.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

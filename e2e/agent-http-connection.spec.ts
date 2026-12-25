@@ -15,7 +15,7 @@
  * (restricted, this person's own, not assigned to the agent) and "Partner key" (restricted, assigned
  * to nothing), and "Credits reporter", a draft agent with no connection.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

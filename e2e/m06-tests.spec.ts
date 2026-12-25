@@ -10,7 +10,7 @@
  * whose reviewer assertion is unavailable; with `&run_tools` it has the tools its runs call, and
  * `&run_step_ms=N` slows each step of a run so it is seen working.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

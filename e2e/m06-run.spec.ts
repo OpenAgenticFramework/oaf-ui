@@ -15,7 +15,7 @@
  * the published version in Chat, live with its steps and the way to its page, the diagram following it.
  * `&run_step_ms=N` slows each step of a run so it is seen working.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

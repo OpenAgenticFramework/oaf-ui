@@ -13,7 +13,7 @@
  *   whose next move is the person's. `?turn_ms` stores the person's message only when the turn ends, as
  *   the engine does, so the message is owed an answer the whole time, as it was on the install.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";

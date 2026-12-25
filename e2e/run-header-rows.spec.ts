@@ -6,11 +6,8 @@
  * two rows below 1600 px of viewport and one line from 1600 px; the links compact (24 px) for a fine pointer and
  * 44 px tall for a coarse one, at any width; a link chooses its step in place.
  */
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { axe, failOnShapeRefusals, settled } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type BrowserContext, type BrowserContextOptions, type Page } from "./fixtures";
+import { axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };
@@ -51,9 +48,9 @@ for (const [width, oneLine] of [
   });
 }
 
-async function linkHeights(browser: Browser, opts: { hasTouch: boolean; width: number }) {
+async function linkHeights(newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>, opts: { hasTouch: boolean; width: number }) {
   // A new context does not take the project's options: the harness address is given again.
-  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, hasTouch: opts.hasTouch, viewport: { width: opts.width, height: 900 } });
+  const context = await newContext({ baseURL: test.info().project.use.baseURL, hasTouch: opts.hasTouch, viewport: { width: opts.width, height: 900 } });
   const page = await context.newPage();
   await openRun(page, await pastRun(page));
   const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
@@ -62,12 +59,12 @@ async function linkHeights(browser: Browser, opts: { hasTouch: boolean; width: n
   return { coarse, heights };
 }
 
-test("the header links are 24 px for a fine pointer and 44 px for a coarse one, at any width", async ({ browser }) => {
+test("the header links are 24 px for a fine pointer and 44 px for a coarse one, at any width", async ({ newContext }) => {
   for (const width of [390, 1280]) {
-    const fine = await linkHeights(browser, { hasTouch: false, width });
+    const fine = await linkHeights(newContext, { hasTouch: false, width });
     expect(fine.coarse).toBe(false);
     for (const h of fine.heights) expect(Math.round(h), `fine at ${width}`).toBe(24);
-    const touch = await linkHeights(browser, { hasTouch: true, width });
+    const touch = await linkHeights(newContext, { hasTouch: true, width });
     expect(touch.coarse).toBe(true);
     for (const h of touch.heights) expect(Math.round(h), `coarse at ${width}`).toBeGreaterThanOrEqual(44);
   }

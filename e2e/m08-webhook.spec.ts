@@ -12,7 +12,7 @@
  * the run it started, which then opens in the UI.
  */
 import { createHmac, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, settled, showSteps } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;

@@ -13,7 +13,7 @@ import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 import type { RunSummary } from "../../api/runs";
 import { renderSignedIn } from "../harness";
 import { formatDuration, nodeDurationMs, pickerItems, RECENT_RUNS, runFromUrl, useRecentRuns, useRunForCanvas, writeRunToUrl } from "./recentRuns";
-import type { NodeRun } from "./workflowRun";
+import { stepRowsMs, type NodeRun, type StepRow } from "./workflowRun";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -68,8 +68,6 @@ const attempt = (over: Partial<NodeRun["attempts"][number]>): NodeRun["attempts"
   state: "done",
   startedAt: "2026-12-16T10:00:00.000Z",
   endedAt: "2026-12-16T10:00:16.000Z",
-  durationMs: null,
-  tokens: null,
   errorCode: null,
   errorMessage: null,
   willRetry: false,
@@ -79,16 +77,43 @@ const attempt = (over: Partial<NodeRun["attempts"][number]>): NodeRun["attempts"
 });
 const row = (state: NodeRun["state"], attempts: NodeRun["attempts"]): NodeRun => ({ nodeId: "n", state, attempts, logs: [], skipReason: null });
 
-test("a node's time: the step's own duration, else its end less its start; a working one counts to now", () => {
+test("a node's time without its rows: its events' end less their start; a working one counts to now", () => {
   const now = Date.parse("2026-12-16T10:00:12.000Z");
   expect(nodeDurationMs(undefined, now)).toBeNull();
-  expect(nodeDurationMs(row("done", [attempt({ durationMs: 15_500 })]), now)).toBe(15_500);
   expect(nodeDurationMs(row("done", [attempt({})]), now)).toBe(16_000);
   expect(nodeDurationMs(row("running", [attempt({ state: "running", endedAt: null })]), now)).toBe(12_000);
   // Two attempts (a retry): from the first start to the last end.
   expect(nodeDurationMs(row("failed", [attempt({ state: "failed" }), attempt({ state: "failed", startedAt: "2026-12-16T10:00:20.000Z", endedAt: "2026-12-16T10:00:23.000Z" })]), now)).toBe(23_000);
   // Cut by the run's end with no end of its own: unknown, not made up.
   expect(nodeDurationMs(row("failed", [attempt({ state: "failed", endedAt: null })]), now)).toBeNull();
+});
+
+const stepRow = (startedAt: string | null, endedAt: string | null): StepRow => ({
+  stepId: "s1",
+  nodeId: "n",
+  itemIndex: null,
+  attempt: 1,
+  status: endedAt ? "succeeded" : "running",
+  output: undefined,
+  hasOutput: false,
+  startedAt,
+  endedAt,
+});
+
+test("a node's time with its rows is their own timing only, never its events' (review #285 P2-C)", () => {
+  const now = Date.parse("2026-12-16T10:00:12.000Z");
+  const done = row("done", [attempt({})]);
+  expect(nodeDurationMs(done, now, [stepRow("2026-12-16T10:00:00.000Z", "2026-12-16T10:00:21.000Z")])).toBe(21_000);
+  // Rows with no timing: no time, though the events have theirs.
+  expect(nodeDurationMs(done, now, [stepRow(null, null)])).toBeNull();
+  expect(nodeDurationMs(done, now, [])).toBeNull();
+  // Over its attempts and items: the first row's start to the last row's end.
+  const rows = [stepRow("2026-12-16T10:00:00.000Z", "2026-12-16T10:00:05.000Z"), stepRow("2026-12-16T10:00:07.000Z", "2026-12-16T10:00:30.000Z")];
+  expect(nodeDurationMs(done, now, rows)).toBe(30_000);
+  // A row still open counts to now while the step works, and is unknown once it does not.
+  const open = [stepRow("2026-12-16T10:00:02.000Z", null)];
+  expect(nodeDurationMs(row("running", [attempt({ state: "running", endedAt: null })]), now, open)).toBe(10_000);
+  expect(stepRowsMs(open, now, false)).toBeNull();
 });
 
 test("durations read short, the same in both languages", () => {
@@ -133,7 +158,8 @@ test("a picked run is read with its pinned graph into each node's state and time
   const state = (id: string) => document.querySelector(`[data-node="${id}"]`)?.getAttribute("data-state");
   expect(state("intake")).toBe("done");
   expect(state("reply")).toBe("skipped");
-  expect(document.querySelector('[data-node="intake"]')).toHaveAttribute("data-ms", "4");
+  // The time between its events: a step's events carry no duration_ms (review #285 P2-B).
+  expect(document.querySelector('[data-node="intake"]')?.getAttribute("data-ms")).toMatch(/^\d+$/);
   // Read from the run's own version.
   expect(fake.requestsTo(`/v1/workflows/${fake.runs.get(runId)!.run.definition.id}/versions/1`, "GET").length).toBeGreaterThan(0);
 });

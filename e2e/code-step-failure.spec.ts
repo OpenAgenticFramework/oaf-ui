@@ -8,11 +8,8 @@
  * and puts focus there; the full line the step logged stays in the timeline. `?code_step_failure` plants the
  * run (`window.__oafCodeStepRun`); the same view opens from another page through `?step=`.
  */
-import { expect, test, type Page } from "@playwright/test";
-import { axe, failOnShapeRefusals, inTheme, settled } from "./helpers";
-
-// The harness fake refuses rows and events the API never sends; a test that met one fails (review #284 P2-B).
-failOnShapeRefusals(test);
+import { expect, test, type Page } from "./fixtures";
+import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 type Planted = { runId: string; step: string };

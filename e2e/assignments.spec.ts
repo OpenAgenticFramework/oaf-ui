@@ -12,7 +12,7 @@
  * value is in either. `FakeApi` holds oaf-api's rules for them (`src/api/fake.assignments.test.ts`);
  * oaf-api#710 holds the service to the kernel's suite.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

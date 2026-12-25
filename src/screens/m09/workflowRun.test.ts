@@ -33,7 +33,7 @@ test("succeeded and failed name the step only: the node comes from the started e
   const model = workflowRunModel(
     events([
       { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
-      { type: "run.step.succeeded", payload: { step_id: "s1", duration_ms: 4 } },
+      { type: "run.step.succeeded", payload: { step_id: "s1", node_id: "intake", attempt: 1, output: [{}] } },
       { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
       { type: "run.step.failed", payload: { step_id: "s2", error: { code: "step.tool_error" }, will_retry: false } },
     ]),
@@ -56,7 +56,7 @@ test("a failure that will be retried leaves the node running, and the retry is c
       { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", item_index: 0, attempt: 1 } },
       { type: "run.step.failed", payload: { step_id: "s2", error: { code: "step.timeout" }, will_retry: true } },
       { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", item_index: 0, attempt: 2 } },
-      { type: "run.step.succeeded", payload: { step_id: "s2", duration_ms: 1840, tokens: 212 } },
+      { type: "run.step.succeeded", payload: { step_id: "s2", node_id: "triage", attempt: 2, output: [{}] } },
     ]),
   );
   const row = retried.nodes.get("triage");
@@ -65,7 +65,7 @@ test("a failure that will be retried leaves the node running, and the retry is c
     [1, "failed"],
     [2, "done"],
   ]);
-  expect(nodeTotals(row)).toMatchObject({ tokens: 212, retries: 1 });
+  expect(nodeTotals(row)).toMatchObject({ retries: 1 });
 });
 
 test("the approval's wait makes its node wait for a person, naming the action; resuming clears it", () => {
@@ -102,13 +102,13 @@ test("a per-item node is done only when the server says so; until then it is run
   const items = [
     { type: "run.step.started", payload: { step_id: "s_t", node_id: "triage", item_index: 0, attempt: 1 } },
     { type: "run.step.started", payload: { step_id: "s_t2", node_id: "triage", item_index: 1, attempt: 1 } },
-    { type: "run.step.succeeded", payload: { step_id: "s_t", duration_ms: 3 } },
+    { type: "run.step.succeeded", payload: { step_id: "s_t", node_id: "triage", attempt: 1, output: [{}] } },
   ];
   const one = views(workflowRunModel(events(items)));
   expect(one.triage).toMatchObject({ state: "running", progress: { done: 1, total: 2 } });
 
   // Every item seen has ended, but a third is still listed by the server and nothing moved on.
-  const both = workflowRunModel(events([...items, { type: "run.step.succeeded", payload: { step_id: "s_t2", duration_ms: 3 } }]));
+  const both = workflowRunModel(events([...items, { type: "run.step.succeeded", payload: { step_id: "s_t2", node_id: "triage", attempt: 1, output: [{}] } }]));
   const listed = [{ step_id: "s_t3", node_id: "triage", item_index: 2, status: "running" }].map(stepRowOf);
   expect(views(both, { steps: listed }).triage).toMatchObject({ state: "running", progress: { done: 2, total: 3 } });
   expect(views(both).triage).toMatchObject({ state: "running", progress: { done: 2, total: 2 } });

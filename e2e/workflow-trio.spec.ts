@@ -8,7 +8,7 @@
  * card with no trio or a null one has no header; a published workflow shows its live version's trio; a full page of
  * 25 cards costs next to nothing at rest; axe in both themes.
  */
-import { expect, test, type CDPSession, type Page } from "@playwright/test";
+import { expect, test, type CDPSession, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 async function visit(page: Page, query = "", ready = "Order sync", theme: "light" | "dark" = "light") {

@@ -6,7 +6,7 @@
  * `FakeApi` through the development harness: at 1440 px What ran, Status and Started side by side and
  * the Took column; at 390 px one Filters menu, rows as cards and no sideways scroll. axe in both themes.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";

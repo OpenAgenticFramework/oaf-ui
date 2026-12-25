@@ -19,7 +19,7 @@
  * one of these paths in both themes, so the help link is scanned there. What is new is the
  * teaching itself, which is what this file measures.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 

@@ -10,7 +10,7 @@
  * Publish is oaf-api#58's and is not offered yet, so the build test ends at a draft whose last save
  * reported no problems: the graph the API holds is the one publish would freeze.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, showSteps } from "./helpers";
 
 interface Graph {
