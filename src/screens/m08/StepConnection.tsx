@@ -18,19 +18,23 @@ import words from "../../i18n/lazy/stepConnection.json";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { useTools } from "../m06/catalogue";
-import { admitsNothing, fits, stepTool, takesOf } from "./connectionFit";
+import { admitsNothing, fits, stepTool, takesOf, type Takes } from "./connectionFit";
 import { SELECT_CLASS } from "./selectClass";
 
 addCatalogue(words);
 
-/** The kinds whose `connection_id` is the connection of the step's tool. `output.webhook` has no tool. */
-export const PICKS_CONNECTION: ReadonlySet<string> = new Set(["tool.call", "output.message"]);
+/** What a kind takes when its tool is the platform's, not a setting: `output.webhook` sends with `http.request` (oaf-api#17). */
+const FIXED_TAKES: Readonly<Record<string, Takes>> = { "output.webhook": { kind: "http" } };
 
-export function StepConnection({ settings, editable, onCommit }: { settings: Record<string, unknown>; editable: boolean; onCommit(id: string | undefined): void }) {
+/** The kinds whose `connection_id` is the connection of the step's tool. */
+export const PICKS_CONNECTION: ReadonlySet<string> = new Set(["tool.call", "output.message", ...Object.keys(FIXED_TAKES)]);
+
+export function StepConnection({ slug, settings, editable, onCommit }: { slug: string; settings: Record<string, unknown>; editable: boolean; onCommit(id: string | undefined): void }) {
   const t = useT();
   const connections = useQuery(connectionsQuery(useApi()));
   const tools = useTools();
-  const what = takesOf(stepTool(settings.tool), tools.data);
+  const fixed = FIXED_TAKES[slug];
+  const what = fixed ?? takesOf(stepTool(settings.tool), tools.data);
   const saved = typeof settings.connection_id === "string" ? settings.connection_id : "";
   const all = connections.data;
   const chosen = all?.find((c) => c.id === saved);
@@ -41,7 +45,9 @@ export function StepConnection({ settings, editable, onCommit }: { settings: Rec
   const hints: string[] = [];
   if (connections.isError) hints.push(t("step_connection.unavailable"));
   if (what?.kind === "none") hints.push(t("step_connection.takes_none"));
-  if (what?.kind === "http") hints.push(t(saved === "" ? "step_connection.http_none" : "step_connection.http_path"));
+  if (what?.kind === "http" && saved === "") hints.push(t("step_connection.http_none"));
+  // A step with a path setting of its own needs no word on where a tool's arguments hold it.
+  if (what?.kind === "http" && saved !== "" && !fixed) hints.push(t("step_connection.http_path"));
   if (what?.kind === "one" && all && saved === "") hints.push(t(offered.length === 0 ? "step_connection.none_fit" : "step_connection.needs_one", { kind: t(`connections.kind.${what.connection_kind}`, { defaultValue: what.connection_kind }) }));
   const noRequests = !misfit && chosen !== undefined && admitsNothing(chosen);
   const toConnections = noRequests || (all !== undefined && what !== null && what.kind !== "none" && offered.length === 0);

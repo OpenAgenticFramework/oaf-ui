@@ -8,7 +8,7 @@
  * "always run", and retries (P4S-4, opt-in: zero retries is the default).
  *
  * `tool.call` and `output.message` pick their tool and its connection by name (`StepToolPicker.tsx`,
- * `StepConnection.tsx`).
+ * `StepConnection.tsx`); `output.webhook` picks its connection.
  *
  * Every change is the whole new node, handed to `onChange`; the editor puts it in the draft, which
  * saves it. Read-only (a published workflow, or somebody else's lock) shows the same fields, unchanged.
@@ -103,7 +103,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
             />
           );
           if (!PICKS_CONNECTION.has(node.kind.slug)) return plain;
-          if (field.name === "connection_id") return <StepConnection key={field.name} settings={node.settings} editable={editable} onCommit={(v) => setSetting(field.name, v)} />;
+          if (field.name === "connection_id") return <StepConnection key={field.name} slug={node.kind.slug} settings={node.settings} editable={editable} onCommit={(v) => setSetting(field.name, v)} />;
           if (field.name === "tool") return <StepToolPicker key={field.name} value={node.settings.tool} editable={editable} onCommit={(v) => setSetting(field.name, v)} fallback={plain} />;
           return plain;
         })}
