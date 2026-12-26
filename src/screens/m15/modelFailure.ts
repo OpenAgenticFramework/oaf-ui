@@ -26,7 +26,8 @@ export function modelFailureOf(events: readonly { type: string; payload?: unknow
   const code = CODE.exec(message)?.[1] ?? null;
   if (code !== null && code.startsWith("broker.")) return { kind: "unreachable", code };
   const status = Number(STATUS.exec(message)?.[1] ?? 0);
-  if (status >= 500) return { kind: "provider_error", status };
+  // 408: the provider took too long, which is no refusal of what was asked.
+  if (status >= 500 || status === 408) return { kind: "provider_error", status };
   if (status >= 400) return { kind: "refused", status };
-  return code === "provider.unreachable" ? { kind: "unreachable", code } : { kind: "unknown" };
+  return code === "provider.unreachable" || code === "llm.provider_unavailable" ? { kind: "unreachable", code } : { kind: "unknown" };
 }
