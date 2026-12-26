@@ -191,7 +191,7 @@ test("wizard_never_shows_a_sixth_question", async () => {
     await answer(user, `answer ${i + 1}`);
   }
   // Over after the fifth answer: the suggestion and the choice, and the sixth question nowhere.
-  expect(await screen.findByRole("heading", { name: "Or start from scratch" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   expect(fake.turnsOf(fake.assistantConversations[0].id).some((t) => t.message.parts.some((p) => p.type === "text" && p.text === FAKE_ONBOARDING_QUESTIONS[5]))).toBe(true);
   expect(screen.queryByText(FAKE_ONBOARDING_QUESTIONS[5])).toBeNull();
   expect(counter()).toBeNull();
@@ -275,24 +275,26 @@ test("a refused skip stays on Home with the refusal", async () => {
   expect(fake.onboardingProfile().skipped).toBe(false);
 });
 
-test("after onboarding, Build a workflow opens the workflow builder", async () => {
+test("after onboarding, New workflow opens the New workflow modal over Home", async () => {
+  // Home v2: New workflow opens the modal in place (oaf-ui#121) rather than going to /workflows/build first.
   const fake = readyFake({ onboarded: true });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
-  await user.click(await screen.findByRole("button", { name: "Build a workflow" }));
-  expect(window.location.pathname).toBe("/workflows/build");
-  // Opening the builder starts nothing: the conversation waits for the sentence.
+  await user.click(await screen.findByRole("button", { name: "New workflow" }));
+  expect(await screen.findByRole("dialog", { name: "New workflow" })).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  // Opening the modal starts nothing: the conversation waits for the sentence.
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
 });
 
-test("after onboarding, Build an agent opens the New agent modal, whose assistant starts the builder from the description", async () => {
+test("after onboarding, New agent opens the New agent modal, whose assistant starts the builder from the description", async () => {
   // oaf-ui#112: Home's own chat showed none of the assistant's requests, so the conversation is had in
   // the builder. Redesign C4a: the builder no longer opens empty (OpenAgenticFramework#52); the modal
   // sends the name and the description as its first message.
   const fake = readyFake({ onboarded: true });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
-  await user.click(await screen.findByRole("button", { name: "Build an agent" }));
+  await user.click(await screen.findByRole("button", { name: "New agent" }));
   const dialog = await screen.findByRole("dialog", { name: "New agent" });
   // Nothing is opened until the person starts.
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
@@ -328,8 +330,8 @@ test("onboarding ends with one suggestion made from the answers; Build this open
   const card = screen.getByTestId("onboarding-suggestion");
   // It names something the person said; the generic choice stays below it.
   expect(within(card).getByText(/order and shipping questions in Spanish/, { selector: "p.font-medium" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Or start from scratch" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  expect(screen.getByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "New agent" })).toBeEnabled();
 
   const { title, request } = fake.onboardingProfile().suggestion!;
   await user.click(within(card).getByRole("button", { name: "Build this" }));
@@ -383,16 +385,16 @@ test("Build this then Cancel keeps the suggestion offered, and opens nothing", a
   expect(screen.getByRole("button", { name: "Build this" })).toBeVisible();
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
   expect(fake.onboardingProfile().suggestion).not.toBeNull();
-  expect(screen.queryByRole("link", { name: "Continue building" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Continue building Answer refund questions$/ })).toBeNull();
 });
 
-test("a suggestion is shown first, with an open build's Continue building beside it", async () => {
+test("a suggestion is shown first, with an open build's Continue in the drafts", async () => {
   const fake = readyFake({ onboarded: true });
   fake.onboardingProfile().suggestion = { ...REFUND };
   const { conversation } = await builtAgent(fake, "Answer refund questions");
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByRole("button", { name: "Build this" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(await screen.findByRole("link", { name: /^Continue building Answer refund questions$/ })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
 });
 
 test("Dismiss clears the suggestion and leaves the generic choice", async () => {
@@ -401,7 +403,7 @@ test("Dismiss clears the suggestion and leaves the generic choice", async () => 
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
   await user.click(await screen.findByRole("button", { name: "Dismiss" }));
-  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
   expect(fake.onboardingProfile().suggestion).toBeNull();
   expect(fake.requestsTo("/v1/assistant/profile", "PUT").map((r) => r.body)).toEqual([{ question_asked: false, suggestion: null }]);
@@ -416,9 +418,9 @@ test("no suggestion (none made, or a run that failed after the save) shows the g
     expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
     await answer(user, `answer ${i + 1}`);
   }
-  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
-  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "New agent" })).toBeEnabled();
 }, 20_000);
 
 test("a refused start from Build this is shown in the modal and the generic choice keeps working", async () => {
@@ -436,14 +438,15 @@ test("a refused start from Build this is shown in the modal and the generic choi
   expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue("Agent: refund questions");
   expect(fake.onboardingProfile().suggestion).not.toBeNull();
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "New agent" })).toBeEnabled();
 });
 
 test("a suggestion the person may not build is not offered", async () => {
   const fake = readyFake({ role: "viewer", onboarded: true });
   fake.onboardingProfile().suggestion = { kind: "agent", title: "An agent that answers refund questions", request: "Build an agent." };
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  // A viewer may build neither kind: "Welcome back", and no suggestion.
+  expect(await screen.findByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
   expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
 });
 
@@ -470,14 +473,13 @@ test("an open build with an unpublished draft leads back to the agent builder, n
   fake.plantConversation({ turns: [["user", "Reply with the single word ready"], ["assistant", "ready"]] }); // newer, and nothing to continue
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
-  const link = await screen.findByRole("link", { name: "Continue building" });
+  const link = await screen.findByRole("link", { name: /^Continue building Answer refund questions$/ });
   expect(link).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
   expect(screen.queryByLabelText("Message the assistant")).toBeNull();
-  // The notice says which draft, and when it was last touched.
-  expect(screen.getByText(/You have an unpublished draft, Answer refund questions, last changed .*20\d\d/)).toBeVisible();
-  // Or something new, from the same choice onboarding ends with.
-  await user.click(screen.getByRole("button", { name: "Build something new" }));
-  expect(await screen.findByRole("button", { name: "Build an agent" })).toBeVisible();
+  // Home v2: the draft is a row under Drafts, named; something new is the start beside it.
+  expect(within(screen.getByTestId("home-since")).getByText("Answer refund questions, half built")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "New agent" }));
+  expect(await screen.findByRole("dialog", { name: "New agent" })).toBeVisible();
 });
 
 test("many open conversations cost Home one read of the builds (OpenAgenticFramework#664)", async () => {
@@ -486,93 +488,60 @@ test("many open conversations cost Home one read of the builds (OpenAgenticFrame
   answerAll(fake);
   for (let n = 0; n < 60; n++) fake.plantConversation({ turns: [["user", "Reply with the single word ready"], ["assistant", "ready"]] });
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(await screen.findByRole("link", { name: /^Continue building Answer refund questions$/ })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
   // One read for the place, whatever is open: no list, changes, request or agent read per conversation.
+  // (Home v2 reads the open Needs you items once, as a list, for "Since your last visit".)
   expect(fake.requestsTo("/v1/assistant/builds", "GET")).toHaveLength(1);
-  for (const path of ["/v1/assistant/conversations", "/v1/assistant/changes", "/v1/pending-actions", `/v1/agents/${agent.id}`]) expect(fake.requestsTo(path, "GET")).toHaveLength(0);
+  expect(fake.requestsTo("/v1/pending-actions", "GET")).toHaveLength(1);
+  for (const path of ["/v1/assistant/conversations", "/v1/assistant/changes", `/v1/agents/${agent.id}`]) expect(fake.requestsTo(path, "GET")).toHaveLength(0);
 });
 
 test("a build that created nothing and waits on an open request is offered", async () => {
   const fake = readyFake({ onboarded: true });
   const { conversationId } = fake.plantAssistantRun({ action: {} });
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversationId)}`);
+  expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversationId)}`);
 });
 
 test("a build that created nothing and waits on the person's answer is offered", async () => {
   const fake = readyFake({ onboarded: true });
   const conversation = fake.plantConversation({ turns: [["user", "Build me a helper"], ["assistant", "Which inbox should it read?"]] });
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
-  expect(screen.getByText(/The assistant is waiting for you to answer/)).toBeVisible();
+  expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(screen.getByText("A build waiting for your answer")).toBeVisible();
 });
 
-for (const [lang, words] of [
-  ["en", { discard: "Discard", next: "Continue building", keeps: /Discard ends this conversation and keeps the draft/, choice: "What would you like to build?" }],
-  ["es", { discard: "Descartar", next: "Seguir construyendo", keeps: /Descartar termina esta conversación y conserva el borrador/, choice: null }],
-] as const) {
-  test(`Discard removes the notice and keeps the draft (${lang})`, async () => {
-    await act(async () => {
-      await i18n.changeLanguage(lang);
-    });
-    const fake = readyFake({ onboarded: true });
-    const { conversation, agent } = await builtAgent(fake, "Answer refund questions");
-    answerAll(fake);
-    const user = userEvent.setup();
-    await renderSignedIn(fake, () => <Home />);
-    expect(await screen.findByText(words.keeps)).toHaveTextContent("Answer refund questions");
-    await user.click(screen.getByRole("button", { name: words.discard }));
-    await waitFor(() => expect(screen.queryByRole("link", { name: words.next })).toBeNull());
-    if (words.choice) expect(await screen.findByRole("heading", { name: words.choice })).toBeVisible();
-    expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/discard`, "POST")).toHaveLength(1);
-    expect(fake.agents).toContain(agent);
-  });
-}
+/**
+ * Home v2 (the approved mockup) draws a draft as one row with one action, Continue. Discard and "Build
+ * something new" are no longer on Home: New agent and New workflow are always beside the list, and Discard
+ * is an open question for the user (it was only on Home).
+ */
+test("a build in progress is a Drafts row with Continue, and Home offers no Discard", async () => {
+  const fake = readyFake({ onboarded: true });
+  const { conversation } = await builtAgent(fake, "Answer refund questions");
+  answerAll(fake);
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("link", { name: /^Continue building Answer refund questions$/ })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Build something new" })).toBeNull();
+});
 
 /**
  * `assistant.converse` is `min_role="viewer"` in the kernel's registry, so every built-in role has
- * it; a role grant that gives `assistant.read` without it is the reachable case, and the one the
- * server still refuses (`need("assistant.converse")`). The notice is `assistant.read`, so it reads.
+ * it; a role grant that gives `assistant.read` without it is the reachable case. Continue is not a write
+ * (reading a conversation is `assistant.read`), but Home's Drafts are for people who may build, and
+ * building needs `assistant.converse`: such a role reads "Welcome back" and the list, with no Drafts.
  */
-test("a role that may read but not converse sees the build notice and is offered no Discard", async () => {
-  const fake = readyFake({ onboarded: true });
-  // The build is planted first: starting it is itself `assistant.converse`, so the narrowed role
-  // grant goes on afterwards, standing for a person who finds a build already in progress.
-  const { conversation } = await builtAgent(fake, "Answer refund questions");
-  answerAll(fake);
-  fake.on("GET", "/v1/roles", () => new Response(JSON.stringify([{ role: "owner", actions: ["provider.read", "assistant.read", "agent.edit"] }]), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
-  await renderSignedIn(fake, () => <Home />);
-
-  // What it may do: read which draft is in progress, and go back to it.
-  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
-  expect(screen.getByText(/You have an unpublished draft, Answer refund questions/)).toBeVisible();
-
-  // What it may not: the two writes behind `assistant.converse`, and the sentence naming Discard.
-  expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Build something new" })).toBeNull();
-  expect(screen.queryByText(/Discard ends this conversation/)).toBeNull();
-  expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/discard`, "POST")).toHaveLength(0);
-});
-
-test("a role with assistant.converse is still offered Discard and Build something new", async () => {
+test("a role that may read but not converse is offered nothing to build and no Drafts", async () => {
   const fake = readyFake({ onboarded: true });
   await builtAgent(fake, "Answer refund questions");
   answerAll(fake);
+  fake.on("GET", "/v1/roles", () => new Response(JSON.stringify([{ role: "owner", actions: ["provider.read", "assistant.read", "agent.edit"] }]), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("button", { name: "Discard" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Build something new" })).toBeVisible();
-  expect(screen.getByText(/Discard ends this conversation and keeps the draft/)).toBeVisible();
-});
-
-test("a Discard the server refuses says so and keeps the notice", async () => {
-  const fake = readyFake({ onboarded: true });
-  const { conversation } = await builtAgent(fake, "Answer refund questions");
-  fake.failNext("POST", `/v1/assistant/conversations/${conversation.id}/discard`, 503, "platform.unavailable");
-  const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Home />);
-  await user.click(await screen.findByRole("button", { name: "Discard" }));
-  expect(await screen.findByRole("alert")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Continue building" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Continue/ })).toBeNull();
+  expect(fake.requestsTo("/v1/assistant/builds", "GET")).toHaveLength(0);
 });
 
 test("a chat that created nothing, a published build and a deleted draft are not offered (OpenAgenticFramework#664)", async () => {
@@ -584,9 +553,9 @@ test("a chat that created nothing, a published build and a deleted draft are not
   fake.agents.splice(fake.agents.indexOf(deleted.agent), 1);
   answerAll(fake);
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Continue building" })).toBeNull();
-  expect(screen.queryByText(/unpublished draft/)).toBeNull();
+  expect(await screen.findByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /^Continue/ })).toBeNull();
+  expect(screen.queryByText(/half built/)).toBeNull();
   // The control: every one of them is still an open conversation.
   expect(fake.assistantConversations.filter((c) => c.state === "open")).toHaveLength(3);
 });
@@ -624,12 +593,12 @@ test("messageText drops the run input a conversation's first message is stored b
     expect(messageText(typed)).toBe(typed);
 });
 
-test("a role without agent.edit is not offered Build an agent", async () => {
+test("a role without agent.edit is not offered New agent", async () => {
   const fake = readyFake({ role: "viewer", onboarded: true });
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByText(/Your role can't build agents/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Build an agent" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Build a workflow" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
 });
 
 for (const [level, open] of [
@@ -803,12 +772,17 @@ test("the stopped message is in Spanish too", async () => {
   expect(screen.getByRole("button", { name: "Iniciar una conversación nueva" })).toBeVisible();
 });
 
-test("a role without assistant.read keeps Home's teaching empty state and reads nothing of M15", async () => {
+test("a role without assistant.read reads Welcome back and its list, and nothing of M15", async () => {
+  // Home v2: the no-permission state (mockup "no-permission") replaces the teaching empty state.
   const fake = fakeAs("viewer");
   fake.on("GET", "/v1/roles", () => new Response(JSON.stringify([{ role: "viewer", actions: ["provider.read"] }]), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByText("Your assistant and recent activity will appear here.")).toBeVisible();
-  expect(fake.requestsTo("/v1/assistant/status")).toHaveLength(0);
+  expect(await screen.findByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
+  expect(screen.getByText(/Your role can't build agents/)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Since your last visit" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
+  expect(fake.requests.filter((r) => r.path.startsWith("/v1/assistant/"))).toHaveLength(0);
 });
 
 test("an accepted answer is read back before the answer box opens again", async () => {
@@ -838,9 +812,9 @@ test("after the fifth answer the wizard waits for the profile to be saved", asyn
     await answer(user, `answer ${i + 1}`);
   }
   expect(await screen.findByText("Saving your answers…")).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Or start from scratch" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Start an agent or a workflow" })).toBeNull();
   // The late save carries the suggestion, and it is shown with the choice below it.
-  expect(await screen.findByRole("heading", { name: "Or start from scratch" }, { timeout: 8000 })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Start an agent or a workflow" }, { timeout: 8000 })).toBeVisible();
   expect(screen.getByRole("button", { name: "Build this" })).toBeEnabled();
   expect(fake.onboardingProfile().completed).toBe(true);
   expect(screen.queryByText(/weren't saved yet/)).toBeNull();
@@ -860,7 +834,7 @@ test("a profile save that never lands ends the wizard with a message after the b
     }
     expect(await screen.findByText("Saving your answers…")).toBeVisible();
     expect(await screen.findByText(/Your answers weren't saved yet/, undefined, { timeout: 8000 })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   } finally {
     WIZARD_WAIT.profileMs = saved;
   }

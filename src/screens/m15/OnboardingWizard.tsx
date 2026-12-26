@@ -13,10 +13,10 @@
  *   can still *write* one. So this screen shows at most five of the assistant's messages, and once
  *   the fifth has been answered the wizard is over whatever the run writes next (`wizardView`).
  * - **It ends** when the profile says `completed` (the onboarding tool saved it) or `skipped`, or
- *   when the fifth answer is in. Then: "Build an agent", which opens the New agent modal (redesign C4a:
- *   the one way to create an agent), or "Build a workflow", which opens the workflow builder
- *   (`/workflows/build`, oaf-ui#28). Building an agent
- *   needs `agent.edit` and a workflow `workflow.edit`; a role with neither is told so.
+ *   when the fifth answer is in. Then Home's start (`HomeStart`): New agent, which opens the New agent
+ *   modal (redesign C4a: the one way to create an agent), or New workflow, which opens the New workflow
+ *   modal (oaf-ui#121), and the profile's suggestion. Building an agent needs `agent.edit` and a
+ *   workflow `workflow.edit`; a role without one is told so.
  * - **Skip** is always there (`SkipLink`).
  * - **A run that stops ends the wizard's wait.** The service closes the conversation when its run
  *   ends, a failed one included; the wizard reads the conversation while it waits, and once it is
@@ -24,8 +24,7 @@
  *   thinking…" for good (oaf-api#599).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Sparkles, Workflow } from "lucide-react";
-import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { findInPages } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
@@ -37,25 +36,15 @@ import { Banner } from "../../ds/patterns/Banner";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { useT } from "../../i18n";
-import { addCatalogue } from "../../i18n/lazy";
-import words from "../../i18n/lazy/buildChoice.json";
-import { navigate } from "../../shell/router";
-import { lazyRoute } from "../../lazyRoute";
-import type { NewAgentDialogProps } from "../m06/NewAgentDialog";
-import { WORKFLOW_EDIT } from "../m08/workflows";
-import { BuilderModelLine } from "./BuilderModelLine";
-import { shortName } from "./suggestionName";
+import { HomeStart } from "./HomeStart";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
 import { AssistantWorking } from "./AssistantWorking";
 import SkipLink from "./SkipLink";
 import {
-  AGENT_EDIT,
   ASSISTANT_CONVERSE,
-  BUILD_WORKFLOW_PATH,
   MAX_QUESTIONS,
   PROFILE_KEY,
   isSpoken,
-  rememberSuggestionPrefill,
   textOf,
   turnsKey,
   isStored,
@@ -64,16 +53,9 @@ import {
   useTurns,
   type Conversation,
   type OnboardingProfile,
-  type OnboardingSuggestion,
   type Turn,
 } from "./assistant";
 
-// The choice cards' descriptions load with this screen, not with the first page (`check:bundle-size`).
-addCatalogue(words);
-
-// The New agent modal (redesign C4a) loads with its own words when "Build an agent" or "Build this" opens it.
-const NewAgentDialog = lazyRoute(() => import("../m06/NewAgentDialog"));
-type NewAgentStart = Pick<NewAgentDialogProps, "fromSuggestion"> & { name?: string; description?: string };
 
 
 const PROFILE_POLL_MS = 2000;
@@ -261,7 +243,7 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
   // Read while the wizard waits on the run, under the turns' bound: a closed one is a run that ended.
   const end = useConversationEnd(conversation, (readAt) => readAt <= Math.max(turnsUntil, profileUntil));
 
-  if (view.done) return <BuildChoice />;
+  if (view.done) return <HomeStart level={2} />;
   // Once the fifth answer is in, a run that ends is the wizard finishing: the saving and build-choice
   // path below decides what is shown, never "stopped".
   if (end.ended && !view.finished) return <AssistantStopped end={end} onNew={onRestart} newLabel={t("assistant.stopped.restart")} />;
@@ -269,7 +251,7 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
     return (
       <div className="grid gap-3">
         <Banner tone="warning" title={t("assistant.onboarding.not_saved")} />
-        <BuildChoice />
+        <HomeStart level={2} />
       </div>
     );
   if (view.finished)
@@ -364,278 +346,5 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
         </Button>
       </Form>
     </div>
-  );
-}
-
-/**
- * After onboarding: what to build. **The profile's suggestion first** (M15, amended 2026-11-27,
- * OpenAgenticFramework#569): one concrete thing the assistant made from the person's answers, with
- * **Build this** and **Dismiss**. Below it, "Or start from scratch": an agent or a workflow in the
- * workflow builder. No suggestion, or one the person may not build, is the generic choice alone.
- *
- * **An agent starts in the New agent modal** (redesign C4a): "Build an agent" opens it, and an agent
- * suggestion's Build this opens it with the suggestion's title as the name and its request as the
- * description, so the assistant starts from that text rather than an empty builder.
- */
-export function BuildChoice() {
-  const t = useT();
-  const actions = useMyActions();
-  const mayBuild = actions.has(AGENT_EDIT) && actions.has(ASSISTANT_CONVERSE);
-  const mayBuildWorkflow = actions.has(WORKFLOW_EDIT) && actions.has(ASSISTANT_CONVERSE);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
-  const offered = useOfferedSuggestion();
-  /** The New agent modal while it is open, with what it starts from. */
-  const [creating, setCreating] = useState<NewAgentStart | null>(null);
-  const buildAgent = () => setCreating({});
-  const modal = creating && (
-    <Suspense fallback={null}>
-      <NewAgentDialog
-        initialName={creating.name}
-        initialDescription={creating.description}
-        initialWay={creating.fromSuggestion ? "assistant" : undefined}
-        fromSuggestion={creating.fromSuggestion}
-        onClose={() => setCreating(null)}
-      />
-    </Suspense>
-  );
-
-  if (!offered) {
-    return (
-      <>
-        <BuildHero mayBuild={mayBuild} mayBuildWorkflow={mayBuildWorkflow} busy={busy} error={error} onAgent={buildAgent} onWorkflow={() => navigate(BUILD_WORKFLOW_PATH)} />
-        {modal}
-      </>
-    );
-  }
-
-  return (
-    <div className="grid gap-6">
-      {modal}
-      {error && <ApiErrorMessage error={error} />}
-      {offered && (
-        <SuggestionCard
-          suggestion={offered}
-          busy={busy}
-          setBusy={setBusy}
-          setError={setError}
-          onAgent={() => setCreating({ name: shortName(offered.title), description: offered.request, fromSuggestion: true })}
-        />
-      )}
-      <section aria-labelledby="build-choice-title" className="grid gap-3">
-        <div className="grid gap-1">
-          <h2 id="build-choice-title" className={offered ? "text-base font-semibold" : "text-lg font-semibold"}>
-            {offered ? t("assistant.onboarding.scratch_title") : t("assistant.onboarding.done_title")}
-          </h2>
-          {!offered && <p className="text-sm text-fg-muted">{t("assistant.onboarding.done_body")}</p>}
-        </div>
-        <div className="flex flex-wrap items-start gap-3">
-          {mayBuild && (
-            <Button variant={offered ? "secondary" : "primary"} aria-haspopup="dialog" disabled={busy} onClick={buildAgent}>
-              <Bot aria-hidden />
-              {t("assistant.onboarding.build_agent")}
-            </Button>
-          )}
-          {mayBuildWorkflow && (
-            <Button variant="secondary" disabled={busy} onClick={() => navigate(BUILD_WORKFLOW_PATH)}>
-              <Workflow aria-hidden />
-              {t("assistant.onboarding.build_workflow")}
-            </Button>
-          )}
-        </div>
-        <BuilderModelLine />
-        {!mayBuild && (
-          <div>
-            <LockLine message={t("assistant.onboarding.agent_not_allowed")} />
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-/**
- * The choice of what to build when nothing is suggested: a centred title beside a soft mark, and one
- * large card per kind. **A card starts its build at once** (no select-then-Continue step), so it keeps
- * the name and the action the button had: its accessible name is still "Build an agent" or "Build a
- * workflow" (`aria-label`), and the line under it is its description, not part of the name.
- */
-function BuildHero({
-  mayBuild,
-  mayBuildWorkflow,
-  busy,
-  error,
-  onAgent,
-  onWorkflow,
-}: {
-  mayBuild: boolean;
-  mayBuildWorkflow: boolean;
-  busy: boolean;
-  error: ApiErrorBody | null;
-  onAgent(): void;
-  onWorkflow(): void;
-}) {
-  const t = useT();
-  const agentBody = useId();
-  const workflowBody = useId();
-  return (
-    <section aria-labelledby="build-choice-title" className="mx-auto grid w-full max-w-4xl gap-stack-xl py-stack-lg">
-      <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-center sm:text-left">
-        <div aria-hidden className="relative grid size-28 shrink-0 place-items-center">
-          <div className="absolute inset-0 rounded-full bg-accent-subtle blur-xl" />
-          <div className="relative grid size-24 place-items-center rounded-full border border-border bg-surface">
-            <Sparkles className="size-8 text-accent" />
-          </div>
-        </div>
-        <div className="grid max-w-md gap-2">
-          <h2 id="build-choice-title" className="text-2xl font-semibold text-fg">
-            {t("assistant.onboarding.done_title")}
-          </h2>
-          <p className="text-fg-muted">{t("assistant.onboarding.done_body")}</p>
-        </div>
-      </div>
-      {error && <ApiErrorMessage error={error} />}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {mayBuild && (
-          <ChoiceCard icon={<Bot aria-hidden className="size-6" />} label={t("assistant.onboarding.build_agent")} body={t("assistant.build_choice.agent_body")} bodyId={agentBody} disabled={busy} onClick={onAgent} />
-        )}
-        {mayBuildWorkflow && (
-          <ChoiceCard icon={<Workflow aria-hidden className="size-6" />} label={t("assistant.onboarding.build_workflow")} body={t("assistant.build_choice.workflow_body")} bodyId={workflowBody} disabled={busy} onClick={onWorkflow} />
-        )}
-      </div>
-      <BuilderModelLine centered />
-      {!mayBuild && (
-        <div className="text-center">
-          <LockLine message={t("assistant.onboarding.agent_not_allowed")} />
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ChoiceCard({ icon, label, body, bodyId, disabled, onClick }: { icon: ReactNode; label: string; body: string; bodyId: string; disabled: boolean; onClick(): void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-describedby={bodyId}
-      disabled={disabled}
-      onClick={onClick}
-      className="group flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md text-left transition-colors hover:border-accent hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-subtle text-accent">{icon}</span>
-      <span className="grid gap-1">
-        <span className="font-semibold text-fg">{label}</span>
-        <span id={bodyId} className="text-sm text-fg-muted">
-          {body}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-/**
- * The profile's suggestion when the person may build its kind (`agent.edit` or `workflow.edit`, and
- * `assistant.converse`), else `null`: what Home offers with **Build this**.
- */
-export function useOfferedSuggestion(): OnboardingSuggestion | null {
-  const actions = useMyActions();
-  const suggestion = useOnboardingProfileQuery().data.suggestion ?? null;
-  if (!suggestion || !actions.has(ASSISTANT_CONVERSE)) return null;
-  return actions.has(suggestion.kind === "agent" ? AGENT_EDIT : WORKFLOW_EDIT) ? suggestion : null;
-}
-
-/**
- * The suggestion, **Build this** and **Dismiss** (M15, amended 2026-11-27, OpenAgenticFramework#569).
- *
- * - **Build this sends nothing by itself.** For an agent it opens the New agent modal with the
- *   suggestion's title as the name and its request as the description (`onAgent`); starting with the
- *   assistant there sends them as the first message and clears the suggestion, and closing the modal
- *   keeps it offered. For a workflow it opens a new `build_workflow` conversation and goes to its
- *   builder with the request prefilled in the message box (`rememberSuggestionPrefill`); the chat
- *   clears the suggestion when that first message is sent (`AssistantChat`).
- * - **Dismiss** clears it (`saveOnboardingProfile` with `suggestion: null`).
- */
-function SuggestionCard({
-  suggestion,
-  busy,
-  setBusy,
-  setError,
-  onAgent,
-}: {
-  suggestion: OnboardingSuggestion;
-  busy: boolean;
-  setBusy(busy: boolean): void;
-  setError(error: ApiErrorBody | null): void;
-  onAgent(): void;
-}) {
-  const t = useT();
-  const client = useApi();
-  const queryClient = useQueryClient();
-
-  // Which button started the call, so that one is busy and the other only waits.
-  const [doing, setDoing] = useState<"build" | "dismiss" | null>(null);
-  const build = async () => {
-    if (busy) return;
-    if (suggestion.kind === "agent") return onAgent();
-    setDoing("build");
-    setBusy(true);
-    setError(null);
-    try {
-      const { data, error: refused } = await client.POST("/v1/assistant/conversations", { body: { mode: "build_workflow" } });
-      if (!data) throw refused;
-      rememberSuggestionPrefill(data.id, suggestion.request);
-      navigate(`${BUILD_WORKFLOW_PATH}/${encodeURIComponent(data.id)}`);
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    } finally {
-      setBusy(false);
-      setDoing(null);
-    }
-  };
-
-  const dismiss = async () => {
-    if (busy) return;
-    setDoing("dismiss");
-    setBusy(true);
-    setError(null);
-    try {
-      const { data, error: refused } = await client.PUT("/v1/assistant/profile", { body: { question_asked: false, suggestion: null } });
-      if (!data) throw refused;
-      await queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    } finally {
-      setBusy(false);
-      setDoing(null);
-    }
-  };
-
-  return (
-    <section aria-labelledby="suggestion-title" data-testid="onboarding-suggestion" className="grid gap-3 rounded-lg border border-border p-4">
-      <div className="grid gap-1">
-        <h2 id="suggestion-title" className="text-lg font-semibold">
-          {t("assistant.onboarding.suggestion_title")}
-        </h2>
-        <p className="text-base font-medium text-fg">{suggestion.title}</p>
-        <p className="text-sm whitespace-pre-wrap text-fg-muted">{suggestion.request}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          className="w-fit"
-          aria-haspopup={suggestion.kind === "agent" ? "dialog" : undefined}
-          busy={doing === "build"}
-          busyLabel={t("ds.busy.starting")}
-          disabled={busy && doing !== "build"}
-          onClick={() => void build()}
-        >
-          {suggestion.kind === "agent" ? <Bot aria-hidden /> : <Workflow aria-hidden />}
-          {t("assistant.onboarding.build_this")}
-        </Button>
-        <Button variant="ghost" busy={doing === "dismiss"} busyLabel={t("ds.busy.updating")} disabled={busy && doing !== "dismiss"} onClick={() => void dismiss()}>
-          {t("assistant.onboarding.dismiss")}
-        </Button>
-      </div>
-    </section>
   );
 }

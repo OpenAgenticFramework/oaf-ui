@@ -38,9 +38,9 @@ async function answer(page: Page, text: string) {
 }
 
 
-/** Home's "Build an agent": the New agent modal, filled and started with the assistant (redesign C4a). */
+/** Home's "New agent": the New agent modal, filled and started with the assistant (redesign C4a). */
 async function startWithAssistant(page: Page, name: string, description: string) {
-  await main(page).getByRole("button", { name: "Build an agent" }).click();
+  await main(page).getByRole("button", { name: "New agent" }).click();
   const dialog = page.getByRole("dialog", { name: "New agent" });
   await dialog.getByRole("textbox", { name: /^Name/ }).fill(name);
   await dialog.getByRole("textbox", { name: /^Short description/ }).fill(description);
@@ -107,10 +107,10 @@ test("wizard_never_shows_a_sixth_question", async ({ page }) => {
     await expect(main(page).getByText(`Question ${i + 1} of at most 5`)).toBeVisible();
     await answer(page, `answer ${i + 1}`);
   }
-  await expect(main(page).getByRole("heading", { name: "Or start from scratch" })).toBeVisible();
+  await expect(main(page).getByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   await expect(main(page).getByText(QUESTIONS[5])).toHaveCount(0);
   await expect(main(page).getByText(/Question 6/)).toHaveCount(0);
-  await expect(main(page).getByRole("button", { name: "Build a workflow" })).toBeEnabled();
+  await expect(main(page).getByRole("button", { name: "New workflow" })).toBeEnabled();
 });
 
 test("onboarding ends with one suggestion from the answers; Build this opens New agent with it, and starting builds it (OpenAgenticFramework#569)", async ({ page }) => {
@@ -125,8 +125,8 @@ test("onboarding ends with one suggestion from the answers; Build this opens New
   await expect(card.getByRole("heading", { name: "Here's something to build first" })).toBeVisible();
   // It names something the person said, and the generic choice stays below it.
   await expect(card.locator("p.font-medium")).toContainText("order and shipping questions in Spanish");
-  await expect(main(page).getByRole("heading", { name: "Or start from scratch" })).toBeVisible();
-  await expect(main(page).getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  await expect(main(page).getByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
+  await expect(main(page).getByRole("button", { name: "New agent" })).toBeEnabled();
   const request = (await card.locator("p.text-fg-muted").textContent()) ?? "";
   expect(request).toContain("order and shipping questions in Spanish");
 
@@ -169,10 +169,33 @@ test("an onboarding that ends with no suggestion shows the generic choice alone 
     await expect(main(page).getByText(QUESTIONS[i])).toBeVisible();
     await answer(page, `answer ${i + 1}`);
   }
-  await expect(main(page).getByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  await expect(main(page).getByRole("heading", { name: "Start an agent or a workflow" })).toBeVisible();
   await expect(main(page).getByTestId("onboarding-suggestion")).toHaveCount(0);
-  await expect(main(page).getByRole("button", { name: "Build an agent" })).toBeEnabled();
-  await expect(main(page).getByRole("button", { name: "Build a workflow" })).toBeEnabled();
+  await expect(main(page).getByRole("button", { name: "New agent" })).toBeEnabled();
+  await expect(main(page).getByRole("button", { name: "New workflow" })).toBeEnabled();
+});
+
+test("Home v2: the start leads, the list sits beside it from 1200 px and under it on a phone, with no sideways scroll", async ({ page }) => {
+  for (const [width, height, beside] of [
+    [1440, 900, true],
+    [1920, 1080, true],
+    [390, 844, false],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await visit(page, "assistant=ready&onboarded&home_since=items&theme=light");
+    const start = main(page).getByRole("heading", { name: "Start an agent or a workflow", level: 1 });
+    const since = main(page).getByRole("heading", { name: "Since your last visit" });
+    await expect(main(page).getByRole("list", { name: "Runs" })).toBeVisible();
+    const a = (await start.boundingBox())!;
+    const b = (await since.boundingBox())!;
+    expect(beside ? b.x > a.x + a.width : b.y > a.y + a.height, `${width}`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
+    // Every link and button in the list is at least 44 px tall on a phone (the touch target).
+    if (!beside) {
+      const heights = await main(page).getByTestId("home-since").locator("a, button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    }
+  }
 });
 
 test("skip_goes_to_empty_agents", async ({ page }) => {
@@ -203,7 +226,7 @@ for (const [level, open] of [
 
 test("build_an_agent_from_home_opens_the_builder_where_its_requests_are_approved", async ({ page }) => {
   // oaf-ui#112: Home's own chat showed no approval cards, so the assistant's first request waited
-  // for ever. "Build an agent" opens the New agent modal, and starting with the assistant opens the
+  // for ever. "New agent" opens the New agent modal, and starting with the assistant opens the
   // agent builder, which shows them as they arrive.
   await visit(page, "assistant=ready&onboarded&agent_builder&theme=light");
   await startWithAssistant(page, "Refund answers", "Answer questions about our refund policy.");
@@ -243,6 +266,21 @@ for (const theme of ["light", "dark"] as const) {
     await visit(page, `assistant=ready&onboarded&suggestion=agent&theme=${theme}`);
     await expect(main(page).getByRole("button", { name: "Build this" })).toBeVisible();
     await scan("onboarding suggestion");
+
+    // Home v2: the start and "Since your last visit" with rows, the 5-row cap, nothing new, and a role that may
+    // build nothing (the approved Home mockup v2).
+    await visit(page, `assistant=ready&onboarded&home_since=items&theme=${theme}`);
+    await expect(main(page).getByRole("list", { name: "Runs" })).toBeVisible();
+    await scan("home, since your last visit");
+    await visit(page, `assistant=ready&onboarded&home_since=long&theme=${theme}`);
+    await expect(main(page).getByText("Showing 5 of", { exact: false })).toBeVisible();
+    await scan("home, long list");
+    await visit(page, `assistant=ready&onboarded&theme=${theme}`);
+    await expect(main(page).getByTestId("home-calm")).toBeVisible();
+    await scan("home, nothing new");
+    await visit(page, `assistant=ready&onboarded&home_since=items&role=viewer&theme=${theme}`);
+    await expect(main(page).getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await scan("home, no permission");
 
     await visit(page, `assistant=ready&onboarded&technical_level=technical&theme=${theme}`);
     await startWithAssistant(page, "Greeter", "Hello");

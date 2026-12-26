@@ -25,8 +25,8 @@ decision 25's shared left edge). The cap follows what the page is:
 | `width` | Cap | For |
 |---|---|---|
 | `form` | 640 (`--oaf-layout-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
-| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, settings sections that are forms, Home |
-| `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: connections, people, settings' frame |
+| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, settings sections that are forms, Home's provider form, model picker and onboarding |
+| `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: connections, people, settings' frame; and **Home's own view** (Home only, below) |
 | `wide` | 2240 (`--oaf-layout-wide`), at every screen width | The runs pages, one width for the family: the runs list, every run (agent, assistant and workflow, and the run's loading state), the pending requests and one request |
 | `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
 | `full` | none (the work area) | A page whose main component is a diagram: the builders' split views; like the canvas pages |
@@ -40,6 +40,15 @@ work area, as wide as a diagram, a trace and its payloads need, and the same edg
 a row's status and its name never sit a whole 2560 px screen apart. The 1280 list cap below does not hold for runs:
 a run's row is one link from its name. An empty or no-match box inside a `wide` page keeps the reading width
 (`CardGridEmpty`).
+
+**Why Home is `list`, and only Home** (Home v2, the user's decision of 2026-12-26). Home's own view (`screens/home/HomeView.tsx`)
+puts the start (New agent, New workflow, the examples) and "Since your last visit" side by side from 1200 px, and at 760
+that left a narrow column in empty space on a large screen. So Home takes the `list` cap (1040; 1280 from 1920 px),
+centred like every page; no other page changes width, and no width token changes. Inside it, the room above the page,
+between the two columns and between blocks grows with the window between existing steps (`home.css`: a `clamp()` of
+`stack-lg` to 2 x `stack-2xl` with a `vh` or `vw` middle term), and on a desktop window at least 1200 x 700 the content
+sits a third of the way down the spare height. Type does not scale. Home's other states (the provider form, the model
+picker, the onboarding conversation) keep `content`.
 
 **Why 1280 from 1920 for a list.** A table with row actions reads worse the wider it gets: the actions drift away from
 the name they act on. Below 1920 px the work area beside the docked drawer is at most 1624 (1280 px screen: 984), so

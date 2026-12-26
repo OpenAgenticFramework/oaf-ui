@@ -13,6 +13,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import Home from "../home/Home";
+import { BuilderModelLine } from "./BuilderModelLine";
 import Settings from "../settings/Settings";
 
 const TOOLS = { tools: true, embeddings: false, images: false, long_context: false, structured_output_native: false, reasoning_modes: [] };
@@ -58,18 +59,34 @@ test("Home names the assistant's model and links Change model to Settings, with 
 
   const line = await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).");
   expect(line).toBeVisible();
-  // Information in the info tone, an icon before the words (F-074), never colour alone.
+  // On Home it is plain muted text, as the mockup draws it: the info hue is the Needs you teal, so no icon in it.
+  expect(line.previousElementSibling).toBeNull();
+  expect(line.closest("p")!.querySelector("svg")).toBeNull();
+  expect(line.closest("p")).toHaveClass("text-fg-muted");
+  // Under the build buttons, not above the page.
+  for (const card of ["New agent", "New workflow"]) {
+    expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  // The link looks like Home's others: underlined and a control's height (`.home-link`).
+  const change = screen.getByRole("link", { name: "Change model" });
+  expect(change).toHaveAttribute("href", "/settings/models");
+  expect(change).toHaveClass("home-link");
+  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+});
+
+test("the builders keep the model line as it was: the info icon in the info tone and the link underlined on hover", async () => {
+  const { fake } = fakeWithManyModels();
+  await renderSignedIn(fake, () => <BuilderModelLine />);
+
+  const line = await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).");
   const icon = line.previousElementSibling!;
   expect(icon.tagName.toLowerCase()).toBe("svg");
   expect(icon).toHaveClass("lucide-info", "text-info");
   expect(icon).toHaveAttribute("aria-hidden", "true");
-  // Under the build cards, not above the page.
-  for (const card of ["Build an agent", "Build a workflow"]) {
-    expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-  expect(screen.getByRole("link", { name: "Change model" })).toHaveAttribute("href", "/settings/models");
-  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
-  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+  const change = screen.getByRole("link", { name: "Change model" });
+  expect(change).toHaveClass("text-accent", "hover:underline");
+  expect(change).not.toHaveClass("home-link", "min-h-target");
 });
 
 test("Settings → Models changes the assistant's model to an Ollama model listed past the first page", async () => {

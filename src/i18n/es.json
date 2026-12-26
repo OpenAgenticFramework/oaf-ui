@@ -2262,14 +2262,9 @@
       "not_saved": "Tus respuestas aún no se guardaron. Puedes seguir; el asistente todavía podría guardarlas.",
       "answer": "Tu respuesta",
       "send": "Enviar",
-      "done_title": "¿Qué quieres construir?",
       "suggestion_title": "Algo para construir primero",
       "build_this": "Construir esto",
       "dismiss": "Descartar",
-      "scratch_title": "O empieza desde cero",
-      "done_body": "El asistente lo construye contigo, paso a paso.",
-      "build_agent": "Construir un agente",
-      "build_workflow": "Construir un flujo de trabajo",
       "agent_not_allowed": "Tu rol no puede construir agentes. Pide acceso de constructor a un administrador del espacio de trabajo.",
       "unavailable_title": "El asistente no forma parte de esta versión",
       "unavailable_body": "Esta versión se publica sin el paquete propio del asistente, así que todavía no puede responder. Tu instalación no tiene ningún problema y no hay nada que reintentar. Mientras tanto, puedes crear agentes tú mismo."
@@ -2304,16 +2299,6 @@
       "approved_unknown": "Se aprobó una solicitud.",
       "new_messages": "Mensajes nuevos",
       "messages_scroll": "Mensajes"
-    },
-    "build": {
-      "title": "Construyendo un agente con el asistente",
-      "draft": "Tienes un borrador sin publicar, {name}, modificado por última vez el {when}.",
-      "waiting": "El asistente espera tu respuesta.",
-      "discard_keeps_draft": "Descartar termina esta conversación y conserva el borrador.",
-      "discard_closes": "Descartar termina esta conversación.",
-      "discard": "Descartar",
-      "continue": "Seguir construyendo",
-      "new": "Construir algo nuevo"
     },
     "workflow_builder": {
       "title": "Construyendo un flujo de trabajo con el asistente",

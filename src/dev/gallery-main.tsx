@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "../index.css";
 import { Providers, Routes, ShellRoutes } from "../App";
 import { usePath } from "../shell/router";
-import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode } from "../api/fake";
+import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode, type FakeRunOutcome } from "../api/fake";
 import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY } from "../api/session";
 import { AppShell } from "../shell/AppShell";
 import { CanvasDemo } from "./CanvasDemo";
@@ -823,6 +823,30 @@ if (params.has("model_defaults")) {
 };
 (window as unknown as { __oafAgentModel(name: string): unknown }).__oafAgentModel = (name) => fake.agents.find((a) => a.name === name)?.model ?? null;
 if (params.has("onboarded")) fake.onboardingProfile().completed = true;
+// `?home_since=items` (Home v2, the approved mockup): what "Since your last visit" shows, planted
+// with today's times: two open Needs you requests, a failure among Ticket triage's runs, Meeting notes' runs
+// all done, and a hand-made draft of the person's. `?home_since=long` adds enough for the 5-row cap.
+const homeSince = params.get("home_since");
+if (homeSince === "items" || homeSince === "long") {
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const agent = (name: string) => fake.publishAgent({ name });
+  const runs = (agentId: string, outcomes: FakeRunOutcome[], from: number) => outcomes.forEach((outcome, i) => fake.plantRun({ agentId, outcome, startedAt: at(from + i * 7), ended: true }));
+  const ask = (name: string, subject: string, minutesAgo: number) => {
+    const runId = fake.plantRun({ agentId: agent(name).id, outcome: "waits", startedAt: at(minutesAgo) });
+    fake.plantPendingAction({ run_id: runId, subject });
+  };
+  ask("Daily news", "Email the summary to team@acme.com", 30);
+  ask("Weekly newsletter", "Publish this week's issue", 55);
+  runs(agent("Ticket triage").id, ["failed", "succeeded", "succeeded", "succeeded"], 20);
+  runs(agent("Meeting notes").id, Array.from({ length: 12 }, () => "succeeded" as const), 15);
+  fake.draftAgent("Email replies");
+  if (homeSince === "long") {
+    ask("Invoice intake", "Approve paying invoice 2291", 70);
+    runs(agent("Lead scoring").id, ["succeeded", "succeeded", "timed_out"], 40);
+    runs(agent("Order answers").id, ["succeeded", "succeeded"], 90);
+    fake.draftAgent("Refund answers");
+  }
+}
 // `?down=<path>` (repeatable; oaf-ui#123): every GET of that path fails as an unreachable service
 // would (503 platform.unavailable), until `window.__oafUp()`, so a page's load failure can be seen.
 const downPaths = new Set(params.getAll("down"));

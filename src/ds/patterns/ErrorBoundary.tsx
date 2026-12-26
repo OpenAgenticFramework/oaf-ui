@@ -36,13 +36,14 @@ import { ApiErrorMessage, isNetworkError } from "./ApiErrorMessage";
  * changes (the shell passes the address), a caught error is let go and the reads below are tried again.
  * `inPage`: drawn inside a page area that already is the `main` landmark, so the error is not one of its own;
  * it also lets the error go when the network comes back (a network failure only) or the offline notice's
- * Try now is pressed.
+ * Try now is pressed. `frame`: what the error is drawn in, when the screen's own frame (its page and title) is
+ * below the boundary and would go with the error (Home, whose title is part of its view).
  */
-export function ReadErrorBoundary({ children, resetKey, inPage = false }: { children: ReactNode; resetKey?: string; inPage?: boolean }) {
+export function ReadErrorBoundary({ children, resetKey, inPage = false, frame }: { children: ReactNode; resetKey?: string; inPage?: boolean; frame?: (error: ReactNode) => ReactNode }) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <Catcher onRetry={reset} resetKey={resetKey} inPage={inPage}>
+        <Catcher onRetry={reset} resetKey={resetKey} inPage={inPage} frame={frame}>
           {children}
         </Catcher>
       )}
@@ -59,7 +60,7 @@ function networkFailure(error: unknown): boolean {
   return isNetworkError(asErrorBody(error)) || (error instanceof TypeError && !isOnline());
 }
 
-class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: boolean; children: ReactNode }, { error: unknown; network: boolean }> {
+class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: boolean; frame?: (error: ReactNode) => ReactNode; children: ReactNode }, { error: unknown; network: boolean }> {
   state = { error: null as unknown, network: false };
   private readonly box = createRef<HTMLDivElement>();
   private stopListening?: () => void;
@@ -100,7 +101,8 @@ class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: bo
   }
   render() {
     if (this.state.error === null) return this.props.children;
-    return <ReadError ref={this.box} error={asErrorBody(this.state.error)} onRetry={() => this.retry()} inPage={this.props.inPage} />;
+    const error = <ReadError ref={this.box} error={asErrorBody(this.state.error)} onRetry={() => this.retry()} inPage={this.props.inPage} />;
+    return this.props.frame ? this.props.frame(error) : error;
   }
 }
 
