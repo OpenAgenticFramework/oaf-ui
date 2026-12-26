@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Home's start** (Home v2, approved 2026-12-26; `mockups/screens/home-since.html`): the first and most
+ * **Home's start** (Home v2, approved 2026-12-26, the approved mockup): the first and most
  * visible part of Home once the assistant is ready. A heading, one plain line, **New agent** (the one
  * primary) and **New workflow**, the profile's suggestion when there is one, four one-click examples and
  * the assistant's model. It replaces the centred "What would you like to build?" with its glowing mark and
@@ -132,7 +132,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
       )}
       {examples.length > 0 && (
         <div className="home-examples">
-          <h2 id={`${headingId}-examples`} className="text-title font-semibold text-fg">
+          <h2 id={`${headingId}-examples`} className="text-ui font-semibold text-fg">
             {t("home.start.examples_title")}
           </h2>
           <ul aria-labelledby={`${headingId}-examples`} className="home-examples__list">
@@ -253,15 +253,15 @@ function SuggestionCard({
   };
 
   return (
-    <section aria-labelledby="suggestion-title" data-testid="onboarding-suggestion" className="grid gap-3 rounded-lg border border-border p-4">
-      <div className="grid gap-1">
-        <h2 id="suggestion-title" className="text-lg font-semibold">
+    <section aria-labelledby="suggestion-title" data-testid="onboarding-suggestion" className="grid gap-stack-sm rounded-lg border border-border p-inset-md">
+      <div className="grid gap-stack-xs">
+        <h2 id="suggestion-title" className="text-title font-semibold">
           {t("assistant.onboarding.suggestion_title")}
         </h2>
         <p className="text-base font-medium text-fg">{suggestion.title}</p>
-        <p className="text-sm whitespace-pre-wrap text-fg-muted">{suggestion.request}</p>
+        <p className="text-ui whitespace-pre-wrap text-fg-muted">{suggestion.request}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-inline-sm">
         <Button
           className="w-fit"
           aria-haspopup={suggestion.kind === "agent" ? "dialog" : undefined}

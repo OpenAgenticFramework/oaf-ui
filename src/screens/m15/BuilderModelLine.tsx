@@ -58,7 +58,7 @@ export function BuilderModelLine({ centered = false }: { centered?: boolean }) {
           <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
         </span>
         {mayManage && (
-          <Link href={MODEL_SETTINGS_PATH} className="text-accent underline-offset-4 hover:underline">
+          <Link href={MODEL_SETTINGS_PATH} className="inline-flex min-h-target items-center text-accent underline-offset-4 hover:underline">
             {t("assistant.model_line.change")}
           </Link>
         )}

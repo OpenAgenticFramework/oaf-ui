@@ -124,7 +124,8 @@ const newer = (a: string | null, b: string | null) => (a ?? "") > (b ?? "");
 
 /**
  * The counted runs grouped per agent or workflow: those with a failure first, then the rest, each part
- * newest first. A run of any other kind is left out (`countedRuns` already drops the assistant's).
+ * newest first. A run of any other kind is left out (`countedRuns` already drops the assistant's), and so
+ * is a group with no run done or failed yet.
  */
 export function groupRuns(runs: readonly RunSummary[]): RunGroup[] {
   const groups = new Map<string, RunGroup>();
@@ -143,7 +144,8 @@ export function groupRuns(runs: readonly RunSummary[]): RunGroup[] {
     groups.set(key, group);
   }
   const byNewest = (a: RunGroup, b: RunGroup) => (b.lastAt ?? "").localeCompare(a.lastAt ?? "");
-  const all = [...groups.values()];
+  // A group whose runs are all still going or were cancelled has nothing to report yet ("ran once, 0 done").
+  const all = [...groups.values()].filter((g) => g.failed > 0 || g.done > 0);
   return [...all.filter((g) => g.failed > 0).sort(byNewest), ...all.filter((g) => g.failed === 0).sort(byNewest)];
 }
 

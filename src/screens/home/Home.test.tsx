@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * Home v2 (`mockups/screens/home-since.html`): the start, "Since your last visit" and its states. The rules
+ * Home v2 (the approved mockup): the start, "Since your last visit" and its states. The rules
  * behind the counts are tested one by one in `sinceData.test.ts`.
  */
 import { act, screen, waitFor, within } from "@testing-library/react";

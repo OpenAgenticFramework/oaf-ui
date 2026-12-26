@@ -1,5 +1,5 @@
 /*
- * Home v2 (HomeView.tsx; mockups/screens/home-since.html). Tokens only (TOKENS.md rule 2).
+ * Home v2 (HomeView.tsx; the approved mockup). Tokens only (TOKENS.md rule 2).
  *
  * Home's width is the `list` width (Page width="list": 1040, 1280 from 1920 px), Home's alone (LAYOUT.md).
  * The space above the page, between the two columns and between blocks grows with the window between two
@@ -44,6 +44,14 @@
   .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
 }
 
+/*
+ * Below 1024 px the shell keeps room beside a page's first row for the floating menu button (shell.css,
+ * `--oaf-shell-offset`). Home's first row is this whole view, so it gives the room back and only the heading
+ * keeps it: the heading starts beside the button, everything under it at the page's edge (mockup, phone).
+ */
+.home-view { margin-inline-start: calc(-1 * var(--oaf-shell-offset, 0px)); }
+.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); }
+
 /* ---- the start */
 .home-start { display: flex; flex-direction: column; gap: var(--home-air-block); min-width: 0; }
 .home-intro { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
@@ -67,14 +75,15 @@
   height: 100%;
   min-height: var(--oaf-size-target-min);
   padding: var(--oaf-space-inset-md);
-  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  /* A control a person must find: the strong edge (TOKENS.md, border-strong, at least 3:1). */
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
   border-radius: var(--oaf-radius-lg);
   background: transparent;
   text-align: start;
   cursor: pointer;
-  transition: border-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
-.home-example:hover { border-color: var(--oaf-color-border-strong); }
+/* No transition: TOKENS.md animates transform and opacity only. */
+.home-example:hover { background: var(--oaf-color-bg-hover); }
 .home-example:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
 .home-example:disabled { cursor: not-allowed; border-color: var(--oaf-color-border); }
 .home-example:disabled > * { color: var(--oaf-color-fg-disabled); }
@@ -105,7 +114,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--oaf-space-inline-xs);
-  min-height: var(--oaf-size-target-min);
+  /* A control's height: 28 with a pointer (the HIG desktop default), 44 on touch. */
+  min-height: var(--oaf-size-control-sm);
   color: var(--oaf-color-accent);
   text-decoration: underline;
   text-underline-offset: var(--oaf-space-stack-xs);
@@ -119,6 +129,8 @@
 .home-calm p { margin: 0; }
 
 @media (max-width: 599px) {
+  /* The heading sits level with the menu button. */
+  .home-view { --home-air-top: 0px; }
   .home-cta { flex-direction: column; align-items: stretch; }
   /* Each row: icon, the text, then its action under the text. */
   .home-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
@@ -128,4 +140,3 @@
   .home-example__text { display: none; }
   .home-example__kind { margin-top: 0; padding-top: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .home-example { transition: none; } }

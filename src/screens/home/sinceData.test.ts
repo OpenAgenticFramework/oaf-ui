@@ -129,8 +129,8 @@ test("a child run counts under its parent workflow's run, never as its agent's",
 test("Failed is failed and timed out; cancelled is not a failure", () => {
   const [group] = groupRuns([run({ status: "failed" }), run({ status: "timed_out" }), run({ status: "cancelled" }), run({ status: "succeeded" })]);
   expect(group).toMatchObject({ total: 4, failed: 2, done: 1 });
-  const [cancelledOnly] = groupRuns([run({ def: "agt_9", status: "cancelled" })]);
-  expect(cancelledOnly.failed).toBe(0);
+  // Nothing finished yet (cancelled, still running): no row to report.
+  expect(groupRuns([run({ def: "agt_9", status: "cancelled" }), run({ def: "agt_9", status: "running" })])).toEqual([]);
 });
 
 test("groups with a failure come first, then the rest, each newest first, with the newest failed run named", () => {

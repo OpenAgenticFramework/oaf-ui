@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Since your last visit** (Home v2, `mockups/screens/home-since.html`): calm and secondary to the start.
+ * **Since your last visit** (Home v2, the approved mockup): calm and secondary to the start.
  * One list in three groups, Needs you, Runs (a failure first, then the rest) and Drafts, at most
  * `ROW_CAP` rows, then "See all". What is counted and how is in `sinceData.ts` (the user's eight answers).
  *
@@ -186,7 +186,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   return (
     <section aria-labelledby="home-since-title" className="home-since" data-testid="home-since">
       <div className="grid gap-stack-xs">
-        <h2 id="home-since-title" className="text-heading font-semibold text-fg">
+        <h2 id="home-since-title" className="text-title font-semibold text-fg">
           {t("home.since.title")}
         </h2>
         <p className="text-ui text-fg-muted" data-testid="home-since-when">

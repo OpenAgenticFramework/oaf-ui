@@ -13,10 +13,12 @@
  *
  * Both load with Home, not with every first load (`check:bundle-size`).
  */
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useMyActions } from "../../api/react";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
 import { RouteFallback } from "../../ds/patterns/Loading";
+import { Page, PageHeader } from "../../ds/patterns/Page";
+import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { ASSISTANT_READ } from "../m15/assistant";
 
@@ -24,9 +26,17 @@ const AssistantPlace = lazyRoute(() => import("../m15/AssistantPlace"));
 const HomeView = lazyRoute(() => import("./HomeView"));
 
 export default function Home() {
+  const t = useT();
   const mayRead = useMyActions().has(ASSISTANT_READ);
+  // A failed first read keeps the page and its title around the error (Home's own title is part of its view).
+  const frame = (error: ReactNode) => (
+    <Page width="content">
+      <PageHeader title={t("nav.home")} />
+      {error}
+    </Page>
+  );
   return (
-    <ReadErrorBoundary inPage>
+    <ReadErrorBoundary inPage frame={frame}>
       {/* Nothing for 300 ms, then the activity bar (feedback states, loading A). */}
       <Suspense fallback={<RouteFallback />}>{mayRead ? <AssistantPlace /> : <HomeView />}</Suspense>
     </ReadErrorBoundary>

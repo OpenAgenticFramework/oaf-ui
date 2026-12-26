@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Home's own view** (Home v2, approved by the user 2026-12-26; `mockups/screens/home-since.html`): the
+ * **Home's own view** (Home v2, approved by the user 2026-12-26, the approved mockup): the
  * start first (`HomeStart`), then "Since your last visit" (`SinceLastVisit`), beside it from 1200 px and
  * under it below that and on a phone.
  *
