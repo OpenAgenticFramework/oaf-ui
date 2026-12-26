@@ -51,6 +51,8 @@ import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { isPlatformToolText, toolAskOf, useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
 import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+import { usePendingAction } from "../m09/PendingActionInline";
+import { ProposedCall } from "../m09/ProposedCall";
 import { RunStatusBadge } from "../m09/runStatus";
 import { relativeTime } from "../m09/runTitle";
 import type { RunStatus } from "../../api/runs";
@@ -101,6 +103,9 @@ export function ApprovalCard({
   const titleId = `approval-${action.id}`;
   const answer = useAnswer(action, onAnswered);
   const title = useCardTitle(action);
+  // The builders hold the action from a list, which never carries the call it gates: the detail does.
+  const gated = action.kind === "tool_approval";
+  const detail = usePendingAction(gated ? action.id : null);
   // A change-risk card in words (#646): the target by name, its fields by their labels.
   const risk = readChangeRisk(action.subject, action.description ?? "");
   // A test-run request's input hash tells a person nothing: behind details (#646).
@@ -137,6 +142,7 @@ export function ApprovalCard({
           <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
         </Disclosure>
       )}
+      {gated && !detail.isPending && <ProposedCall action={{ ...action, proposed_call: detail.data?.proposed_call }} unread={detail.isError} titled={tool !== null} />}
       {action.change_diff && (
         // Above the box the card stays short (the mockup's approval dock): the change is one click away.
         <Disclosure bare summary={t("runs.pending.change")} data-testid="approval-change" className="text-sm">
