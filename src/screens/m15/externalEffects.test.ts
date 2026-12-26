@@ -15,7 +15,10 @@ const t = (key: string, vars?: Record<string, unknown>) => i18n.t(key, vars);
 const step = (id: string, slug: string, settings: Record<string, unknown> = {}): WorkflowNode => ({ id, kind: { slug, version: 1 }, settings, position: { x: 0, y: 0 }, mode: "all_items" });
 const graph = (...nodes: WorkflowNode[]): WorkflowGraph => ({ nodes, edges: [] });
 const names = {
-  connections: new Map([["con_mail", "Acme mail"]]),
+  connections: new Map([
+    ["con_mail", "Acme mail"],
+    ["con_chat", "Team chat"],
+  ]),
   tools: new Map([
     ["crm.update", { name: "Update a CRM record", effect: "write_act" }],
     ["crm.read", { name: "Read a CRM record", effect: "read" }],
@@ -27,7 +30,8 @@ test("each step that reaches outside is one line, by its connection's name, its 
     graph(
       step("intake", "trigger.webhook"),
       step("mail", "output.message", { connection_id: "con_mail" }),
-      step("hook", "output.webhook", { url: "https://hooks.example.com/in" }),
+      step("old", "output.webhook", { url: "https://hooks.example.com/in" }),
+      step("hook", "output.webhook", { connection_id: "con_chat", path: "/hooks/team" }),
       step("crm", "tool.call", { tool: "crm.update", connection_id: "con_mail" }),
       step("filter", "data.filter"),
     ),
@@ -37,6 +41,7 @@ test("each step that reaches outside is one line, by its connection's name, its 
   expect(lines).toEqual([
     "Will be able to send messages through Acme mail",
     "Will be able to send data to hooks.example.com",
+    "Will be able to send data through Team chat",
     "Will be able to use Update a CRM record through Acme mail",
   ]);
 });

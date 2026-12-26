@@ -2619,6 +2619,7 @@
       "name": "Nombre",
       "op": "Operación",
       "order": "Orden",
+      "path": "Ruta en la dirección de la conexión",
       "quick_agent": "Agente rápido",
       "recipients": "Quién aprueba",
       "response_mode": "Cuándo responder",

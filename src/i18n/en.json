@@ -2619,6 +2619,7 @@
       "name": "Name",
       "op": "Operation",
       "order": "Order",
+      "path": "Path under the connection's address",
       "quick_agent": "Quick agent",
       "recipients": "Who approves",
       "response_mode": "When to answer",

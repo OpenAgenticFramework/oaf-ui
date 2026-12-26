@@ -24,8 +24,8 @@ test("the catalogue fixture is oaf-kernel's CATALOGUE_V1: thirty kinds, each ver
   // The human kinds take either mode (glue#81 review round 1); logic kinds only their default.
   expect(kind("human.approval").modes).toEqual(["per_item", "all_items"]);
   expect(kind("logic.if").modes).toEqual(["per_item"]);
-  // output.webhook is not tool-backed: its settings name a URL, not a tool.
-  expect(kind("output.webhook").settings_schema.required).toEqual(["url"]);
+  // output.webhook names no tool: the platform's sends for it, to a path under its connection.
+  expect(kind("output.webhook").settings_schema.required).toEqual(["connection_id", "path"]);
 });
 
 test("ports: switch and merge families follow their settings; error_edge adds an error output", () => {

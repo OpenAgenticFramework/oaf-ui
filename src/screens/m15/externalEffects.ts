@@ -6,7 +6,8 @@
  * the publish card lists it, one line each, as "Will be able to send messages through Acme mail".
  *
  * Read from the draft's steps, never guessed: a message step (`output.message`) sends through its connection,
- * a webhook step (`output.webhook`) sends to its address's host, and a tool step (`tool.call`) uses a tool whose
+ * a webhook step (`output.webhook`) through its connection (to its address's host when it was saved with a `url`,
+ * which publish refuses), and a tool step (`tool.call`) uses a tool whose
  * catalogue entry says it acts (`effect: "write_act"`), through its connection when it names one. A read-only
  * tool and the steps that stay inside the run (logic, data, files kept as artefacts) are not effects. The same
  * line twice is said once.
