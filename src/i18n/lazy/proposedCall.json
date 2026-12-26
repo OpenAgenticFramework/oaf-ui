@@ -9,8 +9,17 @@
           "show_all": "Show all {count} characters",
           "show_less": "Show less",
           "masked": "A credential is hidden here as [secret].",
-          "missing": "What it will send is not shown: the run keeps only summaries, or did not record it.",
-          "unread": "What it will send could not be loaded."
+          "missing": "What it will send is not shown: the run keeps only summaries, did not record it, or it could not be verified.",
+          "unread": "What it will send could not be loaded.",
+          "type": {
+            "text": "text",
+            "number": "number",
+            "boolean": "true or false",
+            "null": "nothing",
+            "list": "list",
+            "object": "group"
+          },
+          "thing": "what it will send"
         }
       }
     }
@@ -25,8 +34,17 @@
           "show_all": "Mostrar los {count} caracteres",
           "show_less": "Mostrar menos",
           "masked": "Aquí hay una credencial oculta como [secret].",
-          "missing": "No se muestra lo que va a enviar: la ejecución guarda solo resúmenes o no lo registró.",
-          "unread": "No se pudo cargar lo que va a enviar."
+          "missing": "No se muestra lo que va a enviar: la ejecución guarda solo resúmenes, no lo registró o no se pudo verificar.",
+          "unread": "No se pudo cargar lo que va a enviar.",
+          "type": {
+            "text": "texto",
+            "number": "número",
+            "boolean": "verdadero o falso",
+            "null": "nada",
+            "list": "lista",
+            "object": "grupo"
+          },
+          "thing": "lo que va a enviar"
         }
       }
     }
