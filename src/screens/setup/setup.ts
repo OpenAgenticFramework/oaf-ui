@@ -82,7 +82,8 @@ export function stepNameKey(place: Place): string {
 }
 
 /**
- * The setup link's token, held **in memory only** once it has been read.
+ * The setup link's token, held **in memory only** once it has been read. The one exception is the
+ * moment of the page's own reload (`keepSetupTokenForReload`).
  *
  * `undefined` until a token has been read. Module state rather than component state so that
  * StrictMode's second render, a remount after a failed status read, or the boot gate in `App` all
@@ -94,6 +95,29 @@ export function stepNameKey(place: Place): string {
  * page still said it was missing. So an absent token is looked for again on every call.
  */
 let heldToken: string | undefined;
+
+const RELOAD_TOKEN_KEY = "oaf.setup-token-for-reload";
+
+/**
+ * Hands the held token to the page that replaces this one, for `lazyRoute`'s reload after the wizard's
+ * file failed to load: the token has left the address by then, so the reload would lose the link.
+ * Called right before that reload and at no other time. `sessionStorage` is this tab's only, and
+ * `takeSetupToken` removes the entry as it reads it.
+ */
+export function keepSetupTokenForReload(): void {
+  if (heldToken !== undefined) window.sessionStorage.setItem(RELOAD_TOKEN_KEY, heldToken);
+}
+
+/** The token kept across a reload, removed as it is read. Blocked storage kept none. */
+function takeKeptToken(): string | null {
+  try {
+    const kept = window.sessionStorage.getItem(RELOAD_TOKEN_KEY);
+    window.sessionStorage.removeItem(RELOAD_TOKEN_KEY);
+    return kept;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Reads the setup link's token **and takes it out of the address bar in the same step**, before any
@@ -117,7 +141,9 @@ function tokenInFragment(hash: string): string | null {
 
 export function takeSetupToken(): string | null {
   if (heldToken !== undefined) return heldToken;
-  const read = tokenInFragment(window.location.hash) ?? new URLSearchParams(window.location.search).get("token");
+  // Always taken, so it never outlives this read; a link in the address is newer and wins.
+  const kept = takeKeptToken();
+  const read = tokenInFragment(window.location.hash) ?? new URLSearchParams(window.location.search).get("token") ?? kept;
   if (read === null) return null;
   heldToken = read;
   window.history.replaceState(null, "", window.location.pathname);

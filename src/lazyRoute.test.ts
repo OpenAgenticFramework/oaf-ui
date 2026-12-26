@@ -37,6 +37,24 @@ describe("loadOrReload (oaf-ui#126)", () => {
     expect(settled).toBe(false);
   });
 
+  it("what a screen keeps for the reload is kept once, before the page goes away", async () => {
+    const { d, reload } = deps();
+    const keep = vi.fn(() => expect(reload).not.toHaveBeenCalled());
+    void loadOrReload(missingChunk, d, keep);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(keep).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing is kept when the page is not reloaded: loaded, offline, or failed again", async () => {
+    const keep = vi.fn();
+    await loadOrReload(() => Promise.resolve("screen"), deps().d, keep);
+    await expect(loadOrReload(missingChunk, deps(1_000_000, window.sessionStorage, false).d, keep)).rejects.toThrow();
+    const { d } = deps();
+    window.sessionStorage.setItem(RELOAD_KEY, String(d.clock - 1));
+    await expect(loadOrReload(missingChunk, d, keep)).rejects.toThrow();
+    expect(keep).not.toHaveBeenCalled();
+  });
+
   it("a second failure soon after the reload is shown, not reloaded again (no loop)", async () => {
     const { d, reload } = deps();
     window.sessionStorage.setItem(RELOAD_KEY, String(d.clock - RELOAD_WINDOW_MS + 1));
