@@ -50,7 +50,7 @@
  * keeps it: the heading starts beside the button, everything under it at the page's edge (mockup, phone).
  */
 .home-view { margin-inline-start: calc(-1 * var(--oaf-shell-offset, 0px)); }
-.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); }
+.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); text-wrap: balance; }
 
 /* ---- the start */
 .home-start { display: flex; flex-direction: column; gap: var(--home-air-block); min-width: 0; }
@@ -118,7 +118,7 @@
   min-height: var(--oaf-size-control-sm);
   color: var(--oaf-color-accent);
   text-decoration: underline;
-  text-underline-offset: var(--oaf-space-stack-xs);
+  text-underline-offset: var(--oaf-link-underline-offset);
   white-space: nowrap;
 }
 .home-link:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); border-radius: var(--oaf-radius-sm); }

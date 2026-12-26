@@ -96,6 +96,14 @@ export function countText(count: number, capped: boolean): string {
   return capped ? `${COUNT_CAP}+` : String(count);
 }
 
+/**
+ * "N+" for runs read up to the cap: N is what Home counted among the rows it read (`countedRuns`, so not the
+ * test and child runs the cap also spent), and the "+" says the newest rows were all that was read.
+ */
+export function atLeastText(count: number): string {
+  return `${count}+`;
+}
+
 // ---- runs --------------------------------------------------------------------------------------------
 
 /**

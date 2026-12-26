@@ -57,6 +57,14 @@ test("the start leads: heading, line, New agent (primary) then New workflow, fou
   expect(heading.closest("[data-page]")).toHaveAttribute("data-width", "list");
 });
 
+test("the ready Home names the tab \"Home\", not the page it came from (WCAG 2.4.2)", async () => {
+  document.title = "Runs - OpenAgenticFramework";
+  const fake = readyFake();
+  await renderSignedIn(fake, () => <Home />);
+  await screen.findByRole("heading", { name: "Start an agent or a workflow", level: 1 });
+  await waitFor(() => expect(document.title).toBe("Home - OpenAgenticFramework"));
+});
+
 test("an agent example opens the New agent modal with its words, the assistant chosen, and sends nothing", async () => {
   const fake = readyFake();
   const user = userEvent.setup();
@@ -147,6 +155,59 @@ test("runs are grouped per agent with failed first, and test runs are left out",
   expect(rows.map((r) => r.querySelector("p")?.textContent)).toEqual(["Ticket triage: 1 of 2 runs failed", "Meeting notes ran 2 times, 1 done"]);
   expect(within(rows[0]).getByRole("link", { name: "See run: Ticket triage" }).getAttribute("href")).toMatch(/^\/runs\/run_/);
   expect(within(rows[1]).getByRole("link", { name: "See runs: Meeting notes" })).toHaveAttribute("href", `/agents/${notes.id}?tab=runs`);
+});
+
+/** Serves `/v1/runs` as a workspace where one kind's first page is full and has more behind it (the cap). */
+function fullPageOfRuns(fake: FakeApi, rows: (n: number) => Record<string, unknown>) {
+  fake.on(
+    "GET",
+    "/v1/runs",
+    (req) => {
+      const agents = req.query.get("definition_kind") === "agent";
+      const items = agents && !req.query.get("cursor") ? Array.from({ length: 200 }, (_, n) => rows(n)) : [];
+      return new Response(JSON.stringify({ items, next_cursor: items.length > 0 ? "more" : null }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    Infinity,
+  );
+}
+
+function runRow(n: number, over: Record<string, unknown>) {
+  return {
+    id: `run_cap_${n}`,
+    kind: "agent",
+    definition: { kind: "agent", id: "agt_busy", version: 1 },
+    status: "succeeded",
+    trigger_id: null,
+    parent_run_id: null,
+    test: false,
+    started_at: new Date(Date.now() - n * 1000).toISOString(),
+    ended_at: null,
+    started_by: { kind: "user", id: "usr_1" },
+    ...over,
+  };
+}
+
+test("when the cap is hit the Runs count is of the runs Home counts, marked partial, with a line saying so", async () => {
+  const fake = readyFake();
+  const agent = fake.publishAgent({ name: "Lead scoring" });
+  // 200 rows read: 120 are test runs (not counted), 80 are the agent's own runs.
+  fullPageOfRuns(fake, (n) => runRow(n, { definition: { kind: "agent", id: agent.id, version: 1 }, test: n < 120 }));
+  await renderSignedIn(fake, () => <Home />);
+  const list = await within(await screen.findByTestId("home-since")).findByRole("list", { name: /^Runs/ });
+  // Not "200+": that counted the test runs too. 80 were counted, and the "+" says the newest rows were all that was read.
+  expect(screen.getByTestId("home-runs-capped")).toHaveTextContent("80+");
+  expect(within(list.parentElement!).getByTestId("home-runs-partial")).toHaveTextContent("Only the newest runs were counted, so these numbers can be higher.");
+  expect(within(list).getByText("Lead scoring ran 80 times, all done")).toBeVisible();
+});
+
+test("an uncut list of runs shows no partial mark", async () => {
+  const fake = readyFake();
+  const agent = fake.publishAgent({ name: "Lead scoring" });
+  fake.plantRun({ agentId: agent.id, outcome: "succeeded", startedAt: now(), ended: true });
+  await renderSignedIn(fake, () => <Home />);
+  await within(await screen.findByTestId("home-since")).findByRole("list", { name: "Runs" });
+  expect(screen.queryByTestId("home-runs-capped")).toBeNull();
+  expect(screen.queryByTestId("home-runs-partial")).toBeNull();
 });
 
 test("Drafts: my assistant builds and my hand-made agent drafts, each with Continue", async () => {

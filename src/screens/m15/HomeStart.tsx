@@ -18,6 +18,8 @@
  *   is told so in one lock line; a role that may build neither reads "Welcome back", the agents lock line,
  *   and no buttons, examples or model line (the model line is about building).
  * - `level` 2 when the page already has its h1 (the onboarding wizard's end, inside Home's own page).
+ * - **The document title is Home's** (WCAG 2.4.2): at level 1 this draws the page's h1, so it sets the title
+ *   (`HomeTitle`), as `PageHeader` did before Home's heading became the start's own.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Bot, Plus, Workflow } from "lucide-react";
@@ -27,6 +29,7 @@ import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { LockLine } from "../../ds/patterns/LockLine";
+import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/home.json";
@@ -71,6 +74,12 @@ export function lockLineKey(may: { agent: boolean; workflow: boolean }): string 
   return null;
 }
 
+/** Sets the tab's title to "Home - <product>"; drawn only where HomeStart draws the page's h1 (a hook cannot be conditional). */
+function HomeTitle() {
+  usePageTitle(useT()("nav.home"));
+  return null;
+}
+
 export function HomeStart({ level = 1, headingId = "home-start-title" }: { level?: 1 | 2; headingId?: string }) {
   const t = useT();
   const may = useMayBuild();
@@ -94,15 +103,16 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
 
   return (
     <section aria-labelledby={headingId} className="home-start">
+      {level === 1 && <HomeTitle />}
       <div className="home-intro">
         <Heading id={headingId} className="text-display font-semibold text-fg">
           {mayAny ? t("home.start.title") : t("home.start.welcome")}
         </Heading>
         {mayAny && <p className="max-w-prose text-body text-fg-muted">{t("home.start.lead")}</p>}
         {lock && (
-          <p className="flex min-h-target items-center">
+          <div className="flex min-h-target items-center">
             <LockLine message={t(lock)} />
-          </p>
+          </div>
         )}
         {mayAny && (
           <div className="home-cta">
@@ -148,7 +158,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
           </ul>
         </div>
       )}
-      {mayAny && <BuilderModelLine />}
+      {mayAny && <BuilderModelLine home />}
       {agentStart && (
         <Suspense fallback={null}>
           <NewAgentDialog

@@ -135,6 +135,23 @@ const SIGNED_IN_PATHS = (ids: { agentId: string; runId: string; actionId: string
 ];
 const SIGNED_OUT_PATHS = ["/sign-in", "/sign-up", "/verify-email", "/reset-password"];
 
+/**
+ * Home with a ready assistant draws its own h1 (the start's "Start an agent or a workflow"), not a `PageHeader`,
+ * so the title is set by the start itself: "Home", as it was before Home v2 (WCAG 2.4.2). The test above does
+ * not reach it, because its assistant is not ready and "/" then draws the frame that still has a `PageHeader`.
+ */
+test.each([
+  ["en", "Home - OpenAgenticFramework", "Start an agent or a workflow"],
+  ["es", "Inicio - OpenAgenticFramework", "Empieza un agente o un flujo de trabajo"],
+] as const)("test_ready_home_sets_its_title_%s", async (lang, expected, heading) => {
+  const { fake } = seeded();
+  fake.makeAssistantReady();
+  fake.onboardingProfile().completed = true;
+  await visit(fake, "/", lang);
+  expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeVisible();
+  await waitFor(() => expect(document.title).toBe(expected));
+});
+
 test("test_every_routed_screen_sets_its_own_title", async () => {
   const ids = seeded();
   const paths = SIGNED_IN_PATHS(ids);

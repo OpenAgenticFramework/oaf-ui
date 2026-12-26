@@ -16,7 +16,10 @@
  * sees the model and no link.
  *
  * It is information, so it says so in the info tone (F-074): the info icon before the words, which stay
- * in the muted text colour.
+ * in the muted text colour. **On Home (`home`) it is plain muted text and a link like Home's others**
+ * (`.home-link`: underlined, 28 px with a pointer, 44 on touch), as the mockup draws it: there the info hue
+ * is the same teal as the Needs you marker (`tokens.css`), so an icon in it would read as "needs you".
+ * The builders keep the icon and the link as they were.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
@@ -30,7 +33,7 @@ import { BuilderModelWarning } from "./BuilderModelWarning";
 /** Settings → Models (`settings/Settings.tsx`), named here so this line does not load that page. */
 export const MODEL_SETTINGS_PATH = "/settings/models";
 
-export function BuilderModelLine({ centered = false }: { centered?: boolean }) {
+export function BuilderModelLine({ centered = false, home = false }: { centered?: boolean; home?: boolean }) {
   const t = useT();
   const client = useApi();
   const mayManage = useMyActions().has(PROVIDER_MANAGE);
@@ -52,13 +55,17 @@ export function BuilderModelLine({ centered = false }: { centered?: boolean }) {
   const provider = names?.get(model.provider_id) ?? model.provider_id;
   return (
     <div className={centered ? "grid justify-items-center gap-2 text-center" : "grid gap-2"}>
-      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted${centered ? " justify-center" : ""}`}>
-        <span className="inline-flex items-center gap-inline-xs" data-tone="info">
-          <Info aria-hidden className="size-icon-sm shrink-0 text-info" />
+      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${home ? "text-ui" : "text-sm"} text-fg-muted${centered ? " justify-center" : ""}`}>
+        {home ? (
           <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
-        </span>
+        ) : (
+          <span className="inline-flex items-center gap-inline-xs" data-tone="info">
+            <Info aria-hidden className="size-icon-sm shrink-0 text-info" />
+            <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
+          </span>
+        )}
         {mayManage && (
-          <Link href={MODEL_SETTINGS_PATH} className="inline-flex min-h-target items-center text-accent underline-offset-4 hover:underline">
+          <Link href={MODEL_SETTINGS_PATH} className={home ? "home-link" : "text-accent underline-offset-4 hover:underline"}>
             {t("assistant.model_line.change")}
           </Link>
         )}

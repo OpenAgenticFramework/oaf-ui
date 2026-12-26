@@ -29,7 +29,7 @@ import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
 import { readableName, useReadable, mayOpen, type Readable } from "../m09/readable";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
-import { COUNT_CAP, capRows, countText, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
+import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
 
 type Build = components["schemas"]["AssistantBuild"];
 type AgentSummary = components["schemas"]["AgentSummary"];
@@ -148,6 +148,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   const builds = useQuery({
     queryKey: BUILDS_KEY,
     enabled: mayReadBuilds,
+    staleTime: 30_000,
     retry: false,
     queryFn: async (): Promise<Build[]> => {
       const { data, error } = await client.GET("/v1/assistant/builds");
@@ -228,13 +229,19 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
             <div className="home-group" data-group="runs">
               <h3 id="home-group-runs" className="home-group__title text-ui font-medium text-fg-muted">
                 <span>{t("home.since.runs")}</span>
-                {runs.data?.capped && <span data-testid="home-runs-capped">{countText(runs.data.items.length, true)}</span>}
+                {runs.data?.capped && <span data-testid="home-runs-capped">{atLeastText(countedRuns(runs.data.items).length)}</span>}
               </h3>
               <ul aria-labelledby="home-group-runs" className="home-rows">
                 {shownRuns.map((row) => (
                   <Row key={row.key} row={row} />
                 ))}
               </ul>
+              {/* The cap cut the newest runs short, so a row's count is what was read, not always all of it. */}
+              {runs.data?.capped && (
+                <p className="text-caption text-fg-muted" data-testid="home-runs-partial">
+                  {t("home.since.runs_partial")}
+                </p>
+              )}
             </div>
           )}
           {shownDrafts.length > 0 && (
