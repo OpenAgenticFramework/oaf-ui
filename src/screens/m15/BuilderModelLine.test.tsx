@@ -63,8 +63,8 @@ test("Home names the assistant's model and links Change model to Settings, with 
   expect(icon.tagName.toLowerCase()).toBe("svg");
   expect(icon).toHaveClass("lucide-info", "text-info");
   expect(icon).toHaveAttribute("aria-hidden", "true");
-  // Under the build cards, not above the page.
-  for (const card of ["Build an agent", "Build a workflow"]) {
+  // Under the build buttons, not above the page.
+  for (const card of ["New agent", "New workflow"]) {
     expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
   expect(screen.getByRole("link", { name: "Change model" })).toHaveAttribute("href", "/settings/models");

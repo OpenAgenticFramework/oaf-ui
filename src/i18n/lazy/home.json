@@ -1,0 +1,150 @@
+{
+  "en": {
+    "home": {
+      "start": {
+        "title": "Start an agent or a workflow",
+        "welcome": "Welcome back",
+        "lead": "Describe the job in your own words. The assistant builds it with you, one step at a time, and you try it before it runs on its own.",
+        "new_agent": "New agent",
+        "new_workflow": "New workflow",
+        "workflow_not_allowed": "Your role can't build workflows. Ask a workspace admin for builder access.",
+        "examples_title": "Or start from an example",
+        "kind_agent": "Agent",
+        "kind_workflow": "Workflow",
+        "example": {
+          "news": {
+            "title": "Summarize the news",
+            "text": "Every morning, read a few sources and email a short summary."
+          },
+          "emails": {
+            "title": "Answer emails",
+            "text": "Draft replies to customer emails for you to check and send."
+          },
+          "tickets": {
+            "title": "Triage tickets",
+            "text": "Sort new support tickets by topic and urgency, then route them."
+          },
+          "meeting_notes": {
+            "title": "Meeting notes to tasks",
+            "text": "Turn meeting notes into tasks with an owner and a date."
+          }
+        }
+      },
+      "since": {
+        "title": "Since your last visit",
+        "last_day": "In the last 24 hours",
+        "runs": "Runs",
+        "drafts": "Drafts",
+        "unreadable": "Some of what happened since your last visit could not be read.",
+        "needs": {
+          "row": "{name}: {subject}",
+          "meta_due": "{kind} · Due {when}"
+        },
+        "run": {
+          "failed_one": "{name}: its run failed",
+          "failed_all": "{name}: all {total} runs failed",
+          "failed_some": "{name}: {failed} of {total} runs failed",
+          "done_one": "{name} ran once, done",
+          "done_all": "{name} ran {total} times, all done",
+          "done_some": "{name} ran {total} times, {done} done",
+          "failed_at": "{kind} · Failed at {when}",
+          "last_at": "{kind} · Last at {when}"
+        },
+        "draft": {
+          "row": "{name}, half built",
+          "waiting": "A build waiting for your answer",
+          "edited": "{kind} · Edited {when}"
+        },
+        "action": {
+          "open": "Open",
+          "open_sr": ": {name}",
+          "see_run": "See run",
+          "see_runs": "See runs",
+          "runs_sr": ": {name}",
+          "continue": "Continue",
+          "continue_sr": " building {name}"
+        },
+        "see_all_runs": "See all runs",
+        "see_all_updates": "See all {count} updates",
+        "showing": "Showing {shown} of {count}",
+        "calm_title": "All quiet. Nothing is waiting for you.",
+        "calm_body": "When a run finishes or something needs you, it shows up here.",
+        "past_runs": "See past runs"
+      }
+    }
+  },
+  "es": {
+    "home": {
+      "start": {
+        "title": "Empieza un agente o un flujo de trabajo",
+        "welcome": "Hola de nuevo",
+        "lead": "Describe el trabajo con tus palabras. El asistente lo construye contigo, paso a paso, y lo pruebas antes de que funcione por su cuenta.",
+        "new_agent": "Nuevo agente",
+        "new_workflow": "Nuevo flujo de trabajo",
+        "workflow_not_allowed": "Tu rol no puede construir flujos de trabajo. Pide acceso de constructor a un administrador del espacio de trabajo.",
+        "examples_title": "O empieza con un ejemplo",
+        "kind_agent": "Agente",
+        "kind_workflow": "Flujo de trabajo",
+        "example": {
+          "news": {
+            "title": "Resumir las noticias",
+            "text": "Cada mañana, leer algunas fuentes y enviar un resumen breve por correo."
+          },
+          "emails": {
+            "title": "Responder correos",
+            "text": "Redactar respuestas a correos de clientes para que las revises y envíes."
+          },
+          "tickets": {
+            "title": "Clasificar tickets",
+            "text": "Ordenar los tickets de soporte nuevos por tema y urgencia, y luego derivarlos."
+          },
+          "meeting_notes": {
+            "title": "De notas de reunión a tareas",
+            "text": "Convertir las notas de una reunión en tareas con responsable y fecha."
+          }
+        }
+      },
+      "since": {
+        "title": "Desde tu última visita",
+        "last_day": "En las últimas 24 horas",
+        "runs": "Ejecuciones",
+        "drafts": "Borradores",
+        "unreadable": "No se pudo leer parte de lo que pasó desde tu última visita.",
+        "needs": {
+          "row": "{name}: {subject}",
+          "meta_due": "{kind} · Vence: {when}"
+        },
+        "run": {
+          "failed_one": "{name}: su ejecución falló",
+          "failed_all": "{name}: fallaron las {total} ejecuciones",
+          "failed_some": "{name}: fallaron {failed} de {total} ejecuciones",
+          "done_one": "{name} se ejecutó una vez, terminada",
+          "done_all": "{name} se ejecutó {total} veces, todas terminadas",
+          "done_some": "{name} se ejecutó {total} veces, {done} terminadas",
+          "failed_at": "{kind} · Falló: {when}",
+          "last_at": "{kind} · Última: {when}"
+        },
+        "draft": {
+          "row": "{name}, a medio construir",
+          "waiting": "Una construcción espera tu respuesta",
+          "edited": "{kind} · Modificado: {when}"
+        },
+        "action": {
+          "open": "Abrir",
+          "open_sr": ": {name}",
+          "see_run": "Ver ejecución",
+          "see_runs": "Ver ejecuciones",
+          "runs_sr": ": {name}",
+          "continue": "Continuar",
+          "continue_sr": " construyendo {name}"
+        },
+        "see_all_runs": "Ver todas las ejecuciones",
+        "see_all_updates": "Ver las {count} novedades",
+        "showing": "Se muestran {shown} de {count}",
+        "calm_title": "Todo tranquilo. Nada te espera.",
+        "calm_body": "Cuando una ejecución termine o algo te necesite, aparecerá aquí.",
+        "past_runs": "Ver ejecuciones anteriores"
+      }
+    }
+  }
+}

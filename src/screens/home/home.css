@@ -1,0 +1,131 @@
+/*
+ * Home v2 (HomeView.tsx; mockups/screens/home-since.html). Tokens only (TOKENS.md rule 2).
+ *
+ * Home's width is the `list` width (Page width="list": 1040, 1280 from 1920 px), Home's alone (LAYOUT.md).
+ * The space above the page, between the two columns and between blocks grows with the window between two
+ * existing steps (a clamp with a vh or vw middle term); type does not scale (the type roles stay fixed).
+ */
+.home-view {
+  --home-air-top: clamp(var(--oaf-space-stack-lg), 8vh, calc(2 * var(--oaf-space-stack-2xl)));
+  --home-air-cols: clamp(var(--oaf-space-stack-xl), 5vw, calc(2 * var(--oaf-space-stack-2xl)));
+  --home-air-block: clamp(var(--oaf-space-stack-xl), 5vh, var(--oaf-space-stack-2xl));
+  display: flex;
+  flex-direction: column;
+  gap: var(--oaf-space-stack-lg);
+  padding-top: var(--home-air-top);
+}
+
+/*
+ * Use the height: on a desktop window at least 1200 x 700 the content sits a third of the way down the spare
+ * room (1 : 2), not glued to the top. When it is taller than the window the spacers are zero and the page
+ * scrolls. The shell pads the work area by stack-lg above and stack-2xl below (LAYOUT.md, the shell's gutter).
+ */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .home-view {
+    min-height: calc(100dvh - var(--oaf-space-stack-lg) - var(--oaf-space-stack-2xl) - var(--home-air-top));
+    gap: 0;
+  }
+  .home-view::before { content: ""; flex: 1 1 0; }
+  .home-view::after { content: ""; flex: 2 1 0; }
+}
+
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--home-air-block) var(--home-air-cols);
+  align-items: start;
+}
+@media (min-width: 1200px) {
+  .home-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  /* Nothing to start: the list is the page, and its groups sit side by side so an action stays near its row. */
+  .home-layout[data-build="none"] { grid-template-columns: minmax(0, 1fr); }
+  .home-layout[data-build="none"] .home-since { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-lg) var(--home-air-cols); align-items: start; }
+  .home-layout[data-build="none"] .home-since > :not(.home-group) { grid-column: 1 / -1; }
+  .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
+}
+
+/* ---- the start */
+.home-start { display: flex; flex-direction: column; gap: var(--home-air-block); min-width: 0; }
+.home-intro { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
+.home-cta { display: flex; flex-wrap: wrap; gap: var(--oaf-space-inline-sm); padding-top: var(--oaf-space-stack-sm); }
+
+/* One-click examples: text only, one button each, no icon tiles. */
+.home-examples { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
+.home-examples__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--oaf-container-sm) / 2 + var(--oaf-space-stack-2xl))), 1fr));
+  gap: var(--oaf-space-stack-sm);
+}
+.home-example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oaf-space-stack-xs);
+  width: 100%;
+  height: 100%;
+  min-height: var(--oaf-size-target-min);
+  padding: var(--oaf-space-inset-md);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-lg);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.home-example:hover { border-color: var(--oaf-color-border-strong); }
+.home-example:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
+.home-example:disabled { cursor: not-allowed; border-color: var(--oaf-color-border); }
+.home-example:disabled > * { color: var(--oaf-color-fg-disabled); }
+.home-example__kind { margin-top: auto; padding-top: var(--oaf-space-stack-xs); }
+
+/* ---- since your last visit: quiet, grouped, at most 5 rows */
+.home-since { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); min-width: 0; }
+.home-group { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); }
+.home-group + .home-group { padding-top: var(--oaf-space-stack-md); border-top: var(--oaf-border-width) solid var(--oaf-color-border); }
+.home-group__title { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); margin: 0; }
+/* The one solid status (TOKENS.md, bg-needs-you): only on the Needs you group's title, never per row. */
+.home-needs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-xs);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  border-radius: var(--oaf-radius-sm);
+  background: var(--oaf-color-needs-you);
+  color: var(--oaf-color-fg-on-needs-you);
+  white-space: nowrap;
+}
+.home-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.home-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--oaf-space-inline-md); padding-block: var(--oaf-space-stack-xs); }
+.home-row__icon { align-self: start; margin-top: var(--oaf-space-stack-xs); }
+.home-row__text { min-width: 0; }
+.home-row__text p { margin: 0; overflow-wrap: anywhere; }
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-xs);
+  min-height: var(--oaf-size-target-min);
+  color: var(--oaf-color-accent);
+  text-decoration: underline;
+  text-underline-offset: var(--oaf-space-stack-xs);
+  white-space: nowrap;
+}
+.home-link:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); border-radius: var(--oaf-radius-sm); }
+.home-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md); }
+.home-foot p { margin: 0; }
+/* Nothing new: a calm line, no box. */
+.home-calm { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); align-items: flex-start; }
+.home-calm p { margin: 0; }
+
+@media (max-width: 599px) {
+  .home-cta { flex-direction: column; align-items: stretch; }
+  /* Each row: icon, the text, then its action under the text. */
+  .home-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+  .home-row__action { grid-column: 2; justify-self: start; }
+  /* Examples fold to one line each (title and kind), so the list is not pushed screens down. */
+  .home-example { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--oaf-space-inline-md); padding-block: var(--oaf-space-inset-sm); }
+  .home-example__text { display: none; }
+  .home-example__kind { margin-top: 0; padding-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .home-example { transition: none; } }

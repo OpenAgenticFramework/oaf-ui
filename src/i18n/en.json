@@ -2262,14 +2262,9 @@
       "not_saved": "Your answers weren't saved yet. You can go on; the assistant may still save them.",
       "answer": "Your answer",
       "send": "Send",
-      "done_title": "What would you like to build?",
       "suggestion_title": "Here's something to build first",
       "build_this": "Build this",
       "dismiss": "Dismiss",
-      "scratch_title": "Or start from scratch",
-      "done_body": "The assistant builds it with you, one step at a time.",
-      "build_agent": "Build an agent",
-      "build_workflow": "Build a workflow",
       "agent_not_allowed": "Your role can't build agents. Ask a workspace admin for builder access.",
       "unavailable_title": "The assistant isn't part of this version",
       "unavailable_body": "This release ships without the assistant's own package, so it can't answer yet. Nothing is wrong with your installation and there is nothing to retry. You can build agents yourself in the meantime."
@@ -2304,16 +2299,6 @@
       "approved_unknown": "A request was approved.",
       "new_messages": "New messages",
       "messages_scroll": "Messages"
-    },
-    "build": {
-      "title": "Building an agent with the assistant",
-      "draft": "You have an unpublished draft, {name}, last changed {when}.",
-      "waiting": "The assistant is waiting for you to answer.",
-      "discard_keeps_draft": "Discard ends this conversation and keeps the draft.",
-      "discard_closes": "Discard ends this conversation.",
-      "discard": "Discard",
-      "continue": "Continue building",
-      "new": "Build something new"
     },
     "workflow_builder": {
       "title": "Building a workflow with the assistant",

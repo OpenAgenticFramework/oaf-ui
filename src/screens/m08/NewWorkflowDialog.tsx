@@ -59,12 +59,16 @@ export interface NewWorkflowDialogProps {
   onClose(): void;
   /** The option checked at first, when it is available. */
   initialWay?: WorkflowStartWay;
+  /** The name filled in at first (Home's examples). */
+  initialName?: string;
+  /** The sentence filled in at first, for the assistant (Home's examples). */
+  initialSentence?: string;
 }
 
 /** Where a new draft opens: its page, on Edit. */
 const workflowPage = (id: string) => `/workflows/${encodeURIComponent(id)}?tab=edit`;
 
-export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDialogProps) {
+export default function NewWorkflowDialog({ onClose, initialWay, initialName = "", initialSentence = "" }: NewWorkflowDialogProps) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -110,8 +114,8 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
   };
   const firstWay: WorkflowStartWay = initialWay && why[initialWay] === null ? initialWay : why.assistant === null ? "assistant" : "blank";
 
-  const [name, setName] = useState("");
-  const [sentence, setSentence] = useState("");
+  const [name, setName] = useState(initialName.slice(0, NAME_MAX));
+  const [sentence, setSentence] = useState(initialSentence);
   const [description, setDescription] = useState("");
   const [picked, setPicked] = useState<WorkflowStartWay>(firstWay);
   // The model defaults arrive after the first render: a choice the person did not make follows them.
