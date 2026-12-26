@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Home's start** (Home v2, approved 2026-12-26, the approved mockup): the first and most
+ * **Home's start** (Home v2, the mockup approved on 2026-12-26): the first and most
  * visible part of Home once the assistant is ready. A heading, one plain line, **New agent** (the one
  * primary) and **New workflow**, the profile's suggestion when there is one, four one-click examples and
  * the assistant's model. It replaces the centred "What would you like to build?" with its glowing mark and
