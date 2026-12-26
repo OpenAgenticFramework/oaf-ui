@@ -4,6 +4,7 @@
 /** A step's connection by name (OpenAgenticFramework#671), in the panel and in a refused publish or test run on the workflow page. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
@@ -171,6 +172,28 @@ test("a webhook step saved with an address opens, and keeps it until the person 
   await waitFor(() => expect(options(select)).toHaveLength(3));
   expect(select).toHaveValue("");
   expect(changed).toEqual([]);
+});
+
+test("setting the connection, then the path, of a webhook step saved with an address leaves only those two", async () => {
+  const { fake, billing } = seeded();
+  const steps: WorkflowNode[] = [];
+  function Held() {
+    const [node, setNode] = useState<WorkflowNode>({ id: "hook", kind: { slug: "output.webhook", version: 1 }, settings: { url: "https://hooks.example.com/in" }, position: { x: 0, y: 0 }, mode: "per_item" });
+    const change = (n: WorkflowNode) => {
+      steps.push(n);
+      setNode(n);
+    };
+    return <NodePanel node={node} kind={FAKE_NODE_KINDS.find((k) => k.slug === "output.webhook")} problems={[]} editable onChange={change} onClose={() => {}} />;
+  }
+  await renderSignedIn(fake, () => <Held />);
+  const user = userEvent.setup();
+  const select = await screen.findByLabelText<HTMLSelectElement>("Connection");
+  await waitFor(() => expect(options(select)).toHaveLength(3));
+  await user.selectOptions(select, billing.id);
+  expect(steps.at(-1)?.settings).toEqual({ connection_id: billing.id });
+  await user.type(screen.getByLabelText("Path under the connection's address"), "/hook");
+  await user.tab();
+  await waitFor(() => expect(steps.at(-1)?.settings).toEqual({ connection_id: billing.id, path: "/hook" }));
 });
 
 test("the choice is in Spanish for a person who reads Spanish", async () => {

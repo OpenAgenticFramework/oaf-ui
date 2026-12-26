@@ -86,6 +86,16 @@ export function withSetting(settings: Record<string, unknown>, name: string, val
   return next;
 }
 
+/**
+ * `withSetting` for a step of `slug`. An `output.webhook` step saved when it took a `url` loses it once its
+ * connection or its path is set: no field shows the `url`, and publish refuses a step that still has one.
+ */
+export function withStepSetting(slug: string, settings: Record<string, unknown>, name: string, value: unknown): Record<string, unknown> {
+  const next = withSetting(settings, name, value);
+  if (slug === "output.webhook" && (name === "connection_id" || name === "path") && value !== undefined) delete next.url;
+  return next;
+}
+
 /** A whole number inside the field's bounds, `undefined` for empty, `null` for anything else. */
 export function parseInteger(text: string, field: Pick<FieldSpec, "minimum" | "maximum">): number | undefined | null {
   const trimmed = text.trim();
