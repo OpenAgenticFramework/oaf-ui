@@ -624,6 +624,13 @@ function badLimit(req: RecordedRequest): Response | null {
  */
 export const FAKE_APPROVAL_LINK = `oafa_ten_${"0".repeat(31)}1_${"b".repeat(64)}`;
 
+/** `action` as a list or an approval link is sent it: never with the call it gates (OpenAgenticFramework#27). */
+function withoutCall(action: FakePendingAction): FakePendingAction {
+  const seen = { ...action };
+  delete seen.proposed_call;
+  return seen;
+}
+
 /** The approval-link credential a request presents, or `null` (M01's `oafa` prefix, README C73). */
 function approvalLinkCredential(req: RecordedRequest): string | null {
   const value = req.headers.get("authorization");
@@ -4501,7 +4508,7 @@ export class FakeApi {
       const rows = [...this.pendingActions]
         .reverse()
         .filter((a) => (status === null || a.status === status) && (kind === null || a.kind === kind) && (runId === null || a.run_id === runId));
-      return pageOf(rows, req, "pcur");
+      return pageOf(rows.map(withoutCall), req, "pcur");
     }
     const one = /^\/v1\/pending-actions\/([^/]+)$/.exec(path);
     const answer = /^\/v1\/pending-actions\/([^/]+)\/(approve|reject|submit)$/.exec(path);
@@ -4596,12 +4603,12 @@ export class FakeApi {
     if ((!read && !decide) || id !== link.actionId || link.revoked) return errorResponse(403, "auth.forbidden");
     const action = this.pendingActions.find((a) => a.id === id);
     if (!action || action.status !== "open") return errorResponse(403, "auth.forbidden");
-    if (read) return json(action);
+    if (read) return json(withoutCall(action));
     if (answer![2] === "approve" && (this.workflowAssistant.stale(action) || this.agentAssistant.stale(action))) return errorResponse(409, "pending_action.changed_since_approval");
     const comment = (req.body as { comment?: unknown } | undefined)?.comment;
     this.applyAnswer(action, answer![2] as "approve" | "reject", typeof comment === "string" ? comment : null, { kind: "user", id: link.recipient });
     action.answered_by_kind = "approval_link";
-    return json(action);
+    return json(withoutCall(action));
   }
 
   /** Records an answer and, for a run waiting on it, lets the run go on: to the end on a yes, to a failure on a no. */

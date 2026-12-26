@@ -53,6 +53,7 @@ import { useSiteAsk, useSubject, type SiteAsk } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
 import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { ProposedCall } from "./ProposedCall";
 import { asksAPerson, useOpenAction } from "./conversationRun";
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
@@ -243,6 +244,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
         </h3>
       </div>
       {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <Markdown source={action.description} compact headingFrom={4} testId="pending-description" />}
+      <ProposedCall action={action} />
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
       {open && action.deadline && <InlineDeadline action={action} />}
       {error && <AnswerError error={error} />}

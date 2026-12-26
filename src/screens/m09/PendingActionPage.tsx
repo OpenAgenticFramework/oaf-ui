@@ -46,6 +46,7 @@ import { FormAnswer } from "./FormAnswer";
 import { AnsweredHere, ChangeDiff, CommentDisclosure, SiteAnswerButtons, answeredLine, useAnswer, usePendingAction, usePersonName, type Done } from "./PendingActionInline";
 import { askedByText, useHeldRun, useWhatRan } from "./PendingActions";
 import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { ProposedCall } from "./ProposedCall";
 import { RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 
@@ -173,12 +174,13 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
       {answerable && <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />}
 
       {/* Left out when the request says nothing more than its title and has nothing to fill in. */}
-      {(action.description || action.change_diff || (open && (action.kind === "form" || connection))) && (
+      {(action.description || action.change_diff || action.kind === "tool_approval" || (open && (action.kind === "form" || connection))) && (
         <section className="grid gap-3" aria-labelledby="pending-asked-title">
           <h2 id="pending-asked-title" className="text-lg font-semibold text-fg">
             {t("runs.pending.description")}
           </h2>
           {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <Markdown source={action.description} compact testId="pending-description" />}
+          <ProposedCall action={action} />
           {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
           {open && action.kind === "form" && !connection && <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />}
           {open && connection && (

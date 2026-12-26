@@ -219,6 +219,15 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
           {t("runs.pending.description")}
         </h2>
         {action.description && <Markdown source={action.description} compact testId="pending-description" />}
+        {/* A link never reads what a run would send (the service leaves it out, #27): this says so and where to read it. */}
+        {action.kind === "tool_approval" && action.status === "open" && (
+          <p className="text-sm text-fg" data-testid="approval-call-note">
+            {t("approval_link.call_note")}{" "}
+            <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline underline-offset-4">
+              {t("approval_link.form_open")}
+            </Link>
+          </p>
+        )}
         {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
       </section>
 
