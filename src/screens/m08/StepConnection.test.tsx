@@ -4,6 +4,7 @@
 /** A step's connection by name (OpenAgenticFramework#671), in the panel and in a refused publish or test run on the workflow page. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
@@ -146,12 +147,53 @@ test("read-only shows the name and offers no choice", async () => {
   expect(select).toBeDisabled();
 });
 
-test("output.webhook keeps its own field", async () => {
+test("a webhook step offers the HTTP connections that can carry it, and its path is a field of its own", async () => {
+  const { fake, billing } = seeded();
+  const { select, changed } = await panel(fake, { path: "/hook" }, { slug: "output.webhook" });
+  // "Legacy API" is http_basic: publish takes it, and it has no route, so the step would always fail.
+  await waitFor(() => expect(options(select)).toEqual(["None", "Billing API — Web API (API key)", "New API — Web API (bearer token)"]));
+  expect(select).toHaveAccessibleDescription(/With no connection, this step cannot reach any site/);
+  expect(screen.getByLabelText("Path under the connection's address")).toHaveValue("/hook");
+  expect(screen.queryByLabelText("Address (URL)")).toBeNull();
+  await userEvent.setup().selectOptions(select, "Billing API — Web API (API key)");
+  expect(changed.map((n) => n.settings)).toEqual([{ path: "/hook", connection_id: billing.id }]);
+});
+
+test("a webhook step's connection is not told to put the path in a tool's arguments", async () => {
+  const { fake, fresh } = seeded();
+  const { select } = await panel(fake, { path: "/hook", connection_id: fresh.id }, { slug: "output.webhook" });
+  await waitFor(() => expect(select).toHaveAccessibleDescription(/allows no requests yet, so this step will fail/));
+  expect(select).not.toHaveAccessibleDescription(/“fields”/);
+});
+
+test("a webhook step saved with an address opens, and keeps it until the person changes it", async () => {
   const { fake } = seeded();
-  const node: WorkflowNode = { id: "hook", kind: { slug: "output.webhook", version: 1 }, settings: { connection_id: "conn_x" }, position: { x: 0, y: 0 }, mode: "per_item" };
-  await renderSignedIn(fake, () => <NodePanel node={node} kind={FAKE_NODE_KINDS.find((k) => k.slug === "output.webhook")} problems={[]} editable onChange={() => {}} onClose={() => {}} />);
-  expect((await screen.findByLabelText("Connection")).tagName).toBe("INPUT");
-  expect(fake.requests.some((r) => r.path === "/v1/connections")).toBe(false);
+  const { select, changed } = await panel(fake, { url: "https://hooks.example.com/in" }, { slug: "output.webhook" });
+  await waitFor(() => expect(options(select)).toHaveLength(3));
+  expect(select).toHaveValue("");
+  expect(changed).toEqual([]);
+});
+
+test("setting the connection, then the path, of a webhook step saved with an address leaves only those two", async () => {
+  const { fake, billing } = seeded();
+  const steps: WorkflowNode[] = [];
+  function Held() {
+    const [node, setNode] = useState<WorkflowNode>({ id: "hook", kind: { slug: "output.webhook", version: 1 }, settings: { url: "https://hooks.example.com/in" }, position: { x: 0, y: 0 }, mode: "per_item" });
+    const change = (n: WorkflowNode) => {
+      steps.push(n);
+      setNode(n);
+    };
+    return <NodePanel node={node} kind={FAKE_NODE_KINDS.find((k) => k.slug === "output.webhook")} problems={[]} editable onChange={change} onClose={() => {}} />;
+  }
+  await renderSignedIn(fake, () => <Held />);
+  const user = userEvent.setup();
+  const select = await screen.findByLabelText<HTMLSelectElement>("Connection");
+  await waitFor(() => expect(options(select)).toHaveLength(3));
+  await user.selectOptions(select, billing.id);
+  expect(steps.at(-1)?.settings).toEqual({ connection_id: billing.id });
+  await user.type(screen.getByLabelText("Path under the connection's address"), "/hook");
+  await user.tab();
+  await waitFor(() => expect(steps.at(-1)?.settings).toEqual({ connection_id: billing.id, path: "/hook" }));
 });
 
 test("the choice is in Spanish for a person who reads Spanish", async () => {

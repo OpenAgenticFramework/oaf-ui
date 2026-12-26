@@ -450,3 +450,34 @@ test("setup_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
     expect(overflow, `${size.width}px`).toBeLessThanOrEqual(1);
   }
 });
+
+test("the setup link survives the reload that recovers a wizard file that failed to load", async ({ page }) => {
+  // The wizard's file fails once, as it does on an install that is still coming up. The app then
+  // reloads the page itself (`lazyRoute.ts`), after the token has already left the address.
+  let failures = 0;
+  await page.route("**/screens/setup/SetupWizard.tsx*", async (route) => {
+    failures += 1;
+    if (failures === 1) await route.abort();
+    else await route.continue();
+  });
+  // The reload asks for `/setup`, which here is not the harness (see `reboot`), so it is sent there.
+  const reloads: string[] = [];
+  await page.route(/\/setup$/, async (route) => {
+    reloads.push(route.request().url());
+    await route.fulfill({ status: 302, headers: { location: `${HARNESS}?setup=1&at=${encodeURIComponent("/setup")}` } });
+  });
+
+  await page.goto(`${HARNESS}?setup=1&at=${encodeURIComponent(`/setup#${LINK}`)}`);
+
+  // Two page loads, not one, so the wait is wider than the default.
+  await expect(page.getByTestId("setup-step")).toBeVisible({ timeout: 20_000 });
+  expect(failures).toBe(2);
+  expect(reloads).toHaveLength(1);
+  // The reload did not carry the token, and nothing keeps it once it has been read again.
+  expect(reloads[0]).not.toContain(LINK);
+  expect(page.url()).not.toContain(LINK);
+  expect(await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).not.toContain(LINK);
+
+  await createFirstAdmin(page);
+  await expect(page.getByRole("heading", { name: "Add two-factor verification" })).toBeVisible();
+});

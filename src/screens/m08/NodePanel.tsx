@@ -8,7 +8,7 @@
  * "always run", and retries (P4S-4, opt-in: zero retries is the default).
  *
  * `tool.call` and `output.message` pick their tool and its connection by name (`StepToolPicker.tsx`,
- * `StepConnection.tsx`).
+ * `StepConnection.tsx`); `output.webhook` picks its connection.
  *
  * Every change is the whole new node, handed to `onChange`; the editor puts it in the draft, which
  * saves it. Read-only (a published workflow, or somebody else's lock) shows the same fields, unchanged.
@@ -29,7 +29,7 @@ import { SELECT_CLASS } from "./selectClass";
 import { checkSetting, checkSettings, type SchemaProblem } from "./schemaCheck";
 import { PICKS_CONNECTION, StepConnection } from "./StepConnection";
 import { StepToolPicker } from "./StepToolPicker";
-import { fieldsOf, jsonText, parseInteger, parseJson, withSetting, type FieldSpec } from "./settingsForm";
+import { fieldsOf, jsonText, parseInteger, parseJson, withStepSetting, type FieldSpec } from "./settingsForm";
 
 /** The contract's retry defaults (`RetryPolicy`): no retries, exponential from 5 s up to an hour. */
 export const RETRY_DEFAULTS = { count: 0, backoff: "exponential", delay_s: 5, max_delay_s: 3600 } as const;
@@ -60,7 +60,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
   const fields = kind ? fieldsOf(kind.settings_schema) : [];
   const set = (patch: Partial<WorkflowNode>) => onChange({ ...node, ...patch });
-  const setSetting = (name: string, value: unknown) => set({ settings: withSetting(node.settings, name, value) });
+  const setSetting = (name: string, value: unknown) => set({ settings: withStepSetting(node.kind.slug, node.settings, name, value) });
   const retry = { ...RETRY_DEFAULTS, ...(node.retry ?? {}) };
 
   return (
@@ -103,7 +103,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
             />
           );
           if (!PICKS_CONNECTION.has(node.kind.slug)) return plain;
-          if (field.name === "connection_id") return <StepConnection key={field.name} settings={node.settings} editable={editable} onCommit={(v) => setSetting(field.name, v)} />;
+          if (field.name === "connection_id") return <StepConnection key={field.name} slug={node.kind.slug} settings={node.settings} editable={editable} onCommit={(v) => setSetting(field.name, v)} />;
           if (field.name === "tool") return <StepToolPicker key={field.name} value={node.settings.tool} editable={editable} onCommit={(v) => setSetting(field.name, v)} fallback={plain} />;
           return plain;
         })}

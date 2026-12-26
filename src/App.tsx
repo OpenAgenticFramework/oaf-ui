@@ -34,7 +34,7 @@ import RunPage from "./screens/m09/RunPage";
 import RunsList from "./screens/m09/RunsList";
 import { TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
 import NotificationChannels from "./screens/m13/NotificationChannels";
-import { takeSetupToken } from "./screens/setup/setup";
+import { keepSetupTokenForReload, takeSetupToken } from "./screens/setup/setup";
 import { AppShell } from "./shell/AppShell";
 import { activeItem, navItems } from "./shell/nav";
 import { PlaceholderPage } from "./shell/pages";
@@ -97,7 +97,7 @@ const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequire
  * kilobyte. Seven step screens and the operator recovery leave the first load with it; the setup
  * words stay, because `en.json` and `es.json` are in the first load whatever imports them.
  */
-const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"));
+const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"), keepSetupTokenForReload);
 // The operator console (oaf-ui#127): every section of Server, opened by one person per installation,
 // so it loads with its route.
 const OperatorConsole = lazyRoute(() => import("./screens/operator/OperatorConsole"));

@@ -32,6 +32,9 @@
  * can be reached (Wi-Fi still connecting, a VPN, a captive portal), and a reload then would leave the
  * person on the browser's own error page. If it fails, the error stays in the page area, and Try again
  * tries again. The reload-once recovery is for a screen's first import only.
+ *
+ * A screen that holds something a reload would lose passes `beforeReload`, called right before the
+ * reload and only then. If it throws, the page is not reloaded and the import's error is shown.
  */
 import { createElement, lazy, type ComponentProps, type ComponentType, type FunctionComponent } from "react";
 
@@ -53,7 +56,7 @@ const browser: ReloadDeps = {
 };
 
 /** Runs `load`; on failure reloads the page once (see above) and otherwise rethrows. */
-export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps = browser): Promise<T> {
+export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps = browser, beforeReload?: () => void): Promise<T> {
   try {
     return await load();
   } catch (error) {
@@ -64,6 +67,7 @@ export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps =
       last = Number(storage.getItem(RELOAD_KEY) ?? 0);
       if (deps.now() - last < RELOAD_WINDOW_MS) throw error;
       storage.setItem(RELOAD_KEY, String(deps.now()));
+      beforeReload?.();
     } catch {
       throw error;
     }
@@ -85,10 +89,10 @@ export function retryFailedRoutes(): void {
 
 /** `React.lazy`, with the reload-once recovery above on the first import and a fresh import, never a reload, after a failure. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): FunctionComponent<ComponentProps<T>> {
+export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>, beforeReload?: () => void): FunctionComponent<ComponentProps<T>> {
   const imported = (first: boolean) =>
     lazy(() =>
-      (first ? loadOrReload(load) : load()).catch((error: unknown) => {
+      (first ? loadOrReload(load, browser, beforeReload) : load()).catch((error: unknown) => {
         failed.add(renew);
         throw error;
       }),

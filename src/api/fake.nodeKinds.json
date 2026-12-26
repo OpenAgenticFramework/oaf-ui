@@ -1243,18 +1243,20 @@
   "settings_schema": {
    "type": "object",
    "required": [
-    "url"
+    "connection_id",
+    "path"
    ],
    "additionalProperties": false,
    "properties": {
-    "url": {
-     "type": "string",
-     "maxLength": 4096,
-     "minLength": 1
-    },
     "connection_id": {
      "type": "string",
      "minLength": 1
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 4096,
+     "minLength": 1,
+     "pattern": "^/"
     },
     "body": {
      "type": "object",
@@ -1276,6 +1278,14 @@
        }
       }
      }
+    },
+    "approval_off": {
+     "type": "boolean",
+     "default": false
+    },
+    "safe_after_untrusted": {
+     "type": "boolean",
+     "default": false
     }
    }
   },

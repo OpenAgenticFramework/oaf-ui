@@ -68,7 +68,7 @@ export const CATALOGUE_V1: readonly NodeKind[] = [
   kind("human.approval", "platform", "all_items", M, ["approved", "rejected"], ["subject"], true),
   kind("human.form", "platform", "all_items", M, ["submitted", "rejected"], ["subject", "form_schema"], true),
   kind("output.respond_webhook", "platform", "all_items", M, M),
-  kind("output.webhook", "box", "per_item", M, M, ["url"], true),
+  kind("output.webhook", "box", "per_item", M, M, ["connection_id", "path"], true),
   kind("output.write_file", "box", "per_item", M, M, ["name", "content_type", "content"], true),
   kind("output.artifact", "box", "per_item", M, M, ["name", "content_type", "content"], true),
   kind("output.message", "box", "per_item", M, M, ["tool", "to", "subject", "body"], true),

@@ -6225,6 +6225,34 @@ export interface components {
             /** Items */
             items: components["schemas"]["RunEvent"][];
         };
+        /**
+         * ApprovalCall
+         * @description The call a ``tool_approval`` gates, as its approver reads it (OpenAgenticFramework#27).
+         *
+         *     ``arguments`` is canonical JSON **text**, the text ``args_digest`` is the SHA-256 of, and not
+         *     an object: a reader that parses JSON numbers as doubles would show a long id with its last
+         *     digits changed, and the approver would then approve a call other than the one they read. A
+         *     client that lays the arguments out field by field falls back to this text whenever its own
+         *     serialisation of what it parsed is not this text.
+         *
+         *     ``masked`` is true when a platform credential in the arguments was replaced by ``[secret]``.
+         *     Only then may ``arguments`` not hash to ``args_digest``.
+         */
+        ApprovalCall: {
+            /** Args Digest */
+            args_digest: string;
+            /** Arguments */
+            arguments: string;
+            /**
+             * Masked
+             * @default false
+             */
+            masked: boolean;
+            /** Schema Version */
+            schema_version: number;
+            /** Tool Id */
+            tool_id: string;
+        };
         /** ApprovePublisherRequest */
         ApprovePublisherRequest: {
             /** Publisher */
@@ -10232,6 +10260,15 @@ export interface components {
          *     subject in its reader's language; ``subject`` stays the English sentence for clients that do
          *     not localize. None for every other kind. It defaults to None so a producer on an earlier
          *     kernel, which does not send it, still validates (an additive field, ADR 0021 point 8).
+         *
+         *     ``proposed_call`` (OpenAgenticFramework#27) is the call a ``tool_approval`` gates, read from
+         *     the same ledger entry while its approval is unused. The arguments are the run's *data*, so it
+         *     is served only by ``get_pending_action`` and an answer, and only to a ``session``, ``api_key``
+         *     or ``delegation``, which may read the same arguments in the run's events. It is None for an
+         *     ``approval_link`` (which may not read events), for a ``run``, in a list, for a summary-only
+         *     run (which stores no call), and when the stored call does not hash to the approved digest.
+         *     Left out when None, because this model forbids unknown fields and an older reader would
+         *     refuse it.
          */
         PendingAction: {
             /** Answered At */
@@ -10278,6 +10315,7 @@ export interface components {
             kind: "tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome" | "host_access";
             /** Ledger Key */
             ledger_key: string | null;
+            proposed_call?: components["schemas"]["ApprovalCall"] | null;
             /** Run Id */
             run_id: string | null;
             /**
