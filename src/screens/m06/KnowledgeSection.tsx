@@ -6,7 +6,7 @@
  * from typed text, an uploaded file (PDF, Word, spreadsheet) or a web page, through M06's
  * `getAgentKnowledge`, `addKnowledgeSource` and `removeKnowledgeSource` (oaf-api#482).
  *
- * - **Per source:** its kind, language, status and token count.
+ * - **Per source:** its kind, language, status and token count, and the PDF pages that gave no text.
  * - **For the whole set:** its status, its size, the mode the builder gets ("goes into the prompt" or
  *   "searched when needed", the set's own hint against ADR 0005 rule 1's cap; publish decides it
  *   against the pinned models' windows), and whether vectors are used, with the plain reason when
@@ -36,6 +36,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentKnowledge.json";
@@ -268,7 +269,7 @@ export function KnowledgeSection({
                 return (
                   <li key={source.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border p-3 text-sm" data-testid="knowledge-source">
                     <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                    <span className="min-w-0 flex-1 break-words font-medium">{source.name}</span>
+                    <span className="min-w-0 flex-1 basis-40 break-words font-medium">{source.name}</span>
                     <span className="text-fg-muted">{t(`agents.knowledge.kind_${source.kind}`)}</span>
                     <span className="text-fg-muted">{t(`agents.knowledge.language_${source.language}`)}</span>
                     <Badge tone={status.tone} icon={status.icon}>
@@ -290,6 +291,7 @@ export function KnowledgeSection({
                         <Trash2 aria-hidden />
                       </Button>
                     )}
+                    <PagesWithoutText pages={source.pages_without_text ?? []} />
                   </li>
                 );
               })}
@@ -307,6 +309,46 @@ export function KnowledgeSection({
         </>
       )}
     </section>
+  );
+}
+
+/** Page numbers (the service sends each once, in order) with neighbours joined: `[2, 5, 6, 7]` is `["2", "5–7"]`. */
+export function pageRanges(pages: readonly number[]): string[] {
+  const ranges: [number, number][] = [];
+  for (const page of pages) {
+    const last = ranges.at(-1);
+    if (last && page === last[1] + 1) last[1] = page;
+    else ranges.push([page, page]);
+  }
+  return ranges.map(([from, to]) => (from === to ? `${from}` : `${from}–${to}`));
+}
+
+/** More ranges than this are folded, so a long list does not push the other sources off a phone. */
+const RANGES_SHOWN = 12;
+
+/**
+ * The PDF pages the agent does not have (oaf-box#32). "No readable text", never "scanned": a blank
+ * page gives none either.
+ */
+function PagesWithoutText({ pages }: { pages: readonly number[] }) {
+  const t = useT();
+  if (pages.length === 0) return null;
+  const ranges = pageRanges(pages);
+  const list = t("agents.knowledge.no_text_pages", { pages: ranges.join(", ") });
+  const folded = ranges.length > RANGES_SHOWN;
+  return (
+    <div className="flex basis-full items-start gap-inline-xs" data-testid="knowledge-no-text">
+      <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+      <div className="min-w-0 wrap-anywhere">
+        {t("agents.knowledge.no_text", { count: pages.length, pages: ranges[0] })} {pages.length > 1 && !folded && `${list} `}
+        {t("agents.knowledge.no_text_fix", { count: pages.length })}
+        {folded && (
+          <Disclosure bare summary={t("agents.knowledge.no_text_show")}>
+            <p className="m-0">{list}</p>
+          </Disclosure>
+        )}
+      </div>
+    </div>
   );
 }
 

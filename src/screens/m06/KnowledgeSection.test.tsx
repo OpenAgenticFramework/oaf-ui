@@ -13,7 +13,7 @@ import { FakeApi } from "../../api/fake";
 import { uploadLinkQuery } from "../../api/upload";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { knowledgeSearch, type AgentKnowledge } from "./KnowledgeSection";
+import { knowledgeSearch, pageRanges, type AgentKnowledge } from "./KnowledgeSection";
 import { AUTOSAVE, allSaved, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -92,6 +92,31 @@ test("each_source_shows_its_status_and_token_count", async () => {
   expect(rows).toHaveLength(2);
   expect(rows[0]).toHaveTextContent(/Leave policy.*Text.*English.*Ready.*1,200 tokens/);
   expect(rows[1]).toHaveTextContent(/Intranet.*Web page.*English.*Ready.*3,400 tokens/);
+});
+
+test("each_source_names_its_pages_with_no_readable_text", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Handbook bot");
+  const everyOther = Array.from({ length: 200 }, (_, i) => 2 * i + 1);
+  for (const [name, pagesWithoutText] of [["One", [3]], ["Some", [2, 5, 6, 7]], ["Many", everyOther], ["None", []], ["Not sent", undefined]] as const)
+    fake.plantKnowledge(agent.id, { name, kind: "file", tokens: 10, pagesWithoutText: pagesWithoutText && [...pagesWithoutText] });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+
+  const [one, some, many, none, notSent] = await screen.findAllByTestId("knowledge-source");
+  expect(one).toHaveTextContent("Page 3 has no readable text, so the agent cannot use it. If it is not blank, add a copy of the PDF whose text you can select.");
+  expect(one).not.toHaveTextContent("Pages:");
+  expect(some).toHaveTextContent("4 pages have no readable text, so the agent cannot use them. Pages: 2, 5–7. If they are not blank,");
+  // A long list is folded, and whole once opened.
+  expect(many).toHaveTextContent("200 pages have no readable text");
+  expect(within(many).getByText(/^Pages: 1, 3, 5,/)).not.toBeVisible();
+  await userEvent.setup().click(within(many).getByText("Show the pages"));
+  expect(within(many).getByText(/^Pages: 1, 3, 5,.* 399\.$/)).toBeVisible();
+  for (const row of [none, notSent]) expect(within(row).queryByTestId("knowledge-no-text")).toBeNull();
+});
+
+test("page_ranges_join_neighbours", () => {
+  expect(pageRanges([])).toEqual([]);
+  expect(pageRanges([1, 2, 5, 7, 8, 9])).toEqual(["1–2", "5", "7–9"]);
 });
 
 test("adding_text_builds_the_set_and_the_next_save_names_the_new_revision", async () => {

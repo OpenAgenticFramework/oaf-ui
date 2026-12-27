@@ -426,7 +426,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page)).toEqual([]);
 
     // And the step carrying a list of problems, which is the state with the most on it.
-    await hostFinds(page, ["docker_unreachable", "box_reached_host"]);
+    await hostFinds(page, ["docker_unreachable", "box_reached_host", "isolation_not_checked"]);
     await page.getByRole("button", { name: "Run the check", exact: true }).click();
     await expect(page.getByRole("list", { name: "What needs fixing" })).toBeVisible();
     await settled(page);
