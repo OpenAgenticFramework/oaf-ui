@@ -24,21 +24,8 @@ describe("the target token", () => {
     const touch = tokens.slice(tokens.indexOf("@media (max-width: 599px), (pointer: coarse)"));
     expect(touch.slice(0, touch.indexOf("}\n}"))).not.toMatch(/--oaf-size-target-min/);
   });
-
-  test("hit-target draws a centred ::after at least the target in both directions", () => {
-    const index = css("../index.css");
-    const rule = index.slice(index.indexOf("@utility hit-target"), index.indexOf("/* z-index: one scale"));
-    expect(rule).toMatch(/width: max\(100%, var\(--oaf-size-target-min\)\)/);
-    expect(rule).toMatch(/height: max\(100%, var\(--oaf-size-target-min\)\)/);
-    expect(rule).toMatch(/translate: -50% -50%/);
-  });
-
-  test("the canvas zoom and fit buttons are compact with the same hit region, spaced so regions only touch", () => {
-    const canvas = css("./canvas/canvas.css");
-    expect(canvas).toMatch(/\.react-flow__controls \{\n {2}gap: var\(--oaf-space-hit-gap-sm\);/);
-    expect(canvas).toMatch(/\.react-flow__controls-button \{[^}]*width: var\(--oaf-size-control-sm\);/);
-    expect(canvas).toMatch(/\.react-flow__controls-button::after \{[^}]*width: max\(100%, var\(--oaf-size-target-min\)\);/);
-  });
+  // The region's geometry (hit-target, the canvas zoom and fit buttons) is measured in the browser by
+  // e2e/targets.spec.ts: jsdom draws no layout, and matching the CSS text proved nothing about it.
 });
 
 describe("compact controls carry the hit region", () => {

@@ -210,11 +210,16 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   - **A compact control keeps its look and gets a hit region.** `hit-target` (index.css) puts an invisible `::after`,
     centred on the control, at least 44x44; the control keeps its drawn 28 or 36 px with a fine pointer (44 on touch,
     as before). `Button` sizes `sm`, `md`, `icon` and `link` carry it; `lg` is drawn 44. It is clipped by
-    `overflow: hidden` on the control or a parent, so it is not for a control that truncates its own text.
+    `overflow: hidden` on the control or a parent, so it is not for a control that truncates its own text. The
+    dialog and toast close buttons are drawn 28 with it, set in far enough that the region stays inside their box;
+    the select trigger (36) carries it too. A native `<select>` cannot hold a `::after`, so it is drawn
+    `h-control-lg` (44). The region is not drawn content: a browser check that compares a control's scroll size
+    with its box switches it off first (`withoutHitRegions` in e2e/helpers.ts).
   - **In a bar, the regions touch and never overlap** (HIG `pointing-devices.md` › Best practices: "Create contiguous
     hit regions for custom bar buttons"): space compact controls with `gap-hit-sm` (16 between 28 px controls) or
     `gap-hit-md` (8 between 36 px ones). Both fall to 4 on touch, where the controls are drawn 44. The canvas zoom
-    and fit island is drawn this way.
+    and fit island is drawn this way. Segmented options draw their own region (segmented.css): 44 tall and as wide
+    as the option plus half the gap on each side, so neighbours meet; wrapped rows sit `hit-gap-sm` apart.
   - **Rows that stack are drawn 44 tall** (`min-h-target`): menu items, select options, tabs, section links, nav
     entries, list rows. A stacked row's region cannot grow past the row above or below, so the row is the region.
 - **An action on its own line is a control, not inline text.** A link or text button that stands alone ("See the
@@ -222,9 +227,11 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `<a>`, or `Button variant="link" size="link"` (drawn as text lined up with what is around it, at least 28 tall,
   with `hit-target`). Only a link inside a sentence stays inline text, the size of its words (WCAG 2.5.8's inline
   exception).
-- **The lint rule `oaf/control-target`** (eslint-rules/oaf.js) flags a `<button>`, `<a href>` or `<Link>` whose
-  classes have none of `hit-target`, `min-h-target`, `h-control-*`, `min-h-control-*`, `size-control-*`. It is an
-  error in `src/ds`; a link inside a sentence disables it on its line with the reason.
+- **The lint rule `oaf/control-target`** (eslint-rules/oaf.js) flags a `<button>`, `<a href>`, `<Link>` or a Radix
+  `*.Close` (without `asChild`) whose classes have none of `hit-target`, `min-h-target`, `h-target`, `size-target`,
+  `h-control-lg`, `min-h-control-lg`, `size-control-lg`. The `-sm` and `-md` control sizes (28 and 36 with a fine
+  pointer) count only together with `hit-target`. It is an error in `src/ds`; a link inside a sentence disables it
+  on its line with the reason.
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),
   `split` 1280, `card` 320 (the least a `CardGrid` card is wide), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440

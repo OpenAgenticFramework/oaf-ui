@@ -29,10 +29,40 @@ async function landsOn(page: Page, control: Locator): Promise<boolean[]> {
   }, REACH);
 }
 
+/**
+ * Whether the pointer lands on the control at the four corners of its hit region: a box `w` x `h` (at least the
+ * drawn box) centred on the control, 2 px inside (a 1 px border is the control's own, outside the region).
+ */
+async function cornersLandOn(control: Locator, size = 44): Promise<boolean[]> {
+  // elementFromPoint only sees the viewport.
+  await control.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  return control.evaluate((el, size) => {
+    const r = el.getBoundingClientRect();
+    const halfW = Math.max(r.width, size) / 2 - 2;
+    const halfH = Math.max(r.height, size) / 2 - 2;
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return [
+      [cx - halfW, cy - halfH],
+      [cx + halfW, cy - halfH],
+      [cx - halfW, cy + halfH],
+      [cx + halfW, cy + halfH],
+    ].map(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && (hit === el || el.contains(hit));
+    });
+  }, size);
+}
+
+/** Waits for the enter animation of an overlay (the dialog zooms in, the toast slides in) before it is measured. */
+async function settle(overlay: Locator): Promise<void> {
+  await overlay.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+}
+
 /** Pairs of actions whose hit regions (the drawn box, grown to the `::after` of `hit-target`) overlap. */
 async function overlaps(scope: Locator): Promise<string[]> {
   return scope.evaluate((root) => {
-    const regions = [...root.querySelectorAll<HTMLElement>('button, a[href], [role="tab"], .react-flow__controls-button')]
+    const regions = [...root.querySelectorAll<HTMLElement>('button, a[href], [role="tab"], input:not([type="hidden"]), select, textarea, .react-flow__controls-button')]
       .filter((el) => el.getBoundingClientRect().width > 2 && getComputedStyle(el).visibility !== "hidden")
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -106,7 +136,47 @@ test.describe("with a fine pointer", () => {
       for (const h of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
   });
 
+  test("the design system's compact controls take the pointer over a full 44x44 region", async ({ page }) => {
+    await page.goto("/ds-gallery.html");
+    // A compact Button: drawn under 44, its region reaches 44 at every corner.
+    const go = page.getByRole("button", { name: "Show toast" });
+    expect((await go.boundingBox())!.height).toBeLessThan(44);
+    expect(await cornersLandOn(go)).toEqual([true, true, true, true]);
+    // The select trigger (36 tall) and each segmented option (28 tall, its label takes the click).
+    const select = page.getByTestId("fruit");
+    expect((await select.boundingBox())!.height).toBeLessThan(44);
+    expect(await cornersLandOn(select)).toEqual([true, true, true, true]);
+    const options = page.getByTestId("segmented").locator("label");
+    expect(await options.count()).toBe(2);
+    for (const option of await options.all()) {
+      expect((await option.boundingBox())!.height).toBeLessThan(44);
+      expect(await cornersLandOn(option)).toEqual([true, true, true, true]);
+    }
+    // The two options' regions are contiguous: the middle of the gap between them lands on one of them.
+    const [first, second] = [(await options.nth(0).boundingBox())!, (await options.nth(1).boundingBox())!];
+    const gapX = (first.x + first.width + second.x) / 2;
+    const inGap = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("label")?.textContent ?? null, [gapX, first.y + first.height / 2]);
+    expect(inGap).not.toBeNull();
+    expect(await overlaps(page.getByTestId("segmented"))).toEqual([]);
+
+    // The dialog's and the toast's close buttons: 28 drawn, 44 region, inside their box.
+    await page.getByRole("button", { name: "Open dialog" }).click();
+    await settle(page.getByRole("dialog"));
+    const close = page.getByRole("dialog").getByRole("button", { name: "Close", exact: true });
+    expect(Math.round((await close.boundingBox())!.height)).toBe(28);
+    expect(await cornersLandOn(close)).toEqual([true, true, true, true]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await go.click();
+    const toastClose = page.locator(".oaf-toast").getByRole("button", { name: "Close", exact: true });
+    await expect(toastClose).toBeVisible();
+    await settle(page.locator(".oaf-toast"));
+    expect(Math.round((await toastClose.boundingBox())!.height)).toBe(28);
+    expect(await cornersLandOn(toastClose)).toEqual([true, true, true, true]);
+  });
+
   test("the outline's buttons and the right panel's header keep their hit regions apart", async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto("/ds-gallery.html?canvas=");
     await expect(page.locator(".react-flow__node").first()).toBeVisible();
     await page.getByRole("button", { name: "Show steps as a list" }).click();

@@ -29,8 +29,9 @@ import { NODE_KIND_GROUPS, addableKinds, indexKinds, kindOf, portsOf, type NodeK
 import { ProblemList, generalProblems, problemsFor } from "./problems";
 import type { CanvasProps } from "./types";
 
+// A native select cannot carry the ::after hit region, so it is drawn 44 px tall (TOKENS.md "Sizes").
 const SELECT =
-  "h-control-md w-full min-w-0 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg disabled:opacity-60";
+  "h-control-lg w-full min-w-0 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg disabled:opacity-60";
 
 /** How far one press of a move button moves a step, in canvas units. */
 export const MOVE_STEP = 40;
