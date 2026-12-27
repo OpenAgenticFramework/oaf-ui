@@ -13,6 +13,7 @@
  */
 import { expect, test, type Page, type TestInfo } from "./fixtures";
 import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { withoutHitRegions } from "./helpers";
 import { startWorkflowBuild } from "./newWorkflow";
 
 const HARNESS = "/ds-gallery.html";
@@ -31,15 +32,18 @@ async function shot(page: Page, info: TestInfo, name: string) {
 /**
  * Nothing on the page is wider than the screen, and no visible button's text spills out of it. The agent
  * panel's tabs are left out: below ~1100 px they are icons only and their words are visually hidden on
- * purpose (the same in every language), which reads as text outside the button.
+ * purpose (the same in every language), which reads as text outside the button. The compact buttons' empty 44 px
+ * hit regions are switched off while measuring (`withoutHitRegions`): they are not text.
  */
 async function nothingSpills(page: Page, where: string) {
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways, `${where}: page scrolls sideways`).toBeLessThanOrEqual(0);
-  const spilled = await main(page).evaluate((root) =>
-    [...root.querySelectorAll("button")]
-      .filter((b) => b.offsetParent !== null && !b.classList.contains("oaf-panel-tab") && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
-      .map((b) => b.textContent?.trim()),
+  const spilled = await withoutHitRegions(page, () =>
+    main(page).evaluate((root) =>
+      [...root.querySelectorAll("button")]
+        .filter((b) => b.offsetParent !== null && !b.classList.contains("oaf-panel-tab") && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
+        .map((b) => b.textContent?.trim()),
+    ),
   );
   expect(spilled, `${where}: button text outside its button`).toEqual([]);
 }
