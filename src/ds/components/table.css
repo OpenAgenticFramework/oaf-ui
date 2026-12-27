@@ -42,9 +42,10 @@
     min-width: 0;
     text-align: start;
   }
-  /* the title keeps its own width (up to the card's) and the status wraps under it when both do not fit */
+  /* the title wraps beside the status down to 10rem (so the status keeps the title's line with phone-size text); only
+     when even that does not fit does the status wrap under it */
   .oaf-table-box[data-stack] td[data-slot="title"] {
-    flex: 1 0 auto;
+    flex: 1 1 10rem;
     max-width: 100%;
     font-weight: var(--oaf-font-weight-medium);
     overflow-wrap: anywhere;

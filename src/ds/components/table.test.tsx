@@ -3,7 +3,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
 
 function Runs({ stack }: { stack?: boolean }) {
@@ -82,5 +82,51 @@ describe("Table stack (rows as cards below 600 px)", () => {
     expect(css).toMatch(/@container \(max-width: 599px\)/);
     expect(css).toMatch(/content: attr\(data-label\) \/ "";/);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|\d+px(?!\))/i);
+  });
+});
+
+describe("a table that scrolls sideways", () => {
+  test("its box is focusable and named only while it scrolls (keyboard reach, WCAG 2.1.1)", () => {
+    const widths = { scroll: 800, client: 390 };
+    const restore = [
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => widths.scroll),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => widths.client),
+    ];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container, unmount } = render(
+      <Table aria-label="Roles">
+        <TableBody>
+          <TableRow>
+            <TableCell>a</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const box = container.querySelector(".oaf-table-box")!;
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box).toHaveAttribute("role", "region");
+    expect(box).toHaveAccessibleName("Roles");
+    unmount();
+    widths.scroll = 390;
+    const fits = render(
+      <Table aria-label="Roles">
+        <TableBody>
+          <TableRow>
+            <TableCell>a</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const still = fits.container.querySelector(".oaf-table-box")!;
+    expect(still).not.toHaveAttribute("tabindex");
+    expect(still).not.toHaveAttribute("role");
+    restore.forEach((r) => r.mockRestore());
+    vi.unstubAllGlobals();
   });
 });

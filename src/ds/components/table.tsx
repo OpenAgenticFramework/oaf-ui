@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { createContext, useContext, type ComponentProps } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { cn } from "../cn";
 import "./table.css";
 
@@ -25,13 +25,40 @@ const StackContext = createContext(false);
  * See `src/ds/LAYOUT.md` ("Tables on phones").
  */
 export function Table({ className, stack = false, ...props }: ComponentProps<"table"> & { stack?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const scrolls = useScrollsSideways(box);
   return (
     <StackContext.Provider value={stack}>
-      <div className="oaf-table-box relative w-full overflow-x-auto" data-stack={stack ? "" : undefined}>
+      <div
+        ref={box}
+        className="oaf-table-box relative w-full overflow-x-auto"
+        data-stack={stack ? "" : undefined}
+        // Only while it scrolls: a keyboard can reach it and move it with the arrow keys (WCAG 2.1.1), and a screen
+        // reader hears what it holds. Larger text makes more tables scroll, so this follows the box, not a prop.
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls && props["aria-label"] ? "region" : undefined}
+        aria-label={scrolls ? props["aria-label"] : undefined}
+      >
         <table role={stack ? "table" : undefined} className={cn("oaf-table w-full caption-bottom text-sm", className)} {...props} />
       </div>
     </StackContext.Provider>
   );
+}
+
+/** Whether the box is narrower than what it holds, kept up to date as the box or its content resizes. */
+function useScrollsSideways(box: RefObject<HTMLDivElement | null>): boolean {
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    check();
+    return () => observer.disconnect();
+  }, [box]);
+  return scrolls;
 }
 
 export function TableCaption({ className, ...props }: ComponentProps<"caption">) {

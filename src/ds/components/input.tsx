@@ -13,7 +13,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "oaf-field-control h-control-md w-full rounded-md border border-border-strong bg-surface px-inline-md text-sm text-fg placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled disabled:text-fg-disabled",
+        "oaf-field-control oaf-field-text h-control-md w-full rounded-md border border-border-strong bg-surface px-inline-md text-field text-fg placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled disabled:text-fg-disabled",
         className,
       )}
       {...props}
@@ -30,7 +30,7 @@ export function Textarea({ className, rows = 4, ...props }: ComponentProps<"text
     <textarea
       rows={rows}
       className={cn(
-        "oaf-field-control w-full rounded-md border border-border-strong bg-surface px-inline-md py-2 text-sm text-fg placeholder:text-fg-muted disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled disabled:text-fg-disabled",
+        "oaf-field-control oaf-field-text w-full rounded-md border border-border-strong bg-surface px-inline-md py-2 text-field text-fg placeholder:text-fg-muted disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled disabled:text-fg-disabled",
         className,
       )}
       {...props}

@@ -20,3 +20,8 @@ test("the feedback colours override each other and never drop a text size", () =
 test("the fb-* classes of feedback.css pass through untouched", () => {
   expect(cn("fb-sweep-ring", "fb-ring-attention", "duration-cue")).toBe("fb-sweep-ring fb-ring-attention duration-cue");
 });
+
+test("the field text is a size: it keeps the text colour and gives way to a later size", () => {
+  expect(cn("text-field", "text-fg")).toBe("text-field text-fg");
+  expect(cn("text-field text-fg", "text-xs")).toBe("text-fg text-xs");
+});

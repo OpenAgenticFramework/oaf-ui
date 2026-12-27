@@ -19,7 +19,8 @@ const SPACING = [
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["caption", "ui", "body", "title", "heading", "display"],
+      // `field`: the field text token (Input, Textarea, Select), a size like the six roles
+      text: ["caption", "ui", "body", "title", "heading", "display", "field"],
       "font-weight": ["regular"],
       radius: ["pill"],
       shadow: ["popover", "dialog", "toast"],
