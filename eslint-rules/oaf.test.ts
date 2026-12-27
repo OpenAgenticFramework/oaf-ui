@@ -65,3 +65,35 @@ describe("no raw colours", () => {
       ],
     });
   });
+
+describe("control target", () => {
+    tester.run("control-target", oaf.rules["control-target"], {
+      valid: [
+        "const a = <button className='h-control-sm px-2' />;",
+        "const a = <button className={cn('size-control-md', open && 'bg-accent')} />;",
+        "const a = <Link href='/x' className='inline-flex min-h-target items-center' />;",
+        "const a = <a href='/x' className={`text-accent hit-target ${extra}`} />;",
+        "const a = <button className='desktop:h-control-md' />;",
+        "const ITEM = 'flex min-h-target'; const a = <button className={ITEM} />;",
+        "const a = <button className={cn(open ? 'h-control-md' : 'h-control-sm', className)} />;",
+        // Its classes come from the caller or a variants call: checked where they are written.
+        "const a = <button {...props} />;",
+        "const a = <button className={className} />;",
+        "const a = <Link href='/x' className={buttonVariants({ variant: 'link' })} />;",
+        "const a = <Link href='/x' className={cn(buttonVariants({ size: 'sm' }), 'w-full')} />;",
+        "import { ACTION_LINK } from './ActionLink'; const a = <a href='/x' className={cn(ACTION_LINK, 'text-xs')} />;",
+        // An anchor with no href is not an action; other elements are not checked.
+        "const a = <a id='top' />;",
+        "const a = <span className='text-sm' />;",
+      ],
+      invalid: [
+        { code: "const a = <button className='px-2 py-1 text-sm' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button type='button' onClick={go} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <Link href='/x' className='text-accent underline' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <a href='/x' className={cn('text-accent', className)} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button className='h-target-ish' />;", errors: [{ messageId: "target" }] },
+        { code: "import { OTHER } from './x'; const a = <a href='/x' className={cn(OTHER, 'text-xs')} />;", errors: [{ messageId: "target" }] },
+        { code: "let c = 'h-control-md'; const a = <button className={c + ' px-2'} />;", errors: [{ messageId: "target" }] },
+      ],
+    });
+  });

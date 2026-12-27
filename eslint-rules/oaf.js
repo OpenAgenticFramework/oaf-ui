@@ -6,6 +6,7 @@
  *   oaf/no-literal-strings  every user-facing string goes through useT
  *   oaf/no-raw-fetch        nothing outside src/api/ calls fetch (or EventSource, XMLHttpRequest)
  *   oaf/no-raw-colours      components use tokens, never a colour value or a palette class
+ *   oaf/control-target      a standalone button or link has a 44 px target (TOKENS.md "Sizes")
  */
 
 const LETTER = /\p{L}/u;
@@ -122,11 +123,111 @@ const noRawColours = {
   },
 };
 
+// A class that gives an action its 44 px target: drawn that tall (`min-h-target`, the control heights, which
+// are 44 on touch) or given the hit region (`hit-target`). A variant prefix (`desktop:`) still counts.
+const TARGET_CLASS = /(?:^|[\s:])(?:hit-target|min-h-target|h-target|size-target|(?:min-h|h|size)-control-(?:sm|md|lg))(?=\s|$)/;
+const ACTION_ELEMENTS = new Set(["button", "a", "Link"]);
+// Imported class constants and class builders that always carry a target (src/ds).
+const TARGET_IMPORTS = new Set(["ACTION_LINK"]);
+const TARGET_BUILDERS = new Set(["buttonVariants"]);
+
+/**
+ * The class strings an expression can hold: literals, template text, the arguments of `cn(...)`, both sides of
+ * a condition, and a constant defined in the same file. `unknown` is set when part of it cannot be read (a prop).
+ */
+function classStrings(node, context, out, seen = new Set()) {
+  if (!node || seen.has(node)) return out;
+  seen.add(node);
+  switch (node.type) {
+    case "Literal":
+      if (typeof node.value === "string") out.strings.push(node.value);
+      break;
+    case "TemplateLiteral":
+      out.strings.push(node.quasis.map((q) => q.value.cooked ?? "").join(" "));
+      node.expressions.forEach((e) => classStrings(e, context, out, seen));
+      break;
+    case "JSXExpressionContainer":
+      classStrings(node.expression, context, out, seen);
+      break;
+    case "CallExpression":
+      if (node.callee.type === "Identifier" && TARGET_BUILDERS.has(node.callee.name)) {
+        out.strings.push("hit-target");
+        break;
+      }
+      node.arguments.forEach((a) => classStrings(a, context, out, seen));
+      if (node.arguments.length === 0) out.unknown = true;
+      break;
+    case "ConditionalExpression":
+      classStrings(node.consequent, context, out, seen);
+      classStrings(node.alternate, context, out, seen);
+      break;
+    case "LogicalExpression":
+    case "BinaryExpression":
+      classStrings(node.left, context, out, seen);
+      classStrings(node.right, context, out, seen);
+      break;
+    case "ArrayExpression":
+      node.elements.forEach((e) => classStrings(e, context, out, seen));
+      break;
+    case "ObjectExpression":
+      node.properties.forEach((p) => p.type === "Property" && classStrings(p.key.type === "Literal" ? p.key : p.value, context, out, seen));
+      break;
+    case "Identifier": {
+      let scope = context.sourceCode.getScope(node);
+      let variable;
+      while (scope && !variable) {
+        variable = scope.set.get(node.name);
+        scope = scope.upper;
+      }
+      const def = variable?.defs[0];
+      if (def?.type === "ImportBinding" && TARGET_IMPORTS.has(node.name)) out.strings.push("hit-target");
+      else if (def?.type === "Variable" && def.node.init && def.parent?.kind === "const") classStrings(def.node.init, context, out, seen);
+      else out.unknown = true;
+      break;
+    }
+    default:
+      out.unknown = true;
+  }
+  return out;
+}
+
+/** @type {import("eslint").Rule.RuleModule} */
+const controlTarget = {
+  meta: {
+    type: "problem",
+    docs: { description: "A standalone button or link has a 44 px target: hit-target, min-h-target or h-control-*" },
+    messages: {
+      target:
+        "<{{name}}> on its own is a control: give it a 44 px target (`hit-target`, `min-h-target`, `h-control-*`, `size-control-*`) or use Button / ActionLink. A link inside a sentence may disable this line with its reason.",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || !ACTION_ELEMENTS.has(node.name.name)) return;
+        const attrs = node.attributes;
+        const className = attrs.find((a) => a.type === "JSXAttribute" && a.name.name === "className");
+        // Its classes come from the caller or a spread: nothing to read here.
+        if (!className && attrs.some((a) => a.type === "JSXSpreadAttribute")) return;
+        // A plain anchor with no href is not an action.
+        if (node.name.name === "a" && !attrs.some((a) => a.type === "JSXAttribute" && a.name.name === "href")) return;
+        const found = className?.value ? classStrings(className.value, context, { strings: [], unknown: false }) : { strings: [], unknown: false };
+        if (found.strings.some((s) => TARGET_CLASS.test(s))) return;
+        // Wholly from elsewhere (a prop, a variants call with no literal): the caller is checked where it is written.
+        if (found.unknown && found.strings.length === 0) return;
+        context.report({ node, messageId: "target", data: { name: node.name.name } });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "oaf" },
   rules: {
     "no-literal-strings": noLiteralStrings,
     "no-raw-fetch": noRawFetch,
     "no-raw-colours": noRawColours,
+    "control-target": controlTarget,
   },
 };
