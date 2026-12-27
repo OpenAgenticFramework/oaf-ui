@@ -214,3 +214,44 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `${theme} /settings deleted`).toEqual([]);
   });
 }
+
+// DS-5 (set-1): read-only is not disabled. A member who is not an admin sees Web access's current choice as
+// text at full contrast, never as disabled radios (the disabled ink measured 2.09:1 light, 2.31:1 dark).
+for (const theme of ["light", "dark"] as const) {
+  test(`web access read-only: the current choice reads at 4.5:1 or more, no disabled radios, axe clean (${theme})`, async ({ page }) => {
+    await visit(page, `&role=viewer&theme=${theme}`, "/settings/web-access");
+    await inTheme(page, theme);
+    const group = page.locator("#main").getByRole("group", { name: "Which websites may agents open?" });
+    await expect(group).toBeVisible();
+    await expect(group).toHaveAccessibleDescription("Only an admin can change this.");
+    await expect(page.locator("#main").getByRole("radio")).toHaveCount(0);
+    const title = group.getByText("Only the websites listed on each agent", { exact: true });
+    await expect(title).toBeVisible();
+    await settled(page);
+    const ratio = await title.evaluate((el) => {
+      const card = el.closest("[data-readonly][data-value]") as HTMLElement;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      const rgb = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      };
+      const lum = (c: number[]) => {
+        const [r, g, b] = c.map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const fg = lum(rgb(getComputedStyle(el).color));
+      const bg = lum(rgb(getComputedStyle(card).backgroundColor));
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+    expect(ratio, `${theme} read-only value contrast`).toBeGreaterThanOrEqual(4.5);
+    console.log(`w1-8 web access read-only contrast ${theme}: ${ratio.toFixed(2)}:1`);
+    expect(await axe(page), `${theme} /settings/web-access read-only`).toEqual([]);
+  });
+}
