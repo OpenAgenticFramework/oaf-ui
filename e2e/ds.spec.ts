@@ -217,7 +217,7 @@ test("type: the phone step, field text and 200 % text", async ({ page }) => {
       box.id = "type-probe";
       // A view passing a smaller class to a DS field: the floor still holds on a phone.
       box.innerHTML = `<p class="text-caption">c</p><p class="text-ui">u</p><p class="text-body">b</p><p class="text-title">t</p>
-        <p class="text-heading">h</p><p class="text-display">d</p><input aria-label="probe" class="oaf-field-text text-field text-caption">`;
+        <p class="text-heading">h</p><p class="text-display">d</p><input aria-label="probe" class="oaf-field-text text-caption">`;
       document.body.append(box);
       const px = (el: Element) => [parseFloat(getComputedStyle(el).fontSize), parseFloat(getComputedStyle(el).lineHeight)];
       return [...box.children].map(px);
