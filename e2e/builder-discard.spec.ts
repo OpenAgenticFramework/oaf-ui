@@ -16,7 +16,8 @@ const PLAIN = "Answer questions about our refund policy.";
 async function openDiscard(page: Page) {
   await panel(page).getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Discard draft" }).click();
-  return page.getByRole("dialog", { name: "Discard Refund answers?" });
+  // Titled with the draft's name, which the assistant chose.
+  return page.getByRole("dialog", { name: /^Discard .+\?$/ });
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -30,8 +31,11 @@ for (const theme of ["light", "dark"] as const) {
 
     let dialog = await openDiscard(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("You lose the agent Refund answers and everything set in it so far. The conversation that builds it ends. This can't be undone.");
-    await expect(dialog.getByRole("button")).toHaveText(["Cancel", "Discard"]);
+    await expect(dialog).toContainText(/You lose the agent [\s\S]+ and everything set in it so far\. The conversation that builds it ends\. This can't be undone\./);
+    // Cancel on the leading side, Discard on the trailing side (beside the dialog's own close button).
+    const cancel = (await dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox())!;
+    const discard = (await dialog.getByRole("button", { name: "Discard", exact: true }).boundingBox())!;
+    expect(cancel.x).toBeLessThan(discard.x);
     await settled(page);
     expect(await axe(page), `${theme} discard dialog`).toEqual([]);
 
@@ -50,14 +54,17 @@ test("on a phone the Discard dialog fits, with full touch targets (390)", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await visitNewAgent(page, "theme=light");
   await startAgentBuild(page, PLAIN);
-  await expect(panel(page).getByTestId("approval-card")).toBeVisible({ timeout: 15_000 });
+  // A phone: the panel is a bottom sheet; the draft is made once its first request waits.
+  await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
+  await panel(page).getByRole("button", { name: "Open Assistant" }).click();
   const dialog = await openDiscard(page);
   await expect(dialog).toBeVisible();
+  // Measured once its opening scale has finished.
+  await settled(page);
   const box = (await dialog.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   for (const name of ["Cancel", "Discard"]) expect((await dialog.getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await settled(page);
   expect(await axe(page), "390 discard dialog").toEqual([]);
 });
