@@ -653,11 +653,26 @@ part of the label's accessible name.
 ```
 
 Props: `name` (the group's) · `checked` · `title` (the accessible name) · `description` (its description; for a
-disabled card, **the reason**, never disabled without one) · `onChange` · `disabled?` · `side?` (a trailing badge or
+disabled card, **the reason**, never disabled without one) · `onChange` (optional on a read-only card) · `disabled?` ·
+`readOnly?` (text, not a radio; see below) · `side?` (a trailing badge or
 icon) · `value?` · `className?`. A native radio inside a label: the whole card is the hit area, arrows move and pick
 within the group. Checked: accent edge, selected fill, filled radio. One per option of a "pick one, then confirm"
 group (how to start, a template, an agent to copy); not for actions or navigation (links), not for two or three short
 options side by side (`Segmented`).
+
+**Read-only is not disabled** (DS-5). Someone who may see a choice but not change it (Settings → Web access for
+anyone but an admin) gets the current choice as text, not the group with its radios disabled: disabled radios cannot
+be focused, and their greyed value fails 4.5:1 (`text-fg-disabled` is contrast-exempt, for unavailable controls
+only). `ReadOnlyChoice` keeps the question as the group's name, shows the current option as `<ChoiceCard readOnly>`
+(title in `text-fg`, its line in `text-fg-muted`, no radio, no `bg-disabled`) and says who can change it as the
+group's description, as Settings → Models does for its values:
+
+```tsx
+<ReadOnlyChoice legend={t("settings.web_access.question")} reason={t("settings.web_access.admins_only")}>
+  <ChoiceCard readOnly name={name} value={current} checked
+    title={t(`settings.web_access.mode.${current}`)} description={t(`settings.web_access.mode_help.${current}`)} />
+</ReadOnlyChoice>
+```
 
 ## Feedback and detail patterns
 
