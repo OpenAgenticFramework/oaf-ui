@@ -575,7 +575,7 @@
    lighten (dark); the page steps away from the surface; hover, pressed and selected fills step further apart;
    the focus ring is wider; a tinted banner's edge is its tone. The two theme blocks name the same tokens (the
    light one also applies under `.dark`, so the dark one must override every value it sets). Checked by
-   check:contrast as the "more" variant of both themes. Not forced colours: that is its own mode (index.css). */
+   check:contrast as the "more" variant of both themes. Not forced colours: that is its own mode (forced-colors.css). */
 @media (prefers-contrast: more) {
   :root {
     --oaf-color-bg-page: var(--oaf-ref-gray-75);

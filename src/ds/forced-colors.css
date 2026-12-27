@@ -1,0 +1,55 @@
+/*
+ * Forced colours (Windows contrast themes, `forced-colors: active`): a mode of its own, not the increased-contrast
+ * variant of tokens.css. The browser replaces every colour with a few system colours, drops box shadows and paints
+ * every fill as Canvas, so a state shown only by a fill or by a line's colour disappears. These rules give those
+ * states back in system colours (TOKENS.md "Themes"). Focus rings are outlines and survive on their own.
+ *
+ * Unlayered on purpose: it must win over the utility classes that draw the same state in tokens.
+ */
+@media (forced-colors: active) {
+  /* A menu or list option under the pointer or the arrow keys (its hover fill is gone), and the current page in the
+     navigation and in section links (its selected fill or accent bar is gone): the system's selected pair.
+     `forced-color-adjust: none` stops the browser painting a Canvas backplate behind the text, which would hide
+     HighlightText; the text inside takes HighlightText too (zero specificity, so a component's own unlayered rule,
+     like the rail's tooltip, keeps its colours). */
+  :is(
+      [role="menuitem"][data-highlighted],
+      [role="menuitemcheckbox"][data-highlighted],
+      [role="menuitemradio"][data-highlighted],
+      [role="option"][data-highlighted],
+      a[aria-current="page"]
+    ) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  :where(
+      [role="menuitem"][data-highlighted],
+      [role="menuitemcheckbox"][data-highlighted],
+      [role="menuitemradio"][data-highlighted],
+      [role="option"][data-highlighted],
+      a[aria-current="page"]
+    )
+    :where(*) {
+    color: inherit;
+  }
+
+  /* Tabs: a transparent line is painted in forced colours, so every tab would show one. Unselected tabs paint
+     theirs as the ground (and stop overlapping the list's rule), the selected tab's line is Highlight. */
+  [role="tab"] {
+    border-color: Canvas;
+    margin-block-end: 0;
+  }
+
+  [role="tab"][aria-selected="true"] {
+    border-color: Highlight;
+  }
+
+  /* A toggle that is on (a pressed ghost button keeps only its fill otherwise). Not while focused: the focus ring
+     is the outline then. */
+  [aria-pressed="true"]:not(:focus-visible) {
+    outline: var(--oaf-border-width) solid Highlight;
+    outline-offset: calc(-1 * var(--oaf-border-width));
+  }
+}
