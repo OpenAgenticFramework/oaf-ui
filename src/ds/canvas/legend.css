@@ -93,7 +93,7 @@
   border-block-start: var(--oaf-border-width) solid var(--oaf-color-border);
 }
 
-.oaf-legend__edge { flex: none; }
+.oaf-legend__edge { flex: none; width: 1.5rem; height: 0.625rem; } /* rem: grows with the text beside it */
 .oaf-legend__edge line { stroke-width: 2.5px; }
 .oaf-legend__edge[data-look="passed"] { color: var(--oaf-legend-edge-passed); }
 .oaf-legend__edge[data-look="running"] { color: var(--oaf-legend-edge-running); }
