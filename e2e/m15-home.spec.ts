@@ -320,8 +320,9 @@ test("See all N runs opens Runs since the last visit: the same runs, the filter 
     await settled(page);
     expect(await axe(page), `${theme} /runs?since`).toEqual([]);
     const clear = main(page).getByRole("button", { name: /^Clear the filter Since / });
-    // The way out is a full touch target.
-    expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The way out is a control of the filter row's own size (44 px on touch and phones, the DS target rule).
+    const started = (await main(page).getByRole("button", { name: /^Started: Since / }).boundingBox())!;
+    expect((await clear.boundingBox())!.height).toBe(started.height);
     await clear.click();
     await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeFocused();
@@ -337,7 +338,9 @@ test("Runs since on a phone: Filters (1), the moment under it, Clear, and no sid
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await settled(page);
   expect(await axe(page), "390 /runs?since").toEqual([]);
-  await main(page).getByRole("button", { name: /^Clear/ }).click();
+  const clear = main(page).getByRole("button", { name: /^Clear/ });
+  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await clear.click();
   await expect(main(page).getByTestId("runs-since-phone")).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has("since")).toBe(false);
 });
