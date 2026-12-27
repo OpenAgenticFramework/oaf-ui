@@ -196,6 +196,9 @@
   --text-heading--line-height: var(--oaf-text-heading-line);
   --text-display: var(--oaf-text-display-size);
   --text-display--line-height: var(--oaf-text-display-line);
+  /* field text (Input, Textarea, Select): the ui role, the body role on a phone or touch screen (tokens.css) */
+  --text-field: var(--oaf-input-text-size);
+  --text-field--line-height: var(--oaf-input-text-line);
   --text-xs: var(--oaf-text-caption-size); /* legacy: caption */
   --text-xs--line-height: var(--oaf-text-caption-line);
   --text-sm: var(--oaf-text-ui-size); /* legacy: ui */

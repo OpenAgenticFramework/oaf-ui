@@ -206,3 +206,30 @@ test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
   );
   expect(smallest).toBeGreaterThanOrEqual(12);
 });
+
+// TOKENS.md "Type": the phone step (iOS default Dynamic Type sizes under 600 px), field text never under 16 px on a
+// phone, and every role following the browser's text size (rem).
+test("type: the phone step, field text and 200 % text", async ({ page }) => {
+  const sizes = () =>
+    page.evaluate(() => {
+      document.getElementById("type-probe")?.remove();
+      const box = document.createElement("div");
+      box.id = "type-probe";
+      // A view passing a smaller class to a DS field: the floor still holds on a phone.
+      box.innerHTML = `<p class="text-caption">c</p><p class="text-ui">u</p><p class="text-body">b</p><p class="text-title">t</p>
+        <p class="text-heading">h</p><p class="text-display">d</p><input aria-label="probe" class="oaf-field-text text-field text-caption">`;
+      document.body.append(box);
+      const px = (el: Element) => [parseFloat(getComputedStyle(el).fontSize), parseFloat(getComputedStyle(el).lineHeight)];
+      return [...box.children].map(px);
+    });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  // desktop: caption, ui, body, title, heading, display, then a field that was handed text-caption
+  expect(await sizes()).toEqual([[12, 16], [14, 20], [16, 24], [18, 26], [22, 28], [28, 34], [12, 16]]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await sizes()).toEqual([[12, 16], [17, 22], [17, 22], [20, 25], [22, 28], [28, 34], [17, 22]]);
+  // 200 % text: every role doubles, so the hierarchy keeps its steps.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  expect(await sizes()).toEqual([[24, 32], [28, 40], [32, 48], [36, 52], [44, 56], [56, 68], [24, 32]]);
+});
