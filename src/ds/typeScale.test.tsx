@@ -78,7 +78,7 @@ describe("type scale (TOKENS.md \"Type\")", () => {
     }
   });
 
-  test("no font size, line height or control size in px in the design system's styles (they follow the text size)", () => {
+  test("no font size, line height, control size or label-holding width in px in the design system's styles (they follow the text size)", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const f of readdirSync(dir)) {
@@ -95,7 +95,7 @@ describe("type scale (TOKENS.md \"Type\")", () => {
         .split("\n")
         .forEach((line, i) => {
           if (/(font-size|line-height|font):\s*[0-9.]+px/.test(line)) offenders.push(`${f}:${i + 1}`);
-          if (/--oaf-(text|size|button-height|input-height|composer-min-height)[\w-]*:\s*[0-9.]+px/.test(line)) offenders.push(`${f}:${i + 1}`);
+          if (/--oaf-(text|size|button-height|input-height|composer-min-height|container-sidebar|shell-rail-width|shell-ribbon-room|canvas-ribbon-room|canvas-name-min)[\w-]*:\s*[0-9.]+px/.test(line)) offenders.push(`${f}:${i + 1}`);
         });
     }
     expect(offenders).toEqual([]);

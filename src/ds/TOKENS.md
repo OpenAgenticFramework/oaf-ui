@@ -198,9 +198,13 @@ A raw `<input>` or `<textarea>` in a view does not get it: use the DS field.
 **Scaling with the person's text size.** Every size, line height, control and icon size is `rem`, so all of it follows
 the browser's text size setting (HIG `accessibility.md` › Support larger text sizes: "at least 200 percent"). Never set
 a font size, line height, or the size of a control or an icon beside text in `px`; `px` is for borders, rings, hairlines,
-and container and panel widths. Check a new screen at 200 % text (`html { font-size: 200% }`): nothing clipped or
-overlapping, the hierarchy still readable. The root stays the browser's own size: `font: -apple-system-body` on `html`
-is not used (see the probe in the PR that added the phone step).
+and container and panel widths. A box that holds a label is `rem` too, so the label never clips: the navigation drawer
+(`--oaf-container-sidebar`) and rail, the ribbons' room, the panel name's floor. Check a new screen at 200 % text
+(`html { font-size: 200% }`): nothing clipped or overlapping, the hierarchy still readable; a row of tabs that outgrows
+its panel scrolls sideways. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
+the WebKit we test with ignores it (the root stays 16 px, desktop and iPhone emulation), so its effect cannot be checked
+here, and it is expected to follow the system body size, which on a Mac is under 16 px and would shrink the desktop
+scale (not measured; to re-check on real devices).
 
 Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, `text-sm` = ui, `text-base` = body,
 `text-lg` = title, `text-xl` and `text-2xl` = heading. `text-3xl` and up do not exist.
