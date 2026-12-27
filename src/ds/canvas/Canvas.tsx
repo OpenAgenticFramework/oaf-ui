@@ -527,12 +527,14 @@ const ARROW: Record<EdgeLook, { type: MarkerType; color: string; width: number; 
 };
 
 /**
- * Every edge always carries the calm flow, from its source to its target (the diagram rule: the
- * direction of the data is always shown; `canvas.css`, `oaf-edge-flow`), and an arrowhead at its
- * target, with the mid-edge chevron, which show the direction under `prefers-reduced-motion`
- * (`EdgeMidChevron`). In run mode an edge items have passed along turns the done colour (its source
- * finished and its target started), and one feeding a working step turns the activity tone, heavier, with
- * a faster flow (OpenAgenticFramework#652).
+ * Every edge is drawn with the calm dashes, still at rest, and an arrowhead at its target: the arrowhead
+ * shows the direction of the data (the diagram rule, LAYOUT.md "Diagram edges"; `canvas.css`,
+ * `oaf-edge-flow`). The dashes travel from the source to the target only while the person points at or
+ * focuses the edge or one of its steps (`oaf-edge-lit`), or, in run mode, while a step it feeds is working
+ * or waiting for a person. Under `prefers-reduced-motion` nothing moves and the mid-edge chevron
+ * (`EdgeMidChevron`) points the way too. In run mode an edge items have passed along turns the done colour
+ * (its source finished and its target started), and one feeding a working step turns the activity tone,
+ * heavier, with a faster flow (OpenAgenticFramework#652); a finished run has no working step, so it is still.
  * Colour is never the only sign: each node's badge says its state in words.
  */
 function edgeLook(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): EdgeLook {
@@ -569,10 +571,14 @@ export function withMidChevron(Edge: EdgeComponent): EdgeComponent {
 /** The canvas's own edge: React Flow's bezier, with the mid-edge chevron. */
 const FLOW_EDGE = withMidChevron(BezierEdge);
 
-/** The class and arrowhead an edge is drawn with (exported for its unit test). */
-export function edgeFlow(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string) {
+/**
+ * The class and arrowhead an edge is drawn with (exported for its unit test). `lit` is the step the person
+ * points at or focuses with the keyboard: the edges into and out of it run the calm flow (`oaf-edge-lit`).
+ */
+export function edgeFlow(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string, lit: string | null = null) {
   const look = edgeLook(states, source, target);
-  return { className: EDGE_CLASS[look], markerEnd: ARROW[look] };
+  const className = lit !== null && (source === lit || target === lit) ? `${EDGE_CLASS[look]} oaf-edge-lit` : EDGE_CLASS[look];
+  return { className, markerEnd: ARROW[look] };
 }
 
 /** `prev` with the selection changes in `changes` applied; the same set when none applies. */
@@ -639,9 +645,30 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     [graph, kinds, problems, states, looks, mode, unused, current, nodeStatus, t, selected, drag, measured, nodeCache],
   );
 
-  const edges = useMemo(
+  // The step the pointer is over, and the step keyboard focus is on: the edges touching either run the calm
+  // flow (`edgeFlow`), so a still diagram moves only where the person is looking (LAYOUT.md "Diagram edges").
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const lit = focused ?? hovered;
+  const onNodeEnter = useCallback((_: unknown, n: Node) => setHovered(n.id), []);
+  const onNodeLeave = useCallback((_: unknown, n: Node) => setHovered((h) => (h === n.id ? null : h)), []);
+  const onFocusLight = useCallback((e: FocusEvent<HTMLElement>) => {
+    const el = e.target;
+    const step = el instanceof HTMLElement && el.classList.contains("react-flow__node") && keyboardFocus(el);
+    setFocused(step ? (el.dataset.id ?? null) : null);
+  }, []);
+  const onBlurLight = useCallback((e: FocusEvent<HTMLElement>) => {
+    if (!(e.relatedTarget instanceof Element && e.currentTarget.contains(e.relatedTarget))) setFocused(null);
+  }, []);
+
+  const flowEdges = useMemo(
     () => toFlowEdges(graph, t, edgeComponent ? "caller" : "oaf").map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
     [graph, t, edgeComponent, selectedEdges, states],
+  );
+  // Only the edges touching the lit step get a new object, so React Flow redraws just those.
+  const edges = useMemo(
+    () => (lit === null ? flowEdges : flowEdges.map((e) => (e.source === lit || e.target === lit ? { ...e, ...edgeFlow(states, e.source, e.target, lit) } : e))),
+    [flowEdges, lit, states],
   );
   // A caller's edge gets the mid-edge chevron too, with no change on its side.
   const edgeTypes = useMemo(() => {
@@ -814,6 +841,8 @@ export function Canvas({ ref, ...props }: CanvasProps) {
       onFocusCapture={props.attend ? onFocusStep : undefined}
       onKeyDownCapture={props.attend ? onKeySelectStep : undefined}
       onKeyDown={onKeyOpenStep}
+      onFocus={onFocusLight}
+      onBlur={onBlurLight}
       aria-label={label}
       className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas"
       data-mode={mode}
@@ -841,6 +870,8 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               onNodeClick={onNodeClick || !editing ? clickNode : undefined}
               onEdgeClick={onEdgeClick ? clickEdge : undefined}
               onEdgeDoubleClick={openEdge}
+              onNodeMouseEnter={onNodeEnter}
+              onNodeMouseLeave={onNodeLeave}
               ariaLabelConfig={ariaLabels}
               fitView={!startReadable}
               fitViewOptions={fitOptions}

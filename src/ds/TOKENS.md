@@ -130,10 +130,11 @@ reached yet, neutral),
 `status-waiting_for_person` → waiting. Use `StatusBadge` rather than composing these by hand.
 
 Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-active` (the activity tone), `-edge-failed`,
-`-edge-passed`. Every diagram edge always shows a calm flow towards its target (`--oaf-diagram-edge-flow-calm-dash` /
-`-gap` / `-duration`, 12 / 4 / 1600 ms; a run's edge into a working step uses `--oaf-diagram-edge-flow-duration`, 900 ms)
-and an arrowhead; under reduced motion both durations are 0 and the dashes stay, still, with a chevron at the middle of
-each edge (LAYOUT.md, "Diagram edges").
+`-edge-passed`. Every diagram edge is drawn with still calm dashes and an arrowhead at its target
+(`--oaf-diagram-edge-flow-calm-dash` / `-gap`, 12 / 4). The dashes travel towards the target (`-calm-duration`,
+1600 ms) only while the person points at or focuses the edge or one of its steps; a live run's edge into a working
+step flows at `--oaf-diagram-edge-flow-duration`, 900 ms. Under reduced motion nothing moves, and the dashes, the
+arrowhead and a chevron at the middle of each edge show the way (LAYOUT.md, "Diagram edges").
 QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpose.
 
 ### Agent avatars
@@ -233,9 +234,10 @@ Only to show a change of state or where something comes from or goes. Animate `t
 - Feedback durations: `duration-draw` 200 (an icon draws in), `duration-cue` 480 (a one-off gesture: one ring, a tilt,
   a shake), `duration-illustrate` 640 (an empty state's drawing). One-off gestures go up to 480 and 640 ms and play once.
 - Loops: `duration-loop` 1200 and `duration-loop-slow` 2400, only while an in-progress state lasts (spinner, sweeping
-  ring, dots, loading bar, skeleton sheen, the diagrams' edge flow) and for the Needs you ring until it is seen
-  (`--oaf-motion-attention-seen-after`, 4800 ms: two rings in view with the tab visible). Nothing else loops, and no
-  luminance changes more than once a second.
+  ring, dots, loading bar, skeleton sheen, a live run's edge flow), while the person points at or focuses something
+  that shows a flow (a diagram edge or its step, the flow trio's card), and for the Needs you ring until it is seen
+  (`--oaf-motion-attention-seen-after`, 4800 ms: two rings in view with the tab visible). Nothing else loops: at rest a
+  diagram is still (HIG `motion.md › Providing feedback`). No luminance changes more than once a second.
 - Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places), and
   `--oaf-motion-ease-emphasis` (a small overshoot, an icon's pop; CSS only).
 - `prefers-reduced-motion: reduce` collapses every duration token to 0 (not `attention-seen-after`, a wait) and a global
@@ -243,7 +245,7 @@ Only to show a change of state or where something comes from or goes. Animate `t
   surface may rely on motion.
 - **Every looping signal has a static twin of a different shape** under reduced motion, so the state still shows: a
   dashed ring (working), still dots, static stripes (loading bar, skeleton), a 3 px static ring (Needs you), a static
-  2 px ring for 4 s (an outcome that just arrived), still dashes and a mid-edge chevron (diagram edges). The classes
+  2 px ring for 4 s (an outcome that just arrived), still dashes, the arrowhead and a mid-edge chevron (diagram edges). The classes
   below do it by themselves.
 - Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
 - The flow trio (`patterns/FlowTrio.tsx`, a card's INPUT, PROCESS, OUTPUT header) is still at rest and loops only while

@@ -132,12 +132,15 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("the diagram's chevrons are hidden while motion is allowed, and the lines flow", async ({ page }) => {
+test("the diagram's chevrons are hidden while motion is allowed, and the lines are still until a node is pointed at", async ({ page }) => {
   await openSupportBot(page, "theme=light");
   const chevrons = page.getByTestId("edge-mid");
   expect(await chevrons.count()).toBeGreaterThan(0);
   await expect(chevrons.first()).toBeHidden();
-  await expect(page.locator(".oaf-ad__line").first()).toHaveCSS("animation-name", /oaf-ad-edge-calm/);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".oaf-ad__line").first()).toHaveCSS("animation-name", "none");
+  await page.locator('.oaf-ad__graph [data-node-id="agent"]').first().hover();
+  await expect(page.locator(".oaf-ad__line[data-active]").first()).toHaveCSS("animation-name", /oaf-ad-edge-calm/);
 });
 
 for (const theme of ["light", "dark"] as const) {

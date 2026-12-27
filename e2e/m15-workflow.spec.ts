@@ -226,10 +226,14 @@ test("the assistant's steps are laid out, not stacked; steps animate in and conn
   const animation = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
   // Polled: a browser can answer "" for an element read before its styles are computed.
   await expect.poll(() => animation('[data-node="intake"]')).toBe("oaf-canvas-appear");
-  // Every connection: the ds Canvas's arrowhead at its target, and its dashes travelling from source to target.
+  // Every connection: the ds Canvas's arrowhead at its target; still at rest, its dashes travel from source to
+  // target while the person points at one of its steps.
   const edges = canvas(page).locator(".react-flow__edge");
   await expect(edges).toHaveCount(2);
   await expect(edges.first().locator(".react-flow__edge-path")).toHaveAttribute("marker-end", /url\(["']?#.+\)/);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => animation(".react-flow__edge-path")).toBe("none");
+  await canvas(page).locator('[data-node="keep_open"]').hover();
   await expect.poll(() => animation(".react-flow__edge-path")).toBe("oaf-canvas-edge-flow");
 
   await page.emulateMedia({ reducedMotion: "reduce" });

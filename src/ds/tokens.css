@@ -318,8 +318,9 @@
   --oaf-diagram-edge-dash: 4px;
   --oaf-diagram-edge-dash-gap: 8px;
   --oaf-diagram-edge-flow-duration: 900ms;
-  /* The calm flow every edge always shows, source to target (dashes with short gaps travelling along the
-     line); a run's edge into a working step uses the faster flow-duration above. */
+  /* The calm dashes every edge is drawn with (dashes with short gaps), still at rest; they travel source to
+     target while the person points at or focuses the edge or its step (LAYOUT.md "Diagram edges"). A live
+     run's edge into a working step uses the faster flow-duration above. */
   --oaf-diagram-edge-flow-calm-dash: var(--oaf-ref-space-3);
   --oaf-diagram-edge-flow-calm-gap: var(--oaf-ref-space-1);
   --oaf-diagram-edge-flow-calm-duration: 1600ms;

@@ -2,10 +2,12 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The diagram rule in a real browser: every edge of every diagram (the workflow canvas in each mode, and
- * the agent diagram) always carries a flow animation that runs from its source to its target, with an
- * arrowhead at the target; a run's states stay distinct on top of it; and under `prefers-reduced-motion`
- * the motion stops while still dashes and the arrowhead keep the direction (src/ds/LAYOUT.md, "Diagram edges").
+ * The diagram rule in a real browser (src/ds/LAYOUT.md, "Diagram edges"): every edge of every diagram (the
+ * workflow canvas in each mode, and the agent diagram) is still at rest, with its calm dashes and an arrowhead at
+ * the target. The dashes travel from the source to the target only while the person points at or focuses the
+ * edge or one of its steps, or on a live run's edge into a working step (faster); a finished run is still. Under
+ * `prefers-reduced-motion` nothing ever moves, and still dashes, the arrowhead and the mid-edge chevron keep the
+ * direction.
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
 
@@ -25,7 +27,8 @@ async function flows(lines: Locator): Promise<Flow[]> {
   return lines.evaluateAll((paths) =>
     paths.map((path) => {
       const style = getComputedStyle(path);
-      const animation = path.getAnimations()[0] as CSSAnimation | undefined;
+      // The keyframe animation, not a colour transition running beside it.
+      const animation = path.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
       const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
       const offset = (i: number) => (frames[i] ? parseFloat(String(frames[i].strokeDashoffset)) : null);
       return {
@@ -58,47 +61,147 @@ function expectStill(all: Flow[]) {
   expect(all.length).toBeGreaterThan(0);
   for (const f of all) {
     expect(f.name).toBe("none");
-    // Still dashes (and a mid-edge chevron) keep pointing the way: LAYOUT.md "Diagram edges".
+    // Still dashes and the arrowhead keep pointing the way.
     expect(f.dash).not.toBe("none");
     expect(f.marker).toMatch(/^url\(/);
   }
 }
 
+/**
+ * The line's dash offset read twice, `ms` apart, really moved towards the target: it fell by a small step (modulo
+ * one dash plus gap, the keyframes' span), as the dashes travel along the path towards its end.
+ */
+async function expectMovesTowardsTarget(line: Locator, ms = 300) {
+  const read = () => line.evaluate((p) => parseFloat(getComputedStyle(p).strokeDashoffset));
+  const span = await line.evaluate((p) => {
+    const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
+    const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
+    return frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
+  });
+  expect(span).toBeGreaterThan(0);
+  const first = await read();
+  await line.page().waitForTimeout(ms);
+  const second = await read();
+  const fell = (((first - second) % span) + span) % span;
+  expect(fell).toBeGreaterThan(0);
+  expect(fell).toBeLessThan(span / 2);
+}
+
+/** The line's dash offset does not change over `ms`. */
+async function expectStandsStill(line: Locator, ms = 300) {
+  const read = () => line.evaluate((p) => getComputedStyle(p).strokeDashoffset);
+  const first = await read();
+  await line.page().waitForTimeout(ms);
+  expect(await read()).toBe(first);
+}
+
 const canvasLines = (page: Page) => page.locator(".oaf-canvas .react-flow__edge .react-flow__edge-path");
 
 async function openCanvas(page: Page, variant: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/ds-gallery.html?canvas=${variant}`);
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
   await expect(page.locator(".react-flow__edge-path").first()).toBeAttached();
+  // The pointer starts away from the diagram.
+  await page.mouse.move(0, 0);
 }
 
-for (const variant of ["edit", "readonly", "run"]) {
-  test(`canvas_edges_always_flow_source_to_target_${variant}`, async ({ page }) => {
+for (const variant of ["edit", "readonly"]) {
+  test(`canvas_edges_are_still_at_rest_with_an_arrowhead_${variant}`, async ({ page }) => {
     await openCanvas(page, variant);
-    expectFlowing(await flows(canvasLines(page)));
+    expectStill(await flows(canvasLines(page)));
+    await expectStandsStill(canvasLines(page).first());
+  });
+
+  test(`canvas_hover_on_a_step_runs_its_edges_source_to_target_${variant}`, async ({ page }) => {
+    await openCanvas(page, variant);
+    // A step with edges: hovering it lights the edges into and out of it, and only those.
+    const lit = page.locator(".react-flow__edge.oaf-edge-lit .react-flow__edge-path");
+    const nodes = page.locator(".react-flow__node");
+    for (let i = 0; i < (await nodes.count()) && (await lit.count()) === 0; i++) await nodes.nth(i).hover();
+    await expect(lit.first()).toBeAttached();
+    expectFlowing(await flows(lit));
+    await expectMovesTowardsTarget(lit.first());
+    expectStill(await flows(page.locator(".react-flow__edge:not(.oaf-edge-lit) .react-flow__edge-path")));
+    // The pointer leaves: still again.
+    await page.mouse.move(0, 0);
+    await expect(page.locator(".react-flow__edge.oaf-edge-lit")).toHaveCount(0);
+    expectStill(await flows(canvasLines(page)));
   });
 }
 
-test("canvas_run_states_stay_distinct_on_the_flow", async ({ page }) => {
+test("canvas_hover_on_an_edge_runs_that_edge", async ({ page }) => {
+  await openCanvas(page, "readonly");
+  const path = canvasLines(page).first();
+  const at = await path.evaluate((p) => {
+    const g = p as SVGGeometryElement;
+    const mid = g.getPointAtLength(g.getTotalLength() / 2);
+    const screen = new DOMPoint(mid.x, mid.y).matrixTransform(g.getScreenCTM() ?? undefined);
+    return { x: screen.x, y: screen.y };
+  });
+  await page.mouse.move(at.x, at.y);
+  expectFlowing(await flows(path));
+  await expectMovesTowardsTarget(path);
+});
+
+test("canvas_keyboard_focus_on_a_step_runs_its_edges", async ({ page }) => {
+  await openCanvas(page, "readonly");
+  // Tab to the first step: focus by keyboard, `:focus-visible`.
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.classList.contains("react-flow__node") ?? false)) break;
+  }
+  await expect(page.locator(".react-flow__node:focus-visible")).toHaveCount(1);
+  const lit = page.locator(".react-flow__edge.oaf-edge-lit .react-flow__edge-path");
+  await expect(lit.first()).toBeAttached();
+  expectFlowing(await flows(lit));
+  await expectMovesTowardsTarget(lit.first());
+});
+
+test("canvas_live_run_flows_on_the_running_edge_only_and_faster", async ({ page }) => {
   await openCanvas(page, "run");
+  const running = page.locator(".react-flow__edge.oaf-edge-running .react-flow__edge-path");
+  await expect(running.first()).toBeAttached();
+  const [live] = await flows(running);
+  expectFlowing([live]);
+  await expectMovesTowardsTarget(running.first());
+  // The other edges of the run (passed, not reached) are still, each in its own colour and arrowhead.
   const [idle] = await flows(page.locator(".react-flow__edge:not(.oaf-edge-passed):not(.oaf-edge-running) .react-flow__edge-path"));
   const [passed] = await flows(page.locator(".react-flow__edge.oaf-edge-passed .react-flow__edge-path"));
-  const [running] = await flows(page.locator(".react-flow__edge.oaf-edge-running .react-flow__edge-path"));
-  expect(idle && passed && running).toBeTruthy();
-  // Each in its own colour (and arrowhead), the one feeding a working step faster than the calm flow.
+  expectStill([idle, passed]);
   const stroke = (cls: string) => page.locator(`.react-flow__edge.${cls} .react-flow__edge-path`).first().evaluate((p) => getComputedStyle(p).stroke);
   const strokes = new Set([await stroke("oaf-edge-flow:not(.oaf-edge-passed):not(.oaf-edge-running)"), await stroke("oaf-edge-passed"), await stroke("oaf-edge-running")]);
   expect(strokes.size).toBe(3);
-  expect(new Set([idle.marker, passed.marker, running.marker]).size).toBe(3);
-  expect(running.duration).toBeLessThan(passed.duration);
-  expect(passed.duration).toBe(idle.duration);
+  expect(new Set([idle.marker, passed.marker, live.marker]).size).toBe(3);
+  // Faster than the calm flow a hover shows.
+  const calmLines = page.locator(".react-flow__edge.oaf-edge-lit:not(.oaf-edge-running) .react-flow__edge-path");
+  const nodes = page.locator(".react-flow__node");
+  for (let i = 0; i < (await nodes.count()) && (await calmLines.count()) === 0; i++) await nodes.nth(i).hover();
+  const [calm] = await flows(calmLines);
+  expect(calm).toBeTruthy();
+  expectFlowing([calm]);
+  expect(live.duration).toBeLessThan(calm.duration);
 });
 
-test("canvas_edges_stop_under_reduced_motion_and_keep_their_arrowheads", async ({ page }) => {
+test("canvas_edges_never_move_under_reduced_motion_and_keep_arrowheads_and_chevrons", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openCanvas(page, "run");
   expectStill(await flows(canvasLines(page)));
+  // Not on the live run's edge, not on hover.
+  await page.locator(".react-flow__node").first().hover();
+  expectStill(await flows(canvasLines(page)));
+  await expectStandsStill(page.locator(".react-flow__edge.oaf-edge-running .react-flow__edge-path").first());
+  const edges = await page.locator(".react-flow__edge").count();
+  await expect(page.getByTestId("edge-mid")).toHaveCount(edges);
+  await expect(page.getByTestId("edge-mid").first()).toBeVisible();
 });
+
+test("canvas_chevrons_are_not_drawn_while_motion_is_allowed", async ({ page }) => {
+  await openCanvas(page, "run");
+  await expect(page.getByTestId("edge-mid")).toHaveCount(0);
+});
+
+const agentNode = (page: Page) => page.locator('.oaf-ad__graph [data-node-id="agent"]').first();
 
 async function openAgentDiagram(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -106,15 +209,45 @@ async function openAgentDiagram(page: Page) {
   await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible();
   await expect(page.locator(".oaf-ad__line").first()).toBeAttached();
+  await page.mouse.move(0, 0);
 }
 
-test("agent_diagram_lines_always_flow_source_to_target", async ({ page }) => {
+test("agent_diagram_lines_are_still_at_rest_with_an_arrowhead", async ({ page }) => {
   await openAgentDiagram(page);
-  expectFlowing(await flows(page.locator(".oaf-ad__line")));
+  expectStill(await flows(page.locator(".oaf-ad__line")));
+  await expectStandsStill(page.locator(".oaf-ad__line").first());
 });
 
-test("agent_diagram_lines_stop_under_reduced_motion_and_keep_their_arrowheads", async ({ page }) => {
+test("agent_diagram_hover_on_a_node_runs_its_lines_source_to_target", async ({ page }) => {
+  await openAgentDiagram(page);
+  await agentNode(page).hover();
+  const lit = page.locator(".oaf-ad__line[data-active]");
+  await expect(lit.first()).toBeAttached();
+  expectFlowing(await flows(lit));
+  await expectMovesTowardsTarget(lit.first());
+  expectStill(await flows(page.locator(".oaf-ad__line:not([data-active])")));
+});
+
+test("agent_diagram_live_edge_flows_while_live_then_the_diagram_is_still", async ({ page }) => {
+  await openAgentDiagram(page);
+  const form = page.getByRole("form", { name: "Message Triage bot" });
+  await form.getByLabel("Your message").fill("Where is my order?");
+  await form.getByRole("button", { name: "Send" }).click();
+  await page.mouse.move(0, 0);
+  const flow = page.getByTestId("edge-flow");
+  await expect(flow).toHaveCount(1, { timeout: 5000 });
+  await expect(flow).toHaveCSS("animation-name", /oaf-ad-edge-flow/);
+  // The run is over: nothing moves.
+  await expect(flow).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(async () => (await flows(page.locator(".oaf-ad__line"))).every((f) => f.name === "none")).toBe(true);
+});
+
+test("agent_diagram_lines_never_move_under_reduced_motion_and_keep_arrowheads_and_chevrons", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openAgentDiagram(page);
   expectStill(await flows(page.locator(".oaf-ad__line")));
+  await agentNode(page).hover();
+  expectStill(await flows(page.locator(".oaf-ad__line")));
+  expect(await page.getByTestId("edge-mid").count()).toBeGreaterThan(0);
+  await expect(page.getByTestId("edge-mid").first()).toBeVisible();
 });
