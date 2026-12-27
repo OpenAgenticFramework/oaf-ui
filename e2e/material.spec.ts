@@ -41,17 +41,24 @@ function expectMaterial(l: Look, browserName: string, what: string) {
 async function agentPage(page: Page, theme: "light" | "dark") {
   await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=${theme}&chat_agent`);
   await expect(page.locator(".oaf-ad__tools")).toBeVisible();
-  await expect(page.locator(".oaf-ribbon[data-side='left']")).toBeVisible();
+}
+
+/** Closes the right panel (its × says Escape), so its ribbon comes back on the edge. */
+async function closePanel(page: Page) {
+  await page.locator(".oaf-rpanel button[aria-keyshortcuts='Escape']").click();
+  await expect(page.locator(".oaf-ribbon[data-side='right']")).toBeVisible();
 }
 
 for (const theme of ["light", "dark"] as const)
   test(`the ribbons and the tools island wear the material, the open panel stays flat (${theme})`, async ({ page, browserName }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await agentPage(page, theme);
-    for (const selector of [".oaf-ribbon[data-side='left']", ".oaf-ad__tools"]) expectMaterial(await look(page, selector), browserName, selector);
     const panel = await look(page, ".oaf-rpanel");
     expect(panel.filter).toBe("none");
     expect(panel.alpha).toBe(1);
+    expect(await axe(page)).toEqual([]);
+    await closePanel(page);
+    for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) expectMaterial(await look(page, selector), browserName, selector);
     expect(await axe(page)).toEqual([]);
   });
 
@@ -59,7 +66,8 @@ test("more contrast turns the material into the solid surface", async ({ page })
   await page.emulateMedia({ contrast: "more" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await agentPage(page, "light");
-  for (const selector of [".oaf-ribbon[data-side='left']", ".oaf-ad__tools"]) {
+  await closePanel(page);
+  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
     const l = await look(page, selector);
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
