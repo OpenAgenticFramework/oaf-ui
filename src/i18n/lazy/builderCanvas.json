@@ -14,7 +14,6 @@
       "publish_message": "Please publish this agent.",
       "publish_hint": "Publishing asks the assistant, and waits for your approval on its card.",
       "edit_by_hand": "Edit by hand",
-      "delete_draft": "Delete draft",
       "diagram_empty_title": "The agent takes shape here",
       "diagram_empty": "Its diagram appears as soon as the assistant creates the agent, and grows while it works.",
       "edit_title": "Edit by hand",
@@ -48,6 +47,18 @@
       "history_open_state": "Open",
       "history_closed_state": "Ended",
       "last_step_refused": "Last step was refused: {label}"
+    },
+    "discard_build": {
+      "menu": "Discard draft",
+      "menu_waiting": "Discard build",
+      "title": "Discard {name}?",
+      "title_waiting": "Discard this build?",
+      "body_agent": "You lose the agent {name} and everything set in it so far. The conversation that builds it ends. This can't be undone.",
+      "body_workflow": "You lose the workflow {name} and everything set in it so far. The conversation that builds it ends. This can't be undone.",
+      "body_agent_alone": "You lose the agent {name} and everything set in it so far. This can't be undone.",
+      "body_workflow_alone": "You lose the workflow {name} and everything set in it so far. This can't be undone.",
+      "body_waiting": "The conversation with the assistant ends. Nothing has been built yet, so nothing else is lost.",
+      "confirm": "Discard"
     }
   },
   "es": {
@@ -65,7 +76,6 @@
       "publish_message": "Publica este agente, por favor.",
       "publish_hint": "Publicar se lo pide al asistente y espera tu aprobación en su tarjeta.",
       "edit_by_hand": "Editar a mano",
-      "delete_draft": "Eliminar borrador",
       "diagram_empty_title": "Aquí toma forma el agente",
       "diagram_empty": "Su diagrama aparece en cuanto el asistente crea el agente, y crece mientras trabaja.",
       "edit_title": "Editar a mano",
@@ -99,6 +109,18 @@
       "history_open_state": "Abierta",
       "history_closed_state": "Terminada",
       "last_step_refused": "El último paso fue rechazado: {label}"
+    },
+    "discard_build": {
+      "menu": "Descartar borrador",
+      "menu_waiting": "Descartar construcción",
+      "title": "¿Descartar {name}?",
+      "title_waiting": "¿Descartar esta construcción?",
+      "body_agent": "Pierdes el agente {name} y todo lo que tiene configurado hasta ahora. La conversación que lo construye termina. No se puede deshacer.",
+      "body_workflow": "Pierdes el flujo de trabajo {name} y todo lo que tiene configurado hasta ahora. La conversación que lo construye termina. No se puede deshacer.",
+      "body_agent_alone": "Pierdes el agente {name} y todo lo que tiene configurado hasta ahora. No se puede deshacer.",
+      "body_workflow_alone": "Pierdes el flujo de trabajo {name} y todo lo que tiene configurado hasta ahora. No se puede deshacer.",
+      "body_waiting": "La conversación con el asistente termina. Todavía no se ha construido nada, así que no se pierde nada más.",
+      "confirm": "Descartar"
     }
   }
 }

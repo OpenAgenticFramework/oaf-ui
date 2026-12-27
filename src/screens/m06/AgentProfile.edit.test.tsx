@@ -259,6 +259,22 @@ test("delete_refused_while_referenced_lists_the_referrers", async () => {
   expect(fake.agents).toHaveLength(1);
 });
 
+test("a draft never published is discarded, its dialog naming what is lost; a published agent is deleted", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  const draft = fake.draftAgent("Email replies");
+  await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...CALM} />);
+  const user = userEvent.setup();
+  await waitFor(async () => expect(await menuActions(user)).toContain("Discard draft"));
+  expect(await menuActions(user)).not.toContain("Delete");
+  await chooseAction(user, "Discard draft");
+  const dialog = await screen.findByRole("dialog", { name: "Discard Email replies?" });
+  expect(within(dialog).getByText("You lose the agent Email replies and everything set in it so far. This can't be undone.")).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${draft.id}`, "DELETE")).toHaveLength(1));
+  await waitFor(() => expect(window.location.pathname).toBe("/agents"));
+});
+
 test("approval_off_and_safe_after_untrusted_shown_on_profile", async () => {
   const fake = new FakeApi();
   seed(fake);

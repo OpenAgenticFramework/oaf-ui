@@ -33,7 +33,7 @@
  * Which workflow: the conversation's target (`change_workflow`), else the one its `createWorkflow` made.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, Pencil, PencilLine, Plus, Rocket, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, Pencil, PencilLine, Plus, Rocket, Trash2, Workflow as WorkflowIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -44,7 +44,7 @@ import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../ds/components/menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -69,7 +69,7 @@ import type { DraftSync } from "../m08/samples";
 import { SaveStatus } from "../m08/SaveStatus";
 import { DraftSession, firstOpenOutput, STEP_GAP_X, type LiveDraft } from "../m08/WorkflowPage";
 import { workflowQuery, type Loaded } from "../m08/workflowQuery";
-import { listAllNodeKinds, NODE_KINDS_KEY, revisionTag, testGateOf, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, workflowKey, type Workflow } from "../m08/workflows";
+import { listAllNodeKinds, NODE_KINDS_KEY, revisionTag, testGateOf, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, workflowKey, type Workflow } from "../m08/workflows";
 import "../m08/workflowPage.css";
 import { connectionKindOf } from "../m09/connectionForm";
 import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
@@ -81,6 +81,7 @@ import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type LogLine } from "./BuilderLog";
 import { listAllChanges, workflowOf } from "./builderChanges";
 import { BuilderModelLine } from "./BuilderModelLine";
+import { DiscardBuild } from "./DiscardBuild";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { BusyPanel, useBusyState } from "./BusyPanel";
@@ -569,7 +570,12 @@ function BuilderCanvas({
     </>
   ) : undefined;
   const flags: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "needs-you" }] : [];
-  const menu = workflow && (
+  // Discard: the draft goes and its conversation ends (DiscardBuild). Before the assistant has made the
+  // workflow there is only the conversation to end; a published workflow is not a draft and is not offered.
+  const closeConversation = maySend && !ended;
+  const offerDiscard = workflow ? !published && actions.has(WORKFLOW_DELETE) : closeConversation;
+  const [discarding, setDiscarding] = useState(false);
+  const menu = (workflow || offerDiscard) && (
     <Menu modal={false}>
       <MenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={t("workflowCanvas.more")}>
@@ -577,10 +583,21 @@ function BuilderCanvas({
         </Button>
       </MenuTrigger>
       <MenuContent align="end">
-        <MenuItem onSelect={() => navigate(workflowPagePath(workflow.id, "edit"))}>
-          <Pencil aria-hidden />
-          {t("builder_canvas.edit_by_hand")}
-        </MenuItem>
+        {workflow && (
+          <MenuItem onSelect={() => navigate(workflowPagePath(workflow.id, "edit"))}>
+            <Pencil aria-hidden />
+            {t("builder_canvas.edit_by_hand")}
+          </MenuItem>
+        )}
+        {offerDiscard && (
+          <>
+            {workflow && <MenuSeparator />}
+            <MenuItem onSelect={() => setDiscarding(true)} className="text-danger">
+              <Trash2 aria-hidden />
+              {t(workflow ? "discard_build.menu" : "discard_build.menu_waiting")}
+            </MenuItem>
+          </>
+        )}
       </MenuContent>
     </Menu>
   );
@@ -773,6 +790,13 @@ function BuilderCanvas({
           {stage}
         </div>
       </div>
+      {discarding && (
+        <DiscardBuild
+          draft={workflow ? { kind: "workflow", id: workflow.id, name: workflow.name } : null}
+          conversationId={closeConversation ? conversation.id : null}
+          onClose={() => setDiscarding(false)}
+        />
+      )}
     </>
   );
 }

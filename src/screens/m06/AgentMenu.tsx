@@ -70,7 +70,7 @@ export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: 
               {(allows.share || allows.export || allows.copy || allows.stop) && <MenuSeparator />}
               <MenuItem onSelect={() => setAction("delete")} className="text-danger">
                 <Trash2 aria-hidden />
-                {t("agents.profile.delete")}
+                {t(agent.state === "draft" ? "agents.profile.discard_draft" : "agents.profile.delete")}
               </MenuItem>
             </>
           )}

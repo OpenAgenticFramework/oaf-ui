@@ -201,24 +201,29 @@ export function CopyAgent({ agent, ...controlled }: Controlled & { agent: Agent 
   );
 }
 
+/**
+ * Delete, or for an agent never published, Discard draft: the same call, said as what is lost (a draft
+ * and everything set in it), as the builders' Discard says it (`DiscardBuild`).
+ */
 export function DeleteAgent({ agent, ...controlled }: Controlled & { agent: Agent }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
+  const draft = agent.state === "draft";
   return (
     <ActionDialog
       {...controlled}
       trigger={(open) => (
         <Button size="sm" variant="ghost" onClick={open}>
           <Trash2 aria-hidden />
-          {t("agents.profile.delete")}
+          {t(draft ? "agents.profile.discard_draft" : "agents.profile.delete")}
         </Button>
       )}
       danger
-      title={t("agents.profile.delete_title", { name: agent.name })}
-      description={t("agents.profile.delete_body")}
-      confirm={t("agents.profile.delete")}
-      busyLabel={t("ds.busy.deleting")}
+      title={t(draft ? "agents.profile.discard_title" : "agents.profile.delete_title", { name: agent.name })}
+      description={draft ? t("agents.profile.discard_body", { name: agent.name }) : t("agents.profile.delete_body")}
+      confirm={t(draft ? "agents.profile.discard" : "agents.profile.delete")}
+      busyLabel={t(draft ? "ds.busy.discarding" : "ds.busy.deleting")}
       onConfirm={async () => {
         const { response, error } = await client.DELETE("/v1/agents/{agent_id}", { params: { path: { agent_id: agent.id } } });
         if (response.status !== 204) return asErrorBody(error);
