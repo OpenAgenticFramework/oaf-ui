@@ -138,7 +138,7 @@
 .oaf-panel-head__heading > .oaf-panel-head__title { flex: 1 1 auto; min-width: 0; }
 /* The agent's avatar before the heading (decorative), centred on the first row's control height. It
    takes room from the heading's box, never from the actions'; when that box is narrower than the
-   name's floor plus the avatar (96 + 32 + 8 px), the avatar steps aside and the name keeps its room. */
+   name's floor plus the avatar (96 + 32 + 8 px at the default text size, in rem), the avatar steps aside and the name keeps its room. */
 .oaf-panel-head__leading {
   display: flex;
   flex: none;
@@ -146,7 +146,7 @@
   min-block-size: var(--oaf-size-control-md);
   margin-block-start: calc((var(--oaf-text-title-line) - var(--oaf-size-control-md)) / 2);
 }
-@container (max-width: 135.98px) {
+@container (max-width: 8.4999rem) {
   .oaf-panel-head__leading { display: none; }
 }
 .oaf-panel-head__title {
@@ -184,16 +184,22 @@
   .oaf-rpanel[data-wide] .oaf-panel-head__badges { flex-direction: row; align-items: center; }
 }
 
-/* Tabs: a real tablist on the head's bottom rule; the selected tab's accent bar replaces the rule under it */
+/* Tabs: a real tablist on the head's bottom rule; the selected tab's accent bar replaces the rule under it. When the
+   tabs outgrow the panel (large text), the row scrolls sideways instead of the tabs running into each other; the rule
+   is an inset shadow so the scroller does not clip the accent bar. */
 .oaf-panel-tabs {
   flex: none;
   display: flex;
   gap: var(--oaf-space-inline-md);
   min-width: 0;
   padding-inline: var(--oaf-space-inset-md);
-  border-block-end: var(--oaf-border-width) solid var(--oaf-color-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  box-shadow: inset 0 calc(-1 * var(--oaf-border-width)) 0 var(--oaf-color-border);
 }
 .oaf-panel-tab {
+  flex: none;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -212,7 +218,7 @@
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block-end: calc(-1 * var(--oaf-border-width));
+  inset-block-end: 0;
   height: var(--oaf-border-width-strong);
   background: var(--oaf-color-accent);
 }
@@ -228,6 +234,8 @@
 @media (min-width: 960px) and (max-width: 1279px) {
   .oaf-rpanel, .oaf-rpanel[data-wide] { width: var(--oaf-canvas-panel-width-tight); }
   .oaf-rpanel .oaf-panel-head__wide { display: none; }
+  /* icon-only tabs fit; their labels show as tooltips under the row, which a scroller would clip */
+  .oaf-rpanel .oaf-panel-tabs { overflow: visible; }
   .oaf-ribbon[data-side="right"] .oaf-ribbon__label,
   .oaf-ribbon[data-side="right"] .oaf-ribbon__flag-text {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
