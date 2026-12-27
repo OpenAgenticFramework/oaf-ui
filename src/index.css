@@ -159,6 +159,8 @@
   --spacing-icon-sm: var(--oaf-size-icon-sm);
   --spacing-icon-md: var(--oaf-size-icon-md);
   --spacing-target: var(--oaf-size-target-min);
+  --spacing-hit-gap-sm: var(--oaf-space-hit-gap-sm);
+  --spacing-hit-gap-md: var(--oaf-space-hit-gap-md);
   --spacing-header: var(--oaf-size-header);
 
   /* widths (max-w-, w-): Tailwind's xs…7xl stay for existing screens; new layouts use these */
@@ -239,6 +241,25 @@
   --ease-in-out: var(--oaf-motion-ease-in-out);
   --default-transition-duration: var(--oaf-motion-duration-normal);
   --default-transition-timing-function: var(--oaf-motion-ease-out);
+}
+
+/* The 44 px hit region of a compact control (TOKENS.md "Sizes"): the control keeps its drawn size and an invisible
+   ::after, centred on it, takes the pointer over at least 44x44. A positioned control keeps its own position. The
+   region is clipped by `overflow: hidden` on the control or a parent, and in a bar the gap must be `gap-hit-sm`
+   (28 px controls) or `gap-hit-md` (36 px) so neighbouring regions touch without overlapping. */
+@utility hit-target {
+  &:where(:not(.absolute, .fixed, .sticky)) {
+    position: relative;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--oaf-size-target-min));
+    height: max(100%, var(--oaf-size-target-min));
+    translate: -50% -50%;
+  }
 }
 
 /* z-index: one scale (tokens.css). Never a number in a component. */
