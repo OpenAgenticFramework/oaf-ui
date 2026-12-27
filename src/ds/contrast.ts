@@ -112,6 +112,21 @@ export const NON_TEXT_PAIRS: Pair[] = [
 ];
 
 /**
+ * Increased contrast only: fills that must read as different steps, not just differ (HIG `color.md` › Best
+ * practices: "significantly higher amount of visual differentiation"). The page against the surface (a card or
+ * panel stands out without its edge), the hover, pressed and selected fills against the grounds they are
+ * drawn on, and selected against hover (so the current item does not read as a hovered one by hue alone). Not a WCAG ratio: STEP_MIN is the house minimum for the "more" variant, where the standard themes
+ * sit at 1.04 to 1.05 for the page step.
+ */
+export const STEP_PAIRS: Pair[] = [
+  [c("bg-surface"), c("bg-page")],
+  ...on(c("bg-hover"), [c("bg-surface"), c("bg-page")]),
+  ...on(c("bg-active"), [c("bg-surface"), c("bg-page")]),
+  ...on(c("bg-selected"), [c("bg-surface"), c("bg-page"), c("bg-hover")]),
+];
+export const STEP_MIN = 1.15;
+
+/**
  * Status colours that must stay apart from the accent in hue (OKLCH, at least DISTINCT_MIN_HUE degrees in both
  * themes), so a rebrand cannot silently make Working, Needs you or an outcome read as the current item.
  */
@@ -120,9 +135,17 @@ export const DISTINCT_MIN_HUE = 40;
 
 export type TokenSets = Record<Theme, Record<string, string>>;
 
-/** Drops `@media { ... }` and other at-rule blocks, keeping only top-level rules. */
-function topLevelRules(css: string): { selectors: string[]; body: string }[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+/** The contrast variants: the standard one, and the one under `@media (prefers-contrast: more)`. */
+export type Contrast = "standard" | "more";
+export const CONTRASTS: readonly Contrast[] = ["standard", "more"];
+
+const INCREASED_CONTRAST = /^@media\s*\(\s*prefers-contrast\s*:\s*more\s*\)$/;
+
+/**
+ * The rules that apply for a contrast variant, in source order: top-level rules always, and for "more" also the
+ * rules inside `@media (prefers-contrast: more)` where they stand. Every other at-rule block is dropped.
+ */
+function rulesFor(text: string, contrast: Contrast): { selectors: string[]; body: string }[] {
   const rules: { selectors: string[]; body: string }[] = [];
   let i = 0;
   while (i < text.length) {
@@ -136,7 +159,9 @@ function topLevelRules(css: string): { selectors: string[]; body: string }[] {
       else if (text[j] === "}") depth--;
       j++;
     }
-    if (!prelude.startsWith("@")) rules.push({ selectors: prelude.split(",").map((s) => s.trim()), body: text.slice(open + 1, j - 1) });
+    const body = text.slice(open + 1, j - 1);
+    if (!prelude.startsWith("@")) rules.push({ selectors: prelude.split(",").map((s) => s.trim()), body });
+    else if (contrast === "more" && INCREASED_CONTRAST.test(prelude)) rules.push(...rulesFor(body, contrast));
     i = j;
   }
   return rules;
@@ -145,10 +170,11 @@ function topLevelRules(css: string): { selectors: string[]; body: string }[] {
 /**
  * Reads the `--oaf-*` declarations of `:root` (light) and of `:root` plus `.dark` (dark: the root
  * element carries the class), in source order, and resolves each to its final value: `var()` chains
- * followed and `color-mix(in srgb, …)` computed, so colours come out as #rrggbb.
+ * followed and `color-mix(in srgb, …)` computed, so colours come out as #rrggbb. With `contrast` "more",
+ * the `@media (prefers-contrast: more)` rules count too, where they stand in the source.
  */
-export function parseTokens(css: string): TokenSets {
-  const rules = topLevelRules(css);
+export function parseTokens(css: string, contrast: Contrast = "standard"): TokenSets {
+  const rules = rulesFor(css.replace(/\/\*[\s\S]*?\*\//g, ""), contrast);
   const collect = (selectors: string[]) => {
     const raw: Record<string, string> = {};
     for (const rule of rules) {
@@ -234,6 +260,7 @@ export function hueDistance(a: string, b: string): number {
 
 export interface HueResult {
   theme: Theme;
+  contrast: Contrast;
   token: string;
   degrees: number;
   min: number;
@@ -241,18 +268,19 @@ export interface HueResult {
 }
 
 /** Each status colour against the accent of the same theme (DISTINCT_FROM_ACCENT). */
-export function checkDistinctness(tokens: TokenSets): HueResult[] {
+export function checkDistinctness(tokens: TokenSets, contrast: Contrast = "standard"): HueResult[] {
   return (["light", "dark"] as const).flatMap((theme) =>
     DISTINCT_FROM_ACCENT.map((token) => {
       const degrees = hueDistance(tokens[theme][token], tokens[theme][c("accent")]);
-      return { theme, token, degrees, min: DISTINCT_MIN_HUE, ok: degrees >= DISTINCT_MIN_HUE };
+      return { theme, contrast, token, degrees, min: DISTINCT_MIN_HUE, ok: degrees >= DISTINCT_MIN_HUE };
     }),
   );
 }
 
 export interface PairResult {
   theme: Theme;
-  kind: "text" | "non-text";
+  contrast: Contrast;
+  kind: "text" | "non-text" | "step";
   fg: string;
   bg: string;
   ratio: number;
@@ -260,7 +288,7 @@ export interface PairResult {
   ok: boolean;
 }
 
-export function checkContrast(tokens: TokenSets): PairResult[] {
+export function checkContrast(tokens: TokenSets, contrast: Contrast = "standard"): PairResult[] {
   const results: PairResult[] = [];
   for (const theme of ["light", "dark"] as const) {
     const set = tokens[theme];
@@ -269,13 +297,15 @@ export function checkContrast(tokens: TokenSets): PairResult[] {
       if (!v) throw new Error(`token --oaf-${name} is not defined for ${theme}`);
       return v;
     };
-    for (const [kind, pairs, min] of [
+    const checks: [PairResult["kind"], Pair[], number][] = [
       ["text", TEXT_PAIRS, 4.5],
       ["non-text", NON_TEXT_PAIRS, 3],
-    ] as const) {
+    ];
+    if (contrast === "more") checks.push(["step", STEP_PAIRS, STEP_MIN]);
+    for (const [kind, pairs, min] of checks) {
       for (const [fg, bg] of pairs) {
         const ratio = contrastRatio(value(fg), value(bg));
-        results.push({ theme, kind, fg, bg, ratio, min, ok: ratio >= min });
+        results.push({ theme, contrast, kind, fg, bg, ratio, min, ok: ratio >= min });
       }
     }
   }

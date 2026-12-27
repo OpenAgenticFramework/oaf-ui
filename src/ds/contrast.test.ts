@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   checkContrast,
   checkDistinctness,
@@ -16,7 +16,9 @@ import {
   parseTokens,
   RUN_NODE_STATES,
   RUN_STATUSES,
+  STEP_PAIRS,
   TEXT_PAIRS,
+  type TokenSets,
 } from "./contrast";
 
 const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
@@ -173,4 +175,67 @@ test("an unused step's outline is the border-strong that check:contrast holds to
     expect(NON_TEXT_PAIRS.some(([f, b]) => f === "color-border-strong" && b === bg)).toBe(true);
     for (const theme of ["light", "dark"] as const) expect(contrast(theme, "color-border-strong", bg), `${theme} on ${bg}`).toBeGreaterThanOrEqual(3);
   }
+});
+
+describe("increased contrast (prefers-contrast: more)", () => {
+  const css = readFileSync("src/ds/tokens.css", "utf8");
+  const more = parseTokens(css, "more");
+  const ratio = (set: TokenSets, theme: "light" | "dark", fg: string, bg: string) => contrastRatio(set[theme][fg], set[theme][bg]);
+
+  test("every pair, every fill step and every hue distance passes in both themes", () => {
+    const results = checkContrast(more, "more");
+    expect(results.filter((r) => r.kind === "step")).toHaveLength(STEP_PAIRS.length * 2);
+    expect(results.filter((r) => !r.ok)).toEqual([]);
+    expect(checkDistinctness(more, "more").filter((h) => !h.ok)).toEqual([]);
+    // The step check belongs to the increased-contrast variant only.
+    expect(checkContrast(tokens).some((r) => r.kind === "step")).toBe(false);
+  });
+
+  test("decorative lines take the control line's value and fg-subtle takes fg-muted's", () => {
+    for (const theme of ["light", "dark"] as const) {
+      expect(more[theme]["color-border"], theme).toBe(tokens[theme]["color-border-strong"]);
+      expect(more[theme]["color-fg-subtle"], theme).toBe(tokens[theme]["color-fg-muted"]);
+      // Control lines, muted text and the page step all get stronger than in the standard variant.
+      for (const [fg, bg] of [
+        ["color-border-strong", "color-bg-surface"],
+        ["color-fg-muted", "color-bg-surface"],
+        ["color-fg", "color-bg-surface"],
+        ["color-bg-surface", "color-bg-page"],
+        ["color-bg-hover", "color-bg-surface"],
+        ["color-bg-selected", "color-bg-surface"],
+      ] as const)
+        expect(ratio(more, theme, fg, bg), `${theme} ${fg} on ${bg}`).toBeGreaterThan(ratio(tokens, theme, fg, bg));
+      expect(ratio(more, theme, "color-border", "color-bg-surface"), theme).toBeGreaterThanOrEqual(3);
+      expect(Number(more[theme]["focus-ring-width"].replace("px", ""))).toBeGreaterThan(Number(tokens[theme]["focus-ring-width"].replace("px", "")));
+    }
+  });
+
+  test("the standard variant ignores the block, and other media blocks never count", () => {
+    expect(tokens.light["color-border"]).not.toBe(more.light["color-border"]);
+    const probe = ":root { --oaf-x: #000000; }\n@media (prefers-reduced-motion: reduce) { :root { --oaf-x: #111111; } }\n@media (prefers-contrast: more) { :root { --oaf-x: #222222; } }";
+    expect(parseTokens(probe).light.x).toBe("#000000");
+    expect(parseTokens(probe, "more").light.x).toBe("#222222");
+  });
+
+  test("a brand override is checked in the increased-contrast variant too, read after tokens.css", () => {
+    const branded = parseTokens(`${css}\n:root { --oaf-brand-accent: #b0307f; --oaf-brand-accent-dark: #f5a3d8; }`, "more");
+    expect(branded.light["color-accent"]).toBe("#b0307f");
+    const close = checkDistinctness(branded, "more").filter((h) => !h.ok);
+    expect(close.map((h) => `${h.theme} ${h.token}`)).toEqual(expect.arrayContaining(["light color-activity", "dark color-activity"]));
+    // A brand stylesheet may bring its own increased-contrast accent; it wins only in that variant.
+    const own = `${css}\n@media (prefers-contrast: more) { :root { --oaf-brand-accent: #1f3a80; } }`;
+    expect(parseTokens(own, "more").light["color-accent"]).toBe("#1f3a80");
+    expect(parseTokens(own).light["color-accent"]).toBe(tokens.light["color-accent"]);
+  });
+
+  test("the light and dark blocks of the variant name the same tokens", () => {
+    const block = /@media \(prefers-contrast: more\) \{([\s\S]*?)\n\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""))![1];
+    const names = (selector: string) =>
+      new Set([...(new RegExp(`\\n  ${selector}\\s*\\{([^}]*)\\}`).exec(block)?.[1] ?? "").matchAll(/--oaf-([\w-]+)\s*:/g)].map((m) => m[1]));
+    const light = names(":root");
+    const dark = names("\\.dark");
+    expect(light.size).toBeGreaterThan(0);
+    expect([...light].filter((k) => !dark.has(k))).toEqual([]);
+    expect([...dark].filter((k) => !light.has(k))).toEqual([]);
+  });
 });

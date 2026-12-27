@@ -9,6 +9,7 @@
  *         --oaf-brand-*  the only values an installation may override
  *
  * Themes: light on :root, dark on the `dark` class of the root element (theme.tsx; dark is the default).
+ * Each theme has an increased-contrast variant under `@media (prefers-contrast: more)` (below), checked too.
  * Derived values (color-mix, component colours) are redeclared on `:root, .dark` so they recompute in
  * either theme. Colours are #rrggbb (or #rrggbbaa for scrims and shadows) so src/ds/contrast.ts can
  * resolve and check every pair it names, in both themes (`pnpm check:contrast`).
@@ -23,6 +24,7 @@
   --oaf-ref-gray-50: #f4f4f4;
   --oaf-ref-gray-75: #eeeeee;
   --oaf-ref-gray-100: #e5e5e5;
+  --oaf-ref-gray-150: #dbdbdb;
   --oaf-ref-gray-200: #d0d0d0;
   --oaf-ref-gray-300: #ababab;
   --oaf-ref-gray-400: #8f8f8f;
@@ -565,6 +567,62 @@
   --oaf-diagram-edge-color-failed: var(--oaf-color-danger);
   --oaf-diagram-edge-color-passed: var(--oaf-color-success);
   --oaf-diagram-dot-color: var(--oaf-color-border);
+}
+
+/* Increased contrast (TOKENS.md "Themes"): the person asked the system for more contrast (Increase Contrast on
+   macOS and iOS, a high contrast setting elsewhere), in either theme. Decorative lines take the control line's
+   value and control lines get stronger; fg-subtle takes fg-muted's value and the text steps darken (light) or
+   lighten (dark); the page steps away from the surface; hover, pressed and selected fills step further apart;
+   the focus ring is wider; a tinted banner's edge is its tone. The two theme blocks name the same tokens (the
+   light one also applies under `.dark`, so the dark one must override every value it sets). Checked by
+   check:contrast as the "more" variant of both themes. Not forced colours: that is its own mode (index.css). */
+@media (prefers-contrast: more) {
+  :root {
+    --oaf-color-bg-page: var(--oaf-ref-gray-75);
+    --oaf-color-bg-surface: var(--oaf-ref-gray-0);
+    --oaf-color-bg-subtle: var(--oaf-ref-gray-75);
+    --oaf-color-bg-hover: var(--oaf-ref-gray-150);
+    --oaf-color-bg-active: var(--oaf-ref-gray-200);
+    /* the selected fill steps away from hover by more accent (30% here, 20% in dark, where accent text must hold) */
+    --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
+    --oaf-color-bg-inset: var(--oaf-ref-gray-75);
+    --oaf-color-bg-disabled: var(--oaf-ref-gray-75);
+    --oaf-color-fg: var(--oaf-ref-gray-950);
+    --oaf-color-fg-muted: var(--oaf-ref-gray-700);
+    --oaf-color-fg-subtle: var(--oaf-ref-gray-600);
+    --oaf-color-fg-disabled: var(--oaf-ref-gray-400);
+    --oaf-color-border: var(--oaf-ref-gray-450);
+    --oaf-color-border-strong: var(--oaf-ref-gray-600);
+    --oaf-diagram-edge-color-dim: var(--oaf-ref-gray-500);
+  }
+
+  .dark {
+    --oaf-color-bg-page: var(--oaf-ref-gray-1000);
+    --oaf-color-bg-surface: var(--oaf-ref-gray-900);
+    --oaf-color-bg-subtle: var(--oaf-ref-gray-850);
+    --oaf-color-bg-hover: var(--oaf-ref-gray-800);
+    --oaf-color-bg-active: var(--oaf-ref-gray-700);
+    --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 20%, var(--oaf-color-bg-surface));
+    --oaf-color-bg-inset: var(--oaf-ref-gray-1000);
+    --oaf-color-bg-disabled: var(--oaf-ref-gray-900);
+    --oaf-color-fg: var(--oaf-ref-gray-25);
+    --oaf-color-fg-muted: var(--oaf-ref-gray-200);
+    --oaf-color-fg-subtle: var(--oaf-ref-gray-300);
+    --oaf-color-fg-disabled: var(--oaf-ref-gray-500);
+    --oaf-color-border: var(--oaf-ref-gray-450);
+    --oaf-color-border-strong: var(--oaf-ref-gray-300);
+    --oaf-diagram-edge-color-dim: var(--oaf-ref-gray-400);
+  }
+
+  :root,
+  .dark {
+    --oaf-color-success-border: var(--oaf-color-success);
+    --oaf-color-warning-border: var(--oaf-color-warning);
+    --oaf-color-danger-border: var(--oaf-color-danger);
+    --oaf-color-info-border: var(--oaf-color-info);
+    --oaf-color-needs-you-border: var(--oaf-color-needs-you);
+    --oaf-focus-ring-width: 3px;
+  }
 }
 
 /* Mobile and touch: bigger targets, tighter gutter (breakpoints: mobile < 600, tablet < 960, desktop ≥ 960) */
