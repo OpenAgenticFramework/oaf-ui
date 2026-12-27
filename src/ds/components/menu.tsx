@@ -26,8 +26,9 @@ export function MenuContent({ className, sideOffset = 4, ...props }: ComponentPr
   );
 }
 
+/** Rows that stack are drawn 44 tall (`min-h-target`): a hit region cannot grow past the row above or below. */
 const itemClass =
-  "relative flex cursor-default select-none items-center gap-inline-sm rounded-sm px-inline-sm py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-4";
+  "relative flex min-h-target cursor-default select-none items-center gap-inline-sm rounded-sm px-inline-sm py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-4";
 
 export type MenuItemProps = ComponentProps<typeof MenuPrimitive.Item> & {
   /**

@@ -44,7 +44,7 @@ export function ErrorSummary({ id, open = true, errors, className }: { id?: stri
         <ul className="m-0 grid list-disc gap-stack-xs ps-inline-lg">
           {errors.map((error) => (
             <li key={error.id}>
-              <a href={`#${error.id}`} className="text-fg underline underline-offset-4" onClick={(event) => go(event, error.id)}>
+              <a href={`#${error.id}`} className="inline-flex min-h-target items-center text-fg underline underline-offset-4" onClick={(event) => go(event, error.id)}>
                 {error.message}
               </a>
             </li>

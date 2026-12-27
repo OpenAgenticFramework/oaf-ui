@@ -100,7 +100,7 @@ export function SplitPanes({
             tabIndex={shown === name ? 0 : -1}
             onClick={() => setShown(name)}
             className={cn(
-              "inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border-y-2 border-transparent px-2 py-1 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent",
+              "inline-flex min-h-target min-w-0 flex-1 items-center justify-center gap-2 rounded-md border-y-2 border-transparent px-2 py-1 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent",
               shown === name ? "bg-accent-subtle text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
             )}
           >

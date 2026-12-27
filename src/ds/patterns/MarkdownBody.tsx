@@ -387,6 +387,8 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
   const safe = safeLinkUrl(href);
   if (safe === null) return <>{children}</>;
   return (
+    // A link inside the text it belongs to: inline, the size of its words (TOKENS.md "Sizes").
+    // eslint-disable-next-line oaf/control-target
     <a href={safe.href} target={safe.external ? "_blank" : undefined} rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
       {children}
     </a>

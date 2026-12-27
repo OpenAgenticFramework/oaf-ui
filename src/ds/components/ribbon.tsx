@@ -65,7 +65,7 @@ export function Ribbon({ side, label, icon: Icon, flags = [], expanded, controls
     <button
       ref={ref}
       type="button"
-      className={cn("oaf-ribbon", className)}
+      className={cn("oaf-ribbon hit-target", className)}
       data-side={side}
       data-state={expanded ? "hidden" : "shown"}
       aria-label={name}

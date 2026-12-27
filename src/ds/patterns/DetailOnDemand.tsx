@@ -30,7 +30,7 @@ export function DetailOnDemand(props: { summary: ReactNode; raw: unknown }) {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex w-fit items-center gap-1 rounded-sm text-sm text-accent hover:underline"
+        className="inline-flex min-h-control-sm w-fit items-center gap-1 rounded-sm text-sm text-accent hit-target hover:underline"
       >
         <ChevronRight aria-hidden className={cn("size-4 transition-transform", open && "rotate-90")} />
         {open ? t("ds.detail.hide") : t("ds.detail.show")}

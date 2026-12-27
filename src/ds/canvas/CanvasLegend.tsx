@@ -81,7 +81,7 @@ export function CanvasLegend({ roles, states, edges, stateLabels, looks, align =
       <button
         ref={button}
         type="button"
-        className="oaf-legend__toggle"
+        className="oaf-legend__toggle hit-target"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
