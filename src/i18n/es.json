@@ -1995,7 +1995,8 @@
       "box_reached_host": "Un contenedor de prueba alcanzó este equipo.",
       "box_reached_other_box": "Un contenedor de prueba alcanzó otro contenedor.",
       "broker_unreachable": "Un contenedor de prueba no pudo contactar al intermediario de credenciales.",
-      "box_privileged": "Un contenedor de prueba se ejecutó con más privilegios de los permitidos."
+      "box_privileged": "Un contenedor de prueba se ejecutó con más privilegios de los permitidos.",
+      "isolation_not_checked": "El runner no pudo comprobar si los contenedores de prueba están aislados de este servidor. Lo más común es que un cortafuegos de este servidor bloquee al runner: permite que la red del runner llegue al puerto en el que abres esta aplicación. Si OAF_BIND_ADDR es 127.0.0.1, indica en OAF_RUNNER_CHECK_HOST_PORTS un puerto de este servidor al que el runner pueda llegar, por ejemplo [443], y ejecuta docker compose up -d. Luego ejecuta la verificación de nuevo. Si sigue fallando, el registro del runner dice qué no pudo comprobar."
     },
     "check": {
       "ok": "El aislamiento funciona.",

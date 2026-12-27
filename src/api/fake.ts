@@ -4038,7 +4038,7 @@ export class FakeApi {
   private pendingBuilds = new Map<string, number>();
 
   /** Plants a ready source on `agentId` and builds its set at once (no reads to wait for). */
-  plantKnowledge(agentId: string, source: { name: string; kind?: FakeKnowledgeSource["kind"]; tokens: number; embedded?: boolean; mode?: FakeKnowledgeSet["mode"] }): void {
+  plantKnowledge(agentId: string, source: { name: string; kind?: FakeKnowledgeSource["kind"]; tokens: number; embedded?: boolean; mode?: FakeKnowledgeSet["mode"]; pagesWithoutText?: number[] }): void {
     this.knowledgeSeq += 1;
     const row: FakeKnowledgeSource = {
       id: `ksrc_${this.knowledgeSeq}`,
@@ -4050,6 +4050,7 @@ export class FakeApi {
       file_id: null,
       url: source.kind === "url" ? "https://example.test/handbook" : null,
       created_at: this.clock(),
+      pages_without_text: source.pagesWithoutText,
     };
     this.knowledgeSources.set(agentId, [...(this.knowledgeSources.get(agentId) ?? []), row]);
     this.buildKnowledge(agentId, 0);

@@ -31,6 +31,35 @@ test("knowledge_shows_mode_and_text_only_reason", async ({ page }) => {
   await expect(section.getByTestId("knowledge-source")).toContainText("1,200 tokens");
 });
 
+for (const width of [1280, 390]) {
+  test(`pages_with_no_readable_text_fit_and_pass_axe (${width}px)`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ["light", "dark"] as const) {
+      await page.goto(`${HARNESS}?screens&providers&knowledge=pages&at=${encodeURIComponent("/agents")}&theme=${theme}`);
+      await page.locator("#main").getByRole("link", { name: "Scan bot" }).click();
+      // On a phone the panel is a sheet, folded at first.
+      if (width === 390) {
+        await page.getByRole("button", { name: /^Open (Chat|Edit)$/ }).click();
+        await page.getByRole("tab", { name: "Edit", exact: true }).click();
+      }
+      const notes = page.getByTestId("knowledge-no-text");
+      await expect(notes).toHaveCount(3);
+      await expect(notes.nth(0)).toContainText("Page 3 has no readable text");
+      await expect(notes.nth(1)).toContainText("Pages: 2, 5–7.");
+      await notes.nth(2).getByText("Show the pages").click();
+      await expect(notes.nth(2).getByText(/^Pages: 1, 3, 5,/)).toBeVisible();
+      // The file's name keeps a readable width beside its facts.
+      expect((await page.getByText("Many pages.pdf", { exact: true }).boundingBox())!.width).toBeGreaterThan(100);
+      await inTheme(page, theme);
+      await settled(page);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      expect(await axe(page), theme).toEqual([]);
+    }
+  });
+}
+
 test("a_text_source_is_added_by_the_lock_holder_and_becomes_ready", async ({ page }) => {
   await openAgent(page, "Handbook bot");
   // Opening a draft takes no lock (oaf-ui#112): adding a source takes it (slice C3b).

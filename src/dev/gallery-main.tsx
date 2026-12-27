@@ -268,6 +268,13 @@ if (params.has("knowledge")) {
   fake.embeddingModel = null;
   const handbook = fake.draftAgent("Handbook bot");
   fake.plantKnowledge(handbook.id, { name: "Leave policy", tokens: 1200 });
+  // `?knowledge=pages`: "Scan bot" has PDFs with one, some and many pages that gave no text (oaf-box#32).
+  if (params.get("knowledge") === "pages") {
+    const scan = fake.draftAgent("Scan bot");
+    const everyOther = Array.from({ length: 200 }, (_, i) => 2 * i + 1);
+    for (const [name, pagesWithoutText] of [["One page.pdf", [3]], ["Some pages.pdf", [2, 5, 6, 7]], ["Many pages.pdf", everyOther]] as const)
+      fake.plantKnowledge(scan.id, { name, kind: "file", tokens: 900, pagesWithoutText: [...pagesWithoutText] });
+  }
   fake.members.push({ user_id: "usr_3", membership_id: "mem_10", name: "Carla Ruiz", email: "carla@example.test", role: "builder", language: "es" });
   const memory = fake.publishAgent({ name: "Memory bot", memory: true });
   memory.memory = { conversation: true, notes: true, notes_scope: "agent" };

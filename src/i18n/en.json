@@ -1995,7 +1995,8 @@
       "box_reached_host": "A test box reached this host.",
       "box_reached_other_box": "A test box reached another box.",
       "broker_unreachable": "A test box could not reach the credential broker.",
-      "box_privileged": "A test box ran with more privileges than allowed."
+      "box_privileged": "A test box ran with more privileges than allowed.",
+      "isolation_not_checked": "The runner could not check whether test boxes are isolated from this server. Most often a firewall on this server blocks the runner: allow the runner's network to reach the port you open this app on. If OAF_BIND_ADDR is 127.0.0.1, set OAF_RUNNER_CHECK_HOST_PORTS to a port the runner can reach on this server, for example [443], and run docker compose up -d. Then run the check again. If it still fails, the runner's log names what it could not check."
     },
     "check": {
       "ok": "Isolation works.",

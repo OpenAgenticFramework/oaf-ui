@@ -676,6 +676,20 @@ test("setup_step6_shows_docker_socket_not_reachable", async () => {
   expect(screen.queryByText("Isolation works.")).toBeNull();
 });
 
+test("a check that could not be made says what to do, not that a box got out", async () => {
+  const fake = atRunnerCheck();
+  fake.runnerProblems = ["isolation_not_checked"];
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+  const problems = await screen.findByRole("list", { name: "What needs fixing" });
+  expect(problems).toHaveTextContent("could not check whether test boxes are isolated");
+  expect(problems).toHaveTextContent("allow the runner's network to reach the port");
+  expect(problems).toHaveTextContent("OAF_RUNNER_CHECK_HOST_PORTS");
+  expect(problems).not.toHaveTextContent("no words for");
+});
+
 test("a problem this build has no words for is still named, by its code", async () => {
   const fake = atRunnerCheck();
   // A runner ahead of this UI: the code is not in the catalogue, and dropping it would leave an
@@ -923,7 +937,7 @@ test("test_every_error_code_has_en_and_es", () => {
 });
 
 test("every runner problem the kernel can report has en and es words", () => {
-  // The ten codes `RunnerCheckProblem.code` enumerates (M10, phase 2 Gaps G21). A code with no
+  // The codes `RunnerCheckProblem.code` enumerates (M10, phase 2 Gaps G21; oaf-kernel#49). A code with no
   // words still shows something — the fallback above — but that is for a runner ahead of this
   // build, not an acceptable answer for a code we already know about.
   const codes = [
@@ -937,6 +951,7 @@ test("every runner problem the kernel can report has en and es words", () => {
     "box_reached_other_box",
     "broker_unreachable",
     "box_privileged",
+    "isolation_not_checked",
   ];
   for (const code of codes) {
     for (const [lang, catalogue] of [["en", en], ["es", es]] as const) {
