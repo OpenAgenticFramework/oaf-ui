@@ -259,7 +259,7 @@ test("delete_refused_while_referenced_lists_the_referrers", async () => {
   expect(fake.agents).toHaveLength(1);
 });
 
-test("a draft never published is discarded, its dialog naming what is lost; a published agent is deleted", async () => {
+test("a draft never published is discarded, its dialog naming what is lost, and goes Home", async () => {
   const fake = new FakeApi();
   seed(fake);
   const draft = fake.draftAgent("Email replies");
@@ -272,6 +272,23 @@ test("a draft never published is discarded, its dialog naming what is lost; a pu
   expect(within(dialog).getByText("You lose the agent Email replies and everything set in it so far. This can't be undone.")).toBeVisible();
   await user.click(within(dialog).getByRole("button", { name: "Discard" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${draft.id}`, "DELETE")).toHaveLength(1));
+  // Home, as from the builder: where the draft was listed, read again so it is gone from there too.
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
+test("a stopped agent, which was published, is deleted with its versions, never discarded as a draft", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  Object.assign(agent, { state: "draft", current_version: null, first_published_at: "2026-12-01T00:00:00Z", last_live_version: 1 });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
+  const user = userEvent.setup();
+  await waitFor(async () => expect(await menuActions(user)).toContain("Delete"));
+  expect(await menuActions(user)).not.toContain("Discard draft");
+  await chooseAction(user, "Delete");
+  const dialog = await screen.findByRole("dialog", { name: "Delete Triage bot?" });
+  expect(dialog).not.toHaveTextContent("everything set in it so far");
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(window.location.pathname).toBe("/agents"));
 });
 

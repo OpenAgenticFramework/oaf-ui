@@ -81,7 +81,7 @@ import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type LogLine } from "./BuilderLog";
 import { listAllChanges, workflowOf } from "./builderChanges";
 import { BuilderModelLine } from "./BuilderModelLine";
-import { DiscardBuild } from "./DiscardBuild";
+import { discardMenuKey, discardOffer, DiscardBuild } from "./DiscardBuild";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { BusyPanel, useBusyState } from "./BusyPanel";
@@ -570,15 +570,28 @@ function BuilderCanvas({
     </>
   ) : undefined;
   const flags: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "needs-you" }] : [];
-  // Discard: the draft goes and its conversation ends (DiscardBuild). Before the assistant has made the
-  // workflow there is only the conversation to end; a published workflow is not a draft and is not offered.
+  // Discard: a true draft goes and its conversation ends (DiscardBuild, `discardOffer`). Nothing is offered
+  // until the builder knows what it builds; a published or stopped workflow is never a draft here.
   const closeConversation = maySend && !ended;
-  const offerDiscard = workflow ? !published && actions.has(WORKFLOW_DELETE) : closeConversation;
+  const workflowGone = loaded.isError && asErrorBody(loaded.error).error.code === "workflow.not_found";
+  const discardTarget = discardOffer({
+    kind: "workflow",
+    changesKnown: changes.data !== undefined,
+    changesFailed: changes.isError,
+    id: workflowId,
+    item: workflow ?? (workflowGone ? null : undefined),
+    readFailed: loaded.isError,
+    mayDelete: actions.has(WORKFLOW_DELETE),
+    mayClose: closeConversation,
+    ended,
+  });
   const [discarding, setDiscarding] = useState(false);
-  const menu = (workflow || offerDiscard) && (
+  // The ⋯ trigger: focus goes back to it when Discard's dialog closes (its menu item is gone by then).
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const menu = (workflow || discardTarget) && (
     <Menu modal={false}>
       <MenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("workflowCanvas.more")}>
+        <Button ref={moreRef} variant="ghost" size="icon" aria-label={t("workflowCanvas.more")}>
           <Ellipsis aria-hidden />
         </Button>
       </MenuTrigger>
@@ -589,12 +602,12 @@ function BuilderCanvas({
             {t("builder_canvas.edit_by_hand")}
           </MenuItem>
         )}
-        {offerDiscard && (
+        {discardTarget && (
           <>
             {workflow && <MenuSeparator />}
             <MenuItem onSelect={() => setDiscarding(true)} className="text-danger">
               <Trash2 aria-hidden />
-              {t(workflow ? "discard_build.menu" : "discard_build.menu_waiting")}
+              {t(discardMenuKey(discardTarget))}
             </MenuItem>
           </>
         )}
@@ -790,11 +803,16 @@ function BuilderCanvas({
           {stage}
         </div>
       </div>
-      {discarding && (
+      {discarding && discardTarget && (
         <DiscardBuild
-          draft={workflow ? { kind: "workflow", id: workflow.id, name: workflow.name } : null}
+          target={discardTarget}
           conversationId={closeConversation ? conversation.id : null}
           onClose={() => setDiscarding(false)}
+          onRetry={() => {
+            void changes.refetch();
+            void loaded.refetch();
+          }}
+          returnFocus={moreRef}
         />
       )}
     </>

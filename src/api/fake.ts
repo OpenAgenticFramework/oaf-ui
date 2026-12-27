@@ -5664,6 +5664,9 @@ export class FakeApi {
       const conversation = this.assistantConversations.find((c) => c.id === discarded[1] && c.user_id === this.me.user_id);
       if (!conversation) return errorResponse(404, "assistant.conversation_not_found");
       conversation.state = "closed"; // the draft is not touched
+      // The service cancels the conversation's run (reason `conversation_discarded`); its open requests end
+      // with it (`cancelled`, M09), so none is left waiting for a person on Home.
+      for (const action of this.pendingActions) if (action.run_id === conversation.run_id && action.status === "open") action.status = "cancelled";
       return json(conversation);
     }
     if (req.method === "GET" && path === "/v1/assistant/changes") {

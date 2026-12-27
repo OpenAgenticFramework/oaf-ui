@@ -4,8 +4,9 @@
 /**
  * Discard from inside the agent builder (`DiscardBuild`), in a real browser against `FakeApi`: ⋯ › Discard
  * draft asks first, naming the agent and the conversation it ends, with Cancel and Discard; Discard removes
- * the draft and goes Home. axe in both themes at 1440, and on a phone (390) the dialog fits, its buttons are
- * full touch targets and nothing scrolls sideways.
+ * the draft and goes Home, where neither the draft nor its request is left. Closing the dialog (Cancel or
+ * Escape) gives focus back to ⋯. axe in both themes at 1440, and on a phone (390) the dialog fits, its
+ * buttons are full touch targets and nothing scrolls sideways.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
@@ -39,14 +40,26 @@ for (const theme of ["light", "dark"] as const) {
     await settled(page);
     expect(await axe(page), `${theme} discard dialog`).toEqual([]);
 
-    // Cancel: nothing changes, the builder is as it was.
+    // Cancel: nothing changes, the builder is as it was, and focus is back on ⋯.
+    const more = panel(page).getByRole("button", { name: "More actions" });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(panel(page).getByTestId("approval-card")).toBeVisible();
+    await expect(more).toBeFocused();
+    // Escape too.
+    dialog = await openDiscard(page);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(more).toBeFocused();
 
     dialog = await openDiscard(page);
     await dialog.getByRole("button", { name: "Discard" }).click();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    // Home: the draft's request is not left waiting for a person, and the draft is not listed.
+    await expect(page.getByTestId("home-since")).toBeVisible();
+    await expect(page.getByRole("list", { name: /^Needs you/ })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: /^Drafts/ })).toHaveCount(0);
   });
 }
 

@@ -58,6 +58,11 @@
       "body_agent_alone": "You lose the agent {name} and everything set in it so far. This can't be undone.",
       "body_workflow_alone": "You lose the workflow {name} and everything set in it so far. This can't be undone.",
       "body_waiting": "The conversation with the assistant ends. Nothing has been built yet, so nothing else is lost.",
+      "body_gone": "The conversation with the assistant ends. Its draft has been removed already.",
+      "title_unavailable": "Can't discard yet",
+      "body_unavailable": "The draft couldn't be loaded, so it isn't clear what discarding would remove. Nothing has been discarded. Try again in a moment.",
+      "referrers": "Used by",
+      "referrer": "{kind} {id}, version {version}",
       "confirm": "Discard"
     }
   },
@@ -112,14 +117,19 @@
     },
     "discard_build": {
       "menu": "Descartar borrador",
-      "menu_waiting": "Descartar construcción",
+      "menu_waiting": "Descartar conversación",
       "title": "¿Descartar {name}?",
-      "title_waiting": "¿Descartar esta construcción?",
+      "title_waiting": "¿Descartar esta conversación?",
       "body_agent": "Pierdes el agente {name} y todo lo que tiene configurado hasta ahora. La conversación que lo construye termina. No se puede deshacer.",
       "body_workflow": "Pierdes el flujo de trabajo {name} y todo lo que tiene configurado hasta ahora. La conversación que lo construye termina. No se puede deshacer.",
       "body_agent_alone": "Pierdes el agente {name} y todo lo que tiene configurado hasta ahora. No se puede deshacer.",
       "body_workflow_alone": "Pierdes el flujo de trabajo {name} y todo lo que tiene configurado hasta ahora. No se puede deshacer.",
       "body_waiting": "La conversación con el asistente termina. Todavía no se ha construido nada, así que no se pierde nada más.",
+      "body_gone": "La conversación con el asistente termina. Su borrador ya fue eliminado.",
+      "title_unavailable": "Todavía no se puede descartar",
+      "body_unavailable": "No se pudo cargar el borrador, así que no está claro qué se eliminaría. No se ha descartado nada. Inténtalo de nuevo en un momento.",
+      "referrers": "Lo usan",
+      "referrer": "{kind} {id}, versión {version}",
       "confirm": "Descartar"
     }
   }

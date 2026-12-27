@@ -9,6 +9,7 @@
  */
 import { CircleStop, Copy, Download, Ellipsis, Trash2, Share2 } from "lucide-react";
 import { useState } from "react";
+import { isNeverPublished } from "../../api/liveVersion";
 import { Button } from "../../ds/components/button";
 import { ShareDialog } from "../shared/ShareAccess";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
@@ -70,7 +71,7 @@ export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: 
               {(allows.share || allows.export || allows.copy || allows.stop) && <MenuSeparator />}
               <MenuItem onSelect={() => setAction("delete")} className="text-danger">
                 <Trash2 aria-hidden />
-                {t(agent.state === "draft" ? "agents.profile.discard_draft" : "agents.profile.delete")}
+                {t(isNeverPublished(agent) ? "agents.profile.discard_draft" : "agents.profile.delete")}
               </MenuItem>
             </>
           )}
