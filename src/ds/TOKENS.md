@@ -31,6 +31,48 @@ light and "follow the system"). `index.html` starts with `class="dark"` so the f
 per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is only for a
 structural difference between themes, which should be rare.
 
+### Increased contrast
+
+Each theme has an increased-contrast variant, under `@media (prefers-contrast: more)` in `tokens.css`. It follows the
+person's system setting (Increase Contrast on macOS and iOS, a contrast setting elsewhere); there is no switch in the
+app. HIG `color.md` › Best practices: "supply light and dark variants, and an increased contrast option for each
+variant that provides a significantly higher amount of visual differentiation". The classes stay the same; only these
+tokens change (standard → increased, light / dark):
+
+| Token | What changes | Light | Dark |
+|---|---|---|---|
+| `border` | Decorative lines take the standard control line's value | `gray-100` → `gray-450` (1.26 → 3.95:1 on surface) | `gray-800` → `gray-450` (1.25 → 4.36:1) |
+| `border-strong` | Control lines get stronger | `gray-450` → `gray-600` (3.95 → 7.46:1) | `gray-450` → `gray-300` (4.54 → 7.50:1) |
+| `fg`, `fg-muted` | Text steps further from the ground | `gray-900`, `gray-600` → `gray-950`, `gray-700` | `gray-75`, `gray-300` → `gray-25`, `gray-200` |
+| `fg-subtle` | Takes the standard `fg-muted` value | `gray-500` → `gray-600` (5.33 → 7.46:1) | `gray-400` → `gray-300` (5.54 → 7.50:1) |
+| `fg-disabled` | Still exempt, easier to see | `gray-300` → `gray-400` | `gray-600` → `gray-500` |
+| `bg-page` against `bg-surface` | A card or panel stands out without its edge | `gray-25` → `gray-75` (1.04 → 1.16:1) | `gray-950` / `gray-925` → `gray-1000` / `gray-900` (1.05 → 1.22:1) |
+| `bg-subtle`, `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-850`, `gray-1000`, `gray-900` |
+| `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
+| `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
+| `success-border` … `info-border`, `needs-you-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
+| `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
+| `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
+
+Status colours and the accent keep their values: they pass on the new grounds and keep 40 degrees of hue from the
+accent. `pnpm check:contrast` checks every pair below in both themes of both variants, and with increased contrast also
+the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
+the grounds, and selected against hover. To check a brand override with it, run `pnpm check:contrast its-brand.css`
+as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
+increased-contrast accent inside its own `@media (prefers-contrast: more)` block; the check reads that too. To look at
+it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature prefers-contrast", or Playwright
+`page.emulateMedia({ contrast: "more" })` (`e2e/contrast-more.spec.ts`).
+
+### Forced colours
+
+Forced colours (Windows contrast themes, `forced-colors: active`) is not this variant: the browser replaces every colour
+with system colours and paints every fill as the ground. [`forced-colors.css`](./forced-colors.css) gives back the
+states a fill or a line colour carried: a highlighted menu or list option and the current page link take
+`Highlight` / `HighlightText`, only the selected tab keeps a line, a toggle that is on gets an outline. Focus rings
+are outlines and stay. A component that marks a state only with a fill or a line colour adds a `forced-colors:` rule in
+system colours (`forced-colors:aria-[current=true]:border-[Highlight]`, as `CanvasOutline` does). Never use
+`forced-colors` for the increased-contrast variant, or the reverse.
+
 ## Colour
 
 Background classes (`bg-*`), and where they go:
@@ -101,7 +143,8 @@ A pair that is not listed is not allowed: add it to `contrast.ts` and make it pa
 **Distinct from the accent.** `check:contrast` also checks that `activity`, `needs-you`, `success`, `warning`, `danger`
 and `info` each sit at least 40 degrees of OKLCH hue from `accent`, in both themes (today: activity 80 / 73, needs you
 and info 52 / 58, success 115 / 112, danger 123 / 119, warning 161 / 171). An installation checks its brand override
-with `pnpm check:contrast its-brand.css`; if a status fails, change the accent, not the status.
+with `pnpm check:contrast its-brand.css` (both themes, standard and increased contrast); if a status fails, change the
+accent, not the status.
 
 ### Run and node status
 
@@ -288,11 +331,12 @@ tile); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oa
 
 ## Focus
 
-The base layer draws a 2 px `focus` outline, 2 px offset, on every `:focus-visible`. Don't remove it
+The base layer draws a 2 px `focus` outline (3 px with increased contrast), 2 px offset, on every `:focus-visible`. Don't remove it
 (`outline-none` only where the component draws its own ring with `focus-ring` or `ring-focus`).
 
 ## Changing a token
 
-Edit `tokens.css` (and the light and dark blocks together for a colour), then run `pnpm check:contrast`, `pnpm test
-src/ds`, and update this file. If you rename a class in `index.css`, keep the old one as an alias until no screen uses
+Edit `tokens.css` (and the light and dark blocks together for a colour; if the colour is one the increased-contrast
+block sets, that block's light and dark values too), then run `pnpm check:contrast`, `pnpm test src/ds`, and update
+this file. If you rename a class in `index.css`, keep the old one as an alias until no screen uses
 it, and update `cn.ts` if the class is not a Tailwind default shape (tailwind-merge must know it).
