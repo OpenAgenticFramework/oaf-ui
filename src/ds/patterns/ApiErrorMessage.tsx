@@ -55,8 +55,14 @@ function SecretLink({ secret }: { secret: Secret }) {
  * The person's words for an API error, by its `message_key` (shared by the message and the banner).
  * `inTitle`: for the banner's title, which says what went wrong in words only; the reference of an
  * unknown error is in the banner's technical layer and its report, not in the title (oaf-ui#140).
+ * `unknownTitle`: what the caller knows when the code has no words ("This run failed at step fetch."),
+ * in place of the generic title.
+ *
+ * An unknown error never says "Something went wrong" (DS-9; `writing.md › Best practices`, "Write clear
+ * error messages"): it says what is known (this could not be completed), and the message adds what to
+ * do and the reference on a line of its own.
  */
-function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; known: boolean; secret: Secret | null; requestId: string; offline: boolean } {
+function useApiErrorText(error: ApiErrorBody, inTitle = false, unknownTitle?: string): { text: string; known: boolean; secret: Secret | null; requestId: string; offline: boolean } {
   const t = useT();
   const { i18n } = useTranslation();
   const { message_key: key, request_id: requestId } = error.error;
@@ -75,10 +81,8 @@ function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; 
     : known
       ? t(key)
       : inTitle
-        ? t("ui.unknown_error_title")
-        : requestId
-          ? t("ui.unknown_error_key", { request_id: requestId })
-          : t("ui.unknown_error_no_reference");
+        ? (unknownTitle ?? t("ui.unknown_error_title"))
+        : t("ui.unknown_error_title");
   return { text, known, secret, requestId, offline };
 }
 
@@ -89,12 +93,13 @@ export function isNetworkError(error: ApiErrorBody): boolean {
 
 /**
  * M16: shows an API error by its `message_key`, never by parsing `message` (ADR 0007 point 5). A key
- * with no UI translation falls back to `ui.unknown_error_key` with the request id. The request id of
- * a known error is one click away.
+ * with no UI translation reads as the unknown error (DS-9): "This could not be completed.", then what to
+ * do (try again, then tell whoever runs OAF), then the reference as secondary text, shown at once since
+ * it is what that person needs. The request id of a known error is one click away.
  *
- * An error with no request id — a failure inside the page, before any request went out, or an answer
- * that carried none — says that there is no reference, rather than quoting an empty one. A thrown
- * `TypeError` reaches here as `ui.unknown_error_key` with an empty id, and was shown as the bare
+ * An error with no request id (a failure inside the page, before any request went out, or an answer
+ * that carried none) asks for what the person was doing, rather than quoting an empty reference. A
+ * thrown `TypeError` reaches here as `ui.unknown_error_key` with an empty id, and was shown as the bare
  * catalogue text, `{request_id}` and all (oaf-ui#110).
  *
  * `children` add what the caller knows beyond the code, inside the same alert (the run page puts the
@@ -121,6 +126,18 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
         <p className={offline ? "font-medium" : undefined}>{text}</p>
         {offline && <p className="text-fg-muted">{t("ds.offline.action_body")}</p>}
+        {!known && !offline && (
+          <>
+            <p className="text-fg" data-testid="unknown-error-next">
+              {t(requestId ? "ui.unknown_error_next" : "ui.unknown_error_next_no_reference")}
+            </p>
+            {requestId && (
+              <p className="font-mono text-xs text-fg-muted" data-testid="unknown-error-reference">
+                {t("ds.error.reference", { request_id: requestId })}
+              </p>
+            )}
+          </>
+        )}
         {secret && <SecretLink secret={secret} />}
         {known && requestId && (
           showRef ? (
@@ -140,8 +157,8 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
 /**
  * M16: **a page-level failure as the two-layer error** (proposal §4.6; `Banner`, mockup `run.html?state=failed`):
  * the page could not do what it is for (load what it shows, start what it runs). The message by its
- * `message_key`, once, as the title (an unknown key says "Something went wrong.", its reference in the
- * technical layer); the next step as the body (`nextStep`, else "try again, then tell
+ * `message_key`, once, as the title (an unknown key says "This could not be completed.", or the caller's
+ * `unknownTitle` when it knows more, its reference in the technical layer); the next step as the body (`nextStep`, else "try again, then tell
  * whoever runs OAF"); the caller's `actions` (Try again) and Copy report; and the operator's layer (the
  * code and the reference) under "Show technical details", open at the technical level. `onRetry` (a
  * query's `refetch`) puts Try again first.
@@ -159,6 +176,7 @@ export function ApiErrorBanner({
   actions,
   technical,
   page,
+  unknownTitle,
   children,
   ...rest
 }: {
@@ -170,11 +188,13 @@ export function ApiErrorBanner({
   /** More of the operator's layer (a run's cause, its route), after the code and the reference. */
   technical?: ReactNode;
   page?: boolean;
+  /** The title when the code has no words, from what the caller knows ("This run failed at step fetch."). */
+  unknownTitle?: string;
   children?: ReactNode;
   "data-testid"?: string;
 }) {
   const t = useT();
-  const { text, secret, requestId, offline } = useApiErrorText(error, true);
+  const { text, secret, requestId, offline } = useApiErrorText(error, true, unknownTitle);
   const [copied, copy] = useCopy();
   const { code } = error.error;
   const lines: [string, string][] = [[t("ds.banner.code"), code]];

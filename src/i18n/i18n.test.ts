@@ -69,8 +69,9 @@ test("picks Spanish for es-* locales and English otherwise", () => {
 });
 
 test("the M16 client error codes carry the contract's exact text", () => {
-  expect(translate("en", "ui.unknown_error_key", { request_id: "req_1" })).toBe("Something went wrong. Reference: req_1");
-  expect(translate("es", "ui.unknown_error_key", { request_id: "req_1" })).toBe("Algo salió mal. Referencia: req_1");
+  // DS-9 replaced the contract's "Something went wrong" for the unknown error (writing.md › Best practices).
+  expect(translate("en", "ui.unknown_error_key", { request_id: "req_1" })).toBe("This could not be completed. Reference: req_1");
+  expect(translate("es", "ui.unknown_error_key", { request_id: "req_1" })).toBe("No se pudo completar. Referencia: req_1");
   expect(translate("en", "ui.session_expired")).toBe("Your session has ended. Sign in again to continue.");
   expect(translate("es", "ui.stream_interrupted")).toBe("Las actualizaciones en vivo se interrumpieron. Reconectando…");
 });

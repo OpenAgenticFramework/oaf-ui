@@ -68,7 +68,8 @@ test("a link pointing anywhere but the API is refused, with the file named", asy
 
   const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   await user.click(await within(files).findByRole("button", { name: "Download report.md" }));
-  expect(await within(files).findByText(`Something went wrong. Reference: ${file}`)).toBeVisible();
+  expect(await within(files).findByText("This could not be completed.")).toBeVisible();
+  expect(within(files).getByText(`Reference: ${file}`)).toBeVisible();
   expect(followed).toEqual([]);
 });
 

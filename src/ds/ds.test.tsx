@@ -98,9 +98,21 @@ describe("design system", () => {
     const body = (key: string) => ({
       error: { code: key, message: "RAW SERVER TEXT", message_key: `errors.${key}`, details: {}, request_id: "req_42" },
     });
-    for (const [lang, known, unknown] of [
-      ["en", "You do not have permission to do this.", "Something went wrong. Reference: req_42"],
-      ["es", "No tienes permiso para hacer esto.", "Algo salió mal. Referencia: req_42"],
+    for (const [lang, known, unknown, next, reference] of [
+      [
+        "en",
+        "You do not have permission to do this.",
+        "This could not be completed.",
+        "Try again. If it keeps failing, tell whoever runs OAF and give them the reference below.",
+        "Reference: req_42",
+      ],
+      [
+        "es",
+        "No tienes permiso para hacer esto.",
+        "No se pudo completar.",
+        "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale la referencia de abajo.",
+        "Referencia: req_42",
+      ],
     ] as const) {
       const i18n = createI18n(lang);
       const view = render(
@@ -111,7 +123,12 @@ describe("design system", () => {
       );
       const alerts = screen.getAllByRole("alert");
       expect(alerts[0]).toHaveTextContent(known);
-      expect(alerts[1]).toHaveTextContent(unknown);
+      // DS-9: an unknown error says what is known, then what to do, then the reference as secondary text.
+      expect(alerts[1].querySelector("p")).toHaveTextContent(unknown);
+      expect(within(alerts[1]).getByTestId("unknown-error-next")).toHaveTextContent(next);
+      expect(within(alerts[1]).getByTestId("unknown-error-reference")).toHaveTextContent(reference);
+      expect(within(alerts[1]).getByTestId("unknown-error-reference")).toHaveClass("text-fg-muted");
+      expect(alerts[1]).not.toHaveTextContent(/Something went wrong|Algo salió mal/);
       expect(view.container.textContent).not.toContain("RAW SERVER TEXT");
       // The request id of a known error is one click away.
       await userEvent.click(within(alerts[0]).getByRole("button"));
@@ -128,8 +145,8 @@ describe("design system", () => {
     expect(thrown.error.request_id).toBe("");
     const emptyKnown = { error: { ...thrown.error, message_key: "errors.auth.forbidden" } };
     for (const [lang, text] of [
-      ["en", "Something went wrong, and there is no reference for it."],
-      ["es", "Algo salió mal y no hay referencia para este error."],
+      ["en", "This could not be completed.Try again. If it keeps failing, tell whoever runs OAF what you were doing."],
+      ["es", "No se pudo completar.Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y cuéntale qué estabas haciendo."],
     ] as const) {
       const i18n = createI18n(lang);
       const view = render(
@@ -140,6 +157,7 @@ describe("design system", () => {
       );
       const alerts = screen.getAllByRole("alert");
       expect(alerts[0]).toHaveTextContent(text);
+      expect(within(alerts[0]).queryByTestId("unknown-error-reference")).toBeNull();
       expect(view.container.textContent).not.toMatch(/[{}]/);
       // A known error with no id offers no reference to show.
       expect(within(alerts[1]).queryByRole("button")).toBeNull();

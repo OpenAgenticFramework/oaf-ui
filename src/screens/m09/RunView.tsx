@@ -621,6 +621,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         {failure && run?.status !== "timed_out" && (
           <ApiErrorBanner
             error={failure}
+            // A code with no words: say what is known, the step it failed at when the events name one (DS-9).
+            unknownTitle={cause?.node ? t("runs.failure.failed_at", { name: cause.node }) : t("runs.failure.failed")}
             data-testid="run-failure"
             // A step that failed with a code: its catalogued words are the next thing to read, and what to
             // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
