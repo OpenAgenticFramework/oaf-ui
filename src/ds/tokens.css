@@ -14,7 +14,8 @@
  * resolve and check every pair it names, in both themes (`pnpm check:contrast`).
  *
  * Adapted from the mockups: space and control/icon sizes are rem (4px base at the default font size)
- * so they follow the person's font size; container and panel widths stay px.
+ * so they follow the person's font size; container and panel widths stay px, except the boxes that hold a label
+ * (the navigation drawer and rail, the ribbons' room, the panel name's floor), which are rem so text never clips.
  */
 :root {
   /* ref: colour */
@@ -113,12 +114,16 @@
   --oaf-ref-font-size-12: 0.75rem;
   --oaf-ref-font-size-14: 0.875rem;
   --oaf-ref-font-size-16: 1rem;
+  --oaf-ref-font-size-17: 1.0625rem;
   --oaf-ref-font-size-18: 1.125rem;
+  --oaf-ref-font-size-20: 1.25rem;
   --oaf-ref-font-size-22: 1.375rem;
   --oaf-ref-font-size-28: 1.75rem;
   --oaf-ref-line-height-16: 1rem;
   --oaf-ref-line-height-20: 1.25rem;
+  --oaf-ref-line-height-22: 1.375rem;
   --oaf-ref-line-height-24: 1.5rem;
+  --oaf-ref-line-height-25: 1.5625rem;
   --oaf-ref-line-height-26: 1.625rem;
   --oaf-ref-line-height-28: 1.75rem;
   --oaf-ref-line-height-34: 2.125rem;
@@ -247,7 +252,8 @@
   --oaf-container-xl: 1280px;
   /* the least a card in a card grid is wide (CardGrid): columns are as many as fit at this width */
   --oaf-container-card: 320px;
-  --oaf-container-sidebar: 232px;
+  /* rem, unlike the other widths: it holds the navigation's labels, so it grows with the text (232 px at 16) */
+  --oaf-container-sidebar: 14.5rem;
   --oaf-container-prose: 68ch;
   --oaf-layout-form: var(--oaf-container-md);
   --oaf-layout-content: var(--oaf-container-conversation);
@@ -274,6 +280,10 @@
   --oaf-button-gap: var(--oaf-space-inline-xs);
   --oaf-button-radius: var(--oaf-radius-md);
   --oaf-input-height: var(--oaf-size-control-md);
+  /* the text a person types (Input, Textarea, Select, the composer): the ui role here, the body role on a phone or
+     a touch screen (below), so a field is never under 16 px where mobile Safari would zoom in on focus */
+  --oaf-input-text-size: var(--oaf-text-ui-size);
+  --oaf-input-text-line: var(--oaf-text-ui-line);
   --oaf-input-padding-x: var(--oaf-space-inline-md);
   --oaf-input-radius: var(--oaf-radius-md);
   --oaf-link-underline-offset: 0.2em;
@@ -283,7 +293,7 @@
   --oaf-run-card-padding: var(--oaf-space-inset-md);
   --oaf-run-card-gap: var(--oaf-space-stack-sm);
   --oaf-run-card-radius: var(--oaf-radius-lg);
-  --oaf-composer-min-height: 96px;
+  --oaf-composer-min-height: 6rem;
   --oaf-composer-radius: var(--oaf-radius-lg);
 
   /* component: feedback (src/ds/feedback.css). Activity: the run card's sweeping ring, spinner, loading bar and
@@ -348,20 +358,22 @@
 
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
-  --oaf-shell-rail-width: 56px;
+  --oaf-shell-rail-width: 3.5rem;
   --oaf-shell-float-inset: var(--oaf-space-stack-sm);
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
   /* the ribbons (Menu on the left edge, the right panel's on the right) and the × of what each opens share this
      top, in a control-md row, so open and close sit on one line and both ribbons are level */
   --oaf-shell-ribbon-top: var(--oaf-space-stack-sm);
-  --oaf-shell-ribbon-room: 112px;
+  --oaf-shell-ribbon-room: 7rem;
 
-  /* component: canvas and its ONE right panel (narrow 440, wide 640, 336 between 960 and 1279 px) */
-  --oaf-canvas-drawer-width: 440px;
-  --oaf-canvas-drawer-width-wide: 640px;
-  --oaf-canvas-panel-width-tight: 336px;
-  --oaf-canvas-ribbon-room: 128px;
-  --oaf-canvas-name-min: 96px;
+  /* component: canvas and its ONE right panel (narrow 440, wide 640, 336 between 960 and 1279 px at the default text
+     size). With larger text it grows (rem) so its header and tabs still fit, up to a share of the window so the canvas
+     keeps room; it is never narrower than those px. */
+  --oaf-canvas-drawer-width: min(27.5rem, max(440px, 50vw));
+  --oaf-canvas-drawer-width-wide: min(40rem, max(640px, 60vw));
+  --oaf-canvas-panel-width-tight: min(21rem, max(336px, 40vw));
+  --oaf-canvas-ribbon-room: 8rem;
+  --oaf-canvas-name-min: 6rem;
   --oaf-canvas-dot-gap: var(--oaf-space-stack-lg);
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
 }
@@ -573,13 +585,41 @@
   --oaf-diagram-dot-color: var(--oaf-color-border);
 }
 
-/* Mobile and touch: compact controls are drawn 44 (the target is 44 everywhere), tighter gutter (breakpoints: mobile < 600, tablet < 960, desktop ≥ 960) */
+/* Mobile and touch: compact controls are drawn 44 (the target is 44 everywhere), tighter gutter, field text in the
+   body role (breakpoints: mobile < 600, tablet < 960, desktop ≥ 960) */
 @media (max-width: 599px), (pointer: coarse) {
   :root,
   .dark {
     --oaf-space-gutter: var(--oaf-ref-space-4);
     --oaf-size-control-sm: var(--oaf-ref-size-44);
     --oaf-size-control-md: var(--oaf-ref-size-44);
+    --oaf-input-text-size: var(--oaf-text-body-size);
+    --oaf-input-text-line: var(--oaf-text-body-line);
+  }
+  /* the floor holds even where a view passes a smaller text class to a DS field (unlayered, so it beats utilities) */
+  :where(.oaf-field-text) {
+    font-size: var(--oaf-input-text-size);
+    line-height: var(--oaf-input-text-line);
+  }
+}
+
+/* Phone type: under 600 px the roles take the iOS default (Large) Dynamic Type sizes, so the default text is 17 px
+   and the hierarchy keeps its steps (TOKENS.md "Type"). Width only, not touch: a tablet keeps the desktop roles. */
+@media (max-width: 599px) {
+  :root,
+  .dark {
+    --oaf-text-caption-size: var(--oaf-ref-font-size-12);
+    --oaf-text-caption-line: var(--oaf-ref-line-height-16);
+    --oaf-text-ui-size: var(--oaf-ref-font-size-17);
+    --oaf-text-ui-line: var(--oaf-ref-line-height-22);
+    --oaf-text-body-size: var(--oaf-ref-font-size-17);
+    --oaf-text-body-line: var(--oaf-ref-line-height-22);
+    --oaf-text-title-size: var(--oaf-ref-font-size-20);
+    --oaf-text-title-line: var(--oaf-ref-line-height-25);
+    --oaf-text-heading-size: var(--oaf-ref-font-size-22);
+    --oaf-text-heading-line: var(--oaf-ref-line-height-28);
+    --oaf-text-display-size: var(--oaf-ref-font-size-28);
+    --oaf-text-display-line: var(--oaf-ref-line-height-34);
   }
 }
 

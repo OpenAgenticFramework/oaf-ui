@@ -173,14 +173,38 @@ Six roles, each a size with its line height (one class sets both). Weights: `fon
 `font-semibold`; nothing else exists. Families: `font-sans` (all UI), `font-display` (h1/h2; set by the base layer),
 `font-mono` (code, ids, data only, never as a style).
 
-| Class | Size/line | Weight | Use | Don't use for |
-|---|---|---|---|---|
-| `text-caption` | 12/16 | regular, medium in badges | Badges, meta, timestamps | Body copy, anything essential |
-| `text-ui` | 14/20 | regular, medium for labels/buttons | **Default app text**: controls, labels, tables, nav | Long prose |
-| `text-body` | 16/24 | regular | Messages, agent answers, prose | Dense tables |
-| `text-title` | 18/26 | semibold | h2, dialog and panel titles | The page title |
-| `text-heading` | 22/28 | semibold | The page h1 (one per view) | Section titles |
-| `text-display` | 28/34 | semibold | h1 of first-use, empty and welcome views | Ordinary pages |
+| Class | Size/line | Phone (< 600 px) | Weight | Use | Don't use for |
+|---|---|---|---|---|---|
+| `text-caption` | 12/16 | 12/16 | regular, medium in badges | Badges, meta, timestamps | Body copy, anything essential |
+| `text-ui` | 14/20 | 17/22 | regular, medium for labels/buttons | **Default app text**: controls, labels, tables, nav | Long prose |
+| `text-body` | 16/24 | 17/22 | regular | Messages, agent answers, prose | Dense tables |
+| `text-title` | 18/26 | 20/25 | semibold | h2, dialog and panel titles | The page title |
+| `text-heading` | 22/28 | 22/28 | semibold | The page h1 (one per view) | Section titles |
+| `text-display` | 28/34 | 28/34 | semibold | h1 of first-use, empty and welcome views | Ordinary pages |
+
+**The phone step.** Under 600 px wide the roles take Apple's default (Large) Dynamic Type sizes, so the default text is
+17 px as on an iPhone and each role keeps its place in the hierarchy: caption = Caption 1, ui and body = Body, title =
+Title 3, heading = Title 2, display = Title 1 (HIG `typography.md` › Ensuring legibility, "iOS, iPadOS: 17 pt" default;
+› Specifications, "Large (default)"). It follows the width only, not touch: a tablet keeps the desktop roles. The class
+names do not change; the step lives in `tokens.css`. Write views so a 17 px label still fits (let it wrap, or give the
+row room), never by choosing a smaller role on phones.
+
+**Field text.** What a person types (`Input`, `Textarea`, `Select`, the chat composer, which uses `Textarea`) wears
+`text-field`, the component token `--oaf-input-text-size` / `--oaf-input-text-line`: the ui role at desktop sizes, the
+body role on a phone or any touch screen (17 on a phone, 16 on a tablet), so a field is never under 16 px where mobile
+Safari zooms in on focus. On phone and touch the DS fields keep that size even when a view passes a smaller text class.
+A raw `<input>` or `<textarea>` in a view does not get it: use the DS field.
+
+**Scaling with the person's text size.** Every size, line height, control and icon size is `rem`, so all of it follows
+the browser's text size setting (HIG `accessibility.md` › Support larger text sizes: "at least 200 percent"). Never set
+a font size, line height, or the size of a control or an icon beside text in `px`; `px` is for borders, rings, hairlines,
+and container and panel widths. A box that holds a label is `rem` too, so the label never clips: the navigation drawer
+(`--oaf-container-sidebar`) and rail, the ribbons' room, the panel name's floor. Check a new screen at 200 % text
+(`html { font-size: 200% }`): nothing clipped or overlapping, the hierarchy still readable; a row of tabs that outgrows
+its panel scrolls sideways. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
+the WebKit we test with ignores it (the root stays 16 px, desktop and iPhone emulation), so its effect cannot be checked
+here, and it is expected to follow the system body size, which on a Mac is under 16 px and would shrink the desktop
+scale (not measured; to re-check on real devices).
 
 Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, `text-sm` = ui, `text-base` = body,
 `text-lg` = title, `text-xl` and `text-2xl` = heading. `text-3xl` and up do not exist.

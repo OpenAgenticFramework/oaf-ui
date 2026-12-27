@@ -121,7 +121,7 @@ export function CanvasLegend({ roles, states, edges, stateLabels, looks, align =
           <ul className="oaf-legend__list" aria-label={t("canvas.legend.edges")} data-testid="legend-edges">
             {shownEdges.map((look) => (
               <li key={look} data-look={look}>
-                <svg aria-hidden focusable="false" width={24} height={10} className="oaf-legend__edge" data-look={look}>
+                <svg aria-hidden focusable="false" viewBox="0 0 24 10" width={24} height={10} className="oaf-legend__edge" data-look={look}>
                   <line x1={1} y1={5} x2={17} y2={5} />
                   <path d="M16,1 L23,5 L16,9 z" />
                 </svg>

@@ -289,6 +289,9 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
   icon-only with a tooltip, the label stays the accessible name). It lies over the host; the host's main component
   pads its end by the panel's width while it is open: read `[data-state="open"]` and `[data-wide]` on the panel
   (`:has()`), or keep `open` / `wide` in state.
+- **Larger text:** the three widths are those px at the default text size and grow with the text (rem) up to half the
+  window (60 % wide, 40 % between 960 and 1279 px), never narrower than the px; a row of tabs that still does not fit
+  scrolls sideways. Read the width from its token, never as a number.
 - **Phone (< 600 px):** a `BottomSheet` with the header as its peek and the tabs and content when expanded; no ribbon,
   no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded.
 - **Tabs** are Radix tabs: ←/→ wrap, Home/End, roving tabindex, automatic activation. Every tab's content stays mounted
@@ -321,8 +324,8 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 · `ribbon?` (`label`, `icon?`; omit it and bring your own trigger with `aria-controls={id}` and `returnFocus`) ·
 `returnFocus?` · `id?`.
 
-- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px (`w-sidebar`); place it in
-  the shell's grid. No ×, no ribbon. The rail (56 px) and the collapse toggle are the shell's (C2).
+- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px at the default text size (`w-sidebar`, 14.5rem, so its labels grow with the text); place it in
+  the shell's grid. No ×, no ribbon. The rail (56 px, 3.5rem) and the collapse toggle are the shell's (C2).
 - **Overlay** (below 1024 px, or `immersive`): a modal dialog named `label`. Opening focuses its ×, Tab is trapped, the
   rest is hidden from assistive tech, Esc / the scrim / × close it, focus returns to the ribbon (or `returnFocus`).
 
