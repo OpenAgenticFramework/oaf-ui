@@ -4,21 +4,46 @@
 /**
  * Theme and motion (ADR 0007 points 3–4). Light, dark or follow the system, applied as the `dark` class
  * on the root element. The choice is stored per user through `updateCurrentUser` (the shell binds it
- * with `useStoredTheme`). Dark is the default (UX redesign v1.5): it is the theme before sign-in, and
- * index.html starts with the class so the first paint is already dark.
+ * with `useStoredTheme`). Following the system is the default (TOKENS.md › Themes): it is the theme
+ * before sign-in and for every account on "system", and it tracks the system's changes live. Light or
+ * dark is the person's override, kept by user decision over the HIG (2026-12-27).
+ *
+ * **The first paint.** `public/theme-boot.js` sets the class before the app loads, from the system or
+ * from a copy of a light or dark choice kept on this device (`THEME_KEY`). This provider writes that
+ * copy whenever the theme changes, chosen here or adopted from the account, and drops it for "system";
+ * it also starts from it, so the app's first render agrees with the first paint.
  *
  * **Signed in, the account's stored value is the choice, and the UI never rewrites it** (oaf-ui#143,
- * A16). oaf-api creates every account with `theme = "system"`, and nothing in `/v1/me` tells that
- * starting value apart from a "Follow the system" somebody chose, so a new account follows the system
- * once signed in. Overwriting it here would overwrite real choices too; a new account starting dark
- * is the API's half (its column default, or a value meaning "not chosen").
+ * A16). oaf-api creates every account with `theme = "system"`, so a new account follows the system.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 export type ThemeChoice = "light" | "dark" | "system";
 
-/** The theme before sign-in (a signed-in account has its own stored value; see above). */
-export const DEFAULT_THEME: ThemeChoice = "dark";
+/** The theme before sign-in with no kept choice (a signed-in account has its own stored value; see above). */
+export const DEFAULT_THEME: ThemeChoice = "system";
+
+/** The device's copy of a light or dark choice, read by `public/theme-boot.js` for the first paint. */
+export const THEME_KEY = "oaf.theme";
+
+/** The light or dark choice kept on this device, if any. Storage can be blocked: then there is none. */
+export function keptTheme(): ThemeChoice | null {
+  try {
+    const kept = window.localStorage.getItem(THEME_KEY);
+    return kept === "light" || kept === "dark" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepTheme(theme: ThemeChoice): void {
+  try {
+    if (theme === "system") window.localStorage.removeItem(THEME_KEY);
+    else window.localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Blocked storage: the first paint follows the system, and the app corrects it once it loads.
+  }
+}
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -49,9 +74,12 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-/** One per app, at the root. Before sign-in it is the default (dark); the shell binds the user's store. */
+/**
+ * One per app, at the root. Before sign-in it is the kept choice or the default (follow the system); the
+ * shell binds the user's store.
+ */
 export function ThemeProvider(props: { initial?: ThemeChoice; children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeChoice>(props.initial ?? DEFAULT_THEME);
+  const [theme, setThemeState] = useState<ThemeChoice>(() => props.initial ?? keptTheme() ?? DEFAULT_THEME);
   const store = useRef<((theme: ThemeChoice) => unknown) | null>(null);
   const systemDark = useMediaQuery(DARK_QUERY);
   const resolved = theme === "system" ? (systemDark ? "dark" : "light") : theme;
@@ -64,6 +92,7 @@ export function ThemeProvider(props: { initial?: ThemeChoice; children: ReactNod
     // dark text. Reading layout here makes the engine restyle the whole tree against the new class.
     void document.documentElement.offsetHeight;
   }, [resolved]);
+  useEffect(() => keepTheme(theme), [theme]);
 
   const setTheme = useCallback((next: ThemeChoice) => {
     setThemeState(next);

@@ -9,6 +9,7 @@ import { usePath } from "../shell/router";
 import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode, type FakeRunOutcome } from "../api/fake";
 import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY } from "../api/session";
 import { AppShell } from "../shell/AppShell";
+import { keptTheme } from "../ds/theme";
 import { CanvasDemo } from "./CanvasDemo";
 import { CanvasPerf } from "./CanvasPerf";
 import { Gallery } from "./Gallery";
@@ -32,8 +33,11 @@ const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn:
 (window as unknown as { __oafShapeFailures: () => string[] }).__oafShapeFailures = () => [...shapeFailures()];
 // Each refusal goes to the e2e as it happens (`e2e/fixtures.ts`), so a reload or a closed page does not lose it.
 onShapeFailure((message) => void (window as unknown as { __oafReportShapeRefusal?: (m: string) => Promise<void> }).__oafReportShapeRefusal?.(message));
+// `?theme=` is the signed-in person's stored theme. Without it, the device's kept light or dark choice
+// stands in for the value a real account would still hold after a reload: the fake keeps nothing.
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark" || theme === "system") fake.me.theme = theme;
+else fake.me.theme = keptTheme() ?? fake.me.theme;
 // `?lang=es` is the signed-in person's stored language, which is what the shell applies.
 if (params.get("lang") === "es") fake.me.language = "es";
 

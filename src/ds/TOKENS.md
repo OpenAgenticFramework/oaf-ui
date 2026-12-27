@@ -26,10 +26,27 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 
 ## Themes
 
-Dark is the default. Light is the root (`:root`); dark is the `dark` class on `<html>` (`theme.tsx`, which also offers
-light and "follow the system"). `index.html` starts with `class="dark"` so the first paint is dark. Write one class
-per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is only for a
-structural difference between themes, which should be rare.
+The default follows the device. Light is the root (`:root`); dark is the `dark` class on `<html>` (`theme.tsx`).
+"Follow the system" (`system`) is the theme before sign-in and for every account on `system` (oaf-api creates accounts
+with it), and it tracks the system's changes live, so the Auto setting switches the app while it is open.
+
+**The switch stays, by user decision over the HIG (2026-12-27).** The account menu keeps its theme group (Light,
+Dark, Follow the system), stored per account (`PATCH /v1/me`). The HIG says otherwise: `dark-mode.md › Best
+practices`, "Avoid offering an app-specific appearance setting." The user kept the switch on purpose, as an override
+of the device's appearance; do not remove it. Light or dark wins over the system until the person picks "Follow the
+system" again.
+
+**First paint.** No theme is written into `index.html`. `public/theme-boot.js`, loaded in `<head>` before the
+stylesheet and the app, sets the class from a light or dark choice kept on this device (`localStorage` `oaf.theme`,
+written by `theme.tsx` whenever the theme changes or the account's value is adopted, and removed for "system"), or
+else from `prefers-color-scheme`. So the page paints the right theme signed in or out, with no flash of the other one
+in either system appearance. It is a file of this origin, not an inline script, because the CSP allows script from
+`'self'` only (`security-headers.conf`); nginx serves it with `no-cache`, as the page that loads it.
+`<meta name="color-scheme" content="light dark">` covers the moment before the stylesheet. The gallery
+(`ds-gallery.html`) loads the same script.
+
+Write one class per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is
+only for a structural difference between themes, which should be rare.
 
 ## Colour
 

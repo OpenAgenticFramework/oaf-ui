@@ -23,6 +23,7 @@ trap 'rm -rf "$ROOT"' EXIT INT TERM
 mkdir -p "$ROOT/assets" "$ROOT/nginx"
 printf '<!doctype html><title>oaf</title>\n' > "$ROOT/index.html"
 printf 'export default 1;\n' > "$ROOT/assets/index-AbC123.js"
+printf '(function () {})();\n' > "$ROOT/theme-boot.js"
 # The image's own start step writes config.json and the CSP's API origin.
 OAF_API_BASE_URL=https://api.example.test:8443/base sh "$HERE/scripts/runtime-config.sh" "$ROOT" "$ROOT/nginx"
 cp "$HERE/security-headers.conf" "$ROOT/nginx/security-headers.conf"
@@ -80,6 +81,7 @@ expect / 200 text/html no-cache
 expect /index.html 200 text/html no-cache
 expect /workflows/build 200 text/html no-cache
 expect /config.json 200 application/json no-store
+expect /theme-boot.js 200 application/javascript no-cache
 expect /config.jsonx 200 text/html no-cache
 
 # HSTS: only when the request came over https, which behind a proxy is X-Forwarded-Proto.
