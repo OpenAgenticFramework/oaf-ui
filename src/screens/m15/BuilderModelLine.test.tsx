@@ -67,10 +67,10 @@ test("Home names the assistant's model and links Change model to Settings, with 
   for (const card of ["New agent", "New workflow"]) {
     expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
-  // The link looks like Home's others: underlined and a control's height (`.home-link`).
+  // The link looks like Home's others: underlined and a control's height (`.home-link`), with the 44 px hit region.
   const change = screen.getByRole("link", { name: "Change model" });
   expect(change).toHaveAttribute("href", "/settings/models");
-  expect(change).toHaveClass("home-link");
+  expect(change).toHaveClass("home-link", "hit-target");
   expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
 });

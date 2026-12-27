@@ -114,7 +114,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--oaf-space-inline-xs);
-  /* A control's height: 28 with a pointer (the HIG desktop default), 44 on touch. */
+  /* A control's height: 28 with a pointer (the HIG desktop default), 44 on touch. Each use adds the DS
+     `hit-target` class for the 44 px hit region at every pointer (TOKENS.md "Sizes"). */
   min-height: var(--oaf-size-control-sm);
   color: var(--oaf-color-accent);
   text-decoration: underline;

@@ -202,7 +202,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
         <div className="home-calm" data-testid="home-calm">
           <p className="text-body text-fg">{t("home.since.calm_title")}</p>
           <p className="text-ui text-fg-muted">{t("home.since.calm_body")}</p>
-          <Link href="/runs" className="home-link text-ui">
+          <Link href="/runs" className="home-link hit-target text-ui">
             {t("home.since.past_runs")}
             <ChevronRight aria-hidden className="size-icon-sm" />
           </Link>
@@ -257,7 +257,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
             </div>
           )}
           <div className="home-foot">
-            <Link href="/runs" className="home-link text-ui">
+            <Link href="/runs" className="home-link hit-target text-ui">
               {total > shown.length ? t("home.since.see_all_updates", { count: total }) : t("home.since.see_all_runs")}
               <ChevronRight aria-hidden className="size-icon-sm" />
             </Link>
@@ -350,7 +350,7 @@ function Row({ row }: { row: HomeRow }) {
         {row.meta && <p className="text-caption text-fg-muted">{row.meta}</p>}
       </div>
       {/* The name starts with the visible words (WCAG 2.5.3) and says which row: "Continue building Email replies". */}
-      <Link href={row.action.href} aria-label={row.action.srLabel ? `${row.action.label}${row.action.srLabel}` : undefined} className="home-link home-row__action text-ui">
+      <Link href={row.action.href} aria-label={row.action.srLabel ? `${row.action.label}${row.action.srLabel}` : undefined} className="home-link home-row__action hit-target text-ui">
         {row.action.label}
         <ChevronRight aria-hidden className="size-icon-sm" />
       </Link>
