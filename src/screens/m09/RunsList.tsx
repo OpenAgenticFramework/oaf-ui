@@ -16,14 +16,16 @@
  * On a phone the three fold into one Filters menu. A workflow narrows to `workflow_id`: the workflow's
  * own runs, not the agent runs its steps made (the mockups' open question 1, answered "only its own").
  * Started is fixed at the moment it is chosen (`started_after`), so a page and the next ask the same
- * question. Filters that leave nothing say so, with Clear filters.
+ * question. Filters that leave nothing say so, with Clear filters. **`/runs?since=<ISO time>`** (Home's
+ * "See all N runs", `runsSince.ts`) opens it on the runs started since that moment: Started then reads
+ * "Since 9:41 AM", with its own Clear beside it, and any other choice or Clear takes `since` out of the address.
  *
  * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
  * one page of open ones is counted, and a fuller page reads "25+".
  */
 import { keepPreviousData, type QueryFunctionContext, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, Hand, ListFilter, X } from "lucide-react";
-import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
@@ -45,6 +47,7 @@ import runsListWords from "../../i18n/lazy/runsList.json";
 import { lazyRoute } from "../../lazyRoute";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
+import { dropSinceParam, sinceWords, useSinceParam } from "./runsSince";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
@@ -90,7 +93,9 @@ export const STATUS_CHOICES: readonly RunStatus[] = ["waiting", "running", "queu
 export const TIME_WINDOWS = { any: 0, hour: 3600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
 export type TimeWindow = keyof typeof TIME_WINDOWS;
 
-type TimeFilter = { window: TimeWindow; since: string | undefined };
+/** `since` is a moment set by the address (`runsSince.ts`), not a window back from now. */
+type TimeChoice = TimeWindow | "since";
+type TimeFilter = { window: TimeChoice; since: string | undefined };
 const ANY_TIME: TimeFilter = { window: "any", since: undefined };
 
 /**
@@ -105,15 +110,22 @@ export function AgentName({ agentId }: { agentId: string }) {
 /**
  * A page of runs, with its filters and the pager. `agentId` narrows it to one agent's runs (the agent
  * page's tab), where What ran is left out: the tab is one agent already. `emptyState` is shown when
- * there is no run at all, filters aside.
+ * there is no run at all, filters aside. `since` starts the list on the runs started since that moment (the
+ * address's `?since=`, from Home), shown as the Started filter and removed like any other.
  */
-export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number }) {
+export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, since }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number; since?: string }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
   const [status, setStatus] = useState<RunStatus | typeof ALL>(ALL);
   const [what, setWhat] = useState<WhatRan | null>(null);
-  const [time, setTime] = useState<TimeFilter>(ANY_TIME);
+  const [time, setTime] = useState<TimeFilter>(() => (since ? { window: "since", since } : ANY_TIME));
+  // The address changed under the list (Back, Forward, or Home's link again): its `since` is the filter now.
+  const [fromAddress, setFromAddress] = useState(since);
+  if (since !== fromAddress) {
+    setFromAddress(since);
+    if (since) setTime({ window: "since", since });
+  }
   const [kind, setKind] = useState<KindFilter>("any");
   const [who, setWho] = useState<WhoFilter>("anyone");
   const me = useMe();
@@ -162,8 +174,14 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
     setWhat(null);
     setStatus(ALL);
     setTime(ANY_TIME);
+    dropSinceParam();
   };
-  const pickTime = (window: TimeWindow) => setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
+  const pickTime = (window: TimeChoice) => {
+    if (window === "since") return;
+    setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
+    dropSinceParam();
+  };
+  const sinceLabel = time.window === "since" && time.since ? t("runs.list_v1.since_value", { when: sinceWords(time.since, i18n.language) }) : undefined;
 
   // A page with no run to show and more after it, whether every run was left out here or the service
   // answered no rows with a cursor (`readPage` stopped following): neither "no runs" nor "no match".
@@ -176,6 +194,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
     status,
     onStatus: setStatus,
     time: time.window,
+    sinceLabel,
     onTime: pickTime,
     kind: agentId === undefined ? kind : undefined,
     onKind: setKind,
@@ -196,6 +215,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
       <div className="flex flex-wrap items-center gap-inline-sm tablet:hidden">
         <PhoneFilters {...controls} active={active} />
         {filters.what && <p className="min-w-0 truncate text-caption text-fg-muted">{filters.what.name}</p>}
+        {sinceLabel && <p className="min-w-0 truncate text-caption text-fg-muted" data-testid="runs-since-phone">{sinceLabel}</p>}
         {active > 0 && (
           <Button variant="ghost" size="sm" className="ms-auto" onClick={clear}>
             {t("runs.list_v1.clear")}
@@ -283,8 +303,10 @@ type Controls = {
   onWhat(next: WhatRan | null): void;
   status: RunStatus | typeof ALL;
   onStatus(next: RunStatus | typeof ALL): void;
-  time: TimeWindow;
-  onTime(next: TimeWindow): void;
+  time: TimeChoice;
+  /** "Since 9:41 AM" while the address's `since` is the filter. */
+  sinceLabel?: string;
+  onTime(next: TimeChoice): void;
   /** `undefined` leaves Kind out (the agent page's tab). */
   kind: KindFilter | undefined;
   onKind(next: KindFilter): void;
@@ -292,8 +314,10 @@ type Controls = {
   onWho(next: WhoFilter): void;
 };
 
-function FilterControls({ what, onWhat, status, onStatus, time, onTime, kind, onKind, who, onWho, onClearWhat }: Controls & { onClearWhat(): void }) {
+function FilterControls({ what, onWhat, status, onStatus, time, sinceLabel, onTime, kind, onKind, who, onWho, onClearWhat }: Controls & { onClearWhat(): void }) {
   const t = useT();
+  // Clearing since takes away the button that had focus: focus goes to Started, which now says Any time.
+  const timeBox = useRef<HTMLSpanElement>(null);
   return (
     <>
       {what !== undefined && <WhatRanPicker value={what} onChange={onWhat} />}
@@ -305,7 +329,24 @@ function FilterControls({ what, onWhat, status, onStatus, time, onTime, kind, on
       {kind !== undefined && <KindMenu value={kind} onChange={onKind} />}
       <StatusMenu value={status} onChange={onStatus} />
       <WhoMenu value={who} onChange={onWho} />
-      <TimeMenu value={time} onChange={onTime} />
+      <span ref={timeBox} className="contents">
+        <TimeMenu value={time} sinceLabel={sinceLabel} onChange={onTime} />
+      </span>
+      {/* The moment Home set is not one of the menu's windows: removed here in one step, as What ran is. */}
+      {sinceLabel && (
+        <Button
+          variant="ghost"
+          size="icon"
+          data-testid="runs-since-clear"
+          aria-label={t("runs.list_v1.clear_one", { name: sinceLabel })}
+          onClick={() => {
+            onTime("any");
+            timeBox.current?.querySelector("button")?.focus();
+          }}
+        >
+          <X aria-hidden />
+        </Button>
+      )}
     </>
   );
 }
@@ -373,23 +414,26 @@ function WhoMenu({ value, onChange, className }: { value: WhoFilter; onChange(ne
   return <ChoiceMenu name="who_filter" testId="who-filter" choices={WHO_CHOICES} value={value} onChange={onChange} className={className} />;
 }
 
-function TimeMenu({ value, onChange, className }: { value: TimeWindow; onChange(next: TimeWindow): void; className?: string }) {
+/** Started: Any time or a window back from now; "Since 9:41 AM" is one more choice while the address set it. */
+function TimeMenu({ value, sinceLabel, onChange, className }: { value: TimeChoice; sinceLabel?: string; onChange(next: TimeChoice): void; className?: string }) {
   const t = useT();
+  const shown = value === "since" && sinceLabel ? sinceLabel : t(`runs.list.time.${value === "since" ? "any" : value}`);
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button variant="ghost" className={className} data-testid="time-filter" aria-label={t("runs.list_v1.started_label", { value: t(`runs.list.time.${value}`) })}>
-          {t(`runs.list.time.${value}`)}
+        <Button variant="ghost" className={className} data-testid="time-filter" aria-label={t("runs.list_v1.started_label", { value: shown })}>
+          {shown}
           <ChevronDown aria-hidden />
         </Button>
       </MenuTrigger>
       <MenuContent align="start" aria-label={t("runs.list_v1.started_menu")}>
-        <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as TimeWindow)}>
+        <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as TimeChoice)}>
           {(Object.keys(TIME_WINDOWS) as TimeWindow[]).map((w) => (
             <MenuRadioItem key={w} value={w}>
               {t(`runs.list.time.${w}`)}
             </MenuRadioItem>
           ))}
+          {sinceLabel && <MenuRadioItem value="since">{sinceLabel}</MenuRadioItem>}
         </MenuRadioGroup>
       </MenuContent>
     </Menu>
@@ -400,7 +444,7 @@ function TimeMenu({ value, onChange, className }: { value: TimeWindow; onChange(
  * A phone's one Filters button (mockup V1 at 390 px): its menu holds What ran, Status and Started, one
  * line each with its name, each opening its own choices. "Filters (2)" says how many are on.
  */
-function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, kind, onKind, who, onWho, active }: Controls & { active: number }) {
+function PhoneFilters({ what, onWhat, status, onStatus, time, sinceLabel, onTime, kind, onKind, who, onWho, active }: Controls & { active: number }) {
   const t = useT();
   const id = useId();
   const row = (key: string, label: string, control: ReactNode) => (
@@ -425,7 +469,7 @@ function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, kind, onKi
         {kind !== undefined && row("kind", t("runs.list_v1.kind_title"), <KindMenu value={kind} onChange={onKind} className="w-full justify-start" />)}
         {row("status", t("runs.list.status"), <StatusMenu value={status} onChange={onStatus} className="w-full justify-start" />)}
         {row("who", t("runs.list_v1.who_filter_title"), <WhoMenu value={who} onChange={onWho} className="w-full justify-start" />)}
-        {row("time", t("runs.list.time_filter"), <TimeMenu value={time} onChange={onTime} className="w-full justify-start" />)}
+        {row("time", t("runs.list.time_filter"), <TimeMenu value={time} sinceLabel={sinceLabel} onChange={onTime} className="w-full justify-start" />)}
       </PopoverContent>
     </Popover>
   );
@@ -494,6 +538,8 @@ function useWorkspaceName(): string | undefined {
 
 export default function RunsList() {
   const t = useT();
+  // Home's "See all N runs" opens the list since the last visit (`/runs?since=`).
+  const since = useSinceParam();
   const workspace = useWorkspaceName();
   // The workflows' first page, read with the page so a workflow run's title can name it.
   usePrimeWorkflowNames();
@@ -513,6 +559,7 @@ export default function RunsList() {
       {/* No runs at all is a workspace that has not run anything: the area's teaching empty state,
           with the one thing that fills it. A filter that matches nothing says so instead. */}
       <RunsTable
+        since={since}
         emptyState={
           <CardGridEmpty>
             <EmptyState

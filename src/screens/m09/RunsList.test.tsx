@@ -3,7 +3,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
@@ -501,4 +501,75 @@ test("while a starters name is read its cell shows a placeholder, never the kind
   expect(cell).toHaveTextContent("Reading who started it");
   release();
   await waitFor(() => expect(within(rows()[0]).getByTestId("run-started-by")).not.toHaveAttribute("data-state"));
+});
+
+/** Opens the list at `/runs?since=…`, as Home's "See all N runs" does, and puts the address back after. */
+function atAddress(search: string) {
+  window.history.replaceState(null, "", `/runs${search}`);
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
+}
+
+test("an address with since lists the runs started since then, says so, and removing it shows them all", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  // The fake's clock starts days back; one run started a minute ago is the only one since the visit.
+  fake.plantRun({ agentId: agent.id });
+  const recent = fake.plantRun({ agentId: agent.id, startedAt: new Date(Date.now() - 60_000).toISOString() });
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  atAddress(`?since=${encodeURIComponent(since)}`);
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(runLinkIn(rows()[0], recent)).toBeVisible();
+  // Sent as the service's `started_after`, the bound Home counted with.
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBe(since);
+  // Shown as the Started filter, in words, with its own way out.
+  const started = screen.getByRole("button", { name: /^Started: Since / });
+  expect(started).toHaveTextContent(/^Since \d/);
+  await user.click(screen.getByRole("button", { name: /^Clear the filter Since / }));
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBeNull();
+  expect(screen.getByRole("button", { name: "Started: Any time" })).toBeVisible();
+  // Out of the address too: a reload does not bring it back.
+  expect(window.location.search).toBe("");
+});
+
+test("since is one of the Started choices, and another choice replaces it in the list and the address", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id, startedAt: new Date(Date.now() - 60_000).toISOString() });
+  atAddress(`?since=${encodeURIComponent(new Date(Date.now() - 600_000).toISOString())}`);
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await user.click(screen.getByRole("button", { name: /^Started: Since / }));
+  expect(await screen.findByRole("menuitemradio", { name: /^Since / })).toHaveAttribute("aria-checked", "true");
+  await user.click(screen.getByRole("menuitemradio", { name: "In the last 24 hours" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Started: In the last 24 hours" })).toBeVisible());
+  expect(screen.queryByRole("button", { name: /^Clear the filter Since / })).toBeNull();
+  expect(window.location.search).toBe("");
+});
+
+test("a since that does not parse, or is ahead of now, is ignored", async () => {
+  for (const bad of ["yesterday", new Date(Date.now() + 86_400_000).toISOString()]) {
+    const fake = new FakeApi();
+    const agent = fake.publishAgent({ name: "Support bot" });
+    fake.plantRun({ agentId: agent.id });
+    atAddress(`?since=${encodeURIComponent(bad)}`);
+    const { unmount } = await renderSignedIn(fake, () => <RunsList />);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBeNull();
+    expect(screen.getByRole("button", { name: "Started: Any time" })).toBeVisible();
+    unmount();
+  }
+});
+
+test("a filter of since that matches nothing says No runs match, with Clear filters", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  atAddress(`?since=${encodeURIComponent(new Date(Date.now() - 60_000).toISOString())}`);
+  await renderSignedIn(fake, () => <RunsList />);
+  expect(await screen.findByRole("heading", { name: "No runs match" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
 });

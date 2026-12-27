@@ -128,15 +128,41 @@ test("Needs you shows every open item under the one solid marker, with its count
   expect(fake.requestsTo("/v1/pending-actions", "GET")[0].query.get("status")).toBe("open");
 });
 
-test("at most 5 rows, then See all with how many there are", async () => {
+test("at most 5 rows; with no run since, See all runs opens Runs unfiltered", async () => {
   const fake = readyFake();
   for (let n = 0; n < 7; n++) fake.plantPendingAction({ subject: `Request ${n + 1}` });
   await renderSignedIn(fake, () => <Home />);
   const since = await screen.findByTestId("home-since");
   await waitFor(() => expect(within(since).getAllByRole("listitem")).toHaveLength(5));
-  expect(within(since).getByRole("link", { name: "See all 7 updates" })).toHaveAttribute("href", "/runs");
+  // Needs you items are not runs: the link does not count them.
+  expect(within(since).getByRole("link", { name: "See all runs" })).toHaveAttribute("href", "/runs");
   expect(within(since).getByText("Showing 5 of 7")).toBeVisible();
   expect(screen.getByTestId("home-needs-count")).toHaveTextContent("7");
+});
+
+test("See all counts runs only and opens Runs since the last visit", async () => {
+  const fake = readyFake();
+  const last = new Date(Date.now() - 3 * 3_600_000).toISOString();
+  localStorage.setItem(lastVisitKey(fake.me.user_id), last);
+  const triage = fake.publishAgent({ name: "Ticket triage" });
+  fake.plantRun({ agentId: triage.id, outcome: "failed", startedAt: now(), ended: true });
+  fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
+  fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
+  // A test run and a Needs you item are on Home's list or in the reads, but are not runs it counts.
+  fake.runs.get(fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true }))!.run.test = true;
+  fake.plantPendingAction({ subject: "Send the summary to the team" });
+  await renderSignedIn(fake, () => <Home />);
+  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: "See all 3 runs" });
+  expect(link).toHaveAttribute("href", `/runs?since=${encodeURIComponent(last)}`);
+});
+
+test("one run since says See 1 run", async () => {
+  const fake = readyFake();
+  const triage = fake.publishAgent({ name: "Ticket triage" });
+  fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
+  await renderSignedIn(fake, () => <Home />);
+  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: "See 1 run" });
+  expect(link.getAttribute("href")).toMatch(/^\/runs\?since=/);
 });
 
 test("runs are grouped per agent with failed first, and test runs are left out", async () => {
@@ -198,6 +224,8 @@ test("when the cap is hit the Runs count is of the runs Home counts, marked part
   expect(screen.getByTestId("home-runs-capped")).toHaveTextContent("80+");
   expect(within(list.parentElement!).getByTestId("home-runs-partial")).toHaveTextContent("Only the newest runs were counted, so these numbers can be higher.");
   expect(within(list).getByText("Lead scoring ran 80 times, all done")).toBeVisible();
+  // The link's count is partial the same way.
+  expect(screen.getByTestId("home-see-all")).toHaveTextContent("See all 80+ runs");
 });
 
 test("an uncut list of runs shows no partial mark", async () => {

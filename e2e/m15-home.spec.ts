@@ -302,3 +302,42 @@ test("keyboard: the wizard is answered and skipped without a pointer", async ({ 
   await page.keyboard.press("Enter");
   await expect.poll(() => new URL(page.url()).pathname).toBe("/agents");
 });
+
+test("See all N runs opens Runs since the last visit: the same runs, the filter shown, and removed in one step", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const theme of ["light", "dark"] as const) {
+    await visit(page, `assistant=ready&onboarded&home_since=items&theme=${theme}`);
+    const link = main(page).getByTestId("home-see-all");
+    await expect(link).toHaveText(/^See all \d+ runs$/);
+    const count = Number((await link.textContent())!.match(/\d+/)![0]);
+    await link.click();
+    await expect(page).toHaveURL(/\/runs\?since=/);
+    const table = main(page).getByRole("table", { name: "Runs" });
+    // Home counted runs only, and the list shows those same runs.
+    await expect(table.getByRole("row")).toHaveCount(count + 1);
+    await expect(main(page).getByRole("button", { name: /^Started: Since / })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /runs?since`).toEqual([]);
+    const clear = main(page).getByRole("button", { name: /^Clear the filter Since / });
+    // The way out is a full touch target.
+    expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await clear.click();
+    await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeFocused();
+    expect(new URL(page.url()).searchParams.has("since")).toBe(false);
+  }
+});
+
+test("Runs since on a phone: Filters (1), the moment under it, Clear, and no sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "home_since=items&theme=light", `/runs?since=${encodeURIComponent(new Date(Date.now() - 86_400_000).toISOString())}`);
+  await expect(main(page).getByTestId("phone-filters")).toHaveText(/Filters \(1\)/);
+  await expect(main(page).getByTestId("runs-since-phone")).toHaveText(/^Since /);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await settled(page);
+  expect(await axe(page), "390 /runs?since").toEqual([]);
+  await main(page).getByRole("button", { name: /^Clear/ }).click();
+  await expect(main(page).getByTestId("runs-since-phone")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("since")).toBe(false);
+});

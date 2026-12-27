@@ -9,8 +9,9 @@
  * - **The one solid status is on the Needs you group's title**, with the count; a row carries only a small
  *   icon in its status colour, and the words always say the status (TOKENS.md rule 4).
  * - **Nothing new** is a calm line and a link to past runs, not an empty box.
- * - **"See all" goes to Runs.** Runs has no "since" filter that an address can set (its Started filter is
- *   a menu of fixed windows held in the page's state, `RunsList.tsx`), so the link opens Runs unfiltered.
+ * - **"See all N runs" opens Runs since the last visit** (`/runs?since=`, `runsSince.ts`), where it is the
+ *   Started filter and can be removed. N counts runs only, the ones Home counts (`countedRuns`) that the person
+ *   may open: not Needs you items or drafts, which Runs does not list. With no run since, it is "See all runs".
  * - A read that fails or is refused leaves its group out; when every read fails one quiet line says so.
  *   The rest of Home stays usable.
  */
@@ -28,6 +29,7 @@ import { Link } from "../../shell/router";
 import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
 import { readableName, useReadable, mayOpen, type Readable } from "../m09/readable";
+import { runsSincePath } from "../m09/runsSince";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
 
@@ -180,6 +182,9 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   const rowCount = needsItems.length + runRows.length + draftRows.length;
   const items: Item[] = [...needsItems.map((action) => ({ group: "needs" as const, key: action.id, action })), ...[...runRows, ...draftRows].map((row) => ({ group: row.group, key: row.key, row }))];
   const { shown, total } = capRows(items);
+  // The link's count: runs only, as Runs lists them since the last visit ("200+" style past the cap).
+  const sinceRuns = runs.data ? countedRuns(runs.data.items).filter((run) => mayOpen(readable, run.definition) !== false).length : 0;
+  const capped = runs.data?.capped ?? false;
   const shownNeeds = shown.flatMap((i) => (i.action ? [i.action] : []));
   const shownRuns = shown.flatMap((i) => (i.row?.group === "runs" ? [i.row] : []));
   const shownDrafts = shown.flatMap((i) => (i.row?.group === "drafts" ? [i.row] : []));
@@ -257,8 +262,12 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
             </div>
           )}
           <div className="home-foot">
-            <Link href="/runs" className="home-link text-ui">
-              {total > shown.length ? t("home.since.see_all_updates", { count: total }) : t("home.since.see_all_runs")}
+            <Link href={sinceRuns > 0 ? runsSincePath(visit.since) : "/runs"} className="home-link text-ui" data-testid="home-see-all">
+              {sinceRuns === 0
+                ? t("home.since.see_all_runs")
+                : sinceRuns === 1 && !capped
+                  ? t("home.since.see_runs_since_one")
+                  : t("home.since.see_runs_since", { count: capped ? atLeastText(sinceRuns) : sinceRuns })}
               <ChevronRight aria-hidden className="size-icon-sm" />
             </Link>
             {total > shown.length && <p className="text-caption text-fg-muted">{t("home.since.showing", { shown: shown.length, count: total })}</p>}
