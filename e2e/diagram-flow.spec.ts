@@ -68,20 +68,24 @@ function expectStill(all: Flow[]) {
 }
 
 /**
- * The line's dash offset read twice, `ms` apart, really moved towards the target: it fell by a small step (modulo
- * one dash plus gap, the keyframes' span), as the dashes travel along the path towards its end.
+ * The line's dash offset read twice, `ms` apart inside the page (no round trip between the reads), really moved
+ * towards the target: it fell by a small step (modulo one dash plus gap, the keyframes' span), as the dashes
+ * travel along the path towards its end.
  */
-async function expectMovesTowardsTarget(line: Locator, ms = 300) {
-  const read = () => line.evaluate((p) => parseFloat(getComputedStyle(p).strokeDashoffset));
-  const span = await line.evaluate((p) => {
-    const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
-    const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
-    return frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
-  });
+async function expectMovesTowardsTarget(line: Locator, ms = 120) {
+  const { span, first, second } = await line.evaluate(
+    (p, wait) =>
+      new Promise<{ span: number; first: number; second: number }>((resolve) => {
+        const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
+        const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
+        const span = frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
+        const read = () => parseFloat(getComputedStyle(p).strokeDashoffset);
+        const first = read();
+        setTimeout(() => resolve({ span, first, second: read() }), wait);
+      }),
+    ms,
+  );
   expect(span).toBeGreaterThan(0);
-  const first = await read();
-  await line.page().waitForTimeout(ms);
-  const second = await read();
   const fell = (((first - second) % span) + span) % span;
   expect(fell).toBeGreaterThan(0);
   expect(fell).toBeLessThan(span / 2);
