@@ -253,7 +253,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
             {outgoing.map(({ e, index }) => {
               const text = t("canvas.edge_label", { from: e.from_node, from_port: portText(t, e.from_port), to: e.to_node, to_port: portText(t, e.to_port) });
               return (
-                <li key={`${index}:${edgeKey(e)}`} className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                <li key={`${index}:${edgeKey(e)}`} className="flex min-h-target flex-wrap items-center gap-x-2 text-sm text-fg">
                   <span>{text}</span>
                   {onOpen && (
                     <Button variant="link" size="sm" className="h-auto px-0" aria-label={t("canvas.outline.open_connection_named", { connection: text })} onClick={() => onOpen({ type: "edge", index })}>
@@ -273,7 +273,8 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
       </div>
       {editing && kind && !duplicate && <ConnectForm base={base} node={node} graph={graph} kinds={kinds} onConnect={onConnect} />}
       {editing && <MoveStep base={base} entry={entry} onMove={onMove} />}
-      <div className="flex flex-wrap gap-2">
+      {/* `hit-gap-sm` from the buttons above and between wrapped rows: their 44 px regions touch, never overlap. */}
+      <div className={cn("flex flex-wrap gap-x-2 gap-y-hit-sm", editing && "pt-2")}>
         {onOpen && !duplicate && (
           <Button variant="secondary" size="sm" data-open-step="" aria-label={t("canvas.outline.open_step_named", { name: node.id })} onClick={() => onOpen({ type: "node", id: node.id })}>
             {t("canvas.outline.open_step")}
@@ -327,7 +328,7 @@ function MoveStep({ base, entry, onMove }: { base: string; entry: OutlineEntry; 
   return (
     <form onSubmit={submit} className="grid gap-2" aria-label={t("canvas.outline.move_form", { name: node.id })}>
       <p className="text-xs font-medium text-fg-muted">{t("canvas.outline.position", { x: Math.round(at.x), y: Math.round(at.y) })}</p>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-hit-sm">
         {moves.map(([dir, dx, dy]) => (
           <Button key={dir} type="button" variant="secondary" size="sm" aria-label={t(`canvas.outline.move_${dir}_named`, { name: node.id })} onClick={() => by(dx, dy)}>
             {t(`canvas.outline.move_${dir}`)}

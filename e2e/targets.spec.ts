@@ -29,6 +29,35 @@ async function landsOn(page: Page, control: Locator): Promise<boolean[]> {
   }, REACH);
 }
 
+/** Pairs of actions whose hit regions (the drawn box, grown to the `::after` of `hit-target`) overlap. */
+async function overlaps(scope: Locator): Promise<string[]> {
+  return scope.evaluate((root) => {
+    const regions = [...root.querySelectorAll<HTMLElement>('button, a[href], [role="tab"], .react-flow__controls-button')]
+      .filter((el) => el.getBoundingClientRect().width > 2 && getComputedStyle(el).visibility !== "hidden")
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const after = getComputedStyle(el, "::after");
+        const grows = after.position === "absolute" && el.matches(".hit-target, .react-flow__controls-button");
+        const w = Math.max(r.width, grows ? parseFloat(after.width) : 0);
+        const h = Math.max(r.height, grows ? parseFloat(after.height) : 0);
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        return { el, l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
+      });
+    const found: string[] = [];
+    for (let i = 0; i < regions.length; i++)
+      for (let j = i + 1; j < regions.length; j++) {
+        const a = regions[i];
+        const b = regions[j];
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        const x = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+        const y = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+        if (x > 0.5 && y > 0.5) found.push(`${a.el.getAttribute("aria-label") ?? a.el.textContent} / ${b.el.getAttribute("aria-label") ?? b.el.textContent}`);
+      }
+    return found;
+  });
+}
+
 test.describe("with a fine pointer", () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
 
@@ -75,5 +104,21 @@ test.describe("with a fine pointer", () => {
     const tabs = page.getByRole("tab");
     if ((await tabs.count()) > 0)
       for (const h of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+  });
+
+  test("the outline's buttons and the right panel's header keep their hit regions apart", async ({ page }) => {
+    await page.goto("/ds-gallery.html?canvas=");
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+    await page.getByRole("button", { name: "Show steps as a list" }).click();
+    const outline = page.getByRole("region", { name: /^Outline of / });
+    await expect(outline).toBeVisible();
+    expect(await overlaps(outline)).toEqual([]);
+
+    await page.goto("/ds-gallery.html?screens&workflow_run&at=%2Fworkflows");
+    await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).click();
+    await page.locator('.react-flow__node[data-id="triage"]').first().click();
+    const head = page.locator(".oaf-panel-head__actions").first();
+    await expect(head).toBeVisible();
+    expect(await overlaps(head)).toEqual([]);
   });
 });
