@@ -303,18 +303,19 @@ test("keyboard: the wizard is answered and skipped without a pointer", async ({ 
   await expect.poll(() => new URL(page.url()).pathname).toBe("/agents");
 });
 
-test("See all N runs opens Runs since the last visit: the same runs, the filter shown, and removed in one step", async ({ page }) => {
+test("See runs since opens Runs since the last visit: the moment is named, the filter shown, and removed in one step", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const theme of ["light", "dark"] as const) {
-    await visit(page, `assistant=ready&onboarded&home_since=items&theme=${theme}`);
+    // `mixed` has a workflow run with a step run of its own and a test run: rows Runs lists and Home does not count.
+    await visit(page, `assistant=ready&onboarded&home_since=mixed&theme=${theme}`);
     const link = main(page).getByTestId("home-see-all");
-    await expect(link).toHaveText(/^See all \d+ runs$/);
-    const count = Number((await link.textContent())!.match(/\d+/)![0]);
+    // The link names the moment and carries no count, because Runs lists more rows than Home counts.
+    await expect(link).toHaveText(/^See runs since \S/);
+    await expect(link).not.toContainText(/\d+ runs/);
     await link.click();
     await expect(page).toHaveURL(/\/runs\?since=/);
     const table = main(page).getByRole("table", { name: "Runs" });
-    // Home counted runs only, and the list shows those same runs.
-    await expect(table.getByRole("row")).toHaveCount(count + 1);
+    await expect(table.getByRole("row").nth(1)).toBeVisible();
     await expect(main(page).getByRole("button", { name: /^Started: Since / })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
@@ -339,7 +340,11 @@ test("Runs since on a phone: Filters (1), the moment under it, Clear, and no sid
   await settled(page);
   expect(await axe(page), "390 /runs?since").toEqual([]);
   const clear = main(page).getByRole("button", { name: /^Clear/ });
-  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const clearBox = (await clear.boundingBox())!;
+  expect(clearBox.height).toBeGreaterThanOrEqual(44);
+  // Clear stays on the row of Filters: the moment's caption gives way to it.
+  const filtersBox = (await main(page).getByTestId("phone-filters").boundingBox())!;
+  expect(Math.abs(clearBox.y + clearBox.height / 2 - (filtersBox.y + filtersBox.height / 2))).toBeLessThan(4);
   await clear.click();
   await expect(main(page).getByTestId("runs-since-phone")).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has("since")).toBe(false);

@@ -503,7 +503,7 @@ test("while a starters name is read its cell shows a placeholder, never the kind
   await waitFor(() => expect(within(rows()[0]).getByTestId("run-started-by")).not.toHaveAttribute("data-state"));
 });
 
-/** Opens the list at `/runs?since=…`, as Home's "See all N runs" does, and puts the address back after. */
+/** Opens the list at `/runs?since=…`, as Home's "See runs since" link does, and puts the address back after. */
 function atAddress(search: string) {
   window.history.replaceState(null, "", `/runs${search}`);
   onTestFinished(() => window.history.replaceState(null, "", "/"));

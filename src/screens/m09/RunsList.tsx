@@ -17,7 +17,7 @@
  * own runs, not the agent runs its steps made (the mockups' open question 1, answered "only its own").
  * Started is fixed at the moment it is chosen (`started_after`), so a page and the next ask the same
  * question. Filters that leave nothing say so, with Clear filters. **`/runs?since=<ISO time>`** (Home's
- * "See all N runs", `runsSince.ts`) opens it on the runs started since that moment: Started then reads
+ * "See runs since 11:29 AM", `runsSince.ts`) opens it on the runs started since that moment: Started then reads
  * "Since 9:41 AM", with its own Clear beside it, and any other choice or Clear takes `since` out of the address.
  *
  * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
@@ -215,7 +215,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
       <div className="flex flex-wrap items-center gap-inline-sm tablet:hidden">
         <PhoneFilters {...controls} active={active} />
         {filters.what && <p className="min-w-0 truncate text-caption text-fg-muted">{filters.what.name}</p>}
-        {sinceLabel && <p className="min-w-0 truncate text-caption text-fg-muted" data-testid="runs-since-phone">{sinceLabel}</p>}
+        {sinceLabel && <p className="min-w-0 flex-1 truncate text-caption text-fg-muted" data-testid="runs-since-phone">{sinceLabel}</p>}
         {active > 0 && (
           <Button variant="ghost" size="sm" className="ms-auto" onClick={clear}>
             {t("runs.list_v1.clear")}
@@ -538,7 +538,7 @@ function useWorkspaceName(): string | undefined {
 
 export default function RunsList() {
   const t = useT();
-  // Home's "See all N runs" opens the list since the last visit (`/runs?since=`).
+  // Home's "See runs since ..." opens the list since the last visit (`/runs?since=`).
   const since = useSinceParam();
   const workspace = useWorkspaceName();
   // The workflows' first page, read with the page so a workflow run's title can name it.

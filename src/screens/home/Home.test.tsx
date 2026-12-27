@@ -140,7 +140,7 @@ test("at most 5 rows; with no run since, See all runs opens Runs unfiltered", as
   expect(screen.getByTestId("home-needs-count")).toHaveTextContent("7");
 });
 
-test("See all counts runs only and opens Runs since the last visit", async () => {
+test("the link names the moment, with no count, and opens Runs since the last visit", async () => {
   const fake = readyFake();
   const last = new Date(Date.now() - 3 * 3_600_000).toISOString();
   localStorage.setItem(lastVisitKey(fake.me.user_id), last);
@@ -148,20 +148,21 @@ test("See all counts runs only and opens Runs since the last visit", async () =>
   fake.plantRun({ agentId: triage.id, outcome: "failed", startedAt: now(), ended: true });
   fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
   fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
-  // A test run and a Needs you item are on Home's list or in the reads, but are not runs it counts.
+  // A test run and a Needs you item are in the reads but are not runs Home counts; Runs lists the test run, so no number is promised.
   fake.runs.get(fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true }))!.run.test = true;
   fake.plantPendingAction({ subject: "Send the summary to the team" });
   await renderSignedIn(fake, () => <Home />);
-  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: "See all 3 runs" });
+  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: /^See runs since / });
+  expect(link).not.toHaveTextContent(/\d+ runs/);
   expect(link).toHaveAttribute("href", `/runs?since=${encodeURIComponent(last)}`);
 });
 
-test("one run since says See 1 run", async () => {
+test("one run since opens the same link", async () => {
   const fake = readyFake();
   const triage = fake.publishAgent({ name: "Ticket triage" });
   fake.plantRun({ agentId: triage.id, outcome: "succeeded", startedAt: now(), ended: true });
   await renderSignedIn(fake, () => <Home />);
-  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: "See 1 run" });
+  const link = await within(await screen.findByTestId("home-since")).findByRole("link", { name: /^See runs since / });
   expect(link.getAttribute("href")).toMatch(/^\/runs\?since=/);
 });
 
@@ -224,8 +225,8 @@ test("when the cap is hit the Runs count is of the runs Home counts, marked part
   expect(screen.getByTestId("home-runs-capped")).toHaveTextContent("80+");
   expect(within(list.parentElement!).getByTestId("home-runs-partial")).toHaveTextContent("Only the newest runs were counted, so these numbers can be higher.");
   expect(within(list).getByText("Lead scoring ran 80 times, all done")).toBeVisible();
-  // The link's count is partial the same way.
-  expect(screen.getByTestId("home-see-all")).toHaveTextContent("See all 80+ runs");
+  // The link has no count to be partial.
+  expect(screen.getByTestId("home-see-all")).toHaveTextContent(/^See runs since /);
 });
 
 test("an uncut list of runs shows no partial mark", async () => {

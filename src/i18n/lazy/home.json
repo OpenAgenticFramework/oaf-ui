@@ -66,8 +66,9 @@
           "continue_sr": " building {name}"
         },
         "see_all_runs": "See all runs",
-        "see_runs_since": "See all {count} runs",
-        "see_runs_since_one": "See 1 run",
+        "see_runs_since_time": "See runs since {when}",
+        "see_runs_since_time_one": "See runs since {when}",
+        "see_runs_since_date": "See runs since {when}",
         "showing": "Showing {shown} of {count}",
         "calm_title": "All quiet. Nothing is waiting for you.",
         "calm_body": "When a run finishes or something needs you, it shows up here.",
@@ -142,8 +143,9 @@
           "continue_sr": " construyendo {name}"
         },
         "see_all_runs": "Ver todas las ejecuciones",
-        "see_runs_since": "Ver las {count} ejecuciones",
-        "see_runs_since_one": "Ver 1 ejecución",
+        "see_runs_since_time": "Ver ejecuciones desde las {when}",
+        "see_runs_since_time_one": "Ver ejecuciones desde la {when}",
+        "see_runs_since_date": "Ver ejecuciones desde el {when}",
         "showing": "Se muestran {shown} de {count}",
         "calm_title": "Todo tranquilo. Nada te espera.",
         "calm_body": "Cuando una ejecución termine o algo te necesite, aparecerá aquí.",
