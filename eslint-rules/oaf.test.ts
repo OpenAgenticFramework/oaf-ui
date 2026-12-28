@@ -119,3 +119,34 @@ describe("control target", () => {
       ],
     });
   });
+
+describe("no raw font family", () => {
+    tester.run("no-raw-font-family", oaf.rules["no-raw-font-family"], {
+      valid: [
+        "const c = 'font-sans text-body';",
+        "const c = <h2 className='font-display text-title font-semibold' />;",
+        "const s = { fontFamily: 'var(--oaf-font-family-mono)' };",
+        "const s = { fontFamily: 'inherit' };",
+        "const a = <p style={{ fontFamily: 'var(--oaf-font-family-sans)' }} />;",
+        "const css = 'font-family: var(--oaf-font-family-display); color: inherit';",
+        "const c = 'font-semibold font-mono';",
+        "el.style.fontFamily = 'var(--oaf-font-family-sans)';",
+        "el.style.setProperty('font-family', 'inherit');",
+        "el.style.setProperty('color', 'inherit');",
+      ],
+      invalid: [
+        { code: "const s = { fontFamily: 'Inter, sans-serif' };", errors: [{ messageId: "family" }] },
+        { code: "const a = <p style={{ fontFamily: \"'IBM Plex Sans'\" }} />;", errors: [{ messageId: "family" }] },
+        { code: "const s = { 'font-family': 'Arial' };", errors: [{ messageId: "family" }] },
+        { code: "const s = { fontFamily: family };", errors: [{ messageId: "family" }] },
+        { code: "const s = { fontFamily: `${a}, serif` };", errors: [{ messageId: "family" }] },
+        { code: "el.style.fontFamily = 'Arial';", errors: [{ messageId: "family" }] },
+        { code: "el.style.setProperty('font-family', 'Arial');", errors: [{ messageId: "family" }] },
+        { code: "const css = 'h1 { font-family: \"IBM Plex Sans\"; }';", errors: [{ messageId: "family" }] },
+        { code: "const css = `font-family: Georgia`;", errors: [{ messageId: "family" }] },
+        { code: "const c = 'font-[Inter] text-sm';", errors: [{ messageId: "arbitrary" }] },
+        { code: "const c = `md:font-['IBM_Plex_Sans'] p-2`;", errors: [{ messageId: "arbitrary" }] },
+        { code: "const c = 'p-2 !font-[var(--x)]';", errors: [{ messageId: "arbitrary" }] },
+      ],
+    });
+  });

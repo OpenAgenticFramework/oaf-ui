@@ -23,6 +23,8 @@ export default tseslint.config(
       "oaf/no-literal-strings": "error",
       "oaf/no-raw-fetch": "error",
       "oaf/no-raw-colours": "error",
+      // Font names live only in src/ds/tokens.css and src/ds/fonts/fonts.css (TOKENS.md "Display face").
+      "oaf/no-raw-font-family": "error",
       // A lazy screen loads through `lazyRoute`, which reloads once when an upgrade removed its chunk
       // (oaf-ui#126). A bare `React.lazy` would crash an open tab on its next visit after an upgrade.
       "no-restricted-imports": ["error", { paths: [{ name: "react", importNames: ["lazy"], message: "Use lazyRoute from src/lazyRoute.ts." }] }],

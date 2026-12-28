@@ -7,6 +7,7 @@
  *   oaf/no-raw-fetch        nothing outside src/api/ calls fetch (or EventSource, XMLHttpRequest)
  *   oaf/no-raw-colours      components use tokens, never a colour value or a palette class
  *   oaf/control-target      a standalone button or link has a 44 px target (TOKENS.md "Sizes")
+ *   oaf/no-raw-font-family  components use the family tokens, never a font name (TOKENS.md "Display face")
  */
 
 const LETTER = /\p{L}/u;
@@ -245,6 +246,73 @@ const controlTarget = {
   },
 };
 
+// A family a component may name: a family token or the parent's. Font names live only in tokens.css and fonts.css.
+const ALLOWED_FAMILY = /^\s*(?:var\(--oaf-font-family-[a-z]+\)|inherit)\s*$/;
+// `font-family: <value>` inside a string (an inline style or injected CSS).
+const CSS_FAMILY = /font-family\s*:\s*([^;"'`}]*)/gi;
+// A Tailwind arbitrary font class (`font-[Inter]`, `md:font-['IBM_Plex_Sans']`): use font-sans, font-display or font-mono.
+const ARBITRARY_FONT = /(?:^|[\s:"'`!])font-\[/;
+
+function propertyName(node) {
+  if (node.computed) return node.key.type === "Literal" ? String(node.key.value) : null;
+  if (node.key.type === "Identifier") return node.key.name;
+  if (node.key.type === "Literal") return String(node.key.value);
+  return null;
+}
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noRawFontFamily = {
+  meta: {
+    type: "problem",
+    docs: { description: "Components use the font family tokens, never a font name" },
+    messages: {
+      family:
+        "Raw font family {{text}}: use font-sans, font-display or font-mono (or var(--oaf-font-family-*)). Font names live only in src/ds/tokens.css and src/ds/fonts/fonts.css.",
+      arbitrary: "Arbitrary font class {{text}}: use font-sans, font-display or font-mono.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const checkText = (node, text) => {
+      const arbitrary = ARBITRARY_FONT.exec(text);
+      if (arbitrary) context.report({ node, messageId: "arbitrary", data: { text: JSON.stringify(arbitrary[0].trim()) } });
+      for (const m of text.matchAll(CSS_FAMILY)) {
+        if (!ALLOWED_FAMILY.test(m[1])) context.report({ node, messageId: "family", data: { text: JSON.stringify(m[1].trim().slice(0, 40)) } });
+      }
+    };
+    const checkValue = (v) => {
+      if (isStringLiteral(v) && ALLOWED_FAMILY.test(literalText(v))) return;
+      const text = isStringLiteral(v) ? literalText(v) : context.sourceCode.getText(v);
+      context.report({ node: v, messageId: "family", data: { text: JSON.stringify(text.trim().slice(0, 40)) } });
+    };
+    return {
+      // `{ fontFamily: ... }`, `{ "font-family": ... }`
+      Property(node) {
+        const name = propertyName(node);
+        if (name === "fontFamily" || name === "font-family") checkValue(node.value);
+      },
+      // `el.style.fontFamily = ...`
+      AssignmentExpression(node) {
+        const t = node.left;
+        if (t.type === "MemberExpression" && !t.computed && t.property.type === "Identifier" && t.property.name === "fontFamily") checkValue(node.right);
+      },
+      // `el.style.setProperty("font-family", ...)`
+      CallExpression(node) {
+        const c = node.callee;
+        const [prop, value] = node.arguments;
+        if (c.type !== "MemberExpression" || c.property.type !== "Identifier" || c.property.name !== "setProperty" || !value) return;
+        if (isStringLiteral(prop) && literalText(prop) === "font-family") checkValue(value);
+      },
+      Literal(node) {
+        if (typeof node.value === "string") checkText(node, node.value);
+      },
+      TemplateElement(node) {
+        checkText(node, node.value.cooked ?? "");
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "oaf" },
   rules: {
@@ -252,5 +320,6 @@ export default {
     "no-raw-fetch": noRawFetch,
     "no-raw-colours": noRawColours,
     "control-target": controlTarget,
+    "no-raw-font-family": noRawFontFamily,
   },
 };

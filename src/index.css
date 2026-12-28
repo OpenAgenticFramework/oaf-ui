@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./ds/tokens.css";
+@import "./ds/fonts/fonts.css";
 @import "./ds/feedback.css";
 @import "./ds/forced-colors.css";
 

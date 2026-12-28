@@ -23,6 +23,8 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 6. **Brand.** An installation may override only `--oaf-brand-accent`, `--oaf-brand-accent-dark`,
    `--oaf-brand-radius-scale`, `--oaf-brand-font-sans`, `--oaf-brand-font-display`. Accent hover, selected fill,
    selection and focus derive from the accent through `color-mix`.
+7. **No font names in views.** A family is `font-sans`, `font-display` or `font-mono`; font names live only in
+   `tokens.css` and `fonts/fonts.css` (`oaf/no-raw-font-family`, `pnpm check:font-family`; "Display face").
 
 ## Themes
 
@@ -238,8 +240,9 @@ Examples: `gap-inline-sm`, `px-inline-md`, `space-y-stack-md`, `p-inset-lg`, `px
 ## Type
 
 Six roles, each a size with its line height (one class sets both). Weights: `font-normal` (`font-regular`), `font-medium`,
-`font-semibold`; nothing else exists. Families: `font-sans` (all UI), `font-display` (h1/h2; set by the base layer),
-`font-mono` (code, ids, data only, never as a style).
+`font-semibold`; nothing else exists. Families: `font-sans` (all UI, the system stack), `font-display` (h1/h2, IBM
+Plex Sans SemiBold; set by the base layer), `font-mono` (code, ids, data only, never as a style). No view names a font:
+see "Display face" and "Body face" below.
 
 | Class | Size/line | Phone (< 600 px) | Weight | Use | Don't use for |
 |---|---|---|---|---|---|
@@ -284,6 +287,74 @@ scale (not measured; to re-check on real devices).
 
 Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, `text-sm` = ui, `text-base` = body,
 `text-lg` = title, `text-xl` and `text-2xl` = heading. `text-3xl` and up do not exist.
+
+### Display face
+
+h1 and h2 draw **IBM Plex Sans SemiBold** (user decision, 2026-12-28: "ibm plex sans, pero recuerda tokenizarlo para
+poder modificarlo fácilmente si es necesario"). Body copy, labels and controls stay on the system stack (HIG
+`branding.md › Best practices`: "use a custom font for headlines and subheadings while using system fonts for body copy
+and captions, because the system fonts are designed for optimal legibility at small sizes").
+
+- **The token.** One line in `tokens.css` holds the whole stack:
+  `--oaf-brand-font-display: "IBM Plex Sans", "IBM Plex Sans Fallback", var(--oaf-brand-font-sans);`. It reaches the page
+  through `--oaf-font-family-display`: the base layer's h1 and h2 (`index.css`), the `font-display` class and the panel
+  title (`components/layout.css`). Changing the face = this line, the files and `@font-face` rules in
+  `fonts/fonts.css`, and the fallback numbers.
+- **Where it applies.** Only h1, h2 and `font-display`. Never body text, labels, buttons, fields or tables. The files
+  carry weight 600 only, so every h1 and h2 draws semibold; a heading that asks for `font-medium` draws 600 too.
+- **The files.** [`fonts/`](./fonts/) holds IBM's own split webfonts from `@ibm/plex-sans` 2.0.0
+  (https://github.com/ibm/plex, `fonts/split/woff2` of the npm tarball), **unmodified**, and the package's licence:
+
+  | File | Covers | sha256 |
+  |---|---|---|
+  | `IBMPlexSans-SemiBold-Latin1.woff2` (22,736 B) | latin: English, Spanish (accents, ñ, ¿, ¡, €) | `8251b7fc61b580c2f52550fa69b3c49fb94fc333815ad301ca6b1f6d15420f85` |
+  | `IBMPlexSans-SemiBold-Latin2.woff2` (15,428 B) | latin-ext | `d32864469edfe58b5f5b5b4d8a31a80779a93a26fddb545b60a0774291a98df5` |
+  | `IBMPlexSans-SemiBold-Latin3.woff2` (8,792 B) | latin-ext (Vietnamese) | `747963ba7905ecafa3b7d232e04b089d016a99ca9f3fcfa1ab1bdf96ce6f4238` |
+  | `IBMPlexSans-LICENSE.txt` | SIL Open Font License 1.1 | `91c25c350d3cac39da2736d74f7ba37ef648f5237a4e330a240615bc8d8c4360` |
+
+  `fonts/fonts.css` is the one place with `@font-face` rules: weight 600, `font-display: swap`, IBM's `unicode-range`
+  values from the package's `css/ibm-plex-sans-all.css` (a page loads only the files its characters need; an English
+  or Spanish page loads Latin1 only), and no `local()`, so every device draws the same file. Vite bundles them from
+  the app's own origin: the CSP's `font-src 'self' data:` stays as it is, and no CDN is used.
+  `fonts/manifest.json` lists the files with their sha256; `pnpm check:notices` and `check:licences` read it (the
+  "Bundled assets" section of `THIRD_PARTY_NOTICES.md`) and fail when a file is not the one listed.
+- **Do not add the npm package.** `@ibm/plex-sans` 2.0.0 runs `ibmtelemetry` on `postinstall` and depends on
+  `@ibm/telemetry-js`. To update, download the tarball from the npm registry, extract it with `tar`, copy the files from
+  `fonts/split/woff2/`, and update the sha256 values here and in `manifest.json`.
+- **The reserved name.** The licence reserves the name "Plex". IBM's files ship unmodified and keep their name. A subset
+  or any other change we make ourselves is a Modified Version under the OFL and must be renamed (no "Plex" in its
+  family name); prefer IBM's own subsets.
+- **The fallback face.** While the file loads (`swap`), titles draw "IBM Plex Sans Fallback": Arial Bold, Arial-BoldMT,
+  Liberation Sans Bold or Helvetica Bold (`local()`), scaled to Plex's metrics, so a title keeps its width and line
+  box when the file arrives. `size-adjust: 97%; ascent-override: 105.7%; descent-override: 28.4%;
+  line-gap-override: 0%`. The system UI font is not used here because it is not metric-matched to Plex.
+  To recompute (with fontTools: `pip install fonttools brotli`):
+  - `size-adjust` = the advance width of a sample of our titles in Plex SemiBold divided by its width in Liberation
+    Sans Bold (metric-compatible with Arial Bold), both in em: sum `hmtx` advances over `getBestCmap()` for every
+    character, divided by `head.unitsPerEm`. The sample is every `*title` string in `src/i18n/en.json` and `es.json`;
+    on 2026-12-28 it measured 96.6 % (248 titles, Liberation Sans 2.1.5), rounded to 97 %.
+  - `ascent-override` = Plex `hhea.ascent` / `unitsPerEm` / size-adjust = 1025 / 1000 / 0.97 = 105.7 %.
+  - `descent-override` = -`hhea.descent` / `unitsPerEm` / size-adjust = 275 / 1000 / 0.97 = 28.4 %.
+  - `line-gap-override` = `hhea.lineGap` / `unitsPerEm` / size-adjust = 0 %.
+- **Accessibility.** Titles are `rem`, so the browser's text size scales them like everything else (HIG `typography.md
+  › Using custom fonts`: "If you use a custom font, make sure it implements the same behaviors"). The web has no Bold
+  Text signal; the titles are already semibold. Known limit.
+- **An installation's own face.** Rule 6: override `--oaf-brand-font-display`. A web font then needs its own
+  `@font-face`, served from the same origin (the CSP allows no other font source).
+- **The guard.** `oaf/no-raw-font-family` fails the lint on a `fontFamily` or `font-family` value in TypeScript other
+  than `var(--oaf-font-family-*)` or `inherit`, and on a `font-[...]` class. `pnpm check:font-family` (in CI) does the
+  same for every stylesheet under `src/`, except `tokens.css` and `fonts/fonts.css`, the only two files that name a
+  font.
+
+### Body face
+
+Body face: `--oaf-brand-font-sans`, the system stack (`ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+"Helvetica Neue", Arial, sans-serif`), read through `--oaf-font-family-sans` by the base layer and the `font-sans` class.
+To switch, edit this line and add its `@font-face` to `src/ds/fonts/fonts.css`. The same guard keeps every component on
+the token. Switching the body to a custom face needs the HIG answer first: `branding.md › Best practices` asks for
+system fonts in body copy and captions, and `typography.md › Using custom fonts` asks a custom font to implement the
+behaviours system fonts have (Dynamic Type, Bold Text). IBM Plex Sans for body would also add the 400 and 500 weights
+and a fallback face for each.
 
 ## Shape, depth, layers
 

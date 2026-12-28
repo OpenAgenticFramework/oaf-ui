@@ -12,9 +12,10 @@
  */
 import { readFileSync } from "node:fs";
 
+import { readAssets, renderAssets } from "./bundled-assets-policy.ts";
 import { read, render, TARGET } from "./notices-policy.ts";
 
-const expected = render(read());
+const expected = render(read()) + renderAssets(readAssets());
 let current: string;
 try {
   current = readFileSync(TARGET, "utf8");
@@ -35,4 +36,4 @@ if (current !== expected) {
   );
   process.exit(1);
 }
-console.log(`check:notices — ${TARGET} matches the production dependency tree`);
+console.log(`check:notices: ${TARGET} matches the production dependency tree and the bundled assets`);
