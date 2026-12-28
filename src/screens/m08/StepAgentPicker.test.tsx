@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** The agent step's agent, chosen by name from the agents the person may read (workflow-2). */
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -35,6 +35,23 @@ test("choosing a published agent by name writes its id to agent_id and keeps the
   expect(changed.at(-1)!.settings).toEqual({ thread_key: "item.data.id", agent_id: lead.id });
   // The id is no longer typed: no text box named Agent.
   expect(screen.queryByRole("textbox", { name: "Agent" })).toBeNull();
+});
+
+test("an agent published a moment ago is choosable the next time the step's panel shows (review 314 P2-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Lead triage" });
+  const draft = fake.draftAgent("Weekly report");
+  await panel(fake, {});
+  await user.click(await screen.findByRole("button", { name: "Agent Choose an agent" }));
+  expect(within(await screen.findByRole("listbox", { name: "Agent" })).getByRole("option", { name: /Weekly report/ })).toHaveAttribute("aria-disabled", "true");
+  cleanup();
+  // Published within the directory's 60 s: the shared copy is still fresh, the picker reads it again anyway.
+  fake.publishDraft(draft.id);
+  await panel(fake, {});
+  await user.click(await screen.findByRole("button", { name: "Agent Choose an agent" }));
+  const list = await screen.findByRole("listbox", { name: "Agent" });
+  await waitFor(() => expect(within(list).getByRole("option", { name: /Weekly report/ })).not.toHaveAttribute("aria-disabled"));
 });
 
 test("a saved agent shows by name and its published version", async () => {

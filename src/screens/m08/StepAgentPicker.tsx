@@ -18,7 +18,8 @@ import { useT } from "../../i18n";
 
 export function StepAgentPicker({ value, editable, onCommit, fallback }: { value: unknown; editable: boolean; onCommit(id: string): void; fallback: ReactNode }) {
   const t = useT();
-  const directory = useAgentDirectory(useApi());
+  // Read again whenever the step's panel shows it: publishing, a new agent or a deletion changes the choices (review 314 P2-1).
+  const directory = useAgentDirectory(useApi(), true, true);
   if (directory.isError || (value !== undefined && typeof value !== "string")) return <>{fallback}</>;
   const agents: AgentChoice[] | undefined = directory.data
     ? [...directory.data].map(([id, entry]) => ({ id, name: entry.name, pictureFileId: entry.pictureFileId, published: entry.published, version: entry.version }))

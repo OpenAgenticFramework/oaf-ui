@@ -84,8 +84,10 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
           </Button>
         )}
         {agentId ? <AgentStepAvatar agentId={agentId} size={20} className="mt-0.5" /> : <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />}
-        <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
-          {t("workflows.panel.title", { name: node.id, kind: headKind })}
+        {/* The step's name, then its kind muted at regular weight (the approved mockup); heard as one name,
+            "triage (Agent · Lead triage)". */}
+        <h2 id={`${id}-title`} aria-label={t("workflows.panel.title", { name: node.id, kind: headKind })} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
+          {node.id} <span className="font-normal text-fg-muted">{headKind}</span>
         </h2>
         {!back && (
           <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.panel.close")}>

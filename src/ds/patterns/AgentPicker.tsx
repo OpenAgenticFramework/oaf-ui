@@ -236,11 +236,15 @@ function AgentList({
       event.preventDefault();
       const agent = published[current];
       if (agent) onPick(agent.id);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onEscape();
     }
+  }
+
+  // Escape closes the list wherever focus is inside it (the search field or Show more), never only in the field.
+  function onPopKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onEscape();
   }
 
   const row = (agent: AgentChoice, index: number | null) => {
@@ -278,7 +282,17 @@ function AgentList({
         : t("ds.agent_picker.count", { shown: shown.length, total: ordered.length });
 
   return (
-    <div id={id} className="oaf-agent-picker__pop" data-testid="agent-picker-list">
+    <div
+      id={id}
+      className="oaf-agent-picker__pop"
+      data-testid="agent-picker-list"
+      onKeyDown={onPopKeyDown}
+      // A press anywhere inside (a row, the search icon, the count, Show more) keeps focus in the search field, so the
+      // list stays open: a popover closes on a press outside it or on a choice (HIG popovers.md).
+      onMouseDown={(event) => {
+        if (event.target !== inputRef.current) event.preventDefault();
+      }}
+    >
       <div className="oaf-agent-picker__search">
         <Search aria-hidden />
         <input
@@ -305,8 +319,6 @@ function AgentList({
         role="listbox"
         aria-label={label}
         className="oaf-agent-picker__list"
-        // A press on a row keeps focus in the search field, so the list stays open (a draft does nothing).
-        onMouseDown={(event) => event.preventDefault()}
       >
         {published.length > 0 && (
           <div role="group" aria-labelledby={`${id}-published`}>
@@ -330,7 +342,15 @@ function AgentList({
           {status}
         </span>
         {shown.length < ordered.length && (
-          <button type="button" className="oaf-agent-picker__more min-h-target" onClick={() => setLimit((n) => n + pageSize)}>
+          <button
+            type="button"
+            className="oaf-agent-picker__more min-h-target"
+            onClick={() => {
+              setLimit((n) => n + pageSize);
+              // The button goes once the last page shows: focus goes back to the search field, never to the page.
+              inputRef.current?.focus();
+            }}
+          >
             {t("ds.agent_picker.more")}
           </button>
         )}

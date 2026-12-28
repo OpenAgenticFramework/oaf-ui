@@ -58,14 +58,17 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
 
 /**
  * The whole directory, read once and shared (see above); `data` is `undefined` while reading, after a failure, or
- * while not `enabled` (no client, or a place that has no agent to name).
+ * while not `enabled` (no client, or a place that has no agent to name). `fresh` reads it again each time the caller
+ * mounts, for a place that acts on what is published (the workflow step's agent picker: an agent published a moment
+ * ago must not still show under Drafts); the shared copy shows meanwhile.
  */
-export function useAgentDirectory(client: ApiClient | undefined, enabled = true) {
+export function useAgentDirectory(client: ApiClient | undefined, enabled = true, fresh = false) {
   return useQuery({
     queryKey: AGENT_DIRECTORY_KEY,
     queryFn: () => readAgentDirectory(client!),
     enabled: enabled && client !== undefined,
     staleTime: 60_000,
+    refetchOnMount: fresh ? "always" : true,
     retry: false,
     retryOnMount: false,
   });

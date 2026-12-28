@@ -144,6 +144,37 @@ test("Show more shows the next rows", async () => {
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
+test("from Show more, Escape still closes; Show more by keys puts focus back in the search field (review 314 P1-1)", async () => {
+  const user = userEvent.setup();
+  render(<Harness start="agt_lead" pageSize={2} />);
+  await user.click(button());
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Show more" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(button()).toHaveFocus();
+  await user.keyboard("{ArrowDown}");
+  await user.tab();
+  // The last page: the button goes, focus never drops to the page.
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("4 of 4 agents")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Find an agent" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(button()).toHaveFocus();
+});
+
+test("a press inside the list that is not on a row (the count, the search icon) keeps it open (review 314 P2-3)", async () => {
+  const user = userEvent.setup();
+  render(<Harness start="agt_lead" />);
+  await user.click(button());
+  await user.click(screen.getByText("4 of 4 agents"));
+  expect(screen.getByRole("listbox")).toBeVisible();
+  await user.click(screen.getByTestId("agent-picker-list").querySelector(".oaf-agent-picker__search svg")!);
+  expect(screen.getByRole("listbox")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Find an agent" })).toHaveFocus();
+});
+
 test("no agents at all says where to make one", async () => {
   const user = userEvent.setup();
   render(<Harness agents={[]} />);
