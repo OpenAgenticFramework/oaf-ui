@@ -5,10 +5,12 @@
  * **An agent run on its workbench** (runs step 2, mockup ph3 section 6), inside the run page:
  *
  * - **Main pane**: the answer, once, at the top (`answer`), then the trace (`AgentTrace`), each step a button.
- * - **Right panel**: the run summary while nothing is chosen (`summary`), or the chosen step: the same head as a
- *   workflow step, its calls (model calls with their model and tokens, tool calls with their state), the outside
- *   content warning when it applies, and the same Input | Output box.
- * - **Bottom panel**: "Events" only (decision 4: an agent run's engine logs come later), each event naming its step.
+ * - **Right panel** ("This run", `RunSidePanel`; wave 2 C4b): two tabs drawn as a segmented control. Summary
+ *   (`summary`), or Step while a step is chosen: under the same head as a workflow step, its calls (model calls with
+ *   their model and tokens, tool calls with their state), the outside content warning when it applies, and the same
+ *   Input | Output box. Events (decision 4: an agent run's engine logs come later), each event naming its step where
+ *   the step changes (run-9).
+ * - The main pane is as tall as the answer and the trace, up to the workbench's height (run-9).
  *
  * The selection is the page's one (`?step=<trace step id>`), as on a workflow run.
  */
@@ -23,7 +25,7 @@ import { AgentTrace, StepDetail } from "./AgentTrace";
 import { IoBox, type IoContent } from "./IoBox";
 import { LlmCallRow } from "./LlmCallRow";
 import { RawTimeline } from "./RawTimeline";
-import { downloadText, RunDock } from "./RunDock";
+import { downloadText, LogTools, PanelTitle, RunSidePanel } from "./RunSidePanel";
 import { announce } from "./runAnnounce";
 import { focusStepOrigin, ioFor, movedByHistory, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
@@ -84,31 +86,52 @@ export function eventSteps(milestones: readonly Milestone[], events: readonly Ru
 
 const STATE: Record<Milestone["state"], RunNodeState> = { done: "done", current: "running", failed: "failed", timed_out: "failed" };
 
+/** The id of a chosen trace step's heading: where focus goes when the step is chosen. */
+const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
+/** A trace step's state and time, as the trace says them ("Done · 3 s"). */
+function useStepLabel(step: Milestone): string {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const ms = milestoneDuration(step);
+  const words = t(`runs.status.${step.state === "current" ? "running" : step.state === "done" ? "succeeded" : step.state}`);
+  return ms !== null ? t("run_step.timing", { state: words, time: shortDuration(ms, i18n.language) }) : words;
+}
+
+/** The head of the right panel while a trace step is chosen (`StepPanelHead`), above the panel's tabs. */
+function AgentStepHead({ step, index, total, conversationIdle, onBack, onMove }: { step: Milestone; index: number; total: number; conversationIdle: boolean; onBack(): void; onMove(by: -1 | 1): void }) {
+  const t = useT();
+  const label = useStepLabel(step);
+  return (
+    <StepPanelHead
+      headingId={headingOf(step.id)}
+      name={milestoneName(step, t, conversationIdle)}
+      kind={t(`run_page.step.kind.${step.kind}`)}
+      index={index}
+      total={total}
+      badge={<StatusBadge state={STATE[step.state]} label={label} />}
+      onBack={onBack}
+      onMove={onMove}
+    />
+  );
+}
+
+/** The chosen trace step's body, in the right panel's Step tab (its head is `AgentStepHead`, above the tabs). */
 function AgentStepPanel({
   run,
   step,
-  index,
-  total,
-  conversationIdle,
   pollMs,
   io,
   onIo,
-  onBack,
-  onMove,
   eventCount,
   onShowEvents,
   onGoToAnswer,
 }: {
   run: Run;
   step: Milestone;
-  index: number;
-  total: number;
-  conversationIdle: boolean;
   pollMs: number;
   io: IoTab | null;
   onIo(io: IoTab): void;
-  onBack(): void;
-  onMove(by: -1 | 1): void;
   eventCount: number;
   onShowEvents(): void;
   onGoToAnswer(): void;
@@ -118,10 +141,6 @@ function AgentStepPanel({
   const tools = useTools();
   const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
-  const ms = milestoneDuration(step);
-  const name = milestoneName(step, t, conversationIdle);
-  const words = t(`runs.status.${step.state === "current" ? "running" : step.state === "done" ? "succeeded" : step.state}`);
-  const label = ms !== null ? t("run_step.timing", { state: words, time: shortDuration(ms, i18n.language) }) : words;
   const calls = step.steps.filter((s): s is ToolCall => s.kind === "tool");
   const [picked, setPicked] = useState(0);
   const call = calls[Math.min(picked, calls.length - 1)];
@@ -152,49 +171,46 @@ function AgentStepPanel({
   }
   const working = step.state === "current";
   const tab = ioFor(io, { working, hasOutput: "value" in output });
-  const headingId = `step-${step.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const headingId = headingOf(step.id);
   return (
-    <section aria-labelledby={headingId} data-testid="agent-step-panel" data-step={step.id} className="flex min-h-full flex-col">
-      <StepPanelHead headingId={headingId} name={name} kind={t(`run_page.step.kind.${step.kind}`)} index={index} total={total} badge={<StatusBadge state={STATE[step.state]} label={label} />} onBack={onBack} onMove={onMove} />
-      <div className="flex flex-1 flex-col gap-stack-md p-inset-md">
-        {step.startedAt && (
-          <dl className={FACTS_CLASS}>
-            <Fact label={t("runs.workflow.panel.started")}>{time.format(new Date(step.startedAt))}</Fact>
-            {step.count > 1 && <Fact label={t("run_page.step.calls")}>{step.count}</Fact>}
-          </dl>
-        )}
-        {step.steps.some((s) => s.kind === "llm") && (
-          <ul className="grid gap-1">
-            {step.steps.map((s) => (s.kind === "llm" ? <li key={s.id} className="rounded-md border border-border p-inset-sm"><LlmCallRow call={s} /></li> : null))}
-          </ul>
-        )}
-        {calls.length > 0 && (
-          <fieldset className="grid gap-1">
-            <legend className="sr-only">{t("run_page.step.calls")}</legend>
-            {calls.map((c, n) => (
-              <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-inset-sm has-checked:border-accent">
-                {calls.length > 1 && <input type="radio" name={`${headingId}-call`} checked={call === c} onChange={() => setPicked(n)} className="mt-1" />}
-                <ToolCallRow call={c} toolName={toolName(c.toolId)} showData={false} />
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {step.steps
-          .filter((s) => s.kind === "child" || s.kind === "approval" || s.kind === "untrusted")
-          .map((s) => (
-            <StepDetail key={s.id} step={s} pollMs={pollMs} toolName={toolName} />
+    <div className="flex flex-1 flex-col gap-stack-md p-inset-md">
+      {step.startedAt && (
+        <dl className={FACTS_CLASS}>
+          <Fact label={t("runs.workflow.panel.started")}>{time.format(new Date(step.startedAt))}</Fact>
+          {step.count > 1 && <Fact label={t("run_page.step.calls")}>{step.count}</Fact>}
+        </dl>
+      )}
+      {step.steps.some((s) => s.kind === "llm") && (
+        <ul className="grid gap-1">
+          {step.steps.map((s) => (s.kind === "llm" ? <li key={s.id} className="rounded-md border border-border p-inset-sm"><LlmCallRow call={s} /></li> : null))}
+        </ul>
+      )}
+      {calls.length > 0 && (
+        <fieldset className="grid gap-1">
+          <legend className="sr-only">{t("run_page.step.calls")}</legend>
+          {calls.map((c, n) => (
+            <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-inset-sm has-checked:border-accent">
+              {calls.length > 1 && <input type="radio" name={`${headingId}-call`} checked={call === c} onChange={() => setPicked(n)} className="mt-1" />}
+              <ToolCallRow call={c} toolName={toolName(c.toolId)} showData={false} />
+            </label>
           ))}
-        {eventCount > 0 && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="step-event-count">
-            <span>{t("run_page.step.events", { count: eventCount })}</span>
-            <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={onShowEvents}>
-              {t("run_page.step.show_only_events")}
-            </Button>
-          </p>
-        )}
-        <IoBox input={input} output={output} tab={tab} onTab={onIo} />
-      </div>
-    </section>
+        </fieldset>
+      )}
+      {step.steps
+        .filter((s) => s.kind === "child" || s.kind === "approval" || s.kind === "untrusted")
+        .map((s) => (
+          <StepDetail key={s.id} step={s} pollMs={pollMs} toolName={toolName} />
+        ))}
+      {eventCount > 0 && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="step-event-count">
+          <span>{t("run_page.step.events", { count: eventCount })}</span>
+          <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={onShowEvents}>
+            {t("run_page.step.show_only_events")}
+          </Button>
+        </p>
+      )}
+      <IoBox input={input} output={output} tab={tab} onTab={onIo} />
+    </div>
   );
 }
 
@@ -298,18 +314,33 @@ export function AgentRunView({
   const selected = step?.id ?? null;
   const [only, setOnly] = useState(false);
   const [wrap, setWrap] = useState(true);
+  // The right panel's tab: a step chosen opens its Step tab (the first); "Show only these" opens Events.
+  const [panelTab, setPanelTab] = useState("summary");
+  // A failure's "Show in timeline" opens Events, where its rows are marked; a new request while rendering.
+  const revealN = reveal ? `${reveal.step}:${reveal.n}` : null;
+  const [revealSeen, setRevealSeen] = useState<string | null>(null);
+  if (revealN !== revealSeen) {
+    setRevealSeen(revealN);
+    if (revealN !== null) setPanelTab("events");
+  }
 
+  // The tab a step was chosen from: Back goes back to it, where focus returns to what chose it.
+  const fromTab = useRef("summary");
   const opener = useRef<HTMLElement | null>(null);
   const focusPanel = useRef(false);
   const focusBack = useRef(false);
   const focusAnswer = useRef(false);
   const choose = useCallback(
     (id: string) => {
-      if (selection.step === null && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+      if (selection.step === null) {
+        if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+        fromTab.current = panelTab;
+      }
       focusPanel.current = true;
+      setPanelTab("summary");
       selection.select(id);
     },
-    [selection],
+    [selection, panelTab],
   );
   const back = useCallback(() => {
     focusBack.current = true;
@@ -323,11 +354,13 @@ export function AgentRunView({
     if (selected === was) return;
     if (selected !== null) {
       announce(t("run_page.announce.step", { name: names.get(selected) ?? selected, n: at + 1, total: milestones.length }));
-      if (focusPanel.current || movedByHistory()) document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+      if (focusPanel.current || movedByHistory()) document.getElementById(headingOf(selected))?.focus();
       focusPanel.current = false;
       return;
     }
     announce(t("run_page.announce.summary"));
+    setPanelTab(fromTab.current);
+    fromTab.current = "summary";
     if (focusAnswer.current) {
       // "Answer" from a step that hid the main pane: the step let go, the answer's heading takes focus.
       focusAnswer.current = false;
@@ -362,7 +395,7 @@ export function AgentRunView({
     [owners, names],
   );
   const eventCount = selected === null ? 0 : events.filter((e) => owners.get(e.id) === selected).length;
-  const title = t("run_page.dock.events");
+  const title = t("run_page.log.events");
 
   const main = (
     <div className="oaf-bench-scroll grid content-start gap-stack-lg p-inset-md" data-pane-stop="" tabIndex={-1}>
@@ -370,39 +403,82 @@ export function AgentRunView({
       <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={conversationIdle} selected={selected} onSelect={choose} />
     </div>
   );
-  const side = step ? (
-    <div className="oaf-bench-scroll">
-      <AgentStepPanel
-        key={step.id}
-        run={run}
-        step={step}
-        index={at}
-        total={milestones.length}
-        conversationIdle={conversationIdle}
-        pollMs={pollMs}
-        io={selection.io}
-        onIo={selection.setIo}
-        onBack={back}
-        onMove={(by) => {
-          const next = milestones[at + by];
-          if (next) {
-            focusPanel.current = true;
-            selection.select(next.id);
-          }
-        }}
-        eventCount={eventCount}
-        onShowEvents={() => {
-          setOnly(true);
-          announce(t("run_page.announce.only_events", { count: eventCount, name: names.get(step.id) ?? step.id }));
-          requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=run-events]")?.focus());
-        }}
-        onGoToAnswer={goToAnswer}
-      />
-    </div>
-  ) : (
-    <RunSummaryPanel hint={t("run_page.summary.hint_agent")}>
-      {summary}
-    </RunSummaryPanel>
+  const panelHeading = step ? headingOf(step.id) : "run-panel-title";
+  const side = (
+    <RunSidePanel
+      headingId={panelHeading}
+      head={
+        step ? (
+          <AgentStepHead
+            step={step}
+            index={at}
+            total={milestones.length}
+            conversationIdle={conversationIdle}
+            onBack={back}
+            onMove={(by) => {
+              const next = milestones[at + by];
+              if (next) {
+                focusPanel.current = true;
+                selection.select(next.id);
+              }
+            }}
+          />
+        ) : (
+          <PanelTitle id={panelHeading} />
+        )
+      }
+      tab={panelTab}
+      onTab={setPanelTab}
+      testId={step ? "agent-step-panel" : undefined}
+      node={step?.id}
+      tabs={[
+        step
+          ? {
+              id: "summary",
+              label: t("run_page.panel.step"),
+              content: (
+                <AgentStepPanel
+                  key={step.id}
+                  run={run}
+                  step={step}
+                  pollMs={pollMs}
+                  io={selection.io}
+                  onIo={selection.setIo}
+                  eventCount={eventCount}
+                  onShowEvents={() => {
+                    setOnly(true);
+                    setPanelTab("events");
+                    announce(t("run_page.announce.only_events", { count: eventCount, name: names.get(step.id) ?? step.id }));
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=run-events]")?.focus());
+                  }}
+                  onGoToAnswer={goToAnswer}
+                />
+              ),
+            }
+          : {
+              id: "summary",
+              label: t("run_page.panel.summary"),
+              content: <RunSummaryPanel hint={t("run_page.summary.hint_agent")}>{summary}</RunSummaryPanel>,
+            },
+        {
+          id: "events",
+          label: title,
+          count: events.length,
+          tools: (
+            <LogTools
+              tab="events"
+              only={only && selected !== null}
+              onOnly={setOnly}
+              canOnly={selected !== null}
+              wrap={wrap}
+              onWrap={setWrap}
+              onDownload={() => downloadText("run-events.txt", events.map((e) => [e.time, e.type, names.get(owners.get(e.id) ?? "") ?? ""].filter(Boolean).join("  ")).join("\n"))}
+            />
+          ),
+          content: <RawTimeline run={run} events={events} error={error} reveal={reveal} stepOf={stepOf} selected={selected} only={only} wrap={wrap} onSelect={choose} />,
+        },
+      ]}
+    />
   );
   // A header link (ph3b): the step it names, on the tab that holds the value.
   const followFromHeader = (id: string, io: "input" | "output") => {
@@ -410,7 +486,8 @@ export function AgentRunView({
     if (id === selected) {
       // The step already chosen: the page says it again and its heading takes focus (review #280 P3-2).
       announce(t("run_page.announce.step", { name: names.get(id) ?? id, n: at + 1, total: milestones.length }));
-      document.getElementById(`step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+      setPanelTab("summary");
+      document.getElementById(headingOf(id))?.focus();
       return;
     }
     choose(id);
@@ -420,30 +497,7 @@ export function AgentRunView({
       <InHeader which="io">
         <AgentIoRows run={run} answerShown={answered} milestones={milestones} names={names} selected={selected} onFollow={followFromHeader} onGoToAnswer={goToAnswer} />
       </InHeader>
-      <RunWorkbench
-        main={main}
-        side={side}
-        pushed={step !== null}
-        onEscape={back}
-        dockLabel={title}
-        dock={(fold) => (
-          <RunDock
-            title={title}
-            tab="events"
-            onTab={() => {}}
-            fold={fold}
-            tools={{
-              only: only && selected !== null,
-              onOnly: setOnly,
-              canOnly: selected !== null,
-              wrap,
-              onWrap: setWrap,
-              onDownload: () => downloadText("run-events.txt", events.map((e) => [e.time, e.type, names.get(owners.get(e.id) ?? "") ?? ""].filter(Boolean).join("  ")).join("\n")),
-            }}
-            parts={[{ id: "events", label: title, count: events.length, content: <RawTimeline run={run} events={events} error={error} reveal={reveal} stepOf={stepOf} selected={selected} only={only} wrap={wrap} onSelect={choose} /> }]}
-          />
-        )}
-      />
+      <RunWorkbench main={main} side={side} pushed={step !== null} onEscape={back} fit />
     </>
   );
 }

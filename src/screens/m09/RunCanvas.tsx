@@ -159,12 +159,14 @@ export function RunCanvas(props: {
   return <RunCanvasBody {...props} />;
 }
 
-/** A phone opens on the list (ph3: "Diagram as List" under 600 px): the drawing is one tap away. */
-const NARROW = "(max-width: 599px)";
-
+/**
+ * Every width opens on the drawing (wave 2 M2, the user's answer of 2026-12-28; ph3 opened a phone on the List): on a
+ * phone it is drawn in bands one step wide, so the steps stack top to bottom with a connector between each
+ * (`bandedGraph`, `FacingEdge`). The List is one tap away.
+ */
 function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
   const t = useT();
-  const [view, setView] = useState<"drawing" | "list">(() => (typeof window !== "undefined" && window.matchMedia?.(NARROW).matches ? "list" : "drawing"));
+  const [view, setView] = useState<"drawing" | "list">("drawing");
   const { onOpenNode } = props;
   // Each step's state and time in words, for its accessible name: this canvas is what reads the clock.
   const nodeStatus = useStepLabels();

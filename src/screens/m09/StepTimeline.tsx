@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **A workflow run's timeline** (runs step 2, ph3, in the bottom panel): one row per step, in the diagram's order,
- * with a bar for when it ran within the run and its state and time ("Done · 1.4 s"). It is where the time went at a
+ * **A workflow run's timeline** (runs step 2, ph3; wave 2 C4b: the right panel's "Timeline" tab): one row per step,
+ * in the diagram's order, with a bar for when it ran within the run and its state and time ("Done · 1.4 s"). It is where the time went at a
  * glance, and a keyboard path to every step: each row is a button that chooses its step, and the chosen one is
  * marked (`aria-current`).
  *

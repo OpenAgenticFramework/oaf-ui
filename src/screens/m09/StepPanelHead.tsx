@@ -2,11 +2,12 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The head of the right panel while a step is chosen** (runs step 2, ph3), the same on a workflow run and an agent
- * run: "Run summary" to go back (Escape does the same), the step's name and kind, Previous and Next, and
- * "Step N of M" with the step's state and time.
+ * **The head of the right panel while a step is chosen** (runs step 2, ph3; wave 2 mockup `run.html`), the same on a
+ * workflow run and an agent run, above the panel's tabs: "Summary" to go back (Escape does the same), "Step N of M",
+ * Previous and Next on one row; then the step's name (the panel's heading and F6 stop), its kind, and its state and
+ * time as the diagram says them.
  */
-import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
@@ -34,34 +35,35 @@ export function StepPanelHead({
 }) {
   const t = useT();
   return (
-    <div className="grid gap-stack-sm border-b border-border px-inset-md pt-inset-sm pb-inset-md">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ms-2 w-fit"
-        onClick={onBack}
-        aria-label={t("run_page.step.back_label")}
-        aria-keyshortcuts="Escape"
-        title={t("run_page.step.back_title")}
-        data-testid="step-back"
-      >
-        <ArrowLeft aria-hidden />
-        {t("run_page.summary.title")}
-      </Button>
-      <div className="flex items-start gap-2">
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          {/* The pane's stop for F6, and where focus goes when a step is chosen. */}
-          <h2 id={headingId} tabIndex={-1} data-pane-stop="" className="text-lg font-semibold wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-accent">
-            {name}
-          </h2>
-          {kind && <p className="text-sm text-fg-muted">{kind}</p>}
-        </div>
+    <div className="grid flex-none gap-stack-xs border-b border-border px-inset-md pt-1 pb-inset-sm">
+      <div className="flex items-center gap-inline-xs">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2"
+          onClick={onBack}
+          aria-label={t("run_page.step.back_label")}
+          aria-keyshortcuts="Escape"
+          title={t("run_page.step.back_title")}
+          data-testid="step-back"
+        >
+          <ChevronLeft aria-hidden />
+          {t("run_page.panel.summary")}
+        </Button>
+        <span className="flex-1" />
         <Button variant="ghost" size="icon" aria-label={t("run_page.step.previous")} disabled={index <= 0} onClick={() => onMove(-1)} data-testid="step-previous">
-          <ChevronUp aria-hidden />
+          <ChevronLeft aria-hidden />
         </Button>
-        <Button variant="ghost" size="icon" aria-label={t("run_page.step.next")} disabled={index >= total - 1} onClick={() => onMove(1)} data-testid="step-next">
-          <ChevronDown aria-hidden />
+        <Button variant="ghost" size="icon" className="-me-2" aria-label={t("run_page.step.next")} disabled={index >= total - 1} onClick={() => onMove(1)} data-testid="step-next">
+          <ChevronRight aria-hidden />
         </Button>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {/* The pane's stop for F6, and where focus goes when a step is chosen. */}
+        <h2 id={headingId} tabIndex={-1} data-pane-stop="" className="min-w-0 text-lg font-semibold wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-accent">
+          {name}
+        </h2>
+        {kind && <p className="text-sm text-fg-muted">{kind}</p>}
       </div>
       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm" data-testid="step-place">
         <span className="text-fg-muted tabular-nums">{t("run_page.step.of", { n: index + 1, total })}</span>

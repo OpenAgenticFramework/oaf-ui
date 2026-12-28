@@ -44,7 +44,7 @@ function watchFrames(): { seen: string[]; stop(): void } {
 }
 
 async function openStep(_user: ReturnType<typeof userEvent.setup>, name: string) {
-  // The step is chosen from the bottom panel's timeline (runs step 2); its panel is the right panel's.
+  // The step is chosen from the right panel's Timeline tab (runs step 2, C4b); its panel is the right panel.
   const panel = await chooseStep(name);
   await waitFor(() => expect(panel).toHaveAttribute("data-node", name), WAIT);
   return screen.getByRole("region", { name });
@@ -94,11 +94,14 @@ test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, a
   // One box: Output by default, of the attempt that counted (the last).
   expect(within(triage).getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
   await waitFor(() => expect(within(triage).getByTestId("io-output")).toHaveTextContent(/"priority": "high"/), WAIT);
-  // Its log lines are the bottom panel's: here their count, and "Show only these".
+  // Its log lines are the Logs tab's: here their count, and "Show only these".
   await user.click(within(triage).getByTestId("node-show-log"));
   const log = await openTimeline();
   expect(log).toHaveTextContent("Asking the model to sort the ticket");
   expect(within(log).getAllByRole("button").every((b) => b.textContent === "triage")).toBe(true);
+  // "Only the selected step" heads the Timeline too: one row while it is on.
+  expect(screen.getByTestId("timeline-only")).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByTestId("timeline-only"));
 
   const reply = await openStep(user, "reply");
   expect(within(reply).getByTestId("node-skip-reason")).toHaveTextContent("Skipped: the run took another branch.");
@@ -477,4 +480,20 @@ test("a moving workflow run shows Step n of m from the steps that settled, and s
 test("a workflow run that was already over when the page opened shows no progress bar", () => {
   render(progressOf(createI18n("en"), { a: "done", b: "failed" }, true));
   expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+test("a phone opens on the drawing, the List one press away (wave 2 M2)", { timeout: 30_000 }, async () => {
+  const real = window.matchMedia;
+  // Every query matches: a phone's width.
+  window.matchMedia = ((query: string) => ({ matches: true, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  try {
+    const fake = new FakeApi();
+    const { runId } = plantE1Run(fake, { advance: true });
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    await waitFor(() => expect(screen.getByTestId("run-canvas")).toBeInTheDocument(), WAIT);
+    expect(screen.getByRole("button", { name: "Drawing" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    window.matchMedia = real;
+  }
 });

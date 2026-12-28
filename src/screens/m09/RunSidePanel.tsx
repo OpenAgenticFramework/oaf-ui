@@ -2,151 +2,135 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The run page's bottom panel** (runs step 2, ph3, as ph.html's "Timeline and logs"): a workflow run's timeline and
- * log, an agent run's events. Its tools act on the log: "Only the selected step", "Wrap" and "Download"; it folds to
- * its head.
+ * **The run page's right panel** (wave 2 C4b, mockup `run.html`; LAYOUT.md "The run page's workbench"): "This run",
+ * its views as tabs drawn as a segmented control. A workflow run: Summary (Step while a step is chosen), Timeline and
+ * Logs. An agent run: Summary (Step) and Events. It replaces the bottom panel ("Timeline and logs"), whose tools
+ * ("Only the selected step", "Wrap", "Download") now head the tab they act on.
  *
- * With two parts (Timeline and Logs) it is two tabs while the panel is narrower than 1000 px, and the two side by
- * side from there, each under its own small heading. Measured on the panel itself, so a person who widens the
- * right panel gets the tabs back.
+ * The head above the tabs is the caller's: the panel's title ("This run"), or the chosen step's head (Back to the
+ * summary, Previous / Next). It holds the panel's F6 stop and names the panel.
  */
-import { ChevronDown, ChevronUp, Download, WrapText } from "lucide-react";
-import { Tabs as TabsPrimitive } from "radix-ui";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Download, WrapText } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "../../ds/components/button";
+import { SegmentedTabsList, SegmentedTabsTrigger, Tabs } from "../../ds/components/tabs";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { useT } from "../../i18n";
-import type { DockFold } from "./RunWorkbench";
 
-/** From this width of the panel, its parts sit side by side. */
-export const DOCK_SIDE_BY_SIDE = 1000;
-
-export interface DockPart {
+export interface PanelTab {
   id: string;
   label: string;
   /** How many rows, said after the label ("Logs 14"). */
   count?: number;
+  /** The tools that act on this tab's content, at its head. */
+  tools?: ReactNode;
   content: ReactNode;
 }
 
-export interface LogTools {
-  /** Only the chosen step's rows: off while no step is chosen. */
+/** The head of the right panel while no step is chosen: its title, the panel's F6 stop. */
+export function PanelTitle({ id }: { id: string }) {
+  const t = useT();
+  return (
+    <div className="flex min-h-14 flex-none items-center border-b border-border px-inset-md py-inset-sm">
+      <h2 id={id} tabIndex={-1} data-pane-stop="" className="text-lg font-semibold text-fg">
+        {t("run_page.panel.title")}
+      </h2>
+    </div>
+  );
+}
+
+export function RunSidePanel({
+  headingId,
+  head,
+  tabs,
+  tab,
+  onTab,
+  testId,
+  node,
+}: {
+  /** The heading in `head` that names the panel. */
+  headingId: string;
+  head: ReactNode;
+  tabs: readonly PanelTab[];
+  tab: string;
+  onTab(id: string): void;
+  /** While a step is chosen: the step panel's test id, and its node or trace step (`data-node`). */
+  testId?: string;
+  node?: string;
+}) {
+  const t = useT();
+  const shown = tabs.some((p) => p.id === tab) ? tab : tabs[0].id;
+  return (
+    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col" data-testid={testId ?? "run-panel"} data-node={node} data-step={node} data-tab={shown}>
+      {head}
+      <Tabs value={shown} onValueChange={onTab} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-none border-b border-border px-inset-md py-inset-sm">
+          <SegmentedTabsList aria-label={t("run_page.panel.title")} data-testid="run-panel-tabs">
+            {tabs.map((part) => (
+              <SegmentedTabsTrigger key={part.id} value={part.id} data-testid={`run-tab-${part.id}`}>
+                {part.label}
+                {part.count !== undefined && <span className="text-caption text-fg-muted tabular-nums">{part.count}</span>}
+              </SegmentedTabsTrigger>
+            ))}
+          </SegmentedTabsList>
+        </div>
+        {/* Every tab stays mounted, hidden while another is shown: the log keeps its place, and focus can go back to
+            the row that chose a step. */}
+        {tabs.map((part) => (
+          <TabsPrimitive.Content key={part.id} value={part.id} forceMount hidden={part.id !== shown} className="oaf-bench-scroll flex flex-col" data-testid={`run-panel-${part.id}`}>
+            {part.tools && (
+              <div className="flex flex-none flex-wrap items-center gap-x-inline-xs gap-y-0 px-inset-sm pt-inset-sm" role="group" aria-label={t("run_page.log.tools", { name: part.label })}>
+                {part.tools}
+              </div>
+            )}
+            {part.content}
+          </TabsPrimitive.Content>
+        ))}
+      </Tabs>
+    </section>
+  );
+}
+
+/**
+ * The tools of a log (a workflow run's Timeline and Logs, an agent run's Events): "Only the selected step" (off while no
+ * step is chosen), "Wrap" where there are lines to wrap, and "Download".
+ */
+export function LogTools({
+  tab,
+  only,
+  onOnly,
+  canOnly,
+  wrap,
+  onWrap,
+  onDownload,
+}: {
+  /** The tab they head, for their test ids ("logs-only"). */
+  tab: string;
   only: boolean;
   onOnly(only: boolean): void;
   canOnly: boolean;
-  wrap: boolean;
-  onWrap(wrap: boolean): void;
+  wrap?: boolean;
+  onWrap?(wrap: boolean): void;
   onDownload(): void;
-}
-
-export function RunDock({ title, parts, tab, onTab, tools, fold }: { title: string; parts: DockPart[]; tab: string; onTab(id: string): void; tools: LogTools; fold: DockFold }) {
+}) {
   const t = useT();
-  const id = useId();
-  const root = useRef<HTMLElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const sideBySide = parts.length > 1 && width >= DOCK_SIDE_BY_SIDE;
-  const tabs = parts.length > 1 && !sideBySide;
-  const headingId = `${id}-dock`;
-
-  const toolbar = !fold.folded && (
-    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("run_page.dock.tools", { name: title })}>
-      <Button variant={tools.only ? "primary" : "ghost"} size="sm" aria-pressed={tools.only} disabled={!tools.canOnly} onClick={() => tools.onOnly(!tools.only)} data-testid="dock-only">
-        {t("run_page.dock.only")}
-      </Button>
-      <Button variant={tools.wrap ? "secondary" : "ghost"} size="sm" aria-pressed={tools.wrap} onClick={() => tools.onWrap(!tools.wrap)} data-testid="dock-wrap">
-        <WrapText aria-hidden />
-        {t("run_page.dock.wrap")}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={tools.onDownload} data-testid="dock-download">
-        <Download aria-hidden />
-        {t("run_page.dock.download")}
-      </Button>
-    </div>
-  );
-  const foldButton = (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-expanded={!fold.folded}
-      aria-controls={`${id}-body`}
-      aria-label={t(fold.folded ? "run_page.dock.unfold" : "run_page.dock.fold", { name: title })}
-      onClick={fold.toggle}
-      data-testid="dock-fold"
-    >
-      {fold.folded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
-    </Button>
-  );
-  const label = (part: DockPart) => (
-    <>
-      {part.label}
-      {part.count !== undefined && <span className="ms-1.5 text-caption text-fg-muted tabular-nums">{part.count}</span>}
-    </>
-  );
-
   return (
-    <section ref={root} aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col" data-testid="dock">
-      {tabs ? (
-        <TabsPrimitive.Root value={tab} onValueChange={onTab} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-11 flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-inset-sm py-1">
-            <h2 id={headingId} className="sr-only">
-              {title}
-            </h2>
-            <TabsPrimitive.List aria-label={title} className="inline-flex gap-1" data-pane-stop="">
-              {parts.map((part) => (
-                <TabsPrimitive.Trigger
-                  key={part.id}
-                  value={part.id}
-                  className="inline-flex h-control-sm items-center rounded-md px-3 text-sm font-medium text-fg-muted hover:bg-surface-hover hover:text-fg aria-selected:bg-selected aria-selected:text-fg"
-                >
-                  {label(part)}
-                </TabsPrimitive.Trigger>
-              ))}
-            </TabsPrimitive.List>
-            <span className="flex-1" />
-            {toolbar}
-            {foldButton}
-          </div>
-          {!fold.folded && (
-            <div id={`${id}-body`} className="flex min-h-0 flex-1 flex-col">
-              {parts.map((part) => (
-                <TabsPrimitive.Content key={part.id} value={part.id} className="oaf-bench-scroll" data-testid={`dock-${part.id}`}>
-                  {part.content}
-                </TabsPrimitive.Content>
-              ))}
-            </div>
-          )}
-        </TabsPrimitive.Root>
-      ) : (
-        <>
-          <div className="flex min-h-11 flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-1 ps-inset-md pe-inset-sm">
-            <h2 id={headingId} tabIndex={-1} data-pane-stop="" className="text-lg font-semibold text-fg">
-              {parts.length === 1 ? label({ ...parts[0], label: title }) : title}
-            </h2>
-            <span className="flex-1" />
-            {toolbar}
-            {foldButton}
-          </div>
-          {!fold.folded && (
-            <div id={`${id}-body`} className={parts.length > 1 ? "grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "flex min-h-0 flex-1 flex-col"}>
-              {parts.map((part, n) => (
-                <section key={part.id} aria-label={part.label} className={n > 0 ? "oaf-bench-scroll border-s border-border" : "oaf-bench-scroll"} data-testid={`dock-${part.id}`}>
-                  {parts.length > 1 && <h3 className="sticky top-0 z-[1] border-b border-border bg-surface px-inset-md py-1.5 text-caption font-medium text-fg-muted">{label(part)}</h3>}
-                  {part.content}
-                </section>
-              ))}
-            </div>
-          )}
-        </>
+    <>
+      <Button variant={only ? "primary" : "ghost"} size="sm" aria-pressed={only} disabled={!canOnly} onClick={() => onOnly(!only)} data-testid={`${tab}-only`}>
+        {t("run_page.log.only")}
+      </Button>
+      <span className="flex-1" />
+      {onWrap && (
+        <Button variant={wrap ? "secondary" : "ghost"} size="sm" aria-pressed={wrap} onClick={() => onWrap(!wrap)} data-testid={`${tab}-wrap`}>
+          <WrapText aria-hidden />
+          {t("run_page.log.wrap")}
+        </Button>
       )}
-    </section>
+      <Button variant="ghost" size="sm" onClick={onDownload} data-testid={`${tab}-download`}>
+        <Download aria-hidden />
+        {t("run_page.log.download")}
+      </Button>
+    </>
   );
 }
 
