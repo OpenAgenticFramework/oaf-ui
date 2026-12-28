@@ -14,10 +14,13 @@
   display: inline-grid;
   justify-items: start;
   min-width: var(--oaf-size-target-min);
-  background: var(--oaf-color-bg-surface);
+  /* the floating layer's material (TOKENS.md "Shape, depth, layers"); solid where it falls back */
+  background: var(--oaf-material-bg);
+  -webkit-backdrop-filter: var(--oaf-material-filter);
+  backdrop-filter: var(--oaf-material-filter);
   color: var(--oaf-color-fg);
-  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
-  box-shadow: var(--oaf-shadow-popover);
+  border: var(--oaf-border-width) solid var(--oaf-material-border);
+  box-shadow: var(--oaf-material-shadow);
   font: inherit;
   font-size: var(--oaf-text-ui-size);
   line-height: var(--oaf-text-ui-line);
@@ -30,7 +33,7 @@
     opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2),
     visibility 0s;
 }
-.oaf-ribbon:hover { background: var(--oaf-color-bg-hover); }
+.oaf-ribbon:hover { background: var(--oaf-material-bg-hover); }
 .oaf-ribbon[data-side="left"] {
   inset-inline-start: 0;
   max-width: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-sm));
@@ -282,6 +285,16 @@
 .oaf-bsheet[data-state="peek"] {
   translate: 0 calc(100% - var(--oaf-sheet-peek, var(--oaf-size-header)));
   transition: translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in);
+}
+/*
+ * The peek floats over the canvas, so it wears the floating layer's material. Raised, the sheet holds a whole panel
+ * of text and covers the stage: it turns solid, so every pairing on bg-surface holds inside it.
+ */
+.oaf-bsheet[data-state="peek"] {
+  background: var(--oaf-material-bg);
+  -webkit-backdrop-filter: var(--oaf-material-filter);
+  backdrop-filter: var(--oaf-material-filter);
+  border-block-start-color: var(--oaf-material-border);
 }
 .oaf-bsheet__peek { flex: none; display: flex; align-items: flex-start; min-width: 0; }
 .oaf-bsheet__peek .oaf-panel-head { padding-inline-end: 0; }

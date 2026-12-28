@@ -583,6 +583,61 @@
   --oaf-diagram-edge-color-failed: var(--oaf-color-danger);
   --oaf-diagram-edge-color-passed: var(--oaf-color-success);
   --oaf-diagram-dot-color: var(--oaf-color-border);
+
+  /* The floating layer's material (TOKENS.md "Shape, depth, layers"): the Menu button, the ribbons, the canvas
+     tools island and the bottom sheet's peek. A translucent surface tint over a blurred, slightly saturated backdrop.
+     The opacity keeps fg and fg-muted at 4.5:1 and the focus ring at 3:1 over a pure white or pure black ground in
+     both themes (contrast.ts composes the worst grounds); fg-subtle is never drawn on it. The hairline is adaptive
+     (dark on light, light on dark) and decorative: what is on the material is told by its label or icon. */
+  --oaf-material-tint: var(--oaf-color-bg-surface);
+  --oaf-material-tint-hover: var(--oaf-color-bg-hover);
+  --oaf-material-opacity: 84%;
+  --oaf-material-blur: 24px;
+  --oaf-material-saturate: 1.4;
+  --oaf-material-bg: color-mix(in srgb, var(--oaf-material-tint) var(--oaf-material-opacity), transparent);
+  --oaf-material-bg-hover: color-mix(in srgb, var(--oaf-material-tint-hover) var(--oaf-material-opacity), transparent);
+  --oaf-material-filter: blur(var(--oaf-material-blur)) saturate(var(--oaf-material-saturate));
+  --oaf-material-border: color-mix(in srgb, var(--oaf-color-fg) 16%, transparent);
+  --oaf-material-shadow: var(--oaf-shadow-popover);
+}
+
+/*
+ * The material's solid fallback: the surface it replaced, its strong border, no filter. Where the browser draws no
+ * backdrop filter (a translucent tint without blur would hurt legibility), when the person asks for more contrast,
+ * and when they ask for less transparency (where the browser reports that setting).
+ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  .dark {
+    --oaf-material-bg: var(--oaf-material-tint);
+    --oaf-material-bg-hover: var(--oaf-material-tint-hover);
+    --oaf-material-filter: none;
+    --oaf-material-border: var(--oaf-color-border-strong);
+  }
+}
+/*
+ * WebKit (Safari, and every browser on iOS) draws the solid fallback for now: panning and zooming the canvas on a phone
+ * dropped about five times more frames with the material than without it, in WebKit emulation on a desktop host
+ * (measurements/material-perf.spec.ts). Only WebKit still answers to the prefixed property. Lift this block once a
+ * real iPhone shows the cost is gone.
+ */
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  :root,
+  .dark {
+    --oaf-material-bg: var(--oaf-material-tint);
+    --oaf-material-bg-hover: var(--oaf-material-tint-hover);
+    --oaf-material-filter: none;
+    --oaf-material-border: var(--oaf-color-border-strong);
+  }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root,
+  .dark {
+    --oaf-material-bg: var(--oaf-material-tint);
+    --oaf-material-bg-hover: var(--oaf-material-tint-hover);
+    --oaf-material-filter: none;
+    --oaf-material-border: var(--oaf-color-border-strong);
+  }
 }
 
 /* Mobile and touch: compact controls are drawn 44 (the target is 44 everywhere), tighter gutter, field text in the

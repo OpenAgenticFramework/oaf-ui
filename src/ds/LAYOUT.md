@@ -243,6 +243,12 @@ them in a `relative` host that fills the view (the immersive canvas page, `h-dvh
 and `fixed`. Everything that opens and its × share `--oaf-shell-ribbon-top`, in a `control-md` row: the Menu ribbon
 and the drawer's ×, the panel's ribbon and the panel's ×, all on one line.
 
+**The floating layer wears the material** (TOKENS.md › Shape, depth, layers): the ribbons, the floating Menu button,
+a canvas page's tools island while it floats over the canvas, and the bottom sheet's peek are translucent over a
+blurred backdrop, so the canvas or page behind them shows through. The right panel, the drawer, the raised sheet and
+everything in the page stay flat. A material never sits on another; the solid fallback (no backdrop filter, WebKit
+for now, more contrast, less transparency) is the surface they replaced.
+
 ## RightPanel
 
 ```tsx
@@ -310,7 +316,8 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
 Props: `side` (`left` | `right`) · `label` · `icon?` · `flags?` (`{ id, icon, label, description?, tone? }`, tones
 `neutral` `info` `warning` `danger`) · `expanded` · `controls` (the container's id) · `keyshortcuts?` · `ref` and any
 button prop. Its name is the label then each flag's `description`: "Chat (Unpublished changes)". Each flag shows an icon
-and a short word (never colour alone). While `expanded` it is `inert` and slides away with its container.
+and a short word (never colour alone). While `expanded` it is `inert` and slides away with its container. It wears the
+floating layer's material; its flags keep their own fills.
 
 ## NavDrawer
 
@@ -339,7 +346,9 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 
 Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
 (`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
-is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured).
+is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured). Folded to its peek it
+wears the floating layer's material over the canvas; raised, it holds a whole panel of text and covers the stage, so it
+turns solid (`bg-surface`) and every pairing on the surface holds inside it.
 
 ## The run page's workbench
 
@@ -555,7 +564,9 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   bottom tools island or the attribution; below 600 px it opens in the canvas's full width. `CanvasOutline` shows
   the same toggle at the top of the list (`inline`), so the list view (first on a phone) has it too. Both take
   `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it in `.oaf-ad__tools`
-  (`align="start"`, `up`; on a phone it opens below the island, which sits at the top there).
+  (`align="start"`, `up`; on a phone it opens below the island, which sits at the top there). The tools island
+  (`.oaf-ad__tools`, `.oaf-wf-page__tools`) wears the floating layer's material while it floats over the canvas; the
+  workflow page's island on a phone sits in the list's flow, in the content layer, and is flat there.
 - **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
   page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,
   `viewport.ts`): a graph that fits is centred, one that does not opens at its start (left, where the data flow
@@ -821,3 +832,5 @@ page) · `testId?`. Import it from `src/ds/patterns/Markdown` (or the patterns i
   would no longer line up), or anything under a ribbon (keep `--oaf-shell-ribbon-room` / `--oaf-canvas-ribbon-room`
   clear).
 - Animate width or height, or add motion that ignores reduced motion.
+- Put the material on anything in the content layer (a page surface, a card, the open panel), stack one material on
+  another, or draw `fg-subtle` text on it.
