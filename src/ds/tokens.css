@@ -361,6 +361,14 @@
   --oaf-flow-trio-border-color: var(--oaf-color-border-strong);
   --oaf-flow-trio-radius: var(--oaf-radius-lg);
 
+  /* component: menu. The leading slot of an item that can carry the selected mark: the mark sits at inline-sm, and
+     the label starts after it (a 16 px icon and its gap). */
+  --oaf-menu-indent: 2rem;
+
+  /* component: dialog. The room a dialog's title keeps clear at its end for the close button (drawn 28, 44 on touch,
+     with its 44 px region), so a long title never runs under it or into its region. */
+  --oaf-dialog-close-room: 3rem;
+
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
   --oaf-shell-rail-width: 3.5rem;

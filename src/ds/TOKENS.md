@@ -43,7 +43,8 @@ else from `prefers-color-scheme`. So the page paints the right theme signed in o
 in either system appearance. It is a file of this origin, not an inline script, because the CSP allows script from
 `'self'` only (`security-headers.conf`); nginx serves it with `no-cache`, as the page that loads it.
 `<meta name="color-scheme" content="light dark">` covers the moment before the stylesheet. The gallery
-(`ds-gallery.html`) loads the same script.
+(`ds-gallery.html`) loads the same script. Other open tabs follow a change at once: `theme.tsx` listens for that
+copy's `storage` event and adopts it without storing it again (the tab that changed it already did).
 
 Write one class per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is
 only for a structural difference between themes, which should be rare.
@@ -360,7 +361,8 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   pointer) count only together with `hit-target`. It is an error in `src/ds`; a link inside a sentence disables it
   on its line with the reason.
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
-- Menu selection: the chosen option of a `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
+- Menu selection (leading slot `--oaf-menu-indent`, 32 at the default text size): the chosen option of a
+  `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
   `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
   that an attribute is currently in effect."). The state itself is `aria-checked`; the mark is `aria-hidden`.
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),

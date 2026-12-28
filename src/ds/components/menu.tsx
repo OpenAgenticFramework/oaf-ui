@@ -28,7 +28,7 @@ export function MenuContent({ className, sideOffset = 4, ...props }: ComponentPr
 
 /** Rows that stack are drawn 44 tall (`min-h-target`): a hit region cannot grow past the row above or below. */
 const itemClass =
-  "relative flex min-h-target cursor-default select-none items-center gap-inline-sm rounded-sm px-inline-sm py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-4";
+  "relative flex min-h-target cursor-default select-none items-center gap-inline-sm rounded-sm px-inline-sm py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-icon-sm";
 
 export type MenuItemProps = ComponentProps<typeof MenuPrimitive.Item> & {
   /**
@@ -77,7 +77,7 @@ export function MenuItem({ className, disabledReason, onSelect, children, ...pro
  */
 function SelectedMark() {
   return (
-    <span className="absolute left-2 flex size-icon-sm items-center justify-center">
+    <span className="absolute left-inline-sm flex size-icon-sm items-center justify-center">
       <MenuPrimitive.ItemIndicator className="flex">
         <Check aria-hidden data-selected-mark className="size-icon-sm" />
       </MenuPrimitive.ItemIndicator>
@@ -88,7 +88,7 @@ function SelectedMark() {
 /** One option of a `MenuRadioGroup` (theme, language, a filter): the chosen one carries the check. */
 export function MenuRadioItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.RadioItem>) {
   return (
-    <MenuPrimitive.RadioItem className={cn(itemClass, "pl-8", className)} {...props}>
+    <MenuPrimitive.RadioItem className={cn(itemClass, "pl-(--oaf-menu-indent)", className)} {...props}>
       <SelectedMark />
       {children}
     </MenuPrimitive.RadioItem>
@@ -98,7 +98,7 @@ export function MenuRadioItem({ className, children, ...props }: ComponentProps<
 /** An item that is on or off on its own (`checked`, `onCheckedChange`): on, it carries the check. */
 export function MenuCheckboxItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
   return (
-    <MenuPrimitive.CheckboxItem className={cn(itemClass, "pl-8", className)} {...props}>
+    <MenuPrimitive.CheckboxItem className={cn(itemClass, "pl-(--oaf-menu-indent)", className)} {...props}>
       <SelectedMark />
       {children}
     </MenuPrimitive.CheckboxItem>
