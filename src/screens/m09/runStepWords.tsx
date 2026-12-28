@@ -249,7 +249,8 @@ export function RunStepMeta({ node }: CanvasNodeContentProps) {
   return (
     <div className="grid justify-items-start gap-1" data-testid="run-step" data-state={words.state}>
       <StatusBadge state={words.state} label={words.label} />
-      {words.progress && words.state === "running" && (
+      {/* Set while a per-item step works, and on one a stopped run left with items not done. */}
+      {words.progress && (
         <span data-testid="node-items" className="text-xs text-fg-muted">
           {t("runs.workflow.items_progress", { done: words.progress.done, total: words.progress.total })}
         </span>

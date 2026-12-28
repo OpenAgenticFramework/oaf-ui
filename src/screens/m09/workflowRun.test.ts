@@ -137,6 +137,28 @@ test.each(["run.run.cancelled", "run.run.failed", "run.run.timed_out"])("a per-i
   expect(Object.values(nodeStates(views(ended)))).not.toContain("running");
 });
 
+test.each([
+  ["run.run.cancelled", "skipped"],
+  ["run.run.failed", "failed"],
+  ["run.run.timed_out", "failed"],
+])("a per-item step with items that never ran is not done once the run is %s: it takes the run's end and keeps n of m", (end, state) => {
+  // Item 1 of 3 finished; the server lists items 2 and 3, which never started.
+  const items = [
+    { type: "run.step.started", payload: { step_id: "s_t", node_id: "triage", item_index: 0, attempt: 1 } },
+    { type: "run.step.succeeded", payload: { step_id: "s_t", node_id: "triage", attempt: 1, output: [{}] } },
+    { type: end, payload: {} },
+  ];
+  const listed = [
+    { id: "s_t2", node_id: "triage", item_index: 1, status: "pending" },
+    { id: "s_t3", node_id: "triage", item_index: 2, status: "pending" },
+  ].map(stepRowOf);
+  const ended = workflowRunModel(events(items));
+  expect(ended.stoppedAs).toBe(state);
+  expect(views(ended, { steps: listed }).triage).toEqual({ state, pendingActionId: null, progress: { done: 1, total: 3 } });
+  // With only the item that ran known, every known item is done, so it stays done.
+  expect(views(ended).triage).toEqual({ state: "done", pendingActionId: null, progress: null });
+});
+
 test("a wait with no pending action (a timer) is not a person", () => {
   const model = workflowRunModel(
     events([
