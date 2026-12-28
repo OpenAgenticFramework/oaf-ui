@@ -231,3 +231,23 @@ export async function showSteps(page: Page): Promise<void> {
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
+
+/**
+ * The invisible 44 px hit regions (TOKENS.md "Sizes"): an empty `::after` larger than its compact control. It is
+ * not drawn content, but the browser counts any box that reaches past the control as scrollable overflow, so
+ * `scrollWidth > clientWidth` on a 28 px button is true even when its text fits.
+ */
+const HIT_REGIONS = ".hit-target::after, .oaf-segmented__item::after, .oaf-canvas .react-flow__controls-button::after";
+
+/**
+ * Runs `measure` with the hit regions switched off, for checks that compare a control's scroll size with its box
+ * ("its text stays in its button"). Text, icons and children still count; only the empty regions are left out.
+ */
+export async function withoutHitRegions<T>(page: Page, measure: () => Promise<T>): Promise<T> {
+  const style = await page.addStyleTag({ content: `${HIT_REGIONS} { display: none !important; }` });
+  try {
+    return await measure();
+  } finally {
+    await style.evaluate((s) => (s as Element).remove());
+  }
+}

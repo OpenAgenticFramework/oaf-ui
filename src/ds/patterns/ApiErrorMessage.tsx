@@ -9,6 +9,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { Button } from "../components/button";
 import { cn } from "../cn";
+import { ACTION_LINK } from "./ActionLink";
 import { Banner, drawIconRef } from "./Banner";
 import { useCopy } from "./copy";
 
@@ -45,7 +46,7 @@ type Secret = NonNullable<ReturnType<typeof notAssigned>>;
 function SecretLink({ secret }: { secret: Secret }) {
   const t = useT();
   return (
-    <Link href={`/connections/services/${encodeURIComponent(secret.connectionId)}`} className="w-fit text-xs text-accent underline-offset-4 hover:underline">
+    <Link href={`/connections/services/${encodeURIComponent(secret.connectionId)}`} className={cn(ACTION_LINK, "w-fit text-xs")}>
       {t("errors.connection.open_secret", { name: secret.name })}
     </Link>
   );
@@ -143,7 +144,7 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
           showRef ? (
             <p className="font-mono text-xs text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p>
           ) : (
-            <button type="button" className="w-fit text-xs text-accent underline-offset-4 hover:underline" onClick={() => setShowRef(true)}>
+            <button type="button" className={cn(ACTION_LINK, "w-fit text-xs")} onClick={() => setShowRef(true)}>
               {t("ds.error.show_reference")}
             </button>
           )

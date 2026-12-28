@@ -128,7 +128,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type={tone === "danger" ? "foreground" : "background"}
               duration={durationOf(item)}
               onOpenChange={(open) => !open && setItems((xs) => xs.filter((x) => x.id !== item.id))}
-              className="oaf-toast flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md pr-10 text-fg shadow-toast"
+              className="oaf-toast flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md pr-12 text-fg shadow-toast"
             >
               {tone !== "neutral" && (
                 <span className="oaf-toast__tile" data-testid="toast-icon-tile">
@@ -151,7 +151,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   </ToastPrimitive.Action>
                 )}
               </div>
-              <ToastPrimitive.Close aria-label={t("ds.close")} className="absolute top-3 right-3 rounded-sm text-fg-muted hover:text-fg">
+              <ToastPrimitive.Close aria-label={t("ds.close")} className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg">
                 <X aria-hidden className="size-4" />
               </ToastPrimitive.Close>
             </ToastPrimitive.Root>

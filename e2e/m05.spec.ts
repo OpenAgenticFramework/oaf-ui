@@ -14,7 +14,7 @@
  * measured on everything the browser holds.
  */
 import { expect, test, type Page } from "./fixtures";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, withoutHitRegions } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 /** `FAKE_STEP_UP_CODE`: the code the fake accepts for an operator's recent second factor. */
@@ -125,12 +125,14 @@ test("a long connection name stays in its row, and its row's buttons keep to the
   await visit(page, "/connections/services", "&theme=light&long_name");
   const row = serviceRow(page, /The billing system/);
   await expect(row).toBeVisible();
-  for (const button of await row.locator("button, a").all()) {
-    // What is drawn in the button fits the button: nothing runs out of its box.
-    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-  }
-  const fits = await row.evaluate((el) => [...el.children].every((part) => part.scrollWidth <= part.clientWidth));
-  expect(fits).toBe(true);
+  await withoutHitRegions(page, async () => {
+    for (const button of await row.locator("button, a").all()) {
+      // What is drawn in the button fits the button: nothing runs out of its box (the empty hit region is not drawn).
+      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    const fits = await row.evaluate((el) => [...el.children].every((part) => part.scrollWidth <= part.clientWidth));
+    expect(fits).toBe(true);
+  });
   await settled(page);
   expect(await axe(page)).toEqual([]);
 });

@@ -80,6 +80,8 @@ export function LinkCard({
       <div className="flex min-w-0 items-start justify-between gap-inline-md">
         {leading && <div className="flex shrink-0">{leading}</div>}
         <Heading className="mr-auto min-w-0 font-sans text-ui font-medium text-fg">
+          {/* The whole card is this link's target (its `after:` covers the card). */}
+          {/* eslint-disable-next-line oaf/control-target */}
           <Link
             href={href}
             className="line-clamp-2 wrap-anywhere text-accent underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none"

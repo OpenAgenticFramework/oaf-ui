@@ -190,7 +190,7 @@ section, and `aria-current="page"` marks the open one (fg text and a 2 px accent
 under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
 **They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
 sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
-is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
+is left out, never disabled. Each link is drawn 44 px tall and at least 44 wide (`min-h-target min-w-target`). Not for in-page views without an address (Radix
 `Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
 
 **The open section does not repeat its link's name as a visible heading.** The link already says it, in the row
@@ -385,8 +385,9 @@ copy of anything is a bug.
   note "Appears when ... ends" and no link before that). Agent run: Input links to the step that received it (its
   Input tab), Result to the answer's heading (`#run-answer-heading`, focus moves there), never the answer's words. A
   plain click chooses the step in place (on the tab named) and marks the link `aria-current`; a new-tab click keeps
-  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; the links are 24 px tall for a
-  fine pointer and 44 px for a coarse one (`pointer-coarse:`), at any width (user's decisions of 2026-12-24).
+  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; each link has a 44 px hit
+  region at every pointer (TOKENS.md "Sizes", HIG first: this replaces the 24 px links for a fine pointer of the user's
+  decisions of 2026-12-24); with a fine pointer it may stay drawn compact and take the region from `hit-target`.
 - **The header's slots** (`RunHeaderSlotsContext`, `InHeader`): the header draws the places, under the title for the
   rows and under the actions for a moving workflow run's "Step n of m"; the agent and workflow views fill them
   through a portal, with data only they read.
@@ -843,8 +844,8 @@ page) · `testId?`. Import it from `src/ds/patterns/Markdown` (or the patterns i
   `aria-expanded` + `aria-controls`; the wide toggle is `aria-pressed` with a fixed name; the sheet's expand button has
   `aria-expanded`. Closed, the panel's h1 stays in the accessibility tree (visually hidden), so the page keeps its
   heading; everything else in it is `inert`.
-- **Targets** ≥ 24 px (`min-w-target`), 44 px on phones and touch (the `control-md` token grows there). Focus is the
-  global `:focus-visible` ring; nothing removes it.
+- **Targets** 44 px at every pointer (TOKENS.md "Sizes"): compact controls keep their drawn size and get `hit-target`,
+  rows that stack are drawn `min-h-target`. Focus is the global `:focus-visible` ring; nothing removes it.
 - **Motion** (decision 17): the panel enters from the right moving left and leaves moving right; its ribbon travels with
   it (leaves moving left as the panel arrives, comes back moving right after half the exit). The drawer enters from
   the left; the Menu ribbon mirrors it. The sheet rises from and falls to its peek. `duration-enter` / `duration-exit`,

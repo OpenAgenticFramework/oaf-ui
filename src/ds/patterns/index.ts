@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
+export * from "./ActionLink";
 export * from "./Badge";
 export * from "./ApiErrorMessage";
 export * from "./Banner";

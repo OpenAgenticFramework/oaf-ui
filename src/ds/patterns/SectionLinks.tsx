@@ -20,7 +20,8 @@
  *   while the section scrolls. Below 960 px it is the row, as `overflow` says. The caller puts the list
  *   and the section side by side (`SECTION_LINKS_SIDE_FRAME`).
  * - A section a person may not use is left out by the caller, never shown disabled.
- * - Each link is a `control-md` tall target (44 px on phones and touch).
+ * - Each link is drawn 44 px tall and at least 44 wide at every pointer (`min-h-target min-w-target`): in the
+ *   side list they stack, so the region is the row itself.
  *
  * No text inside: `label` and every link's `label` come translated from the caller.
  */
@@ -98,12 +99,12 @@ export function SectionLinks<Id extends string>({
                 href={link.href}
                 aria-current={open ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex h-control-md items-center rounded-t-sm px-inline-xs text-sm font-medium text-fg-muted hover:text-fg focus-visible:-outline-offset-2",
+                  "relative inline-flex min-h-target min-w-target items-center justify-center rounded-t-sm px-inline-xs text-sm font-medium text-fg-muted hover:text-fg focus-visible:-outline-offset-2",
                   scroll && "whitespace-nowrap",
                   "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-transparent after:transition-colors after:duration-normal",
                   // The side list: a whole-width line per link, the bar on the start rule.
                   side &&
-                    "desktop:flex desktop:w-full desktop:rounded-none desktop:rounded-e-sm desktop:px-inline-md desktop:whitespace-normal desktop:after:inset-x-auto desktop:after:inset-y-1 desktop:after:-start-px desktop:after:h-auto desktop:after:w-0.5 desktop:hover:bg-surface-muted",
+                    "desktop:flex desktop:w-full desktop:justify-start desktop:rounded-none desktop:rounded-e-sm desktop:px-inline-md desktop:whitespace-normal desktop:after:inset-x-auto desktop:after:inset-y-1 desktop:after:-start-px desktop:after:h-auto desktop:after:w-0.5 desktop:hover:bg-surface-muted",
                   open && "text-fg after:bg-accent",
                 )}
               >

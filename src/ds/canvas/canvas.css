@@ -70,7 +70,39 @@
   border-color: var(--oaf-color-accent);
 }
 
+/* Zoom, fit and the reading size: one island of compact buttons (`control-sm`, 44 on touch). Each has a 44 px hit
+   region (the `hit-target` drawing, index.css); the island's gap and padding are `hit-gap-sm`, so the regions touch,
+   never overlap and stay inside the island (TOKENS.md "Sizes", HIG pointing-devices.md). */
+.oaf-canvas .react-flow__controls {
+  gap: var(--oaf-space-hit-gap-sm);
+  padding: calc(var(--oaf-space-hit-gap-sm) / 2);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-surface);
+}
+
+.oaf-canvas .react-flow__controls-button {
+  position: relative;
+  width: var(--oaf-size-control-sm);
+  height: var(--oaf-size-control-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--oaf-radius-sm);
+}
+
+.oaf-canvas .react-flow__controls-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--oaf-size-target-min));
+  height: max(100%, var(--oaf-size-target-min));
+  translate: -50% -50%;
+}
+
 .oaf-canvas .react-flow__controls-button svg {
+  max-width: var(--oaf-size-icon-sm);
+  max-height: var(--oaf-size-icon-sm);
   fill: currentColor;
 }
 

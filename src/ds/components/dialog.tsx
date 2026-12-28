@@ -25,7 +25,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm text-fg-muted hover:text-fg" aria-label={t("ds.close")}>
+        <DialogPrimitive.Close className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg" aria-label={t("ds.close")}>
           <X aria-hidden className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
