@@ -487,7 +487,10 @@ step falls back to the text box it had.
   covers the panel or needs a sheet.
 - **Keys** as `WhatRanPicker`: ↓ or ↑ on the button opens it; in the search field (a `combobox` with
   `aria-activedescendant`) ↑ ↓ Home End move over the agents that can be chosen, Enter picks; Esc closes. Picking or
-  Esc puts focus back on the button; a press outside or focus leaving the picker closes it.
+  Esc puts focus back on the button; Esc works wherever focus is inside the list (the field or Show more). Show more
+  puts focus back in the search field (the button goes with the last page). A press outside or focus leaving the
+  picker closes it; a press inside it that is not on a row (the count, the search icon) keeps it open (HIG
+  `popovers.md`: a popover closes on a press outside it or on a choice).
 - Rows and Show more keep the 44 px target. The canvas node of an agent step reads "Agent · <name>", "Agent · choose
   one" with none, and "Agent · not found" once the list is in and the agent is not in it (both in the warning tone).
 
