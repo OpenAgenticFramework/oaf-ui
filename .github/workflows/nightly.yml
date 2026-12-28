@@ -1,11 +1,12 @@
 name: Nightly
 
 # Firefox and WebKit end-to-end and axe, on main. Pull requests run Chromium only (test.yml), so a
-# defect only those two browsers show is found here, the next morning. A failure opens one issue
+# defect only those two browsers show is found here, within a week. A failure opens one issue
 # labelled ci-nightly, or comments on the one already open.
 on:
   schedule:
-    - cron: "41 9 * * *"
+    # Weekly, on Monday. The file and the label keep the name they had when it ran every night.
+    - cron: "41 9 * * 1"
   workflow_dispatch:
 
 permissions:
