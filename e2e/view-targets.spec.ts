@@ -7,6 +7,7 @@
  * drawn 44 tall, native selects are drawn 44, and the run page's separators take a 24 px band around a 4 px grip.
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
+import { openSteps, openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const FIRST_PAINT_MS = 15_000;
@@ -123,21 +124,34 @@ test("the run page: each separator draws a 4 px grip in a 24 px band centred on 
   expect(Math.abs(band.x + band.width / 2 - (side.x - 8))).toBeLessThanOrEqual(1);
 });
 
-test("a workflow run's step: its links have the 44 px region; the log's step links do not overlap", async ({ page }) => {
+test("a workflow run's step: its links have the 44 px region and never overlap", async ({ page }) => {
   await workflowRun(page, "?step=triage");
   const panel = page.locator('[data-testid=node-run-panel][data-node="triage"]');
   await expect(panel).toBeVisible();
   for (const id of ["node-agent-run", "node-show-log"]) {
     const link = panel.getByTestId(id);
-    if ((await link.count()) === 0) continue;
+    await expect(link, id).toBeVisible();
     expect(await height(link), id).toBe(28);
     expect(await cornersLandOn(link), id).toEqual([true, true, true, true]);
   }
   expect(await overlaps(panel)).toEqual([]);
-  const logs = page.getByTestId("run-dock").getByRole("tab", { name: /Logs/ });
-  if ((await logs.count()) > 0) await logs.click();
+});
+
+test("an agent run's log: its step links have the 44 px region and never overlap", async ({ page }) => {
+  await page.goto(`${HARNESS}?screens&providers&agent_trace&at=${encodeURIComponent("/runs")}`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const ids = await page.evaluate(() => (window as unknown as { __oafTraceRuns: { parent: string } }).__oafTraceRuns);
+  await page.goto(`${HARNESS}?screens&providers&agent_trace&theme=light&at=${encodeURIComponent(`/runs/${ids.parent}`)}`);
+  await openSteps(page);
+  await openTimeline(page);
   const events = page.getByTestId("run-events");
-  if ((await events.count()) > 0) expect(await overlaps(events)).toEqual([]);
+  await expect(events).toBeVisible();
+  const steps = events.getByTestId("event-step");
+  expect(await steps.count()).toBeGreaterThan(1);
+  const first = steps.first();
+  expect(await height(first)).toBe(28);
+  expect(await cornersLandOn(first)).toEqual([true, true, true, true]);
+  expect(await overlaps(events)).toEqual([]);
 });
 
 test("the workflow builder: the step panel's native selects are drawn at the 44 px target", async ({ page }) => {
