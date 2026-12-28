@@ -64,17 +64,21 @@ tokens change (standard → increased, light / dark):
 | `fg-subtle` | Takes the standard `fg-muted` value | `gray-500` → `gray-600` (5.33 → 7.46:1) | `gray-400` → `gray-300` (5.54 → 7.50:1) |
 | `fg-disabled` | Still exempt, easier to see | `gray-300` → `gray-400` | `gray-600` → `gray-500` |
 | `bg-page` against `bg-surface` | A card or panel stands out without its edge | `gray-25` → `gray-75` (1.04 → 1.16:1) | `gray-950` / `gray-925` → `gray-1000` / `gray-900` (1.05 → 1.22:1) |
-| `bg-subtle`, `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-850`, `gray-1000`, `gray-900` |
+| `bg-subtle` | One step off the page (lighter in light, so status words keep 4.5:1), so a borderless quiet fill (a chat bubble) keeps its shape | `gray-50` (1.05:1 on the `gray-75` page) | `gray-900` → `gray-850` |
+| `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-1000`, `gray-900` |
 | `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
-| `success-border` … `info-border`, `needs-you-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
+| `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
+| `success-border` … `info-border`, `needs-you-border`, `activity-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
+| `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
 Status colours and the accent keep their values: they pass on the new grounds and keep 40 degrees of hue from the
 accent. `pnpm check:contrast` checks every pair below in both themes of both variants, and with increased contrast also
 the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
-the grounds, and selected against hover. To check a brand override with it, run `pnpm check:contrast its-brand.css`
+the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
+flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
 as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
 increased-contrast accent inside its own `@media (prefers-contrast: more)` block; the check reads that too. To look at
 it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature prefers-contrast", or Playwright
@@ -84,8 +88,10 @@ it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature pref
 
 Forced colours (Windows contrast themes, `forced-colors: active`) is not this variant: the browser replaces every colour
 with system colours and paints every fill as the ground. [`forced-colors.css`](./forced-colors.css) gives back the
-states a fill or a line colour carried: a highlighted menu or list option and the current page link take
-`Highlight` / `HighlightText`, only the selected tab keeps a line, a toggle that is on gets an outline. Focus rings
+states a fill or a line colour carried: a highlighted menu or list option (Radix `data-highlighted`; a custom
+listbox marks its active option `data-active`) and the current page link take `Highlight` / `HighlightText`, only
+the selected tab keeps a line (the panel's tab row keeps its rule as a `CanvasText` border, since its usual rule is a
+shadow), a toggle that is on gets an outline. Focus rings
 are outlines and stay. A component that marks a state only with a fill or a line colour adds a `forced-colors:` rule in
 system colours (`forced-colors:aria-[current=true]:border-[Highlight]`, as `CanvasOutline` does). Never use
 `forced-colors` for the increased-contrast variant, or the reverse.

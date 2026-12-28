@@ -8,7 +8,7 @@
  *         --oaf-<component>-*  read only by that component (button, input, run-status, diagram, canvas, shell)
  *         --oaf-brand-*  the only values an installation may override
  *
- * Themes: light on :root, dark on the `dark` class of the root element (theme.tsx; dark is the default).
+ * Themes: light on :root, dark on the `dark` class of the root element (theme.tsx; the device's appearance by default).
  * Each theme has an increased-contrast variant under `@media (prefers-contrast: more)` (below), checked too.
  * Derived values (color-mix, component colours) are redeclared on `:root, .dark` so they recompute in
  * either theme. Colours are #rrggbb (or #rrggbbaa for scrims and shadows) so src/ds/contrast.ts can
@@ -654,11 +654,15 @@
   :root {
     --oaf-color-bg-page: var(--oaf-ref-gray-75);
     --oaf-color-bg-surface: var(--oaf-ref-gray-0);
-    --oaf-color-bg-subtle: var(--oaf-ref-gray-75);
+    /* one step off the page (lighter: a darker step would take status words under 4.5:1), so a borderless quiet
+       fill (a chat bubble) keeps its shape on the page */
+    --oaf-color-bg-subtle: var(--oaf-ref-gray-50);
     --oaf-color-bg-hover: var(--oaf-ref-gray-150);
     --oaf-color-bg-active: var(--oaf-ref-gray-200);
-    /* the selected fill steps away from hover by more accent (30% here, 20% in dark, where accent text must hold) */
+    /* the selected fill steps away from hover by more accent (30% here, 20% in dark, where accent text must hold);
+       the text selection then steps further (45%), or selected text inside a selected row would show no highlight */
     --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
+    --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 45%, var(--oaf-color-bg-surface));
     --oaf-color-bg-inset: var(--oaf-ref-gray-75);
     --oaf-color-bg-disabled: var(--oaf-ref-gray-75);
     --oaf-color-fg: var(--oaf-ref-gray-950);
@@ -677,6 +681,7 @@
     --oaf-color-bg-hover: var(--oaf-ref-gray-800);
     --oaf-color-bg-active: var(--oaf-ref-gray-700);
     --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 20%, var(--oaf-color-bg-surface));
+    --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
     --oaf-color-bg-inset: var(--oaf-ref-gray-1000);
     --oaf-color-bg-disabled: var(--oaf-ref-gray-900);
     --oaf-color-fg: var(--oaf-ref-gray-25);
@@ -695,6 +700,9 @@
     --oaf-color-danger-border: var(--oaf-color-danger);
     --oaf-color-info-border: var(--oaf-color-info);
     --oaf-color-needs-you-border: var(--oaf-color-needs-you);
+    --oaf-color-activity-border: var(--oaf-color-activity);
+    /* the working ring's track is now the full tone, so its sweeping head is a gap of the ground instead */
+    --oaf-activity-sheen: var(--oaf-color-bg-surface);
     --oaf-focus-ring-width: 3px;
   }
 }

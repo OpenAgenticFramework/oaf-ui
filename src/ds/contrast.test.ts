@@ -10,6 +10,7 @@ import {
   DISTINCT_FROM_ACCENT,
   hueDistance,
   mixSrgb,
+  MORE_NON_TEXT_PAIRS,
   NODE_STATE_RUN_STATUS,
   NON_TEXT_PAIRS,
   oklch,
@@ -17,6 +18,7 @@ import {
   RUN_NODE_STATES,
   RUN_STATUSES,
   STEP_PAIRS,
+  SUBTLE_STEP_PAIRS,
   TEXT_PAIRS,
   type TokenSets,
   withMaterialGrounds,
@@ -186,11 +188,27 @@ describe("increased contrast (prefers-contrast: more)", () => {
 
   test("every pair, every fill step and every hue distance passes in both themes", () => {
     const results = checkContrast(more, "more");
-    expect(results.filter((r) => r.kind === "step")).toHaveLength(STEP_PAIRS.length * 2);
+    expect(results.filter((r) => r.kind === "step")).toHaveLength((STEP_PAIRS.length + SUBTLE_STEP_PAIRS.length) * 2);
     expect(results.filter((r) => !r.ok)).toEqual([]);
     expect(checkDistinctness(more, "more").filter((h) => !h.ok)).toEqual([]);
     // The step check belongs to the increased-contrast variant only.
     expect(checkContrast(tokens).some((r) => r.kind === "step")).toBe(false);
+  });
+
+  test("every tinted edge is its tone and reads as a line, the activity edge included", () => {
+    expect(MORE_NON_TEXT_PAIRS).toContainEqual(["color-activity-border", "color-bg-surface"]);
+    for (const theme of ["light", "dark"] as const) {
+      expect(more[theme]["color-activity-border"], theme).toBe(more[theme]["color-activity"]);
+      expect(ratio(more, theme, "color-activity-border", "color-bg-surface"), theme).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("the quiet fill keeps a step from the page, and the text selection shows on a selected row", () => {
+    for (const theme of ["light", "dark"] as const) {
+      expect(more[theme]["color-bg-subtle"], theme).not.toBe(more[theme]["color-bg-page"]);
+      expect(ratio(more, theme, "color-bg-subtle", "color-bg-page"), theme).toBeGreaterThanOrEqual(ratio(tokens, theme, "color-bg-subtle", "color-bg-page"));
+      expect(more[theme]["color-bg-selected"], theme).not.toBe(more[theme]["color-selection"]);
+    }
   });
 
   test("decorative lines take the control line's value and fg-subtle takes fg-muted's", () => {

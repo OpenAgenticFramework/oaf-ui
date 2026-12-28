@@ -143,6 +143,20 @@ export const STEP_PAIRS: Pair[] = [
 export const STEP_MIN = 1.15;
 
 /**
+ * Increased contrast only: the quiet fill (`bg-subtle`, the only fill of a borderless chat bubble) never sits closer
+ * to the grounds around it than it does in the standard theme (1.05:1 on the page in light), so the variant never
+ * flattens a shape the standard theme draws.
+ */
+export const SUBTLE_STEP_PAIRS: Pair[] = on(c("bg-subtle"), [c("bg-page"), c("bg-surface")]);
+export const SUBTLE_STEP_MIN = 1.05;
+
+/**
+ * Increased contrast only: a tinted banner's or panel's edge is its tone, so it reads as a line (3:1) on the grounds
+ * it is drawn on. The standard theme draws these edges as decorative 40% mixes.
+ */
+export const MORE_NON_TEXT_PAIRS: Pair[] = [...FEEDBACK, ...ROLES].flatMap((t) => on(c(`${t}-border`), BASE_SURFACES));
+
+/**
  * Status colours that must stay apart from the accent in hue (OKLCH, at least DISTINCT_MIN_HUE degrees in both
  * themes), so a rebrand cannot silently make Working, Needs you or an outcome read as the current item.
  */
@@ -331,7 +345,8 @@ export function checkContrast(tokens: TokenSets, contrast: Contrast = "standard"
       ["text", TEXT_PAIRS, 4.5],
       ["non-text", NON_TEXT_PAIRS, 3],
     ];
-    if (contrast === "more") checks.push(["step", STEP_PAIRS, STEP_MIN]);
+    if (contrast === "more")
+      checks.push(["non-text", MORE_NON_TEXT_PAIRS, 3], ["step", STEP_PAIRS, STEP_MIN], ["step", SUBTLE_STEP_PAIRS, SUBTLE_STEP_MIN]);
     for (const [kind, pairs, min] of checks) {
       for (const [fg, bg] of pairs) {
         const ratio = contrastRatio(value(fg), value(bg));
