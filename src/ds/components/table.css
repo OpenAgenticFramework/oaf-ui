@@ -7,6 +7,40 @@
  */
 .oaf-table-box[data-stack] { container-type: inline-size; }
 
+/*
+ * `TableRow rowLink` (LAYOUT.md "Tables on phones": a row that opens something is one target). The row is the
+ * positioned box the title link's `::after` stretches over, so the whole row (or card) opens it. Every other
+ * interactive thing in the row, and `data-row-raised` text, sits above that box. Pointer: `bg-hover` and the title
+ * underlined. Keyboard: the ring is drawn on the stretched box, inside the row's edges, so the whole row is ringed.
+ */
+.oaf-table > :is(tbody, tfoot) > tr[data-row-link] { position: relative; }
+/* hover only where there is a pointer: a tap on a touch screen would leave the row marked */
+@media (hover: hover) {
+  .oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+  tr[data-row-link]:hover .oaf-row-link { text-decoration-line: underline; }
+}
+.oaf-row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* above the row's other positioned or animated content (a status badge's ring, a spinning icon), which would
+     otherwise paint over it and swallow the click; the raised items below stay above it at z-raised */
+  z-index: 1;
+}
+.oaf-row-link:focus-visible { outline: none; }
+.oaf-row-link:focus-visible::after {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: calc(var(--oaf-focus-ring-width) * -1);
+  border-radius: var(--oaf-radius-md);
+}
+tr[data-row-link] :is(a[href], button, input, select, textarea, summary, [data-row-raised]):not(.oaf-row-link) {
+  z-index: var(--oaf-z-raised);
+}
+tr[data-row-link] :is(a[href], button, input, select, textarea, summary, [data-row-raised]):not(.oaf-row-link, .absolute, .fixed, .sticky) {
+  position: relative;
+}
+.oaf-row-chevron { display: none; }
+
 @container (max-width: 599px) {
   .oaf-table-box[data-stack] { overflow-x: visible; }
   .oaf-table-box[data-stack] .oaf-table,
@@ -70,6 +104,28 @@
     order: 2;
   }
   .oaf-table-box[data-stack] td[data-slot="actions"] > * { justify-content: flex-start; }
+  /* a card that opens something: the chevron at its trailing edge, on the title's line, in a gutter of its own; the
+     actions take their own 44 px line under a hairline (an empty actions cell draws nothing) */
+  .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr[data-row-link] {
+    padding-inline-end: calc(var(--oaf-space-inset-md) + var(--oaf-size-icon-md) + var(--oaf-space-inline-sm));
+  }
+  .oaf-table-box[data-stack] .oaf-row-chevron {
+    display: block;
+    position: absolute;
+    inset-inline-end: var(--oaf-space-inset-md);
+    top: calc(var(--oaf-space-inset-md) + (1lh - var(--oaf-size-icon-md)) / 2);
+  }
+  @media (hover: hover) {
+    .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+  }
+  .oaf-table-box[data-stack] .oaf-row-link:focus-visible::after { border-radius: var(--oaf-radius-lg); }
+  .oaf-table-box[data-stack] tr[data-row-link] td[data-slot="actions"] {
+    padding-block-start: 0;
+    margin-block-start: var(--oaf-space-stack-xs);
+    border-block-start: var(--oaf-border-width) solid var(--oaf-color-border);
+  }
+  .oaf-table-box[data-stack] tr[data-row-link] td[data-slot="actions"]:empty { display: none; }
+  .oaf-table-box[data-stack] tr[data-row-link] td[data-slot="actions"] :is(a[href], button) { min-height: var(--oaf-size-target-min); }
   /* the column's name before the value; empty alternative text: assistive tech already hears the header */
   .oaf-table-box[data-stack] td[data-label]::before {
     content: attr(data-label);
