@@ -9,8 +9,10 @@
  * - **The one solid status is on the Needs you group's title**, with the count; a row carries only a small
  *   icon in its status colour, and the words always say the status (TOKENS.md rule 4).
  * - **Nothing new** is a calm line and a link to past runs, not an empty box.
- * - **"See all" goes to Runs.** Runs has no "since" filter that an address can set (its Started filter is
- *   a menu of fixed windows held in the page's state, `RunsList.tsx`), so the link opens Runs unfiltered.
+ * - **"See runs since 11:29 AM" opens Runs since the last visit** (`/runs?since=`, `runsSince.ts`), where it is
+ *   the Started filter and can be removed. The link names the moment and carries no number: Runs also lists test
+ *   runs and a workflow's step runs, which Home does not count, so a count would not match the rows. It shows
+ *   when a run Home counts (`countedRuns`) that the person may open is since; otherwise it is "See all runs".
  * - A read that fails or is refused leaves its group out; when every read fails one quiet line says so.
  *   The rest of Home stays usable.
  */
@@ -28,6 +30,7 @@ import { Link } from "../../shell/router";
 import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
 import { readableName, useReadable, mayOpen, type Readable } from "../m09/readable";
+import { runsSincePath, sinceLinkWords } from "../m09/runsSince";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
 
@@ -113,8 +116,16 @@ const ICON: Record<RowKind, { icon: typeof Hand; className: string }> = {
   draft: { icon: CircleDashed, className: "text-fg-muted" },
 };
 
+/** "See runs since 11:29 AM" (es: "desde las 11:29", "desde la 1:05", "desde el 26 dic 2026, 11:29"). */
+function seeRunsSince(t: ReturnType<typeof useT>, since: string, language: string): string {
+  const { kind, when } = sinceLinkWords(since, language);
+  if (kind === "date") return t("home.since.see_runs_since_date", { when });
+  return kind === "time_one" ? t("home.since.see_runs_since_time_one", { when }) : t("home.since.see_runs_since_time", { when });
+}
+
 export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   const t = useT();
+  const { i18n } = useTranslation();
   const client = useApi();
   const me = useMe();
   const actions = useMyActions();
@@ -180,6 +191,9 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   const rowCount = needsItems.length + runRows.length + draftRows.length;
   const items: Item[] = [...needsItems.map((action) => ({ group: "needs" as const, key: action.id, action })), ...[...runRows, ...draftRows].map((row) => ({ group: row.group, key: row.key, row }))];
   const { shown, total } = capRows(items);
+  // Whether a run Home counts (and the person may open) is since the last visit. The link names the moment,
+  // not a number: Runs also lists test runs and a workflow's step runs, so a count would not match its rows.
+  const hasSinceRuns = runs.data ? countedRuns(runs.data.items).some((run) => mayOpen(readable, run.definition) !== false) : false;
   const shownNeeds = shown.flatMap((i) => (i.action ? [i.action] : []));
   const shownRuns = shown.flatMap((i) => (i.row?.group === "runs" ? [i.row] : []));
   const shownDrafts = shown.flatMap((i) => (i.row?.group === "drafts" ? [i.row] : []));
@@ -257,8 +271,8 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
             </div>
           )}
           <div className="home-foot">
-            <Link href="/runs" className="home-link text-ui">
-              {total > shown.length ? t("home.since.see_all_updates", { count: total }) : t("home.since.see_all_runs")}
+            <Link href={hasSinceRuns ? runsSincePath(visit.since) : "/runs"} className="home-link text-ui" data-testid="home-see-all">
+              {hasSinceRuns ? seeRunsSince(t, visit.since, i18n.language) : t("home.since.see_all_runs")}
               <ChevronRight aria-hidden className="size-icon-sm" />
             </Link>
             {total > shown.length && <p className="text-caption text-fg-muted">{t("home.since.showing", { shown: shown.length, count: total })}</p>}

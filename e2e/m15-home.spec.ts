@@ -302,3 +302,50 @@ test("keyboard: the wizard is answered and skipped without a pointer", async ({ 
   await page.keyboard.press("Enter");
   await expect.poll(() => new URL(page.url()).pathname).toBe("/agents");
 });
+
+test("See runs since opens Runs since the last visit: the moment is named, the filter shown, and removed in one step", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const theme of ["light", "dark"] as const) {
+    // `mixed` has a workflow run with a step run of its own and a test run: rows Runs lists and Home does not count.
+    await visit(page, `assistant=ready&onboarded&home_since=mixed&theme=${theme}`);
+    const link = main(page).getByTestId("home-see-all");
+    // The link names the moment and carries no count, because Runs lists more rows than Home counts.
+    await expect(link).toHaveText(/^See runs since \S/);
+    await expect(link).not.toContainText(/\d+ runs/);
+    await link.click();
+    await expect(page).toHaveURL(/\/runs\?since=/);
+    const table = main(page).getByRole("table", { name: "Runs" });
+    await expect(table.getByRole("row").nth(1)).toBeVisible();
+    await expect(main(page).getByRole("button", { name: /^Started: Since / })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /runs?since`).toEqual([]);
+    const clear = main(page).getByRole("button", { name: /^Clear the filter Since / });
+    // The way out is a control of the filter row's own size (44 px on touch and phones, the DS target rule).
+    const started = (await main(page).getByRole("button", { name: /^Started: Since / }).boundingBox())!;
+    expect((await clear.boundingBox())!.height).toBe(started.height);
+    await clear.click();
+    await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "Started: Any time" })).toBeFocused();
+    expect(new URL(page.url()).searchParams.has("since")).toBe(false);
+  }
+});
+
+test("Runs since on a phone: Filters (1), the moment under it, Clear, and no sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "home_since=items&theme=light", `/runs?since=${encodeURIComponent(new Date(Date.now() - 86_400_000).toISOString())}`);
+  await expect(main(page).getByTestId("phone-filters")).toHaveText(/Filters \(1\)/);
+  await expect(main(page).getByTestId("runs-since-phone")).toHaveText(/^Since /);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await settled(page);
+  expect(await axe(page), "390 /runs?since").toEqual([]);
+  const clear = main(page).getByRole("button", { name: /^Clear/ });
+  const clearBox = (await clear.boundingBox())!;
+  expect(clearBox.height).toBeGreaterThanOrEqual(44);
+  // Clear stays on the row of Filters: the moment's caption gives way to it.
+  const filtersBox = (await main(page).getByTestId("phone-filters").boundingBox())!;
+  expect(Math.abs(clearBox.y + clearBox.height / 2 - (filtersBox.y + filtersBox.height / 2))).toBeLessThan(4);
+  await clear.click();
+  await expect(main(page).getByTestId("runs-since-phone")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("since")).toBe(false);
+});
