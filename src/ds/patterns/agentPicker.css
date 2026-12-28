@@ -107,12 +107,14 @@
   flex: 1;
   min-width: 0;
   min-height: var(--oaf-size-target-min);
+  padding-inline: var(--oaf-space-inline-sm);
   border: 0;
+  border-radius: var(--oaf-radius-sm);
   background: transparent;
   color: var(--oaf-color-fg);
   font: inherit;
   font-size: var(--oaf-text-ui-size);
-  outline-offset: -2px;
+  outline-offset: -4px;
 }
 .oaf-agent-picker__search input::placeholder {
   color: var(--oaf-color-fg-muted);
