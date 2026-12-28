@@ -14,7 +14,7 @@ import { useOptionalApiContext } from "../../api/react";
 import type { ApiClient } from "../../api/client";
 import { useT } from "../../i18n";
 import { AgentRobotAvatar } from "./AgentRobotAvatar";
-import { useAgentEntry, useAgentName } from "./directory";
+import { useAgentDirectory, useAgentEntry } from "./directory";
 
 /** The kind whose steps run a published agent, and the setting that names it. */
 export const AGENT_STEP_KIND = "agent.published";
@@ -38,7 +38,11 @@ function PicturedStep({ client, agentId }: { client: ApiClient; agentId: string 
   return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={32} />;
 }
 
-/** The kind line with the agent's name once known: `kindLabel` alone until then. */
+/**
+ * The kind line with the agent's name once known: `kindLabel` alone until then. Once the list is in
+ * and the agent is not in it (deleted, or not the person's to read), it says so in the warning tone:
+ * "Agent · not found". A failed read leaves the kind alone.
+ */
 export function AgentStepKind({ agentId, kindLabel }: { agentId: string; kindLabel: string }): ReactNode {
   const api = useOptionalApiContext();
   if (!api) return kindLabel;
@@ -47,6 +51,15 @@ export function AgentStepKind({ agentId, kindLabel }: { agentId: string; kindLab
 
 function NamedKind({ client, agentId, kindLabel }: { client: ApiClient; agentId: string; kindLabel: string }) {
   const t = useT();
-  const name = useAgentName(client, agentId);
-  return name ? t("canvas.agent_step_kind", { kind: kindLabel, name }) : kindLabel;
+  const directory = useAgentDirectory(client);
+  const name = directory.data?.get(agentId)?.name;
+  if (name) return t("canvas.agent_step_kind", { kind: kindLabel, name });
+  if (directory.data) return <span className="text-warning">{t("canvas.agent_step_missing", { kind: kindLabel })}</span>;
+  return kindLabel;
+}
+
+/** A published-agent step with no agent yet: "Agent · choose one", in the warning tone. */
+export function AgentStepUnchosen({ kindLabel }: { kindLabel: string }) {
+  const t = useT();
+  return <span className="text-warning">{t("canvas.agent_step_choose", { kind: kindLabel })}</span>;
 }

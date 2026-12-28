@@ -1,0 +1,190 @@
+/*
+ * AgentPicker (AgentPicker.tsx; LAYOUT.md "AgentPicker"; mockup wave 2 `picker.html`). Tokens only (TOKENS.md rule 2).
+ * The button is a field: the 44 px control height, the field's strong border and radius. The list floats under the
+ * button from the tablet width up and sits in the page's flow under it on a phone (HIG pickers: "displayed in context,
+ * below or in proximity to the field people are editing").
+ */
+.oaf-agent-picker__button {
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-md);
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--oaf-size-control-lg) + var(--oaf-space-stack-sm));
+  padding: var(--oaf-space-stack-xs) var(--oaf-input-padding-x);
+  border: 1px solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-input-radius);
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  text-align: start;
+  cursor: pointer;
+}
+.oaf-agent-picker__button:hover:not(:disabled) {
+  background: var(--oaf-color-bg-hover);
+}
+.oaf-agent-picker__button[data-open] {
+  border-color: var(--oaf-color-accent);
+}
+.oaf-agent-picker__button[aria-invalid="true"] {
+  border-color: var(--oaf-field-error-border);
+}
+.oaf-agent-picker__button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.oaf-agent-picker__chevron {
+  flex: none;
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+  color: var(--oaf-color-fg-muted);
+}
+
+/* No agent yet, or one not found: an empty dashed tile where the avatar goes. */
+.oaf-agent-picker__blank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--oaf-ref-space-8);
+  height: var(--oaf-ref-space-8);
+  border: 1px dashed var(--oaf-color-border-strong);
+  border-radius: var(--oaf-radius-md);
+  color: var(--oaf-color-fg-muted);
+}
+.oaf-agent-picker__blank svg {
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+}
+
+/* A saved agent that is not in the list, or no longer published: what happened and what to do, in the warning tone. */
+.oaf-agent-picker__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--oaf-space-inline-sm);
+  margin: 0;
+  padding: var(--oaf-space-inset-sm) var(--oaf-space-inline-md);
+  border: 1px solid var(--oaf-color-warning-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-warning-bg);
+  color: var(--oaf-color-fg);
+  font-size: var(--oaf-text-ui-size);
+  overflow-wrap: anywhere;
+}
+.oaf-agent-picker__note svg {
+  flex: none;
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+  margin-top: calc(var(--oaf-ref-space-unit) / 2);
+  color: var(--oaf-color-warning);
+}
+
+.oaf-agent-picker__pop {
+  display: grid;
+  margin-top: var(--oaf-space-stack-xs);
+  border: 1px solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+}
+@media (min-width: 600px) {
+  .oaf-agent-picker__pop {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    z-index: var(--oaf-z-popover);
+    box-shadow: var(--oaf-shadow-popover);
+  }
+}
+
+.oaf-agent-picker__search {
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+  padding-inline: var(--oaf-space-inline-md);
+  border-bottom: 1px solid var(--oaf-color-border);
+}
+.oaf-agent-picker__search svg {
+  flex: none;
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+  color: var(--oaf-color-fg-muted);
+}
+.oaf-agent-picker__search input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--oaf-size-target-min);
+  border: 0;
+  background: transparent;
+  color: var(--oaf-color-fg);
+  font: inherit;
+  font-size: var(--oaf-text-ui-size);
+  outline-offset: -2px;
+}
+.oaf-agent-picker__search input::placeholder {
+  color: var(--oaf-color-fg-muted);
+}
+
+.oaf-agent-picker__list {
+  max-height: calc(var(--oaf-ref-space-16) * 5);
+  overflow-y: auto;
+  padding: var(--oaf-space-stack-xs);
+}
+.oaf-agent-picker__group {
+  margin: 0;
+  padding: var(--oaf-space-stack-sm) var(--oaf-space-inline-md) var(--oaf-space-stack-xs);
+  color: var(--oaf-color-fg-muted);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+  font-weight: 600;
+}
+.oaf-agent-picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-md);
+  min-height: var(--oaf-size-target-min);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-md);
+  border-radius: var(--oaf-radius-sm);
+  cursor: pointer;
+}
+.oaf-agent-picker__option[aria-selected="true"] {
+  background: var(--oaf-color-bg-selected);
+}
+.oaf-agent-picker__option[data-active] {
+  background: var(--oaf-color-bg-hover);
+  outline: 2px solid var(--oaf-color-accent);
+  outline-offset: -2px;
+}
+.oaf-agent-picker__option > svg {
+  flex: none;
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+}
+/* A draft: shown so people know it exists, greyed and never chosen. The text stays at the muted tone's contrast. */
+.oaf-agent-picker__option[aria-disabled="true"] {
+  cursor: default;
+  color: var(--oaf-color-fg-muted);
+}
+.oaf-agent-picker__option[aria-disabled="true"] .oaf-avatar {
+  opacity: 0.5;
+}
+
+.oaf-agent-picker__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oaf-space-inline-md);
+  padding-inline: var(--oaf-space-inline-md);
+  min-height: var(--oaf-size-target-min);
+  border-top: 1px solid var(--oaf-color-border);
+}
+.oaf-agent-picker__more {
+  min-height: var(--oaf-size-target-min);
+  padding-inline: var(--oaf-space-inline-sm);
+  border: 0;
+  background: transparent;
+  color: var(--oaf-color-accent);
+  font: inherit;
+  font-size: var(--oaf-text-ui-size);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}

@@ -20,6 +20,7 @@ export * from "./Details";
 export * from "./SplitPanes";
 export * from "./Markdown";
 export * from "./SectionLinks";
+export * from "./AgentPicker";
 export * from "./useSeen";
 export * from "./DrawIcon";
 export * from "./ThinkingDots";

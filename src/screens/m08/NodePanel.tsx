@@ -8,13 +8,15 @@
  * "always run", and retries (P4S-4, opt-in: zero retries is the default).
  *
  * `tool.call` and `output.message` pick their tool and its connection by name (`StepToolPicker.tsx`,
- * `StepConnection.tsx`); `output.webhook` picks its connection.
+ * `StepConnection.tsx`); `output.webhook` picks its connection; `agent.published` picks its agent from a list
+ * (`StepAgentPicker.tsx`, the DS `AgentPicker`).
  *
  * Every change is the whole new node, handed to `onChange`; the editor puts it in the draft, which
  * saves it. Read-only (a published workflow, or somebody else's lock) shows the same fields, unchanged.
  * Problems the last save reported for this step are listed at the top, by their M08 text.
  */
 import { ArrowLeft, X } from "lucide-react";
+import { AGENT_STEP_KIND } from "../../ds/avatar/AgentStep";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
@@ -30,6 +32,7 @@ import { useT, type Translate } from "../../i18n";
 import { SELECT_CLASS } from "./selectClass";
 import { checkSetting, checkSettings, type SchemaProblem } from "./schemaCheck";
 import { PICKS_CONNECTION, StepConnection } from "./StepConnection";
+import { StepAgentPicker } from "./StepAgentPicker";
 import { StepToolPicker } from "./StepToolPicker";
 import { fieldsOf, jsonText, parseInteger, parseJson, withStepSetting, type FieldSpec } from "./settingsForm";
 
@@ -104,6 +107,8 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
               onCommit={(v) => setSetting(field.name, v)}
             />
           );
+          if (node.kind.slug === AGENT_STEP_KIND && field.name === "agent_id")
+            return <StepAgentPicker key={field.name} value={node.settings.agent_id} editable={editable} onCommit={(v) => setSetting(field.name, v)} fallback={plain} />;
           if (!PICKS_CONNECTION.has(node.kind.slug)) return plain;
           if (field.name === "connection_id") return <StepConnection key={field.name} slug={node.kind.slug} settings={node.settings} editable={editable} onCommit={(v) => setSetting(field.name, v)} />;
           if (field.name === "tool") return <StepToolPicker key={field.name} value={node.settings.tool} editable={editable} onCommit={(v) => setSetting(field.name, v)} fallback={plain} />;

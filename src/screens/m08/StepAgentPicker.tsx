@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **An agent step's agent, by name** (workflow-2): the `AgentPicker` over the agents the person may read,
+ * from the shared agent directory (`ds/avatar/directory.ts`, the same read that names the step on the
+ * canvas). A choice writes the agent's id to `agent_id`, as before; a saved id the list does not hold
+ * is kept and shown as not found, like `StepToolPicker.tsx` keeps a tool it does not list.
+ *
+ * When the list cannot be read, or the saved value is not an id at all, the field stays the text box it
+ * was (`fallback`), so nothing is out of reach.
+ */
+import type { ReactNode } from "react";
+import { useApi } from "../../api/react";
+import { useAgentDirectory } from "../../ds/avatar/directory";
+import { AgentPicker, type AgentChoice } from "../../ds/patterns/AgentPicker";
+import { useT } from "../../i18n";
+
+export function StepAgentPicker({ value, editable, onCommit, fallback }: { value: unknown; editable: boolean; onCommit(id: string): void; fallback: ReactNode }) {
+  const t = useT();
+  const directory = useAgentDirectory(useApi());
+  if (directory.isError || (value !== undefined && typeof value !== "string")) return <>{fallback}</>;
+  const agents: AgentChoice[] | undefined = directory.data
+    ? [...directory.data].map(([id, entry]) => ({ id, name: entry.name, pictureFileId: entry.pictureFileId, published: entry.published, version: entry.version }))
+    : undefined;
+  return <AgentPicker label={t("workflows.setting.agent_id")} value={value} agents={agents} disabled={!editable} onChange={onCommit} />;
+}
