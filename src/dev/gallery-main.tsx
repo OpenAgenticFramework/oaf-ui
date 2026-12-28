@@ -632,7 +632,7 @@ if (params.has("tool_moments")) {
 }
 // ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
 // `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
-// words for (so its banner falls back to "Something went wrong." with the run as the reference), and whose
+// words for (so its banner falls back to "This run failed." with the run as the reference), and whose
 // steps used a tool with a long id: the words that ran past the banner and the rows. Its id is on
 // `window.__oafOverflowRun`.
 if (params.has("run_overflow")) {

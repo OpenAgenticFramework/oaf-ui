@@ -87,7 +87,7 @@ test("test_api_error_banner_keeps_an_unknown_errors_reference_out_of_the_title_a
   const user = userEvent.setup();
   render(wrap(<ApiErrorBanner error={{ error: { code: "run.something_new", message: "x", message_key: "errors.run.something_new", details: {}, request_id: LONG_REFERENCE } }} />));
   const banner = screen.getByRole("alert");
-  expect(banner.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  expect(banner.querySelector("p.font-semibold")?.textContent).toBe("This could not be completed.");
   expect(banner.querySelector("p.font-semibold")?.textContent).not.toContain(LONG_REFERENCE);
   await user.click(screen.getByText("Show technical details"));
   expect(screen.getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${LONG_REFERENCE}`));

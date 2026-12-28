@@ -48,13 +48,13 @@ test("a lazy screen whose chunk vanished in an upgrade reloads once and lands on
   expect(upgrade.served()).toBe(1);
   // One reload: the first document, then the one the recovery loaded.
   expect(upgrade.loads()).toBe(2);
-  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByText("This could not be completed.")).toHaveCount(0);
 });
 
 test("a chunk still missing after that reload shows the error, and does not reload again (oaf-ui#126)", async ({ page }) => {
   const upgrade = await upgradeUnder(page, Infinity);
   await page.goto(LIST);
-  await expect(page.getByText("Something went wrong")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("This could not be completed.")).toBeVisible({ timeout: 15_000 });
   expect(upgrade.loads()).toBe(2);
   // Settled, not between reloads: it stays at two documents.
   await page.waitForTimeout(1_000);

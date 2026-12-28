@@ -603,9 +603,10 @@
     "network_unreachable": "The service cannot be reached. Check your connection and try again.",
     "session_expired": "Your session has ended. Sign in again to continue.",
     "stream_interrupted": "Live updates were interrupted. Reconnecting…",
-    "unknown_error_key": "Something went wrong. Reference: {request_id}",
-    "unknown_error_no_reference": "Something went wrong, and there is no reference for it.",
-    "unknown_error_title": "Something went wrong.",
+    "unknown_error_key": "This could not be completed. Reference: {request_id}",
+    "unknown_error_title": "This could not be completed.",
+    "unknown_error_next": "Try again. If it keeps failing, tell whoever runs OAF and give them the reference below.",
+    "unknown_error_next_no_reference": "Try again. If it keeps failing, tell whoever runs OAF what you were doing.",
     "cookie_unavailable": "You will need to sign in again after reloading this page."
   },
   "errors": {
@@ -1828,6 +1829,8 @@
     },
     "failure": {
       "at_step": "It failed at step {name}.",
+      "failed_at": "This run failed at step {name}.",
+      "failed": "This run failed.",
       "step_failed": "A step of this run failed.",
       "fix_then_again": "Fix that step, then run it again.",
       "change_then_again": "Change that, then run it again.",

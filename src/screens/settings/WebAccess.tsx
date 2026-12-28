@@ -9,7 +9,8 @@
  * - **Saved when picked**, as Runs is saved when its field is left: no Save button, one status at the
  *   head of the section. A refusal is said under the choices and the saved choice is shown again.
  * - **Only an admin changes it** (an admin's session; the service refuses anyone else). Everyone else
- *   sees the choice read-only, with the reason the choices are off said above them.
+ *   sees the current choice as text (`ReadOnlyChoice`), with who can change it under it: never as
+ *   disabled radios, whose greyed value could not be read (DS-5).
  * - A workspace that never chose reads `listed_only`; that is the service's answer, not a default here.
  *
  * Its words load with it (`lazy/settingsWebAccess.json`).
@@ -20,7 +21,7 @@ import { useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
 import type { components } from "../../api/schema";
-import { ChoiceCard } from "../../ds/components/choiceCard";
+import { ChoiceCard, ReadOnlyChoice } from "../../ds/components/choiceCard";
 import { cn } from "../../ds/cn";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
@@ -146,31 +147,46 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
     }
   };
 
+  const privateBlocked = (
+    <p className="mt-1 inline-flex items-start gap-inline-sm text-sm text-fg">
+      <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+      {t("settings.web_access.private_blocked")}
+    </p>
+  );
+
+  if (!editable) {
+    return (
+      <div className="grid gap-stack-sm">
+        <ReadOnlyChoice legend={t("settings.web_access.question")} reason={t("settings.web_access.admins_only")} data-testid="web-access-read-only">
+          <ChoiceCard
+            readOnly
+            name={name}
+            value={current}
+            checked
+            title={t(`settings.web_access.mode.${current}`)}
+            description={t(`settings.web_access.mode_help.${current}`)}
+          />
+        </ReadOnlyChoice>
+        {privateBlocked}
+      </div>
+    );
+  }
+
   return (
-    <fieldset className="grid gap-2" disabled={!editable} aria-describedby={editable ? undefined : `${name}-admins`}>
+    <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium text-fg">{t("settings.web_access.question")}</legend>
-      {/* Read-only says why before the choices, never only by greying them out. */}
-      {!editable && (
-        <p id={`${name}-admins`} className="text-sm text-fg-muted" data-testid="web-access-admins-only">
-          {t("settings.web_access.admins_only")}
-        </p>
-      )}
       {WEB_ACCESS_MODES.map((mode) => (
         <ChoiceCard
           key={mode}
           name={name}
           value={mode}
           checked={current === mode}
-          disabled={!editable}
           title={t(`settings.web_access.mode.${mode}`)}
           description={t(`settings.web_access.mode_help.${mode}`)}
           onChange={() => void pick(mode)}
         />
       ))}
-      <p className="mt-1 inline-flex items-start gap-inline-sm text-sm text-fg">
-        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-        {t("settings.web_access.private_blocked")}
-      </p>
+      {privateBlocked}
       {error && (
         <ApiErrorMessage error={error}>
           <p className="text-fg">{t("settings.web_access.not_saved")}</p>

@@ -5,7 +5,7 @@
  * Settings → Web access (oaf-ui#222, OpenAgenticFramework#55): the four choices and the line no choice
  * changes; an admin's pick is saved at once; anyone else sees the choice read-only and sends nothing.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -33,7 +33,7 @@ test("an admin's pick is saved at once, with no Save button", async () => {
   for (const name of CHOICES) expect(screen.getByRole("radio", { name })).toBeEnabled();
   expect(screen.getByRole("group", { name: "Which websites may agents open?" })).toBeVisible();
   expect(screen.getByText("Private and internal addresses are always blocked.")).toBeVisible();
-  expect(screen.queryByTestId("web-access-admins-only")).toBeNull();
+  expect(screen.queryByTestId("web-access-read-only")).toBeNull();
 
   await user.click(screen.getByRole("radio", { name: "Ask me the first time an agent wants a new website" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."));
@@ -56,21 +56,21 @@ test("a refused save says so and keeps the saved choice", async () => {
   expect(screen.getByRole("radio", { name: "Only the websites listed on each agent" })).toBeChecked();
 });
 
-test.each(["builder", "viewer"] as const)("a %s sees the choice read-only, says why, and sends nothing", async (role) => {
+test.each(["builder", "viewer"] as const)("a %s sees the current choice as text, says who can change it, and has nothing to send", async (role) => {
   const fake = asRole(role);
   fake.webAccess = "any_public";
   await renderSignedIn(fake, () => <WebAccess />);
-  const user = userEvent.setup();
 
-  expect(await screen.findByRole("radio", { name: "Any public website" })).toBeChecked();
-  for (const name of CHOICES) expect(screen.getByRole("radio", { name })).toBeDisabled();
-  expect(screen.getByTestId("web-access-admins-only")).toHaveTextContent("Only an admin can change this.");
-  expect(screen.getByRole("group", { name: "Which websites may agents open?" })).toHaveAccessibleDescription("Only an admin can change this.");
+  const group = await screen.findByRole("group", { name: "Which websites may agents open?" });
+  expect(group).toHaveAccessibleDescription("Only an admin can change this.");
+  // Read-only is not disabled: no radios to grey out, the value is text.
+  expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  expect(within(group).getByText("Any public website")).toHaveClass("text-fg");
+  expect(within(group).getByText("Agents open any public site without asking.")).toBeVisible();
+  expect(within(group).queryByText("No websites")).toBeNull();
+  expect(group.querySelector("[data-readonly][data-value]")).not.toHaveClass("bg-disabled");
   expect(screen.getByText("Private and internal addresses are always blocked.")).toBeVisible();
-
-  await user.click(screen.getByRole("radio", { name: "No websites" }));
   expect(fake.requestsTo("/v1/settings/web-access", "PUT")).toHaveLength(0);
-  expect(screen.getByRole("radio", { name: "Any public website" })).toBeChecked();
 });
 
 test("the section has its own address in workspace settings", async () => {

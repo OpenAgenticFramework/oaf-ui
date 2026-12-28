@@ -141,7 +141,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="oaf-shell relative flex min-h-dvh bg-page text-fg" data-shell={mode}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
         {t("shell.skip_to_content")}
       </a>
       {mode === "overlay" && (
@@ -254,9 +254,9 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   const current = activeItem(groups.flatMap((g) => g.items), path);
   const itemClass = (active: boolean) =>
     cn(
-      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
+      "flex w-full items-center gap-inline-md rounded-md px-inline-md py-inset-sm text-sm font-medium",
       rail && "justify-center px-0",
-      active ? "bg-accent-subtle text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
+      active ? "bg-selected text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
     );
 
   return (
@@ -276,7 +276,7 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
                 return (
                   <li key={item.id}>
                     <Link href={item.path} onClick={onNavigate} aria-current={active ? "page" : undefined} data-rail-item="" className={itemClass(active)}>
-                      <item.icon aria-hidden className="size-4 shrink-0" />
+                      <item.icon aria-hidden className="size-icon-sm shrink-0" />
                       {rail ? <RailTip label={label} /> : <span>{label}</span>}
                     </Link>
                   </li>
@@ -309,7 +309,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
     <SelectTrigger aria-label={t("shell.workspace")} data-rail-item={rail ? "" : undefined} className={rail ? "justify-center px-0 [&>svg:last-child]:hidden" : undefined}>
       {rail ? (
         <>
-          <Building2 aria-hidden className="size-4 shrink-0" />
+          <Building2 aria-hidden className="size-icon-sm shrink-0" />
           <span className="sr-only">
             <SelectValue />
           </span>
@@ -394,16 +394,16 @@ function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: strin
         <button
           type="button"
           data-rail-item=""
-          className={cn("flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-fg hover:bg-surface-muted", rail && "justify-center px-0")}
+          className={cn("flex w-full min-w-0 items-center gap-inline-md rounded-md px-inline-sm py-inset-sm text-sm font-medium text-fg hover:bg-surface-hover", rail && "justify-center px-0")}
         >
-          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-subtle text-xs font-semibold">
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-subtle text-xs font-semibold">
             {initials(name)}
           </span>
           <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate text-start"}>
             {name}
             <span className="sr-only">{t("shell.account_suffix")}</span>
           </span>
-          {rail ? <RailTip label={label} hidden /> : <MoreHorizontal aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+          {rail ? <RailTip label={label} hidden /> : <MoreHorizontal aria-hidden className="size-icon-sm shrink-0 text-fg-muted" />}
         </button>
       </MenuTrigger>
       <MenuContent side={rail ? "right" : "top"} align="start" className="min-w-56">
