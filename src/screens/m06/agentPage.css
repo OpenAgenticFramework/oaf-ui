@@ -323,6 +323,8 @@
     margin-inline-start: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-lg));
   }
   .oaf-ad__picker { flex: 1 1 auto; flex-wrap: nowrap; }
+  /* No room for "All runs" here: Runs is one tap away in the sheet's views. */
+  .oaf-ad__picker [data-testid="run-picker-all"] { display: none; }
   .oaf-ad__picker [data-testid="run-picker-trigger"] { flex: 1 1 auto; }
   .oaf-ad__picker [data-testid="run-picker-trigger"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .oaf-ad__tools .oaf-ad__legend { position: absolute; inset-block-start: 100%; inset-inline-end: 0; }

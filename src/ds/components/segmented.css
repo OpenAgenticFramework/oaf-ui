@@ -55,7 +55,13 @@
 }
 /* Icons only (a tool row): square segments, the word kept as the radio's name (segmented.tsx). */
 .oaf-segmented[data-icon-only] { flex-wrap: nowrap; }
-.oaf-segmented[data-icon-only] .oaf-segmented__item { justify-content: center; min-width: var(--oaf-size-control-sm); padding-inline: var(--oaf-space-inline-sm); }
+/* As tall as a md control in all (the row it sits in); each item keeps its 44 px region from ::after. */
+.oaf-segmented[data-icon-only] .oaf-segmented__item {
+  justify-content: center;
+  min-width: var(--oaf-size-control-sm);
+  min-height: calc(var(--oaf-size-control-md) - 2 * var(--oaf-space-inline-xs) - 2 * var(--oaf-border-width));
+  padding-inline: var(--oaf-space-inline-sm);
+}
 @media (max-width: 599px) {
   .oaf-segmented:not([data-icon-only]) { display: flex; width: 100%; }
   .oaf-segmented:not([data-icon-only]) .oaf-segmented__item { flex: 1; justify-content: center; }

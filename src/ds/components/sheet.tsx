@@ -128,17 +128,19 @@ export function BottomSheet(props: BottomSheetProps) {
         >
           <span className="oaf-bsheet__grabber-bar" />
         </div>
-        <div className="min-w-0 flex-1">{peek}</div>
-        <div className="oaf-bsheet__toggle">
-          {expanded ? (
-            <Button variant="ghost" size="icon" aria-label={labels.collapse} aria-keyshortcuts="Escape" onClick={() => change(false)}>
-              <X aria-hidden />
-            </Button>
-          ) : (
-            <Button ref={expandRef} variant="ghost" size="icon" aria-label={labels.expand} aria-expanded={false} aria-controls={bodyId} onClick={() => change(true)}>
-              <ChevronUp aria-hidden />
-            </Button>
-          )}
+        <div className="oaf-bsheet__peek-row">
+          <div className="min-w-0 flex-1">{peek}</div>
+          <div className="oaf-bsheet__toggle">
+            {expanded ? (
+              <Button variant="ghost" size="icon" aria-label={labels.collapse} aria-keyshortcuts="Escape" onClick={() => change(false)}>
+                <X aria-hidden />
+              </Button>
+            ) : (
+              <Button ref={expandRef} variant="ghost" size="icon" aria-label={labels.expand} aria-expanded={false} aria-controls={bodyId} onClick={() => change(true)}>
+                <ChevronUp aria-hidden />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       <div ref={bodyRef} id={bodyId} className="oaf-bsheet__body" inert={!expanded}>

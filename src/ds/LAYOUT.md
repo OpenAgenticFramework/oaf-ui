@@ -205,6 +205,29 @@ with the accent bar on it, sticky while the section scrolls; below 960 px it is 
 list and the section in `SECTION_LINKS_SIDE_FRAME` (one column, then a 12rem column beside the section). Settings
 uses both (oaf-ui#135): eight sections are a side list on a desktop and one scrolling row on a tablet or a phone.
 
+## PushList: a grouped list that pushes a page in place
+
+```tsx
+const [open, setOpen] = useState<string | null>(null);
+{open ? (
+  <section aria-labelledby="section-title">
+    <PushedHead back={t("agent_page.sections.back")} title={t(current.labelKey)} titleId="section-title" onBack={() => setOpen(null)} />
+    {current.render()}
+  </section>
+) : (
+  <PushList id="sections" label={t("agent_page.edit_sections")} items={[{ id: "memory", label: "Memory", summary: "No memory", icon: Brain }]} onOpen={setOpen} />
+)}
+```
+
+The parts of one thing as one grouped list (`src/ds/patterns/PushList.tsx`, `pushList.css`), like iOS Settings: each
+row a 44 px button with an icon, its name, a one-line summary (cut with an ellipsis) and a chevron. A row pushes that
+part's page **in the same place** (the caller swaps the list for the page under `PushedHead`: Back named after the
+list, and the page's title as an h2), never a modal. Focus goes to the title when a row pushed the page and back to
+the row on Back (`pushRowId(listId, itemId)`). Each row's name is its label (`aria-labelledby`) and its summary its
+description, so names stay exact. A part a person may not use is left out. Use it where a row of tabs would wrap (the
+agent page's Edit sections in the 440 px panel, agent-detail-4); views with their own address stay `SectionLinks`.
+HIG: `lists-and-tables.md`, "iOS Settings uses a hierarchy of lists to help people choose options".
+
 ## Tables on phones
 
 `Table stack` turns each row into a card when the table's **own box** is under 600 px (a container query: a phone,
@@ -244,7 +267,7 @@ and `fixed`. Everything that opens and its × share `--oaf-shell-ribbon-top`, in
 and the drawer's ×, the panel's ribbon and the panel's ×, all on one line.
 
 **The floating layer wears the material** (TOKENS.md › Shape, depth, layers): the ribbons, the floating Menu button,
-a canvas page's tools island while it floats over the canvas, and the bottom sheet's peek are translucent over a
+the workflow page's tools island while it floats over the canvas, and the bottom sheet's peek are translucent over a
 blurred backdrop, so the canvas or page behind them shows through. The right panel, the drawer, the raised sheet and
 everything in the page stay flat. A material never sits on another; the solid fallback (no backdrop filter, WebKit
 for now, more contrast, less transparency) is the surface they replaced.
@@ -299,7 +322,10 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
   window (60 % wide, 40 % between 960 and 1279 px), never narrower than the px; a row of tabs that still does not fit
   scrolls sideways. Read the width from its token, never as a number.
 - **Phone (< 600 px):** a `BottomSheet` with the header as its peek and the tabs and content when expanded; no ribbon,
-  no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded.
+  no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded. There the tabs are drawn
+  as a segmented control (words only, equal segments on an inset track, the chosen one raised with a strong edge and
+  semibold), still a tablist: HIG `segmented-controls.md › Best practices`, "no more than about five segments on
+  iPhone".
 - **Tabs** are Radix tabs: ←/→ wrap, Home/End, roving tabindex, automatic activation. Every tab's content stays mounted
   (state kept) and scrolls on its own. A tab a person may not use is **left out** of `tabs`, never disabled.
   `shortcut: "E"` binds Alt+Shift+E (matched on `e.code`, so Option+Shift on a Mac): it opens the panel on that tab and
@@ -347,7 +373,10 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 ```
 
 Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
-(`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
+(`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. A **grabber**
+(36 x 5, in a full-width strip on top, part of the peek) raises the sheet on a drag up of 24 px or more, folds it on
+a drag down, and switches it on a tap; it is a pointer shortcut, hidden from assistive technology, and the expand and
+× buttons stay the controls (HIG `sheets.md › Mobile (iOS, iPadOS)`: "Include a grabber in a resizable sheet"). The peek's height
 is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured). Folded to its peek it
 wears the floating layer's material over the canvas; raised, it holds a whole panel of text and covers the stage, so it
 turns solid (`bg-surface`) and every pairing on the surface holds inside it.
@@ -483,8 +512,8 @@ Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open or f
 ### Diagram edges: still at rest, flowing while live or pointed at
 
 The rule for **every** diagram (the workflow canvas in each mode: the workflow page, the builder, a run; and the
-agent diagram, `src/screens/m06/AgentDiagram.tsx`, at every width, including the stacked layout below 960 px once
-it draws connectors): each edge always shows the direction the data goes, from its source to its target, and it
+agent diagram, `src/screens/m06/AgentDiagram.tsx`, at every width, including the stacked layout below 960 px):
+each edge always shows the direction the data goes, from its source to its target, and it
 moves only when there is a reason to. HIG: `motion.md › Providing feedback`, "In apps, generally avoid adding motion
 to UI interactions that occur frequently"; `accessibility.md › Cognitive`, reduce "automatic and repetitive
 animations". This replaced the earlier rule that every edge always shows a looping flow (2026-12-27).
@@ -521,6 +550,16 @@ animations". This replaced the earlier rule that every edge always shows a loopi
   agent diagram), or none, and it measures the sibling `.react-flow__edge-path` (the canvas wraps every edge type, a
   caller's `edgeComponent` too, with `withMidChevron`). `oaf-edge-mid` on the canvas (`canvas.css`), `oaf-ad__mid`
   on the agent diagram (`agentPage.css`).
+
+- **Stacked stages** (DS-8; the agent diagram below 960 px, where its four stages stack top to bottom): **one
+  directed connector between each pair of stacked stages** (inputs → agent → capabilities → output), a straight
+  line down the middle from the end of one stage to the heading of the next, drawn as every edge: still calm
+  dashes and an arrowhead at rest; lit and flowing while a node of either stage is pointed at or focused; while a
+  run is on the diagram it takes the strongest mark of the node edges it stands for (failed, then live, then taken),
+  and a connector before a marked one is taken (the run passed that way), so only the connector into the stage the
+  run is in flows. Under reduced motion it is still and its mid chevron points down. The connectors are measured
+  from the stages (`--oaf-ad-lines: stacked` in `agentPage.css`), never hidden: HIG `layout.md › Size classes`,
+  "Keep functionality the same as size classes change". Checked at 390 px in `e2e/diagram-flow.spec.ts`.
 
 A new diagram keeps this: draw each edge as one path from its source to its target, with the still calm dashes and
 an arrowhead; run the calm flow from these tokens only on hover or focus of the edge or its step and, faster, on a
@@ -583,10 +622,18 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   in a React Flow panel at the **top right, opening downward**, so it never meets the zoom controls, a page's
   bottom tools island or the attribution; below 600 px it opens in the canvas's full width. `CanvasOutline` shows
   the same toggle at the top of the list (`inline`), so the list view (first on a phone) has it too. Both take
-  `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it in `.oaf-ad__tools`
-  (`align="start"`, `up`; on a phone it opens below the island, which sits at the top there). The tools island
-  (`.oaf-ad__tools`, `.oaf-wf-page__tools`) wears the floating layer's material while it floats over the canvas; the
-  workflow page's island on a phone sits in the list's flow, in the content layer, and is flat there.
+  `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it at the end of its tools row
+  (`.oaf-ad__tools`, `align="end"`, `down`); on a phone the row has no Legend button and the Legend is the first
+  item of the page's More (⋯) menu: `toggle={false}` with `open` / `onOpenChange` drops the button, gives the panel
+  a Close button, moves focus into the panel when it opens, and `returnFocus` names where focus goes when it closes
+  (the ⋯ button). The workflow page's tools island (`.oaf-wf-page__tools`) wears the floating layer's material while
+  it floats over the canvas; on a phone it sits in the list's flow, in the content layer, and is flat there.
+- **The agent diagram's tools row** (agent-detail-2): the run picker, Diagram | List (`Segmented iconOnly`) and the
+  Legend are one row above the diagram, in the page's flow on the ribbons' line, never over the diagram; the
+  diagram scrolls below it (`.oaf-ad__scroll`). It sits on the canvas with no material (nothing floats). On a phone
+  it starts after the Menu button's room, on one line: the picker takes what is left and cuts its words with an
+  ellipsis. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
+  functions".
 - **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
   page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,
   `viewport.ts`): a graph that fits is centred, one that does not opens at its start (left, where the data flow

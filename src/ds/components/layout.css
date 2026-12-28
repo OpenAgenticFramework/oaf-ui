@@ -305,10 +305,11 @@
   backdrop-filter: var(--oaf-material-filter);
   border-block-start-color: var(--oaf-material-border);
 }
-.oaf-bsheet__peek { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; min-width: 0; }
+.oaf-bsheet__peek { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.oaf-bsheet__peek-row { display: flex; align-items: flex-start; min-width: 0; }
 /* The grabber (sheet.tsx): a 36 x 5 bar centred in a full-width strip on top, the drag and tap zone. */
 .oaf-bsheet__grabber {
-  flex: 0 0 100%;
+  flex: none;
   display: grid;
   place-items: center;
   height: var(--oaf-space-stack-md);

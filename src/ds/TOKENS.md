@@ -296,7 +296,8 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
 - Material: the floating functional layer, and nothing else, wears a translucent material (Apple HIG
   `materials.md › Liquid Glass`: "Don't use Liquid Glass in the content layer", "Limit these effects to the most
   important functional elements"). It goes on four things: the floating Menu button (`shell.css`), the ribbons
-  (`components/layout.css`), the canvas tools island (`.oaf-ad__tools`, `.oaf-wf-page__tools` while it floats) and
+  (`components/layout.css`), the workflow canvas's tools island (`.oaf-wf-page__tools` while it floats; the agent
+  diagram's tools are a row in the page's flow and stay flat) and
   the bottom sheet's peek. Page surfaces, cards, panels, the raised sheet, dialogs, menus, selects and popovers stay
   flat. Plain CSS reads `--oaf-material-bg` (and `-bg-hover`), `--oaf-material-filter` (as `backdrop-filter` and
   `-webkit-backdrop-filter`), `--oaf-material-border` and `--oaf-material-shadow`; there is no Tailwind class on
