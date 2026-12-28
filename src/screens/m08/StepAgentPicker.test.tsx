@@ -118,3 +118,21 @@ test("a saved id not in the list shows the robot that id draws, as the canvas ti
   const button = await screen.findByRole("button", { name: "Agent Agent not found" });
   expect(within(button).getByTestId("agent-avatar")).toBeInTheDocument();
 });
+
+test("the panel head shows the agent's own avatar and names it, never the generic agent glyph", async () => {
+  const fake = new FakeApi();
+  const lead = fake.publishAgent({ name: "Lead triage" });
+  await panel(fake, { agent_id: lead.id });
+  const heading = await screen.findByRole("heading", { name: "triage (Agent · Lead triage)" });
+  const head = heading.parentElement!;
+  expect(within(head).getByTestId("agent-avatar")).toBeInTheDocument();
+  expect(head.querySelector("svg.lucide-bot")).toBeNull();
+});
+
+test("the head of a step whose agent is gone says so, with the robot its id draws", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Lead triage" });
+  await panel(fake, { agent_id: "agt_gone" });
+  const heading = await screen.findByRole("heading", { name: "triage (Agent · not found)" });
+  expect(within(heading.parentElement!).getByTestId("agent-avatar")).toBeInTheDocument();
+});

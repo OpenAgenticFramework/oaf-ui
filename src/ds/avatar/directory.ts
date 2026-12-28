@@ -56,11 +56,15 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
   return names;
 }
 
-/** The whole directory, read once and shared (see above); `data` is `undefined` while reading or after a failure. */
-export function useAgentDirectory(client: ApiClient) {
+/**
+ * The whole directory, read once and shared (see above); `data` is `undefined` while reading, after a failure, or
+ * while not `enabled` (no client, or a place that has no agent to name).
+ */
+export function useAgentDirectory(client: ApiClient | undefined, enabled = true) {
   return useQuery({
     queryKey: AGENT_DIRECTORY_KEY,
-    queryFn: () => readAgentDirectory(client),
+    queryFn: () => readAgentDirectory(client!),
+    enabled: enabled && client !== undefined,
     staleTime: 60_000,
     retry: false,
     retryOnMount: false,

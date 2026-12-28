@@ -26,16 +26,20 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
   return typeof id === "string" && id !== "" ? id : null;
 }
 
-/** The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the tile's own 32 px. */
-export function AgentStepAvatar({ agentId }: { agentId: string }) {
+/**
+ * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the canvas
+ * tile's own 32 px, or smaller where the step is a row (the canvas's List, 20 px). Never a generic glyph: the same
+ * avatar as the agent's card, wherever the step shows.
+ */
+export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 20 | 32; className?: string }) {
   const api = useOptionalApiContext();
-  if (!api) return <AgentRobotAvatar agentId={agentId} size={32} />;
-  return <PicturedStep client={api.client} agentId={agentId} />;
+  if (!api) return <AgentRobotAvatar agentId={agentId} size={size} className={className} />;
+  return <PicturedStep client={api.client} agentId={agentId} size={size} className={className} />;
 }
 
-function PicturedStep({ client, agentId }: { client: ApiClient; agentId: string }) {
+function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 20 | 32; className?: string }) {
   const entry = useAgentEntry(client, agentId);
-  return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={32} />;
+  return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
 }
 
 /**
@@ -56,6 +60,19 @@ function NamedKind({ client, agentId, kindLabel }: { client: ApiClient; agentId:
   if (name) return t("canvas.agent_step_kind", { kind: kindLabel, name });
   if (directory.data) return <span className="text-warning">{t("canvas.agent_step_missing", { kind: kindLabel })}</span>;
   return kindLabel;
+}
+
+/**
+ * The kind as one string for a title ("Agent · Lead triage", "Agent · not found"), from the same directory read as
+ * `AgentStepKind`; `kindLabel` alone for any other step, while reading, or after a failed read.
+ */
+export function useAgentStepKindText(agentId: string | null, kindLabel: string): string {
+  const t = useT();
+  const api = useOptionalApiContext();
+  const directory = useAgentDirectory(api?.client, agentId !== null && api !== null);
+  if (agentId === null || !directory.data) return kindLabel;
+  const name = directory.data.get(agentId)?.name;
+  return name ? t("canvas.agent_step_kind", { kind: kindLabel, name }) : t("canvas.agent_step_missing", { kind: kindLabel });
 }
 
 /** A published-agent step with no agent yet: "Agent · choose one", in the warning tone. */

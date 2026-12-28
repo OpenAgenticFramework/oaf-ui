@@ -95,6 +95,56 @@ test("a workflow's agent step shows the agent's robot and its name", async ({ pa
   await expect(page.locator('.react-flow__node[data-id="start"]').getByTestId("agent-avatar")).toHaveCount(0);
 });
 
+test("the step panel's head and agent picker show each agent's own avatar, as its card does, never the generic glyph", async ({ page }) => {
+  test.setTimeout(90_000);
+  await gallery(page, "workflows&workflow_agents", "/agents");
+  const cards = page.locator("#main").getByRole("listitem");
+  const hueOf = async (name: string) => {
+    const card = cards.filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(card.getByTestId("agent-avatar")).toBeVisible({ timeout: FIRST_PAINT_MS });
+    return (await card.getByTestId("agent-avatar").getAttribute("data-hue"))!;
+  };
+  const hues = { lead: await hueOf("Lead triage"), support: await hueOf("Support replies"), weekly: await hueOf("Weekly report") };
+
+  // In the same session (the same planted agents), add an agent step and open its picker.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Workflows" }).click();
+  await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Support intake" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await page.getByRole("switch", { name: "View as list" }).check();
+  const outline = page.getByRole("region", { name: "Outline of Support intake" });
+  await outline.getByLabel("Kind").selectOption({ label: "Agent" });
+  await outline.getByRole("button", { name: "Add step" }).click();
+  await outline.getByRole("button", { name: "Open step published" }).click();
+  const panel = page.getByTestId("node-panel");
+  await panel.getByRole("button", { name: "Agent Choose an agent" }).click();
+  const list = panel.getByRole("listbox", { name: "Agent" });
+  for (const [name, hue] of [["Lead triage", hues.lead], ["Support replies", hues.support], ["Weekly report", hues.weekly]] as const) {
+    const row = list.getByRole("option", { name: new RegExp(name) });
+    await expect(row.getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue);
+    await expect(row.locator("svg.lucide-bot")).toHaveCount(0);
+  }
+  await list.getByRole("option", { name: /Support replies/ }).click();
+
+  // The chosen button and the panel's head: the agent's avatar, its name, no glyph.
+  const button = panel.getByRole("button", { name: "Agent Support replies" });
+  await expect(button.getByTestId("agent-avatar")).toHaveAttribute("data-hue", hues.support);
+  await expect(button.locator("svg.lucide-bot")).toHaveCount(0);
+  const heading = panel.getByRole("heading", { name: "published (Agent · Support replies)" });
+  await expect(heading).toBeVisible();
+  const head = heading.locator("..");
+  await expect(head.getByTestId("agent-avatar")).toHaveAttribute("data-hue", hues.support);
+  await expect(head.locator("svg.lucide-bot")).toHaveCount(0);
+
+  // A saved id that is in no list (deleted, or not this person's to read): the robot that id draws, kept.
+  await panel.getByRole("button", { name: "Edit the settings as JSON" }).click();
+  await panel.getByLabel("Settings as JSON").fill('{ "agent_id": "agt_gone" }');
+  const missing = panel.getByRole("button", { name: "Agent Agent not found" });
+  await expect(missing).toContainText("agt_gone");
+  await expect(missing.getByTestId("agent-avatar")).toHaveAttribute("data-hue", /\d+/);
+  await expect(missing.locator("svg.lucide-bot")).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: "published (Agent · not found)" }).locator("..").getByTestId("agent-avatar")).toBeVisible();
+});
+
 /** The avatar in `scope` shows the uploaded picture, drawn, in place of the robot, still hidden and `size` px. */
 async function expectPicture(scope: Locator, size: number) {
   const avatar = scope.getByTestId("agent-avatar");

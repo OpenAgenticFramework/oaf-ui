@@ -16,7 +16,7 @@
  * Problems the last save reported for this step are listed at the top, by their M08 text.
  */
 import { ArrowLeft, X } from "lucide-react";
-import { AGENT_STEP_KIND } from "../../ds/avatar/AgentStep";
+import { AGENT_STEP_KIND, AgentStepAvatar, agentStepId, useAgentStepKindText } from "../../ds/avatar/AgentStep";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
@@ -63,6 +63,9 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
   const t = useT();
   const id = useId();
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
+  // An agent step names its agent in the head, beside the agent's own avatar, as the canvas step does.
+  const agentId = agentStepId(node);
+  const headKind = useAgentStepKindText(agentId, kindName);
   const fields = kind ? fieldsOf(kind.settings_schema) : [];
   const set = (patch: Partial<WorkflowNode>) => onChange({ ...node, ...patch });
   const setSetting = (name: string, value: unknown) => set({ settings: withStepSetting(node.kind.slug, node.settings, name, value) });
@@ -80,9 +83,9 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
             <ArrowLeft aria-hidden />
           </Button>
         )}
-        <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />
+        {agentId ? <AgentStepAvatar agentId={agentId} size={20} className="mt-0.5" /> : <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />}
         <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
-          {t("workflows.panel.title", { name: node.id, kind: kindName })}
+          {t("workflows.panel.title", { name: node.id, kind: headKind })}
         </h2>
         {!back && (
           <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.panel.close")}>

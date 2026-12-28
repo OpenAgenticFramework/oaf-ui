@@ -7,4 +7,4 @@ export { AgentRobotAvatar, RobotSvg, type AgentAvatarSize, type AgentRobotAvatar
 export { agentPictureKey, readAgentPicture, useAgentPicture } from "./agentPicture";
 export { AGENT_DIRECTORY_KEY, readAgentDirectory, useAgentDirectory, useAgentEntry, useAgentName, type DirectoryEntry } from "./directory";
 export { fnv1a, robot, robotFeatures, splitmix32, ROBOT_FULL_FROM, ROBOT_HUES, type Robot, type RobotFeatures, type RobotShape } from "./robot";
-export { AGENT_STEP_KIND, AgentStepAvatar, AgentStepKind, AgentStepUnchosen, agentStepId } from "./AgentStep";
+export { AGENT_STEP_KIND, AgentStepAvatar, AgentStepKind, AgentStepUnchosen, agentStepId, useAgentStepKindText } from "./AgentStep";
