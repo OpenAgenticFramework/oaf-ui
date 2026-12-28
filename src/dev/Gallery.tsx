@@ -164,8 +164,9 @@ export function Gallery() {
       </Section>
       <Section title="Diagram edges">
         <p className="text-sm text-fg-muted">
-          Every edge always flows from its source to its target, with an arrowhead at the target. In a run: passed (done colour), feeding a working step
-          (accent, faster), not reached (calm). Reduced motion: still lines, the arrowheads keep the direction.
+          At rest every edge is still, with an arrowhead at the target. Point at or focus a step (or an edge): its edges flow from source to target. In a
+          live run: passed (done colour, still), feeding a working step (activity tone, flowing faster), not reached (still). Reduced motion: nothing
+          moves; still dashes, the arrowheads and a chevron at each edge's middle keep the direction.
         </p>
         <div className="h-96" data-testid="diagram-edges">
           <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />

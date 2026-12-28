@@ -3,9 +3,10 @@
 
 /**
  * **The mid-edge chevron** (LAYOUT.md "Diagram edges"; approved decision 5): under
- * `prefers-reduced-motion` an edge's flow stands still, its dashes stay, and an open chevron at the middle
- * of the edge points from the source to the target, with the arrowhead at its end. Nothing is drawn
- * otherwise (the flow shows the direction then), and the CSS hides it too (`.oaf-edge-mid`, canvas.css).
+ * `prefers-reduced-motion` no edge ever moves, its dashes stay, and an open chevron at the middle of the
+ * edge points from the source to the target, with the arrowhead at its end: it stands in for the flow a
+ * pointer or a live run would add. Nothing is drawn otherwise (at rest the arrowhead is the direction, and
+ * the flow joins it on hover, focus and a live run), and the CSS hides it too (`.oaf-edge-mid`, canvas.css).
  *
  * Any path works, whatever drew it (a bezier, a lane with corners): the chevron measures the drawn path
  * (`getPointAtLength`) at half its length and turns to the path's direction there. It reads either the

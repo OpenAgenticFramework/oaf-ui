@@ -13,14 +13,14 @@
  * - **The lines are SVG drawn from the nodes' boxes** (measured, redrawn on resize), decorative for
  *   assistive technology: the order is in the stage headings and in "View as list", which shows the
  *   same nodes as four lists under headings, opening with a sentence that says the order. Pointing at
- *   or focusing a node brings its lines forward. Every line always carries a calm flow from its source to
- *   its target and an arrowhead at the target (the diagram rule, src/ds/LAYOUT.md "Canvas"); under reduced
- *   motion the line is still and the arrowhead shows the direction.
+ *   or focusing a node brings its lines forward, and their calm dashes then travel from the source to the
+ *   target. At rest every line is still, with an arrowhead at its target that shows the direction (the diagram
+ *   rule, src/ds/LAYOUT.md "Diagram edges"); under reduced motion nothing moves and a mid-line chevron shows it too.
  * - **A draft run in Chat moves along it** (slice C3c, `run`): the edges it took stay highlighted, the one
  *   it is on now carries a faster flow, the node it works in is marked, and the edge into a failed node is
  *   red. A node the agent calls has two lines side by side (`pairPaths`), the call out and the result back:
  *   the one that is the run's moment (the call in flight, or its result until the agent's next step) is
- *   highlighted with the faster flow in its own direction, the other dim with its calm flow; both are dim
+ *   highlighted with the faster flow in its own direction, the other dim with its still dashes; both are dim
  *   when the node is not the moment, and a result that came back failed is red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
  *   Chat's (the run's status and what it is doing); the lines only show where.
  * - **Each node is drawn in its role's shape** (`NodeShape`, the canvas's roles: inputs start, the agent and
@@ -298,7 +298,7 @@ function AgentDiagramView({
   const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
   /** The run's current moment is this edge: a call in flight, or a result the agent has not taken in yet. */
   const momentOf = (edge: Edge) => edge.pair !== undefined && run?.moments[edge.pair === "call" ? edge.to : edge.from] === edge.pair;
-  /** A pair edge a run is shown on but that is not its moment (nor a result that failed): dim, with its calm flow. */
+  /** A pair edge a run is shown on but that is not its moment (nor a result that failed): dim, with its still dashes. */
   const quiet = (edge: Edge) => run !== null && edge.pair !== undefined && runOf(edge) === undefined;
   const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
   const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
