@@ -1052,7 +1052,8 @@
       "downloading": "Downloading",
       "stopping": "Stopping",
       "undoing": "Undoing",
-      "taking_over": "Taking over"
+      "taking_over": "Taking over",
+      "discarding": "Discarding"
     },
     "needs_you": "Needs you",
     "read_only": "Read only",
@@ -1374,6 +1375,10 @@
       "delete": "Delete",
       "delete_title": "Delete {name}?",
       "delete_body": "The agent and its versions are removed. This can't be undone.",
+      "discard_draft": "Discard draft",
+      "discard_title": "Discard {name}?",
+      "discard_body": "You lose the agent {name} and everything set in it so far. This can't be undone.",
+      "discard": "Discard",
       "referrers": "Used by",
       "referrer": "{kind} {id}, version {version}",
       "lock_free": "Nobody is editing this draft now. Choose Edit to make changes.",

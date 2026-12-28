@@ -5,7 +5,7 @@
  * The agent builder as a canvas page (redesign slice C4b): the draft's diagram and one right panel
  * (Assistant · Edit · Steps · History) whose head is the page header; Publish asks the assistant, so it
  * comes back as an approval card; the next steps when the assistant is done; Steps and History as tabs,
- * never modals (decision 20, oaf-ui#101); ⋯ with Edit by hand and Delete draft; and `/agents/build`
+ * never modals (decision 20, oaf-ui#101); ⋯ with Edit by hand and Discard draft; and `/agents/build`
  * opening the New agent modal.
  */
 import { screen, waitFor, within } from "@testing-library/react";
@@ -134,13 +134,13 @@ test("Steps and History are tabs with their shortcuts", async () => {
   expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
 });
 
-test("⋯ offers Edit by hand (the agent page on Edit) and Delete draft; History is a tab, not in ⋯", async () => {
+test("⋯ offers Edit by hand (the agent page on Edit) and Discard draft; History is a tab, not in ⋯", async () => {
   const { fake, conversation, agentId } = await builtAndQuiet();
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
   await user.click(screen.getByRole("button", { name: "More actions" }));
-  expect(await screen.findByRole("menuitem", { name: "Delete draft" })).toBeVisible();
+  expect(await screen.findByRole("menuitem", { name: "Discard draft" })).toBeVisible();
   expect(screen.queryByRole("menuitem", { name: "History" })).toBeNull();
   await user.click(screen.getByRole("menuitem", { name: "Edit by hand" }));
   await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe(`/agents/${agentId}?tab=edit`));
@@ -199,8 +199,9 @@ test("before the assistant has made an agent, History lists the person's agent b
   await user.click(screen.getByRole("tab", { name: "History" }));
   const history = screen.getByRole("tabpanel", { name: "History" });
   await waitFor(() => expect(within(history).getAllByTestId("builder-history-row").map((r) => r.dataset.conversation)).toEqual([conversation.id, earlier.id]));
-  // No agent yet: nothing to edit or delete, so no ⋯ at all.
-  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  // No agent yet: nothing to edit, and Discard build ends the conversation only.
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Discard build"]);
 });
 
 test("/agents/build opens the New agent modal, keeping what the address carried", async () => {

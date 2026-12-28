@@ -21,3 +21,12 @@ export type LiveVersionFields = Pick<
 export function hasUnpublishedChanges(target: { state: string } & Partial<LiveVersionFields>): boolean {
   return target.state === "published" && target.unpublished_changes === true;
 }
+
+/**
+ * Whether the target is a true draft: never published. A stopped agent or workflow reads `state: "draft"`
+ * too (a stop sets the state back to draft and clears the live version), but it was published, keeps its
+ * versions and is deleted, never discarded as a draft.
+ */
+export function isNeverPublished(target: { state: string } & Partial<LiveVersionFields>): boolean {
+  return target.state === "draft" && target.first_published_at == null && target.last_live_version == null;
+}

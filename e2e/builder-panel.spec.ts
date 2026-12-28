@@ -52,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
 
     // History is a tab too (it was a modal from ⋯, which no longer lists it).
     await panel(page).getByRole("button", { name: "More actions" }).click();
-    await expect(page.getByRole("menuitem", { name: "Delete draft" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Discard draft" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "History" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Alt+Shift+H");
