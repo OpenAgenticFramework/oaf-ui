@@ -218,6 +218,9 @@
   white-space: nowrap;
 }
 .oaf-panel-tab:hover, .oaf-panel-tab[data-state="active"] { color: var(--oaf-color-fg); }
+/* the ring is drawn inside the tab: the tab is as tall as the row, and the row's sideways scroller clips anything
+   outside it */
+.oaf-panel-tab:focus-visible { outline-offset: calc(-1 * var(--oaf-focus-ring-width)); }
 .oaf-panel-tab[data-state="active"]::after {
   content: "";
   position: absolute;
@@ -225,6 +228,12 @@
   inset-block-end: 0;
   height: var(--oaf-border-width-strong);
   background: var(--oaf-color-accent);
+}
+/* Forced colours drop box shadows and paint fills as the ground: the row's rule comes back as a border and the
+   selected tab's bar as the system highlight (forced-colors.css, TOKENS.md "Themes"). */
+@media (forced-colors: active) {
+  .oaf-panel-tabs { border-block-end: var(--oaf-border-width) solid CanvasText; }
+  .oaf-panel-tab[data-state="active"]::after { forced-color-adjust: none; background: Highlight; }
 }
 .oaf-panel-tab__icon { flex: none; width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
 .oaf-panel-tab__count { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }

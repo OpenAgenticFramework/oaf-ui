@@ -8,7 +8,7 @@
  *         --oaf-<component>-*  read only by that component (button, input, run-status, diagram, canvas, shell)
  *         --oaf-brand-*  the only values an installation may override
  *
- * Themes: light on :root, dark on the `dark` class of the root element (theme.tsx; dark is the default).
+ * Themes: light on :root, dark on the `dark` class of the root element (theme.tsx; the device's appearance by default).
  * Each theme has an increased-contrast variant under `@media (prefers-contrast: more)` (below), checked too.
  * Derived values (color-mix, component colours) are redeclared on `:root, .dark` so they recompute in
  * either theme. Colours are #rrggbb (or #rrggbbaa for scrims and shadows) so src/ds/contrast.ts can
@@ -252,10 +252,12 @@
   --oaf-container-conversation: 760px;
   --oaf-container-lg: 1040px;
   --oaf-container-xl: 1280px;
-  /* the least a card in a card grid is wide (CardGrid): columns are as many as fit at this width */
-  --oaf-container-card: 320px;
-  /* rem, unlike the other widths: it holds the navigation's labels, so it grows with the text (232 px at 16) */
-  --oaf-container-sidebar: 14.5rem;
+  /* the least a card in a card grid is wide (CardGrid): columns are as many as fit at this width. rem (320 px at
+     16): a card holds a name beside its badge, so with larger text there are fewer, wider columns, not clipped names */
+  --oaf-container-card: 20rem;
+  /* rem, unlike the other widths: it holds the navigation's labels, so it grows with the text (232 px at 16), up to
+     a share of the window (22 %) so the work area keeps room at large text; never under 232 px */
+  --oaf-container-sidebar: min(14.5rem, max(232px, 22vw));
   --oaf-container-prose: 68ch;
   --oaf-layout-form: var(--oaf-container-md);
   --oaf-layout-content: var(--oaf-container-conversation);
@@ -359,9 +361,19 @@
   --oaf-flow-trio-border-color: var(--oaf-color-border-strong);
   --oaf-flow-trio-radius: var(--oaf-radius-lg);
 
+  /* component: menu. The leading slot of an item that can carry the selected mark: the mark sits at inline-sm, and
+     the label starts after it (a 16 px icon and its gap). */
+  --oaf-menu-indent: 2rem;
+
+  /* component: dialog. The room a dialog's title keeps clear at its end for the close button (drawn 28, 44 on touch,
+     with its 44 px region), so a long title never runs under it or into its region. */
+  --oaf-dialog-close-room: 3rem;
+
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
   --oaf-shell-rail-width: 3.5rem;
+  /* the account button's initials disc (28 at the default text size): not a control, so it does not grow on touch */
+  --oaf-shell-avatar-size: 1.75rem;
   --oaf-shell-float-inset: var(--oaf-space-stack-sm);
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
   /* the ribbons (Menu on the left edge, the right panel's on the right) and the × of what each opens share this
@@ -371,10 +383,10 @@
 
   /* component: canvas and its ONE right panel (narrow 440, wide 640, 336 between 960 and 1279 px at the default text
      size). With larger text it grows (rem) so its header and tabs still fit, up to a share of the window so the canvas
-     keeps room; it is never narrower than those px. */
-  --oaf-canvas-drawer-width: min(27.5rem, max(440px, 50vw));
-  --oaf-canvas-drawer-width-wide: min(40rem, max(640px, 60vw));
-  --oaf-canvas-panel-width-tight: min(21rem, max(336px, 40vw));
+     keeps room; it is never narrower than those px, at any text size (the floor is the outer max()). */
+  --oaf-canvas-drawer-width: max(440px, min(27.5rem, 50vw));
+  --oaf-canvas-drawer-width-wide: max(640px, min(40rem, 60vw));
+  --oaf-canvas-panel-width-tight: max(336px, min(21rem, 40vw));
   --oaf-canvas-ribbon-room: 8rem;
   --oaf-canvas-name-min: 6rem;
   --oaf-canvas-dot-gap: var(--oaf-space-stack-lg);
@@ -589,12 +601,13 @@
 
   /* The floating layer's material (TOKENS.md "Shape, depth, layers"): the Menu button, the ribbons, the canvas
      tools island and the bottom sheet's peek. A translucent surface tint over a blurred, slightly saturated backdrop.
-     The opacity keeps fg and fg-muted at 4.5:1 and the focus ring at 3:1 over a pure white or pure black ground in
-     both themes (contrast.ts composes the worst grounds); fg-subtle is never drawn on it. The hairline is adaptive
+     The opacity keeps fg, fg-muted and the status and accent words a view draws on it (save state, Working, a lock,
+     a link: MATERIAL_WORDS) at 4.5:1, and the focus ring at 3:1, over a pure white or pure black ground in both themes
+     (contrast.ts composes the worst grounds); fg-subtle is never drawn on it. The hairline is adaptive
      (dark on light, light on dark) and decorative: what is on the material is told by its label or icon. */
   --oaf-material-tint: var(--oaf-color-bg-surface);
   --oaf-material-tint-hover: var(--oaf-color-bg-hover);
-  --oaf-material-opacity: 84%;
+  --oaf-material-opacity: 92%;
   --oaf-material-blur: 24px;
   --oaf-material-saturate: 1.4;
   --oaf-material-bg: color-mix(in srgb, var(--oaf-material-tint) var(--oaf-material-opacity), transparent);
@@ -621,8 +634,9 @@
 /*
  * WebKit (Safari, and every browser on iOS) draws the solid fallback for now: panning and zooming the canvas on a phone
  * dropped about five times more frames with the material than without it, in WebKit emulation on a desktop host
- * (measurements/material-perf.spec.ts). Only WebKit still answers to the prefixed property. Lift this block once a
- * real iPhone shows the cost is gone.
+ * (measurements/material-perf.spec.ts). Only WebKit still answers to the prefixed property, so desktop Safari is
+ * solid too: on purpose, it was not measured, and one rule for the engine keeps the fallback simple to lift. Lift
+ * this block once a real iPhone shows the cost is gone.
  */
 @supports (-webkit-backdrop-filter: blur(1px)) {
   :root,
@@ -654,11 +668,15 @@
   :root {
     --oaf-color-bg-page: var(--oaf-ref-gray-75);
     --oaf-color-bg-surface: var(--oaf-ref-gray-0);
-    --oaf-color-bg-subtle: var(--oaf-ref-gray-75);
+    /* one step off the page (lighter: a darker step would take status words under 4.5:1), so a borderless quiet
+       fill (a chat bubble) keeps its shape on the page */
+    --oaf-color-bg-subtle: var(--oaf-ref-gray-50);
     --oaf-color-bg-hover: var(--oaf-ref-gray-150);
     --oaf-color-bg-active: var(--oaf-ref-gray-200);
-    /* the selected fill steps away from hover by more accent (30% here, 20% in dark, where accent text must hold) */
+    /* the selected fill steps away from hover by more accent (30% here, 20% in dark, where accent text must hold);
+       the text selection then steps further (45%), or selected text inside a selected row would show no highlight */
     --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
+    --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 45%, var(--oaf-color-bg-surface));
     --oaf-color-bg-inset: var(--oaf-ref-gray-75);
     --oaf-color-bg-disabled: var(--oaf-ref-gray-75);
     --oaf-color-fg: var(--oaf-ref-gray-950);
@@ -677,6 +695,7 @@
     --oaf-color-bg-hover: var(--oaf-ref-gray-800);
     --oaf-color-bg-active: var(--oaf-ref-gray-700);
     --oaf-color-bg-selected: color-mix(in srgb, var(--oaf-color-accent) 20%, var(--oaf-color-bg-surface));
+    --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
     --oaf-color-bg-inset: var(--oaf-ref-gray-1000);
     --oaf-color-bg-disabled: var(--oaf-ref-gray-900);
     --oaf-color-fg: var(--oaf-ref-gray-25);
@@ -695,6 +714,11 @@
     --oaf-color-danger-border: var(--oaf-color-danger);
     --oaf-color-info-border: var(--oaf-color-info);
     --oaf-color-needs-you-border: var(--oaf-color-needs-you);
+    --oaf-color-activity-border: var(--oaf-color-activity);
+    /* the working ring's track is now the full tone, so its sweeping head is a gap of the ground instead */
+    --oaf-activity-sheen: var(--oaf-color-bg-surface);
+    /* the material is solid here (the block above); said again as its opacity so check:contrast measures it so */
+    --oaf-material-opacity: 100%;
     --oaf-focus-ring-width: 3px;
   }
 }

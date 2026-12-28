@@ -26,7 +26,8 @@ const inputOf = (req: { body?: unknown }) => (req.body as { input?: unknown }).i
  * gets its own conversation (`chat-memory`) once the version is read, in place of the first one drawn.
  */
 async function composer(remembers = true) {
-  if (!remembers) await screen.findByTestId("chat-memory");
+  // Shown only after the agent and its published version are read; on a loaded runner that chain can pass 1 s.
+  if (!remembers) await screen.findByTestId("chat-memory", {}, { timeout: 5_000 });
   await waitFor(() => expect(screen.getByLabelText("Your message")).toBeEnabled());
   return within(screen.getByTestId("composer"));
 }

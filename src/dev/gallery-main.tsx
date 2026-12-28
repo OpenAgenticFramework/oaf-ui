@@ -17,7 +17,7 @@ import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { mapItems, onShapeFailure, shapeFailures } from "../api/fake.steps";
-import { E1_GRAPH, e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
+import { E1_GRAPH, e1Script, e1StepRows, lineRows, lineScript, multiItemRows, multiItemScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
@@ -491,7 +491,22 @@ if (params.has("workflow_run")) {
   // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one naming none.
   // Its own workflow, so the harness's counts of Support intake runs stay as they were.
   const items = plantMultiItemRun(fake, 2, "Batch intake");
+  // `cancelledItems` (review #304 P2-1): E1 cancelled right after its triage step finished its items, before the
+  // next step started and with no summary row for triage: a finished run, so nothing on its diagram moves.
+  // Its own workflow, so the harness's counts of Support intake runs stay as they were.
+  const cancelledWorkflow = fake.workflows.draft("Cancelled intake", E1_GRAPH).id;
+  fake.workflows.publishAsSomebody(cancelledWorkflow);
+  const cancelledItems = fake.plantWorkflowRun({
+    workflowId: cancelledWorkflow,
+    version: 1,
+    advance: true,
+    // E1 over three items, up to triage finishing all of them (as the service sends it), then cancelled.
+    script: [...multiItemScript("pact_cancelled", [null, null]).slice(0, 5), { status: "cancelled", events: [{ type: "run.run.cancelled", payload: {} }] }],
+    // Intake and triage's item rows only: no summary row for triage, and nothing after it.
+    steps: multiItemRows([null, null]).slice(0, 4),
+  });
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    cancelledItems,
     stepWait,
     triageRun,
     elsewhere,

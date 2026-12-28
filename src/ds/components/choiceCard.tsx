@@ -18,34 +18,49 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "../cn";
 
-export interface ChoiceCardProps {
-  /** The radio group's name, the same for every card of the group. */
-  name: string;
-  checked: boolean;
+interface ChoiceCardCommon {
   /** The visible title: the option's accessible name. */
   title: ReactNode;
   /** The line under the title (its description); for a disabled option, the reason it is. */
   description: ReactNode;
-  /** Picks this option; not called on a read-only card. */
-  onChange?(): void;
-  disabled?: boolean;
-  /** Shown as text, not as a radio: a value this person may see but not change (`ReadOnlyChoice`). */
-  readOnly?: boolean;
   /** A trailing badge or icon, centred on the card's height (`.oaf-choice__side`). */
   side?: ReactNode;
   value?: string;
   className?: string;
 }
 
-export function ChoiceCard({ name, checked, title, description, onChange, disabled = false, readOnly = false, side, value, className }: ChoiceCardProps) {
+/** A card someone can pick: a radio of its group, so it needs the group's name, its state and what picking does. */
+interface InteractiveChoiceCardProps extends ChoiceCardCommon {
+  readOnly?: false;
+  /** The radio group's name, the same for every card of the group. */
+  name: string;
+  checked: boolean;
+  /** Picks this option. */
+  onChange(): void;
+  disabled?: boolean;
+}
+
+/** Shown as text, not as a radio: a value this person may see but not change (`ReadOnlyChoice`). No group, no state. */
+interface ReadOnlyChoiceCardProps extends ChoiceCardCommon {
+  readOnly: true;
+  name?: never;
+  checked?: never;
+  onChange?: never;
+  disabled?: never;
+}
+
+export type ChoiceCardProps = InteractiveChoiceCardProps | ReadOnlyChoiceCardProps;
+
+export function ChoiceCard(props: ChoiceCardProps) {
   const titleId = useId();
   const descriptionId = useId();
-  if (readOnly) {
+  const { title, description, side, value, className } = props;
+  if (props.readOnly) {
     return (
       <div
         data-readonly=""
         data-value={value}
-        className={cn("flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-sm", className)}
+        className={cn("flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-ui", className)}
       >
         <span className="grid min-w-0 flex-1 gap-stack-xs">
           <span className="font-medium text-fg">{title}</span>
@@ -55,6 +70,7 @@ export function ChoiceCard({ name, checked, title, description, onChange, disabl
       </div>
     );
   }
+  const { name, checked, onChange, disabled = false } = props;
   return (
     <label
       data-checked={checked ? "" : undefined}
@@ -110,11 +126,11 @@ export function ReadOnlyChoice({ legend, reason, children, className, "data-test
   const reasonId = useId();
   return (
     <div role="group" aria-labelledby={legendId} aria-describedby={reasonId} data-readonly="" data-testid={testId} className={cn("grid gap-stack-sm", className)}>
-      <p id={legendId} className="mb-stack-sm text-sm font-medium text-fg">
+      <p id={legendId} className="text-ui font-medium text-fg">
         {legend}
       </p>
       {children}
-      <p id={reasonId} className="text-sm text-fg-muted">
+      <p id={reasonId} className="text-ui text-fg-muted">
         {reason}
       </p>
     </div>

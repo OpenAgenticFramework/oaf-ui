@@ -133,6 +133,34 @@ test.describe("forced colours", () => {
       const badge = page.locator(`[data-state="${state}"]`).first();
       await expect(badge.locator("svg").first()).toBeVisible();
       expect(await badge.evaluate((el) => getComputedStyle(el).borderStyle), state).toBe("solid");
+      // An edge painted as the ground would be no edge at all.
+      expect(await badge.evaluate((el) => getComputedStyle(el).borderTopColor), state).not.toBe(await systemColour(page, "Canvas"));
     }
+  });
+
+  test("the active option of a custom listbox takes the system highlight", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${GALLERY}?screens&providers&chat_agent&theme=light&at=${encodeURIComponent("/runs")}`);
+    await page.locator("#main").getByRole("button", { name: /^What ran: / }).click();
+    await expect(page.getByRole("combobox", { name: "Find an agent or a workflow" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const active = page.locator('[role="option"][data-active]');
+    await expect(active).toHaveCount(1);
+    expect(await active.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await systemColour(page, "Highlight"));
+    expect(await active.evaluate((el) => getComputedStyle(el).color)).toBe(await systemColour(page, "HighlightText"));
+  });
+
+  test("the panel's tab row keeps its rule and the selected tab its bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${GALLERY}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent`);
+    const row = page.locator(".oaf-panel-tabs").first();
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((el) => getComputedStyle(el).borderBottomStyle)).toBe("solid");
+    expect(await row.evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe(await systemColour(page, "CanvasText"));
+    const bar = await page
+      .locator('.oaf-panel-tab[data-state="active"]')
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
+    expect(bar).toBe(await systemColour(page, "Highlight"));
   });
 });

@@ -43,7 +43,8 @@ else from `prefers-color-scheme`. So the page paints the right theme signed in o
 in either system appearance. It is a file of this origin, not an inline script, because the CSP allows script from
 `'self'` only (`security-headers.conf`); nginx serves it with `no-cache`, as the page that loads it.
 `<meta name="color-scheme" content="light dark">` covers the moment before the stylesheet. The gallery
-(`ds-gallery.html`) loads the same script.
+(`ds-gallery.html`) loads the same script. Other open tabs follow a change at once: `theme.tsx` listens for that
+copy's `storage` event and adopts it without storing it again (the tab that changed it already did).
 
 Write one class per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is
 only for a structural difference between themes, which should be rare.
@@ -64,17 +65,21 @@ tokens change (standard → increased, light / dark):
 | `fg-subtle` | Takes the standard `fg-muted` value | `gray-500` → `gray-600` (5.33 → 7.46:1) | `gray-400` → `gray-300` (5.54 → 7.50:1) |
 | `fg-disabled` | Still exempt, easier to see | `gray-300` → `gray-400` | `gray-600` → `gray-500` |
 | `bg-page` against `bg-surface` | A card or panel stands out without its edge | `gray-25` → `gray-75` (1.04 → 1.16:1) | `gray-950` / `gray-925` → `gray-1000` / `gray-900` (1.05 → 1.22:1) |
-| `bg-subtle`, `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-850`, `gray-1000`, `gray-900` |
+| `bg-subtle` | One step off the page (lighter in light, so status words keep 4.5:1), so a borderless quiet fill (a chat bubble) keeps its shape | `gray-50` (1.05:1 on the `gray-75` page) | `gray-900` → `gray-850` |
+| `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-1000`, `gray-900` |
 | `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
-| `success-border` … `info-border`, `needs-you-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
+| `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
+| `success-border` … `info-border`, `needs-you-border`, `activity-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
+| `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
 Status colours and the accent keep their values: they pass on the new grounds and keep 40 degrees of hue from the
 accent. `pnpm check:contrast` checks every pair below in both themes of both variants, and with increased contrast also
 the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
-the grounds, and selected against hover. To check a brand override with it, run `pnpm check:contrast its-brand.css`
+the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
+flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
 as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
 increased-contrast accent inside its own `@media (prefers-contrast: more)` block; the check reads that too. To look at
 it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature prefers-contrast", or Playwright
@@ -84,8 +89,10 @@ it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature pref
 
 Forced colours (Windows contrast themes, `forced-colors: active`) is not this variant: the browser replaces every colour
 with system colours and paints every fill as the ground. [`forced-colors.css`](./forced-colors.css) gives back the
-states a fill or a line colour carried: a highlighted menu or list option and the current page link take
-`Highlight` / `HighlightText`, only the selected tab keeps a line, a toggle that is on gets an outline. Focus rings
+states a fill or a line colour carried: a highlighted menu or list option (Radix `data-highlighted`; a custom
+listbox marks its active option `data-active`) and the current page link take `Highlight` / `HighlightText`, only
+the selected tab keeps a line (the panel's tab row keeps its rule as a `CanvasText` border, since its usual rule is a
+shadow), a toggle that is on gets an outline. Focus rings
 are outlines and stay. A component that marks a state only with a fill or a line colour adds a `forced-colors:` rule in
 system colours (`forced-colors:aria-[current=true]:border-[Highlight]`, as `CanvasOutline` does). Never use
 `forced-colors` for the increased-contrast variant, or the reverse.
@@ -102,7 +109,7 @@ Background classes (`bg-*`), and where they go:
 | `bg-surface-hover` | `hover:` of ghost/secondary controls, rows, menu items | At rest |
 | `bg-surface-active` | `active:` (pressed) of neutral controls | Selection |
 | `bg-inset` | Recessed: code blocks, raw technical detail | Whole sections |
-| `bg-selected` | The current item: nav item, tab, option, row | Decoration or status |
+| `bg-selected` | The current item: nav item, tab, option, row. The current nav item also draws its label and icon in `text-accent`: its fill alone sits 1.05 to 1.09:1 from a hovered row's | Decoration or status |
 | `bg-disabled` | Disabled controls (with `text-fg-disabled`) | Read-only content |
 | `bg-overlay` | Scrim behind modal dialogs and sheets | Behind popovers and menus |
 | `bg-canvas` | The diagram / edit canvas ground | Anything else |
@@ -250,6 +257,11 @@ Title 3, heading = Title 2, display = Title 1 (HIG `typography.md` › Ensuring 
 names do not change; the step lives in `tokens.css`. Write views so a 17 px label still fits (let it wrap, or give the
 row room), never by choosing a smaller role on phones.
 
+**Kept divergence: tablets.** A tablet (600 px and wider) keeps the desktop roles, so its default text is 14 px, while
+iPadOS's default is 17 pt (`typography.md` › Ensuring legibility, "iOS, iPadOS | 17 pt"). This is a known divergence
+from the HIG, kept because the desktop layouts are what tablets show today; touch screens already get 16 px field text
+(below). To re-check in wave 4 with a real iPad.
+
 **Field text.** What a person types (`Input`, `Textarea`, `Select`, the chat composer, which uses `Textarea`) wears
 `text-field`, the component token `--oaf-input-text-size` / `--oaf-input-text-line`: the ui role at desktop sizes, the
 body role on a phone or any touch screen (17 on a phone, 16 on a tablet), so a field is never under 16 px where mobile
@@ -262,7 +274,10 @@ a font size, line height, or the size of a control or an icon beside text in `px
 and container and panel widths. A box that holds a label is `rem` too, so the label never clips: the navigation drawer
 (`--oaf-container-sidebar`) and rail, the ribbons' room, the panel name's floor. Check a new screen at 200 % text
 (`html { font-size: 200% }`): nothing clipped or overlapping, the hierarchy still readable; a row of tabs that outgrows
-its panel scrolls sideways. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
+its panel scrolls sideways. That method scales the rem sizes but not the media queries; the browser's real text size
+setting also moves the `rem`/`em` breakpoints, so Tailwind's `lg:` (64rem), where the shell docks its drawer, comes later
+(at 200 %, 2048 px), while the px breakpoints (600, 960) do not move in either case. Check docking with the real
+setting when a layout depends on it. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
 the WebKit we test with ignores it (the root stays 16 px, desktop and iPhone emulation), so its effect cannot be checked
 here, and it is expected to follow the system body size, which on a Mac is under 16 px and would shrink the desktop
 scale (not measured; to re-check on real devices).
@@ -286,12 +301,16 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   flat. Plain CSS reads `--oaf-material-bg` (and `-bg-hover`), `--oaf-material-filter` (as `backdrop-filter` and
   `-webkit-backdrop-filter`), `--oaf-material-border` and `--oaf-material-shadow`; there is no Tailwind class on
   purpose, so it cannot spread to the content layer.
-  - The values: the surface tint (`bg-surface`, `bg-hover` for hover) at `--oaf-material-opacity` 84 % over a
+  - The values: the surface tint (`bg-surface`, `bg-hover` for hover) at `--oaf-material-opacity` 92 % over a
     `blur(24px) saturate(1.4)` backdrop, an adaptive hairline (`fg` at 16 %: dark on light, light on dark) and the
     popover shadow. The opacity is set by contrast, not taste: `contrast.ts` composes the tint over a pure white and a
     pure black ground (the worst any blurred ground can be) and holds `fg` and `fg-muted` text to 4.5:1 and `fg`,
-    `fg-muted` icons and the focus ring to 3:1 there, in both themes. `fg-muted` words only at rest (a hovered ribbon
-    draws `fg-muted` icons only), never `fg-subtle` on the material. Status flags on a ribbon keep their own fills.
+    `fg-muted` icons and the focus ring to 3:1 there, in both themes. The status and accent words a view draws on it
+    at rest (`MATERIAL_WORDS`: success, warning, danger, activity, offline, blocked and the accent link; the sheet's
+    peek holds the panel header's save state and Working line) are held to 4.5:1 there too, which is what set 92 %
+    (at 84 % light success fell to 3.70:1 over black). `fg-muted` words only at rest (a hovered ribbon draws `fg-muted`
+    icons only), never `fg-subtle` on the material. Under increased contrast the material is solid, and its opacity
+    reads 100 % so the check measures it that way. Status flags on a ribbon keep their own fills.
     The hairline is decorative: what sits on the material is told by its label or icon.
   - Solid fallback, the surface it replaced with the `border-strong` edge and no filter: where the browser has no
     `backdrop-filter` (`@supports not`), in WebKit for now (below), under `prefers-contrast: more` and under
@@ -344,12 +363,17 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   screens listed in `eslint.config.js`; a screen joins the list once it passes. A link inside a sentence, or a
   control drawn by its own CSS (a separator's band, the right panel's tabs), disables it on its line with the reason.
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
-- Menu selection: the chosen option of a `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
+- Menu selection (leading slot `--oaf-menu-indent`, 32 at the default text size): the chosen option of a
+  `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
   `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
   that an attribute is currently in effect."). The state itself is `aria-checked`; the mark is `aria-hidden`.
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),
-  `split` 1280, `card` 320 (the least a `CardGrid` card is wide), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
-  (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for
+  `split` 1280, `card` 320 (the least a `CardGrid` card is wide; `20rem`), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer;
+  `min(14.5rem, max(232px, 22vw))`), `rail` 56 (`3.5rem`), and the right panel: `panel` 440 (narrow;
+  `max(440px, min(27.5rem, 50vw))`), `panel-wide` 640 (`max(640px, min(40rem, 60vw))`), `panel-tight` 336 (960–1279 px;
+  `max(336px, min(21rem, 40vw))`). The px are at the default text size: the boxes that hold a label (card, sidebar,
+  rail, panel) are rem and grow with the text, the drawer and the panel up to a share of the window and never under
+  their px. Tailwind's `max-w-sm` … `max-w-7xl` still exist for
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
@@ -357,9 +381,11 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
   by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
-  `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
-  `--oaf-shell-ribbon-room` (112, kept clear for the Menu ribbon), `--oaf-canvas-ribbon-room` (128, for the panel's
-  ribbon), `--oaf-canvas-name-min` (96, the least the panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at
+  `--oaf-shell-avatar-size` (28 at the default text size, `1.75rem`, the account button's initials disc; not a control,
+  so it does not grow to 44 on touch), `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
+  `--oaf-shell-ribbon-room` (112 at the default text size, `7rem`, kept clear for the Menu ribbon),
+  `--oaf-canvas-ribbon-room` (128, `8rem`, for the panel's ribbon), `--oaf-canvas-name-min` (96, `6rem`, the least the
+  panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at
   run time by `BottomSheet` (its measured peek).
 - Breakpoints: `tablet:` ≥ 600 px, `desktop:` ≥ 960 px (the redesign's: mobile < 600, tablet < 960, desktop ≥ 960); the
   shell docks its drawer at `lg:` (1024). Tailwind's `sm:`/`md:`/`lg:`/`xl:` still exist.

@@ -70,7 +70,8 @@ test.each(["builder", "viewer"] as const)("a %s sees the current choice as text,
   expect(within(group).queryByText("No websites")).toBeNull();
   expect(group.querySelector("[data-readonly][data-value]")).not.toHaveClass("bg-disabled");
   expect(screen.getByText("Private and internal addresses are always blocked.")).toBeVisible();
-  expect(fake.requestsTo("/v1/settings/web-access", "PUT")).toHaveLength(0);
+  // Nothing to send: no control a person could operate inside the group.
+  expect(group.querySelectorAll("input, button, select, textarea, a[href], [tabindex]")).toHaveLength(0);
 });
 
 test("the section has its own address in workspace settings", async () => {

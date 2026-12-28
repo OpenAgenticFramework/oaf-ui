@@ -95,17 +95,28 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
 
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<Step["at"] | null>(null);
+  // Whether the form is on screen. StrictMode's check unmounts and mounts it again at once, so this is true again
+  // by the time the focus timer below runs; after a real unmount it stays false.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     const before = shown.current;
     shown.current = step.at;
     if (before === null) {
       // Opened from a menu or a picker, focus may have been handed back to a control that is now
       // gone; the first field is where a keyboard user expects to be, so it is put there. Not
-      // cleared on unmount: StrictMode's second run must not cancel the first run's only chance.
+      // cleared on unmount: StrictMode's second run must not cancel the first run's only chance. It does nothing
+      // once the form is gone (a test environment may be torn down by then, with no document left).
       // Where the form does not take the focus (a request card), only a dropped focus (on the
       // body) is picked up: taking it from anywhere else would pull it from wherever the person
       // is, or from a refusal that has just taken it.
       window.setTimeout(() => {
+        if (!mounted.current) return;
         const at = document.activeElement;
         const free = takeFocus ? !box.current?.contains(at) : at === null || at === document.body;
         if (box.current && free) box.current.querySelector("input")?.focus();

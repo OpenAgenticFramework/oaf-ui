@@ -35,7 +35,7 @@ function expectMaterial(l: Look, browserName: string, what: string) {
   }
   expect(l.filter, what).toContain("blur(24px)");
   expect(l.filter, what).toContain("saturate(1.4)");
-  expect(l.alpha, what).toBeCloseTo(0.84, 2);
+  expect(l.alpha, what).toBeCloseTo(0.92, 2);
 }
 
 async function agentPage(page: Page, theme: "light" | "dark") {
@@ -90,4 +90,49 @@ test("on a phone the Menu button and the sheet's peek wear the material; the rai
   const raised = await look(page, ".oaf-bsheet");
   expect(raised.filter).toBe("none");
   expect(raised.alpha).toBe(1);
+});
+
+/** Opens "Lead routing" (the gallery's `mapping` seed) from the workflows list. */
+async function workflowPage(page: Page, theme: "light" | "dark" = "light") {
+  await page.goto(`${HARNESS}?screens&mapping&theme=${theme}&at=${encodeURIComponent("/workflows")}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible({ timeout: 15_000 });
+  await page.locator("#main").getByRole("link", { name: "Lead routing", exact: true }).click();
+  await expect(page.locator(".oaf-wf-page__tools")).toBeVisible({ timeout: 15_000 });
+}
+
+test("the workflow page's tools island wears the material while it floats, and is flat in the phone's list flow", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await workflowPage(page);
+  expectMaterial(await look(page, ".oaf-wf-page__tools"), browserName, "workflow tools, floating");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await look(page, ".oaf-wf-page__tools")).filter).toBe("none");
+  expect((await look(page, ".oaf-wf-page__tools")).alpha).toBe(1);
+});
+
+test("more contrast turns the material into the solid surface in dark too", async ({ page }) => {
+  await page.emulateMedia({ contrast: "more" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await agentPage(page, "dark");
+  await closePanel(page);
+  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
+    const l = await look(page, selector);
+    expect(l.filter, selector).toBe("none");
+    expect(l.alpha, selector).toBe(1);
+  }
+});
+
+test("reduced transparency turns the material into the solid surface", async ({ page, browserName }) => {
+  // Playwright has no option for this media feature; Chromium's DevTools protocol emulates it.
+  test.skip(browserName !== "chromium", "emulated through the Chromium DevTools protocol");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await agentPage(page, "light");
+  expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
+  await closePanel(page);
+  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
+    const l = await look(page, selector);
+    expect(l.filter, selector).toBe("none");
+    expect(l.alpha, selector).toBe(1);
+  }
 });

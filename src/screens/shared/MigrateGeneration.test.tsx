@@ -293,7 +293,8 @@ test("an_unrelated_refusal_whose_code_merely_ends_alike_is_shown_as_itself", asy
   // Not read as missing pieces: the app's own text for a code it has no words for.
   expect(within(section).queryByRole("list", { name: /These are missing/ })).toBeNull();
   expect(alert).not.toHaveTextContent("web.fetch");
-  expect(alert).toHaveTextContent(/Something went wrong|reference/i);
+  expect(alert).toHaveTextContent("This could not be completed.");
+  expect(alert).not.toHaveTextContent(/Something went wrong/i);
 });
 
 test("another_persons_edit_lock_is_shown_by_its_key", async () => {

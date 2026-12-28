@@ -51,7 +51,7 @@ describe("ReadOnlyChoice", () => {
   test("the current choice as text in the full-contrast ink, never a disabled radio; the reason describes the group", () => {
     render(
       <ReadOnlyChoice legend="Which websites may agents open?" reason="Only an admin can change this.">
-        <ChoiceCard readOnly name="mode" checked title="No websites" description="Agents open no sites." />
+        <ChoiceCard readOnly title="No websites" description="Agents open no sites." />
       </ReadOnlyChoice>,
     );
     const group = screen.getByRole("group", { name: "Which websites may agents open?" });
@@ -66,11 +66,16 @@ describe("ReadOnlyChoice", () => {
     expect(screen.getByText("Agents open no sites.")).toHaveClass("text-fg-muted");
   });
 
-  test("a read-only card never calls onChange", async () => {
-    const onChange = vi.fn();
-    render(<ChoiceCard readOnly name="mode" checked title="Blank" description="Empty." onChange={onChange} />);
-    await userEvent.click(screen.getByText("Blank"));
-    expect(onChange).not.toHaveBeenCalled();
+  test("nothing inside a read-only group can be focused or operated, and the question sits one gap above the card", () => {
+    render(
+      <ReadOnlyChoice legend="Which websites may agents open?" reason="Only an admin can change this.">
+        <ChoiceCard readOnly title="Blank" description="Empty." side={<span>Current</span>} />
+      </ReadOnlyChoice>,
+    );
+    const group = screen.getByRole("group", { name: "Which websites may agents open?" });
+    expect(group.querySelectorAll("input, button, select, textarea, a[href], [tabindex]")).toHaveLength(0);
+    // The group's own gap spaces the question, the card and the reason evenly: no extra margin under the question.
+    expect(screen.getByText("Which websites may agents open?").className).not.toMatch(/\bm[by]-/);
   });
 });
 

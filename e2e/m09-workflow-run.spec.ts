@@ -278,3 +278,14 @@ test("a running step stays at full strength: only its ring pulses (oaf-ui#142, A
     await page.waitForTimeout(250);
   }
 });
+
+test("a cancelled run whose for-each step finished its items is still: no edge flows, the step says Done (review #304)", async ({ page }) => {
+  const { cancelledItems } = (await ids(page)) as Ids & { cancelledItems: string };
+  await openRun(page, cancelledItems);
+  await page.mouse.move(0, 0);
+  await expect(frame(page, "triage")).toHaveAttribute("data-state", "done");
+  const canvas = page.getByTestId("run-canvas");
+  await expect(canvas.locator(".react-flow__edge.oaf-edge-running")).toHaveCount(0);
+  const moving = await canvas.locator(".react-flow__edge-path").evaluateAll((paths) => paths.filter((p) => getComputedStyle(p).animationName !== "none").length);
+  expect(moving).toBe(0);
+});

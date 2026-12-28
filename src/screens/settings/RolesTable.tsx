@@ -107,7 +107,7 @@ export default function RolesTable() {
       {roles.isPending && <Loading />}
       {roles.isError && <p className="text-sm text-danger">{t("roles.failed")}</p>}
       {roles.data && (
-        <Table>
+        <Table aria-labelledby="people-roles">
           <TableHeader>
             <TableRow>
               <TableHead scope="col">{t("roles.can")}</TableHead>

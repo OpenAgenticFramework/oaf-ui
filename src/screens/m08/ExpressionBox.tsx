@@ -169,6 +169,7 @@ export function ExpressionBox({
             id={`${listId}-${i}`}
             role="option"
             aria-selected={i === active}
+            data-active={i === active ? "" : undefined}
             className={cn("cursor-pointer px-2 py-1 font-mono", i === active && "bg-accent-subtle")}
             // Keep the text area's focus: accept on mouse down, before the blur would close the list.
             onMouseDown={(e) => {

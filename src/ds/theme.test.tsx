@@ -153,6 +153,30 @@ describe("the device's copy of the choice", () => {
     await waitFor(() => expect(localStorage.getItem(THEME_KEY)).toBeNull());
   });
 
+  test("a choice made in another open tab is followed here at once, and not stored again", async () => {
+    mockSystem(false);
+    const onStore = vi.fn();
+    render(
+      <ThemeProvider>
+        <Signedin stored="light" onStore={onStore} />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(isDark()).toBe(false));
+    // The other tab writes its copy; this tab hears it through the storage event.
+    localStorage.setItem(THEME_KEY, "dark");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: THEME_KEY, newValue: "dark" }));
+    });
+    await waitFor(() => expect(isDark()).toBe(true));
+    // Back to following the system there: the copy is gone, so this tab follows the (light) system.
+    localStorage.removeItem(THEME_KEY);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: THEME_KEY, newValue: null }));
+    });
+    await waitFor(() => expect(isDark()).toBe(false));
+    expect(onStore).not.toHaveBeenCalled();
+  });
+
   test("blocked storage leaves the theme following the system", async () => {
     mockSystem(true);
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

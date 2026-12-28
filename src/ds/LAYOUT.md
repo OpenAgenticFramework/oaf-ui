@@ -700,10 +700,31 @@ group's description, as Settings → Models does for its values:
 
 ```tsx
 <ReadOnlyChoice legend={t("settings.web_access.question")} reason={t("settings.web_access.admins_only")}>
-  <ChoiceCard readOnly name={name} value={current} checked
+  <ChoiceCard readOnly value={current}
     title={t(`settings.web_access.mode.${current}`)} description={t(`settings.web_access.mode_help.${current}`)} />
 </ReadOnlyChoice>
 ```
+
+A read-only `ChoiceCard` takes no `name`, `checked`, `onChange` or `disabled` (the type refuses them); an interactive
+one must have all of `name`, `checked` and `onChange`.
+
+**Read-only fields** (DS-5, any control, not only choices). Decide first which case it is:
+
+- **The person's role means they can never change it here** (a viewer, a builder on an admin setting): read-only.
+  Show the value as text in `text-fg` beside its label (a `Details` row, or the label above the value), never a
+  disabled control, and say once, near the top of the section, who can change it ("Only an admin can change this.").
+  Nothing in it is focusable. Settings → Models and Web access are the reference.
+- **A temporary lock** (someone else is editing, a save is in flight, the step is not chosen yet, a live run): keep
+  the control, disabled, with the reason next to it or in the section's banner (the DisabledReason rule). It will be
+  usable again in this session, so it keeps its shape.
+- **Both at once** (the control is locked until the person takes Edit, and only people with edit rights can): treat
+  the person without the right as read-only (text), and the person who has it as a temporary lock (disabled, with
+  "Choose Edit to change this").
+
+Still drawn disabled for everyone, to move to this pattern in wave 3 (each mixes the role and the edit lock): the
+agent page's engine, memory and summary switches and output choice (`m06/EngineSettings.tsx`, `OutputSection.tsx`,
+`RunSettingsSection.tsx`), and the workflow editor's step mode, connection and mapping name (`m08/NodePanel.tsx`,
+`StepConnection.tsx`, `EdgeMappingPanel.tsx`).
 
 ## Feedback and detail patterns
 

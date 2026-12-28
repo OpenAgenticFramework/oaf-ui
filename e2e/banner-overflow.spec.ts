@@ -51,7 +51,8 @@ for (const viewport of VIEWPORTS) {
 
       // The title says what went wrong in words; the reference is in the technical layer.
       const title = banner.locator("p.font-semibold");
-      await expect(title).toHaveText(/^This run failed( at step .+)?\.$/);
+      // This fixture's run names no step, so the title is the short one.
+      await expect(title).toHaveText("This run failed.");
       const technical = banner.getByTestId("banner-technical");
       if ((await technical.getAttribute("open")) === null) await technical.locator(":scope > summary").click();
       await expect(technical).toContainText(RUN_ID);
