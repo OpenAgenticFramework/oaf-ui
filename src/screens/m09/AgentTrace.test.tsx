@@ -102,6 +102,8 @@ test("child_run_visible_inside_parent", async () => {
   const row = await within(await steps()).findByTestId("trace-child");
   expect(row).toHaveTextContent("Child run (waited for)");
   await waitFor(() => expect(within(row).getByTestId("run-agent")).toHaveTextContent("Lookup helper"));
+  // The child agent shows with its own avatar, as on its card, not a generic glyph.
+  expect(within(within(row).getByTestId("agent-avatar")).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(within(row).getByText("Done")).toBeVisible();
   expect(within(row).getByRole("link", { name: `Open ${child}` })).toHaveAttribute("href", `/runs/${child}`);
   // Chosen, the step's child run moves to the right panel: it shows in one place, not under the trace step too.
@@ -215,6 +217,7 @@ test("a_child_the_reader_may_not_open_is_a_neutral_step", async () => {
   // Nothing about it: no id, no link.
   expect(row.textContent).not.toContain("run_not_yours");
   expect(within(row).queryByRole("link")).toBeNull();
+  expect(within(row).queryByTestId("agent-avatar")).toBeNull();
 });
 
 test("the_tree_total_follows_the_children_list_cursor_and_says_when_capped", async () => {
