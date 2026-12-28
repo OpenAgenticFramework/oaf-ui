@@ -141,7 +141,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="oaf-shell relative flex min-h-dvh bg-page text-fg" data-shell={mode}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-stack-sm focus:left-inline-sm focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
         {t("shell.skip_to_content")}
       </a>
       {mode === "overlay" && (
@@ -232,7 +232,7 @@ function DrawerHead({ docked, rail, onRailChange, onNavigate }: { docked: boolea
   return (
     <div className={cn("flex min-w-0 flex-1 items-center gap-2", rail && "justify-center")}>
       {!rail && (
-        <Link href="/" onClick={onNavigate} className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <Link href="/" onClick={onNavigate} className="min-w-0 flex-1 truncate text-ui font-semibold">
           {t("app.title")}
         </Link>
       )}
@@ -254,20 +254,20 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   const current = activeItem(groups.flatMap((g) => g.items), path);
   const itemClass = (active: boolean) =>
     cn(
-      "flex w-full items-center gap-inline-md rounded-md px-inline-md py-inset-sm text-sm font-medium",
+      "flex w-full items-center gap-inline-md rounded-md px-inline-md py-inset-sm text-ui font-medium",
       rail && "justify-center px-0",
-      active ? "bg-selected text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+      active ? "bg-selected text-accent" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
     );
 
   return (
-    <div className="flex min-h-full flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-stack-md">
       <WorkspaceSwitcher rail={rail} />
       {/* Each group under its heading; on the rail the heading is kept for screen readers and a rule shows
           where one group ends. A lone group needs no heading. */}
-      <nav aria-label={t("nav.label")} className="grid gap-4">
+      <nav aria-label={t("nav.label")} className="grid gap-stack-md">
         {groups.map((group, index) => (
           <div key={group.id} className={cn("grid gap-1", index > 0 && rail && "border-t border-border pt-4")}>
-            {groups.length > 1 && <h2 className={cn("px-3 text-xs font-semibold tracking-wide text-fg-muted uppercase", rail && "sr-only")}>{t(`nav.group_${group.id}`)}</h2>}
+            {groups.length > 1 && <h2 className={cn("px-inline-md text-caption font-semibold tracking-wide text-fg-muted uppercase", rail && "sr-only")}>{t(`nav.group_${group.id}`)}</h2>}
             {/* Not labelled by the heading: "Workspace" is already the workspace switcher's label. */}
             <ul className="grid gap-1">
               {group.items.map((item) => {
@@ -394,9 +394,9 @@ function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: strin
         <button
           type="button"
           data-rail-item=""
-          className={cn("flex w-full min-w-0 items-center gap-inline-md rounded-md px-inline-sm py-inset-sm text-sm font-medium text-fg hover:bg-surface-hover", rail && "justify-center px-0")}
+          className={cn("flex w-full min-w-0 items-center gap-inline-md rounded-md px-inline-sm py-inset-sm text-ui font-medium text-fg hover:bg-surface-hover", rail && "justify-center px-0")}
         >
-          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-subtle text-xs font-semibold">
+          <span aria-hidden className="grid size-(--oaf-shell-avatar-size) shrink-0 place-items-center rounded-full bg-subtle text-caption font-semibold">
             {initials(name)}
           </span>
           <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate text-start"}>

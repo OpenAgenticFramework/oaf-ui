@@ -108,7 +108,7 @@ Background classes (`bg-*`), and where they go:
 | `bg-surface-hover` | `hover:` of ghost/secondary controls, rows, menu items | At rest |
 | `bg-surface-active` | `active:` (pressed) of neutral controls | Selection |
 | `bg-inset` | Recessed: code blocks, raw technical detail | Whole sections |
-| `bg-selected` | The current item: nav item, tab, option, row | Decoration or status |
+| `bg-selected` | The current item: nav item, tab, option, row. The current nav item also draws its label and icon in `text-accent`: its fill alone sits 1.05 to 1.09:1 from a hovered row's | Decoration or status |
 | `bg-disabled` | Disabled controls (with `text-fg-disabled`) | Read-only content |
 | `bg-overlay` | Scrim behind modal dialogs and sheets | Behind popovers and menus |
 | `bg-canvas` | The diagram / edit canvas ground | Anything else |
@@ -373,7 +373,8 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
   by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
-  `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
+  `--oaf-shell-avatar-size` (28 at the default text size, `1.75rem`, the account button's initials disc; not a control,
+  so it does not grow to 44 on touch), `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
   `--oaf-shell-ribbon-room` (112 at the default text size, `7rem`, kept clear for the Menu ribbon),
   `--oaf-canvas-ribbon-room` (128, `8rem`, for the panel's ribbon), `--oaf-canvas-name-min` (96, `6rem`, the least the
   panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at

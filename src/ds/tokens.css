@@ -364,6 +364,8 @@
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
   --oaf-shell-rail-width: 3.5rem;
+  /* the account button's initials disc (28 at the default text size): not a control, so it does not grow on touch */
+  --oaf-shell-avatar-size: 1.75rem;
   --oaf-shell-float-inset: var(--oaf-space-stack-sm);
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
   /* the ribbons (Menu on the left edge, the right panel's on the right) and the × of what each opens share this
