@@ -11,7 +11,7 @@
  * summary, Previous / Next). It holds the panel's F6 stop and names the panel.
  */
 import { Download, WrapText } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../ds/components/button";
 import { SegmentedTabsList, SegmentedTabsTrigger, Tabs } from "../../ds/components/tabs";
 import { Tabs as TabsPrimitive } from "radix-ui";
@@ -60,12 +60,25 @@ export function RunSidePanel({
 }) {
   const t = useT();
   const shown = tabs.some((p) => p.id === tab) ? tab : tabs[0].id;
+  // The tab list's roving tab stop stays on the tab that last had focus. When the tab changes by code (a step chosen
+  // from a Timeline or Logs row shows Step), the list is drawn anew, so its one stop is the selected tab and Tab from
+  // the step's head reaches it (WCAG 2.4.3). A tab the person picks keeps the list, and its focus, as it is.
+  const [picked, setPicked] = useState(shown);
+  const [epoch, setEpoch] = useState(0);
+  if (picked !== shown) {
+    setPicked(shown);
+    setEpoch((n) => n + 1);
+  }
+  const pick = (id: string) => {
+    setPicked(id);
+    onTab(id);
+  };
   return (
     <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col" data-testid={testId ?? "run-panel"} data-node={node} data-step={node} data-tab={shown}>
       {head}
-      <Tabs value={shown} onValueChange={onTab} className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={shown} onValueChange={pick} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-none border-b border-border px-inset-md py-inset-sm">
-          <SegmentedTabsList aria-label={t("run_page.panel.title")} data-testid="run-panel-tabs">
+          <SegmentedTabsList key={epoch} aria-label={t("run_page.panel.title")} data-testid="run-panel-tabs">
             {tabs.map((part) => (
               <SegmentedTabsTrigger key={part.id} value={part.id} data-testid={`run-tab-${part.id}`}>
                 {part.label}

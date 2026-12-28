@@ -186,7 +186,9 @@ function CompactBanner({
         </div>
       </div>
       {(actions || technical) && (
-        <div className="flex flex-wrap items-center gap-x-inline-xs max-sm:-ms-inline-sm max-sm:w-full">
+        // On a phone the quiet actions and Details keep one row under the sentence (wave 2 mockup): their side padding
+        // narrows, their 44 px regions stay.
+        <div className="flex flex-wrap items-center gap-x-inline-xs max-sm:-ms-inline-sm max-sm:w-full max-sm:[&_button]:px-inline-sm">
           {actions}
           {technical && (
             <Button variant="ghost" size="sm" aria-expanded={shown} aria-controls={region} onClick={() => setMine(!shown)} data-testid="banner-technical-toggle">

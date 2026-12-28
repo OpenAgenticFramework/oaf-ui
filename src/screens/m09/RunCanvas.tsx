@@ -123,6 +123,8 @@ export function FacingEdge(props: EdgeProps) {
 /** The stage's height before its width is known, and where nothing is laid out. */
 /** Where the run drawing is fitted to its pane rather than drawn readable (see RunCanvasBody). */
 export const FIT_QUERY = "(max-width: 1439px)";
+/** A phone: the Legend moves into the pane's head. */
+const PHONE_QUERY = "(max-width: 599px)";
 
 const DEFAULT_STAGE = 480;
 
@@ -210,6 +212,9 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
   // 1440 up the steps stay at the readable 0.9 or more (oaf-ui#145, A10) and scroll. The PO's call (2c), open to
   // the user.
   const fitsPane = useMediaQuery(FIT_QUERY);
+  // On a phone the Legend sits in the pane's head, beside Drawing / List, never over a step (wave 2 mockup, review 312).
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [legendSlot, setLegendSlot] = useState<HTMLSpanElement | null>(null);
   const fit = width ? fitIn(props.graph, width, fitsPane ? room : 0) : null;
   const perBand = fit ? fit.perBand : Infinity;
   const drawn = useMemo(() => (Number.isFinite(perBand) ? bandedGraph(props.graph, perBand) : props.graph), [props.graph, perBand]);
@@ -233,6 +238,7 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
             {t("runs.workflow.view_list")}
           </Button>
         </div>
+        {phone && view === "drawing" && <span ref={setLegendSlot} className="contents" data-testid="run-legend-slot" />}
       </div>
       {view === "drawing" ? (
         // The drawing fills the pane; a run drawn taller than the pane scrolls in it.
@@ -240,7 +246,7 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
           <div ref={stage} style={{ height, minHeight: "100%" }} className="oaf-run-stage [&>.oaf-canvas]:min-h-0 [&>.oaf-canvas]:rounded-none [&>.oaf-canvas]:border-0" data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
             {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
                 is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-            {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted || wasFitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+            {width !== null && <Canvas key={`${perBand}${fitted ? ":fit" : ""}`} {...shared} selected={props.current ?? null} nodeStatus={nodeStatus} graph={drawn} readableZoom refit={fitted || wasFitted} attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} legendTarget={phone ? legendSlot : null} />}
           </div>
         </div>
       ) : (

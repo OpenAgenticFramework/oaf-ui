@@ -135,7 +135,8 @@ function RowLink({ link }: { link: IoRowLink }) {
 export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
   const t = useT();
   const row = (label: string, r: IoRow, testId: string) => (
-    <div className="grid min-w-0 grid-cols-1 items-center gap-x-2 gap-y-0.5 py-0.5 sm:min-h-control-sm sm:grid-cols-[3.5rem_minmax(0,auto)] sm:py-0 desktop:max-w-[50%]" data-testid={testId}>
+    // The label beside its value at every width (the wave 2 mockup's phone too), on the value's first line.
+    <div className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-0.5 py-0.5 sm:min-h-control-sm sm:grid-cols-[3.5rem_minmax(0,auto)] sm:items-center sm:py-0 desktop:max-w-[50%]" data-testid={testId}>
       <dt className="text-caption font-semibold text-fg-muted">{label}</dt>
       <dd className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-nowrap">
         {"wait" in r ? (

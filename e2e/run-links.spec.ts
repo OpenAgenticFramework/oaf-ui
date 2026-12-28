@@ -110,9 +110,11 @@ test("on a phone the header's actions take their own row, from the page's edge",
   const actions = page.getByTestId("run-actions");
   const box = (await actions.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
-  // From the page's own edge (16 px), not beside the menu button where the title starts.
+  // From the page's own edge (16 px), as the title is: only the way-back row sits beside the Menu button (wave 2 mockup).
   expect(box.x).toBeLessThanOrEqual(24);
-  expect(heading.x).toBeGreaterThan(box.x + 24);
+  expect(heading.x).toBeLessThanOrEqual(24);
+  const crumbs = (await page.getByTestId("run-crumbs").boundingBox())!;
+  expect(crumbs.x).toBeGreaterThan(box.x + 24);
   // The secondary action is in More (...), beside the primary (wave 2).
   await expect(page.getByTestId("run-open-diagram")).toBeHidden();
   await expect(page.getByTestId("run-more")).toHaveAccessibleName("More actions: Show on the diagram");

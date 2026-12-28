@@ -29,7 +29,9 @@ test("at 1440 x 900 the failure is one line, the workbench starts high and every
   expect(failure.height).toBeLessThanOrEqual(64);
   await expect(page.getByTestId("run-failure").getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "false");
   const bench = (await page.getByTestId("run-workbench").boundingBox())!;
-  expect(bench.y).toBeLessThanOrEqual(260);
+  expect(bench.y).toBeLessThanOrEqual(230);
+  // The first screen is the whole page: nothing to scroll at 1440 x 900.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   for (const node of NODES) {
     const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
     expect(box.y + box.height, `${node} in the first screen`).toBeLessThanOrEqual(900);
@@ -81,6 +83,60 @@ test("Timeline and Logs are tabs with their tools; a chosen step opens in the sa
   await expect(page.locator('[data-testid="timeline-row"][data-node="published"]')).toBeFocused();
 });
 
+for (const from of ["timeline", "logs"] as const) {
+  test(`a step chosen from the ${from} tab: Tab from Next reaches the Step tab and the step stays shown`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await failedRun(page);
+    await page.getByTestId(`run-tab-${from}`).click();
+    const rows = page.getByTestId(`run-panel-${from}`).locator(from === "timeline" ? '[data-testid="timeline-row"][data-node="published"]' : 'button[aria-label="Open step published"]');
+    await rows.first().click();
+    const panel = page.locator('[data-testid=node-run-panel][data-node="published"]');
+    await expect(panel.getByRole("heading", { level: 2, name: "published" })).toBeFocused();
+    await panel.getByTestId("step-next").focus();
+    await page.keyboard.press("Tab");
+    // WCAG 2.4.3: the next stop is the selected tab (Step), never the tab the step was chosen from.
+    await expect(panel.getByRole("tab", { name: "Step" })).toBeFocused();
+    await expect(panel.getByRole("tab", { name: "Step" })).toHaveAttribute("aria-selected", "true");
+    await expect(panel.getByTestId("run-panel-summary")).toBeVisible();
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`at 200 % text (${size.width} px) the panel's tabs do not overlap and a chosen step's head fits its panel`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await failedRun(page);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await page.getByTestId("run-tab-timeline").click();
+    await page.locator('[data-testid="timeline-row"][data-node="published"]').click();
+    const panel = page.locator('[data-testid=node-run-panel][data-node="published"]');
+    await expect(panel.getByRole("heading", { level: 2, name: "published" })).toBeVisible();
+    // Each tab holds its own words: none narrower than its label, none over its neighbour.
+    const tabs = await panel.getByRole("tab").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        // The words' own box (a Range), not scrollWidth: the 44 px hit region (::after) reaches past the segment on purpose.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const words = range.getBoundingClientRect();
+        return { name: el.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom, fits: words.left >= r.left - 1 && words.right <= r.right + 1 };
+      }),
+    );
+    for (const tab of tabs) expect(tab, `${tab.name} holds its label`).toMatchObject({ fits: true });
+    for (let i = 1; i < tabs.length; i++) {
+      const [a, b] = [tabs[i - 1], tabs[i]];
+      const apart = b.left >= a.right - 1 || b.top >= a.bottom - 1;
+      expect(apart, `${a.name} and ${b.name} do not overlap`).toBe(true);
+    }
+    // No sideways scroll in the panel, and the head's controls and words are inside it.
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const box = (await panel.boundingBox())!;
+    for (const part of [panel.getByTestId("step-next"), panel.getByTestId("step-place")]) {
+      const b = (await part.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+  });
+}
+
 test("F6 moves from the header to Steps to the right panel, and around", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await failedRun(page);
@@ -101,6 +157,18 @@ test("on a phone the panes stack, the drawing opens stacked and the first step i
   await expect(page.getByRole("button", { name: "Drawing", exact: true })).toHaveAttribute("aria-pressed", "true");
   const first = (await page.locator('.react-flow__node[data-id="manual"]').boundingBox())!;
   expect(first.y + first.height).toBeLessThanOrEqual(844);
+  // The failed step too, as the approved mockup draws it (intent: "all in the first screen").
+  const failed = (await page.locator('.react-flow__node[data-id="published"]').boundingBox())!;
+  expect(failed.y + failed.height, "the failed step in the first screen").toBeLessThanOrEqual(844);
+  // The header starts at the page's edge under the Menu button's row, and the Legend sits in the pane's head, over no step.
+  const title = (await page.getByTestId("run-heading").boundingBox())!;
+  expect(title.x).toBeLessThanOrEqual(24);
+  const legend = (await page.getByTestId("run-legend-slot").locator("..").getByRole("button", { name: "Legend" }).boundingBox())!;
+  for (const node of NODES) {
+    const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
+    const over = legend.x < box.x + box.width && box.x < legend.x + legend.width && legend.y < box.y + box.height && box.y < legend.y + legend.height;
+    expect(over, `Legend over ${node}`).toBe(false);
+  }
   // Stacked: each step below the one before.
   const second = (await page.locator('.react-flow__node[data-id="published"]').boundingBox())!;
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);

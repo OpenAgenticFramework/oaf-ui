@@ -57,9 +57,14 @@
 }
 /* As tabs (tabs.tsx `SegmentedTabsList`): buttons, as wide as the panel, the segments sharing it. */
 .oaf-segmented--tabs { display: flex; width: 100%; }
+/* Segments share the width but never shrink below their words: at large text they wrap onto a second row, and a
+   label wider than the whole control wraps inside its segment (accessibility.md › Vision, 200 % text). */
 .oaf-segmented--tabs > .oaf-segmented__item {
-  flex: 1;
+  flex: 1 0 auto;
+  max-width: 100%;
   justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
   gap: var(--oaf-space-inline-xs);
   border: 0;
   background: transparent;

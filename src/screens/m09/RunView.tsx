@@ -281,6 +281,14 @@ function MoreActions({ run }: { run: Run }) {
   );
 }
 
+/**
+ * Whether More (…) would be the only action on a phone (an ended run with no Try again and no conversation): it then
+ * sits at the end of the way-back row, as a navigation bar's trailing button, rather than alone on a row of its own.
+ */
+function moreAlone(run: Run): boolean {
+  return isRunOver(run) && !canTryAgain(run) && run.definition.kind !== "agent";
+}
+
 function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeof useTryAgain> }) {
   const t = useT();
   // Cancel stays mounted after the run ends: an open confirmation then says the run has ended instead of
@@ -324,7 +332,7 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
       <OnDiagramLink run={run} />
       <CancelRun run={run} />
       {done ? [tryButton, continueButton] : [continueButton, tryButton]}
-      <MoreActions run={run} />
+      {!moreAlone(run) && <MoreActions run={run} />}
     </>
   );
 }
@@ -573,9 +581,13 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // Every run, of any kind and before it is read, has the runs pages' one width (LAYOUT.md "Page widths"): the
   // column keeps the list's edges, and does not move once the run's kind is known.
   return (
-    <Page width="wide" className="oaf-explain-beside">
+    // The page's rows sit `stack-md` apart, not the usual `lg` / `xl`: the workbench starts high (run-1, LAYOUT.md "The
+    // run page's workbench").
+    <Page width="wide" className="oaf-explain-beside gap-stack-md tablet:gap-stack-md">
       <RunHeaderSlotsContext.Provider value={slots}>
-        <header ref={page} className="grid gap-2">
+        {/* `data-offset-first-row`: on a phone only the way-back row sits beside the Menu button (shell.css); the
+            title and its facts start at the page's edge, as in the wave 2 mockup. */}
+        <header ref={page} data-offset-first-row="" className="grid gap-2">
           {/* Each way back is a control with the 44 px region (ActionLink); the row's gap lets the regions meet
               without overlapping (`gap-hit-sm`, TOKENS.md "Sizes"). */}
           <div className="flex flex-wrap items-center gap-hit-sm text-sm">
@@ -608,6 +620,11 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 </>
               )}
             </nav>
+            {run && moreAlone(run) && (
+              <div className="ms-auto sm:hidden">
+                <MoreActions run={run} />
+              </div>
+            )}
           </div>
           {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
           <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">

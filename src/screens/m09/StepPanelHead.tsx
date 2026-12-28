@@ -38,9 +38,10 @@ export function StepPanelHead({
 }) {
   const t = useT();
   return (
-    <div className="grid flex-none gap-stack-xs border-b border-border px-inset-md pt-1 pb-inset-sm">
-      {/* `gap-hit-sm`: the buttons' 44 px regions meet without overlapping (TOKENS.md "Sizes"). */}
-      <div className="flex items-center gap-hit-sm">
+    <div className="grid flex-none grid-cols-[minmax(0,1fr)] gap-stack-xs border-b border-border px-inset-md pt-1 pb-inset-sm">
+      {/* `gap-hit-sm`: the buttons' 44 px regions meet without overlapping (TOKENS.md "Sizes"). At large text the row
+          wraps (Previous and Next under Back) rather than reach past the panel (accessibility.md › Vision). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-hit-sm">
         <Button
           variant="ghost"
           size="sm"
@@ -68,7 +69,7 @@ export function StepPanelHead({
         <h2 id={headingId} tabIndex={-1} data-pane-stop="" className="min-w-0 text-lg font-semibold wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-accent">
           {name}
         </h2>
-        {kind && <p className="text-sm text-fg-muted">{kind}</p>}
+        {kind && <p className="min-w-0 text-sm wrap-anywhere text-fg-muted">{kind}</p>}
       </div>
       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm" data-testid="step-place">
         <span className="text-fg-muted tabular-nums">{t("run_page.step.of", { n: index + 1, total })}</span>

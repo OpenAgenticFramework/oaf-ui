@@ -386,8 +386,14 @@ of the page has one place**; a second copy of anything is a bug. There is no bot
   Then the h1 and its status, the Input and Result rows, the meta line, and the actions. A failure is **one line**
   (`ApiErrorBanner compact`, `role="alert"`): its icon, the words in bold, the cause, then Explain, Copy report and a
   "Details" disclosure that holds the technical layer. At 1440 x 900 the workbench starts near y = 208 and the
-  diagram shows every step of a four-step run. On a phone the secondary action ("Open on the canvas", "Show on the
-  diagram") moves into a More (…) menu beside the primary.
+  diagram shows every step of a four-step run; the page's rows sit `stack-md` apart (not the usual `lg` / `xl`), so
+  the whole page fits the window with nothing to scroll. On a phone the secondary action ("Open on the canvas", "Show
+  on the diagram") moves into a More (…) menu beside the primary; with no primary (an ended run with no Try again) More
+  sits at the end of the way-back row instead, as a navigation bar's trailing button, never alone on a row. Only that
+  first row sits beside the floating Menu button (`data-offset-first-row`, shell.css); the title, its facts and the
+  failure start at the page's edge, and Input and Result keep their label beside the value. The failure's actions and
+  Details keep one row under its sentence. A phone at 390 x 844 shows the failed step of a four-step run in the first
+  screen (the mockup's measure; `e2e/run-first-screen.spec.ts`).
 - **The right panel's tabs** are a segmented control (`SegmentedTabsList`, "Segmented" below), under a head: the
   panel's title "This run" (its h2 and F6 stop), or, while a step is chosen, the step's head (`StepPanelHead`:
   "‹ Summary" to go back, Previous / Next, the step's name as the h2, its kind, "Step N of M" with its state and
@@ -419,7 +425,8 @@ of the page has one place**; a second copy of anything is a bug. There is no bot
   step is a pushed view that replaces the main pane, never a modal (decision 20). **Every width opens on the
   drawing** (wave 2 M2, the user's answer of 2026-12-28; it opened on the List below 600 px): a phone draws it in
   bands one step wide, so the steps stack top to bottom with a connector between each, and the List is one press
-  away.
+  away. On a phone the diagram's Legend sits in the Steps head, after Drawing / List (`Canvas legendTarget`), so it
+  never covers a step.
 - **The clock** that words a working step's time lives in `RunStepsProvider` (`runStepWords.tsx`): only what reads a
   step's words redraws each second.
 - **The header's Input and Result rows** (`RunIoRows.tsx`, runs step 2b): a labelled row for each, a line of the
@@ -469,6 +476,10 @@ and `TabsContent`): two or three views that swap a panel's content in place, suc
 look as `Segmented` (the active tab has the surface fill and the strong edge, semibold), as wide as its panel, each
 segment a 44 px region. HIG `segmented-controls.md › Best practices`: "Use a segmented control to provide closely
 related choices that affect an object, state, or view." A count goes after the label in `text-caption` ("Logs 17").
+The segments share the width but never shrink below their words: at large text (200 %) they wrap onto a second row, and
+a label wider than the control wraps inside its segment (`accessibility.md › Vision`). When the shown tab changes by
+code (a step chosen from a Timeline or Logs row shows Step), the tab list is drawn anew so its one Tab stop is the
+selected tab (WCAG 2.4.3); a tab the person picks keeps the list and its focus.
 
 ### LockLine
 

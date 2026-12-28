@@ -20,6 +20,9 @@
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "main side";
 }
+/* The workbench fills what the window leaves under the header, less its own gutter: the page under it ends there, so
+   the main area's usual bottom padding would only add a scroll of empty space (review 312 P2-2). */
+.oaf-shell-main:has(.oaf-bench[style*="--oaf-bench-h"]) { padding-block-end: var(--oaf-space-stack-lg); }
 /* An agent run's trace (run-9): the main pane is as tall as what it holds, never taller than the workbench. */
 .oaf-bench[data-fit] > [data-pane="main"] { align-self: start; max-height: 100%; }
 
