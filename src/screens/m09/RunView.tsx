@@ -403,6 +403,8 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
   // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
   const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
+  // Who answered: an agent's run puts its avatar before the heading, as Chat does before each answer.
+  const picture = readablePicture(useReadable(), run?.definition.id ?? "");
   if (answer === null && pullRequest === null && structured === undefined) {
     return (
       <>
@@ -415,6 +417,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   return (
     <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
+        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} />}
         <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>

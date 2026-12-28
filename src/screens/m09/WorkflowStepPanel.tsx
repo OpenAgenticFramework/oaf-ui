@@ -43,6 +43,7 @@ import { IoBox, type IoContent, type IoItem } from "./IoBox";
 import { formatDuration } from "./recentRuns";
 import { ioFor, type IoTab } from "./runSelection";
 import { useStepWords } from "./runStepWords";
+import { AgentStepAvatar, AgentStepKind } from "../../ds/avatar/AgentStep";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
 import { engineOf, usageOf, type Tokens } from "./trace";
 import { nodeTotals, stepRowsMs, type NodeRun, type NodeView, type StepAttempt, type StepRow } from "./workflowRun";
@@ -135,12 +136,15 @@ function StepBadge({ nodeId, fallback }: { nodeId: string; fallback: NodeView["s
 export const stepHeadingId = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
 /** The head of the right panel while a workflow step is chosen (`StepPanelHead`), above the panel's tabs. */
-export function WorkflowStepHead(props: { nodeId: string; kindLabel: string | null; index: number; total: number; state: NodeView["state"]; onBack(): void; onMove(by: -1 | 1): void }) {
+export function WorkflowStepHead(props: { nodeId: string; kindLabel: string | null; agentId?: string | null; index: number; total: number; state: NodeView["state"]; onBack(): void; onMove(by: -1 | 1): void }) {
+  // An agent step names its agent with its avatar ("Agent · Lead triage"), as the drawn node does.
+  const { agentId, kindLabel } = props;
   return (
     <StepPanelHead
       headingId={stepHeadingId(props.nodeId)}
       name={props.nodeId}
-      kind={props.kindLabel}
+      leading={agentId ? <AgentStepAvatar agentId={agentId} size={32} /> : undefined}
+      kind={agentId && kindLabel ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}
       index={props.index}
       total={props.total}
       badge={<StepBadge nodeId={props.nodeId} fallback={props.state} />}

@@ -16,6 +16,7 @@ export function StepPanelHead({
   headingId,
   name,
   kind,
+  leading,
   index,
   total,
   badge,
@@ -25,6 +26,8 @@ export function StepPanelHead({
   headingId: string;
   name: ReactNode;
   kind: ReactNode;
+  /** Before the name: an agent step's avatar (the agent's own, never a generic glyph). */
+  leading?: ReactNode;
   /** The step's place, from 0. */
   index: number;
   total: number;
@@ -60,6 +63,7 @@ export function StepPanelHead({
         </Button>
       </div>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {leading && <span className="flex-none self-center">{leading}</span>}
         {/* The pane's stop for F6, and where focus goes when a step is chosen. */}
         <h2 id={headingId} tabIndex={-1} data-pane-stop="" className="min-w-0 text-lg font-semibold wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-accent">
           {name}

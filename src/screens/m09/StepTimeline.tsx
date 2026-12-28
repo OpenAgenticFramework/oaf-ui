@@ -11,6 +11,7 @@
  * steps that work are what is drawn again each second, nothing around them.
  */
 import { useTranslation } from "react-i18next";
+import { AgentStepAvatar } from "../../ds/avatar/AgentStep";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
@@ -25,7 +26,7 @@ function startOf(model: WorkflowRunModel, nodeId: string): number | null {
   return Number.isFinite(start) ? start : null;
 }
 
-function Row({ nodeId, model, runStart, span, current, onSelect }: { nodeId: string; model: WorkflowRunModel; runStart: number | null; span: number; current: boolean; onSelect(id: string): void }) {
+function Row({ nodeId, agentId, model, runStart, span, current, onSelect }: { nodeId: string; agentId?: string; model: WorkflowRunModel; runStart: number | null; span: number; current: boolean; onSelect(id: string): void }) {
   const words = useStepWords(nodeId);
   const ms = useStepMs(nodeId);
   const start = startOf(model, nodeId);
@@ -41,7 +42,11 @@ function Row({ nodeId, model, runStart, span, current, onSelect }: { nodeId: str
         data-node={nodeId}
         className="oaf-current grid w-full grid-cols-[minmax(6rem,1fr)_minmax(4rem,1.4fr)_auto] items-center gap-3 px-inset-md py-1.5 text-start text-sm text-fg hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
       >
-        <span className="truncate font-medium">{nodeId}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {/* An agent step: its agent's avatar before the step's name, as on the diagram. */}
+          {agentId && <AgentStepAvatar agentId={agentId} size={16} className="flex-none" />}
+          <span className="truncate font-medium">{nodeId}</span>
+        </span>
         <span aria-hidden className="relative h-1.5 rounded-full bg-[var(--oaf-activity-track,var(--oaf-color-bg-inset))]">
           {left !== null && width !== null && (
             <span
@@ -56,7 +61,7 @@ function Row({ nodeId, model, runStart, span, current, onSelect }: { nodeId: str
   );
 }
 
-export function StepTimeline({ nodeIds, model, runStartedAt, runEndedAt, selected, onSelect }: { nodeIds: readonly string[]; model: WorkflowRunModel; runStartedAt: string | null; runEndedAt: string | null; selected: string | null; onSelect(id: string): void }) {
+export function StepTimeline({ nodeIds, agents, model, runStartedAt, runEndedAt, selected, onSelect }: { nodeIds: readonly string[]; agents?: ReadonlyMap<string, string>; model: WorkflowRunModel; runStartedAt: string | null; runEndedAt: string | null; selected: string | null; onSelect(id: string): void }) {
   const t = useT();
   const { i18n } = useTranslation();
   const now = useStepsNow();
@@ -68,7 +73,7 @@ export function StepTimeline({ nodeIds, model, runStartedAt, runEndedAt, selecte
       {runStart !== null && <p className="px-inset-md text-caption text-fg-muted">{t("run_page.timeline.span", { time: formatDuration(span, i18n.language) })}</p>}
       <ol aria-label={t("run_page.timeline.title")} data-testid="step-timeline" className="grid">
         {nodeIds.map((id) => (
-          <Row key={id} nodeId={id} model={model} runStart={runStart} span={span} current={selected === id} onSelect={onSelect} />
+          <Row key={id} nodeId={id} agentId={agents?.get(id)} model={model} runStart={runStart} span={span} current={selected === id} onSelect={onSelect} />
         ))}
       </ol>
     </div>

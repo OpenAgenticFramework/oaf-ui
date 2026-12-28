@@ -6,7 +6,7 @@ import { I18nextProvider } from "react-i18next";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
+import { E1_GRAPH, e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 import { createI18n } from "../../i18n";
 import words from "../../i18n/lazy/runPage.json";
 import { renderSignedIn } from "../harness";
@@ -496,4 +496,25 @@ test("a phone opens on the drawing, the List one press away (wave 2 M2)", { time
   } finally {
     window.matchMedia = real;
   }
+});
+
+test("an agent step shows its agent's avatar on its Timeline row and in the step's head, and names the agent", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Lead triage" });
+  const graph = { ...E1_GRAPH, nodes: E1_GRAPH.nodes.map((n) => (n.id === "triage" ? { ...n, kind: { slug: "agent.published", version: 1 }, settings: { agent_id: agent.id } } : n)) };
+  const workflowId = fake.workflows.draft("Support intake", graph).id;
+  fake.workflows.publishAsSomebody(workflowId);
+  const { runId } = plantE1Run(fake, { workflowId });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const panel = await chooseStep("triage");
+  // The Timeline row: the agent's avatar before the step's name; the other steps keep their name alone.
+  const rows = screen.getAllByTestId("timeline-row");
+  const row = rows.find((el) => el.getAttribute("data-node") === "triage")!;
+  expect(within(within(row).getByTestId("agent-avatar")).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  expect(within(rows.find((el) => el.getAttribute("data-node") === "intake")!).queryByTestId("agent-avatar")).toBeNull();
+  // The step's head: the same avatar, and the agent by name ("Agent · Lead triage").
+  const head = screen.getByRole("heading", { level: 2, name: "triage" }).parentElement!;
+  expect(within(head).getByTestId("agent-avatar")).toHaveAttribute("data-hue", within(row).getByTestId("agent-avatar").getAttribute("data-hue"));
+  await waitFor(() => expect(head).toHaveTextContent("Lead triage"), WAIT);
+  expect(panel).toBeInTheDocument();
 });

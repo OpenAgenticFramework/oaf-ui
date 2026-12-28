@@ -52,6 +52,7 @@ import { focusStepOrigin, movedByHistory, useRunSelection } from "./runSelection
 import { clockTicks, RunStepsProvider } from "./runStepWords";
 import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
+import { agentStepId } from "../../ds/avatar/AgentStep";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
 import { stepHeadingId, TokensWords, WorkflowStepHead, WorkflowStepPanel } from "./WorkflowStepPanel";
@@ -274,6 +275,11 @@ export default function WorkflowRunView({
 
   const selectedNode = selected === null ? undefined : graph?.nodes.find((n) => n.id === selected);
   const selectedKind = selectedNode ? kindOf(index, selectedNode) : undefined;
+  // Each agent step's agent, for its avatar on the Timeline's rows.
+  const agentsOf = useMemo(() => new Map((graph?.nodes ?? []).flatMap((n) => {
+    const id = agentStepId(n);
+    return id ? [[n.id, id] as const] : [];
+  })), [graph]);
   const dataKept = run.data_kept && !run.summary_only;
   const nodeSteps = selected === null ? [] : (steps.data ?? []).filter((s) => s.nodeId === selected);
   const at = selected === null ? -1 : nodeIds.indexOf(selected);
@@ -338,6 +344,7 @@ export default function WorkflowRunView({
             key={selected}
             nodeId={selected}
             kindLabel={selectedKind ? t(selectedKind.label_key) : null}
+            agentId={selectedNode ? agentStepId(selectedNode) : null}
             index={Math.max(0, at)}
             total={nodeIds.length}
             state={views[selected]?.state ?? model.nodes.get(selected)?.state ?? "waiting"}
@@ -399,6 +406,7 @@ export default function WorkflowRunView({
           content: (
             <StepTimeline
               nodeIds={only && selected !== null ? [selected] : nodeIds}
+              agents={agentsOf}
               model={model}
               runStartedAt={run.started_at ?? null}
               runEndedAt={run.ended_at ?? null}

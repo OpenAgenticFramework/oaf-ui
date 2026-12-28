@@ -1757,6 +1757,7 @@
         "run_input": "This run's input came from outside."
       },
       "child_hidden": "A step you can't open",
+      "agent_unnamed": "An agent you can't see",
       "usage_still_running": "({count} still running, updating)",
       "tool_stopped": "Stopped",
       "tool_stopped_note": "The run ended before this call finished.",
