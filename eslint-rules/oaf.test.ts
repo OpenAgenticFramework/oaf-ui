@@ -91,6 +91,11 @@ describe("control target", () => {
         "const a = <DialogPrimitive.Close className='absolute top-3 right-3 size-control-sm hit-target' />;",
         "const a = <DialogPrimitive.Close asChild><Button>Cancel</Button></DialogPrimitive.Close>;",
         "const a = <DialogPrimitive.Title className='text-lg' />;",
+        // A Radix Trigger draws a button too.
+        "const a = <TabsPrimitive.Trigger className='min-h-target px-3' />;",
+        "const a = <PopoverPrimitive.Trigger asChild><button className='h-control-sm hit-target' /></PopoverPrimitive.Trigger>;",
+        // Under `<Button asChild>` the child is drawn with the button's classes and target.
+        "const a = <Button asChild variant='secondary'><Link href='/x'>Open</Link></Button>;",
       ],
       invalid: [
         { code: "const a = <button className='px-2 py-1 text-sm' />;", errors: [{ messageId: "target" }] },
@@ -106,6 +111,11 @@ describe("control target", () => {
         { code: "const a = <a href='/x' className='min-h-control-md' />;", errors: [{ messageId: "target" }] },
         { code: "const a = <button className={cn(open ? 'h-control-md' : 'h-control-sm', className)} />;", errors: [{ messageId: "target" }] },
         { code: "const a = <ToastPrimitive.Close className='absolute top-3 right-3 rounded-sm' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <SelectPrimitive.Trigger className='flex h-control-md items-center' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <AccordionPrimitive.Trigger />;", errors: [{ messageId: "target" }] },
+        // Only `<Button asChild>` passes its target on: another parent with asChild does not, nor Button without it.
+        { code: "const a = <MenuTrigger asChild><button className='px-2 py-1' /></MenuTrigger>;", errors: [{ messageId: "target" }] },
+        { code: "const a = <Button><Link href='/x' className='text-accent'>Open</Link></Button>;", errors: [{ messageId: "target" }] },
       ],
     });
   });

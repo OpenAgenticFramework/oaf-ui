@@ -128,9 +128,12 @@ const noRawColours = {
 // are 28 and 36 px with a fine pointer, so on their own they are not a target. A variant prefix (`desktop:`) counts.
 const TARGET_CLASS = /(?:^|[\s:])(?:hit-target|min-h-target|h-target|size-target|(?:min-h|h|size)-control-lg)(?=\s|$)/;
 const ACTION_ELEMENTS = new Set(["button", "a", "Link"]);
-// Radix parts that render a button of their own (`DialogPrimitive.Close`, `ToastPrimitive.Close`), unless `asChild`
+// Radix parts that render a button of their own (`DialogPrimitive.Close`, `TabsPrimitive.Trigger`), unless `asChild`
 // hands the rendering to a child, which is checked where it is written.
-const ACTION_PARTS = new Set(["Close"]);
+const ACTION_PARTS = new Set(["Close", "Trigger"]);
+// Components that hand their classes, target included, to their one child under `asChild` (`<Button asChild><Link>`):
+// the child is drawn with the component's classes, so it is not checked on its own.
+const TARGET_COMPONENTS = new Set(["Button"]);
 // Imported class constants and class builders that always carry a target (src/ds).
 const TARGET_IMPORTS = new Set(["ACTION_LINK"]);
 const TARGET_BUILDERS = new Set(["buttonVariants"]);
@@ -195,6 +198,18 @@ function classStrings(node, context, out, seen = new Set()) {
   return out;
 }
 
+/** Whether a JSX element is the child of `<Button asChild>`, which draws it with its own classes and target. */
+function insideTargetComponent(node) {
+  const parent = node.parent?.parent;
+  if (parent?.type !== "JSXElement") return false;
+  const opening = parent.openingElement;
+  return (
+    opening.name.type === "JSXIdentifier" &&
+    TARGET_COMPONENTS.has(opening.name.name) &&
+    opening.attributes.some((a) => a.type === "JSXAttribute" && a.name.name === "asChild" && (a.value === null || a.value.expression?.value !== false))
+  );
+}
+
 /** @type {import("eslint").Rule.RuleModule} */
 const controlTarget = {
   meta: {
@@ -213,6 +228,7 @@ const controlTarget = {
         const part = node.name.type === "JSXMemberExpression" && ACTION_PARTS.has(node.name.property.name);
         if (part && attrs.some((a) => a.type === "JSXAttribute" && a.name.name === "asChild")) return;
         if (!part && (node.name.type !== "JSXIdentifier" || !ACTION_ELEMENTS.has(node.name.name))) return;
+        if (insideTargetComponent(node)) return;
         const name = part ? `${node.name.object.name}.${node.name.property.name}` : node.name.name;
         const className = attrs.find((a) => a.type === "JSXAttribute" && a.name.name === "className");
         // Its classes come from the caller or a spread: nothing to read here.
