@@ -225,7 +225,7 @@ function FinishStep({ onRefused }: { onRefused: (refusal: ApiErrorBody | null) =
       <h2 className="text-lg font-semibold">{t("setup.finish.title")}</h2>
       <p className="text-sm text-fg-muted">{t("setup.finish.body", { name: me.name })}</p>
       <p className="text-sm text-fg-muted">{t("setup.finish.runner_ok")}</p>
-      {error && <ApiErrorMessage error={error} />}
+      {error && <ApiErrorMessage error={error} nextStep="setup" />}
       <Button className="w-fit" busy={busy} busyLabel={t("ds.busy.working")} onClick={() => void finish()}>
         {t("setup.finish.submit")}
       </Button>

@@ -44,6 +44,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Add step" })).toHaveCount(0);
     await expect(canvas.locator(".oaf-canvas")).toHaveAttribute("data-mode", "readonly");
     // The diagram rule: at rest every edge is still and carries an arrowhead (it flows only on hover or focus).
+    // The pointer away from the diagram first, so a step it happens to rest on does not light its edges.
+    await page.mouse.move(0, 0);
     const lines = canvas.locator(".react-flow__edge .react-flow__edge-path");
     await expect(lines.first()).toBeAttached();
     const flows = await lines.evaluateAll((paths) => paths.map((p) => ({ animation: getComputedStyle(p).animationName, marker: p.getAttribute("marker-end") })));

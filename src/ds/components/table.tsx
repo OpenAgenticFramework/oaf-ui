@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { cn } from "../cn";
 import "./table.css";
 
@@ -11,6 +11,9 @@ import "./table.css";
  * table's semantics once its parts stop being drawn as a table.
  */
 const StackContext = createContext(false);
+
+/** The caption's id and whether one is drawn: an unnamed scrolling box takes the caption as its name. */
+const CaptionContext = createContext<{ id: string; present(on: boolean): void } | null>(null);
 
 /**
  * A wide table scrolls inside its own box. `relative` makes that box the containing block of the
@@ -27,20 +30,35 @@ const StackContext = createContext(false);
 export function Table({ className, stack = false, ...props }: ComponentProps<"table"> & { stack?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const scrolls = useScrollsSideways(box);
+  const captionId = useId();
+  const [hasCaption, setHasCaption] = useState(false);
+  const caption = useMemo(() => ({ id: captionId, present: setHasCaption }), [captionId]);
+  // The table's name, for the scrolling box too: the view's aria-label, else what it points at with
+  // aria-labelledby (the section's heading), else the table's caption.
+  const label = props["aria-label"];
+  const labelledBy = props["aria-labelledby"] ?? (label || !hasCaption ? undefined : captionId);
+  const named = Boolean(label || labelledBy);
+  useEffect(() => {
+    if (import.meta.env.DEV && scrolls && !named)
+      console.warn("Table: a scrolling table needs a name (aria-label, aria-labelledby or a TableCaption) so its keyboard stop is announced.");
+  }, [scrolls, named]);
   return (
     <StackContext.Provider value={stack}>
-      <div
-        ref={box}
-        className="oaf-table-box relative w-full overflow-x-auto"
-        data-stack={stack ? "" : undefined}
-        // Only while it scrolls: a keyboard can reach it and move it with the arrow keys (WCAG 2.1.1), and a screen
-        // reader hears what it holds. Larger text makes more tables scroll, so this follows the box, not a prop.
-        tabIndex={scrolls ? 0 : undefined}
-        role={scrolls && props["aria-label"] ? "region" : undefined}
-        aria-label={scrolls ? props["aria-label"] : undefined}
-      >
-        <table role={stack ? "table" : undefined} className={cn("oaf-table w-full caption-bottom text-sm", className)} {...props} />
-      </div>
+      <CaptionContext.Provider value={caption}>
+        <div
+          ref={box}
+          className="oaf-table-box relative w-full overflow-x-auto"
+          data-stack={stack ? "" : undefined}
+          // Only while it scrolls: a keyboard can reach it and move it with the arrow keys (WCAG 2.1.1), and a screen
+          // reader hears what it holds. Larger text makes more tables scroll, so this follows the box, not a prop.
+          tabIndex={scrolls ? 0 : undefined}
+          role={scrolls && named ? "region" : undefined}
+          aria-label={scrolls ? label : undefined}
+          aria-labelledby={scrolls && !label ? labelledBy : undefined}
+        >
+          <table role={stack ? "table" : undefined} className={cn("oaf-table w-full caption-bottom text-sm", className)} {...props} />
+        </div>
+      </CaptionContext.Provider>
     </StackContext.Provider>
   );
 }
@@ -62,7 +80,12 @@ function useScrollsSideways(box: RefObject<HTMLDivElement | null>): boolean {
 }
 
 export function TableCaption({ className, ...props }: ComponentProps<"caption">) {
-  return <caption className={cn("mt-2 text-sm text-fg-muted", className)} {...props} />;
+  const caption = useContext(CaptionContext);
+  useLayoutEffect(() => {
+    caption?.present(true);
+    return () => caption?.present(false);
+  }, [caption]);
+  return <caption id={caption?.id} className={cn("mt-2 text-sm text-fg-muted", className)} {...props} />;
 }
 
 export function TableHeader(props: ComponentProps<"thead">) {

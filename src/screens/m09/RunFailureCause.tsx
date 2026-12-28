@@ -13,13 +13,28 @@
  * - `where`: the step it failed at, and the error code itself for support, in the technical layer.
  */
 import type { RunEvent } from "../../api/runs";
+import { useTranslation } from "react-i18next";
 import { useT } from "../../i18n";
 import { CauseWords } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { quotableCode } from "./events";
 
-export default function RunFailureCause({ events, part, titleCode }: { events: readonly RunEvent[]; part: "words" | "where"; /** The banner's own code: its words are the title already. */ titleCode?: string }) {
+export default function RunFailureCause({
+  events,
+  part,
+  titleCode,
+  titleKey,
+}: {
+  events: readonly RunEvent[];
+  part: "words" | "where";
+  /** The banner's own code: its words are the title already. */
+  titleCode?: string;
+  /** The banner's message key: one with no words makes the title "This run failed at step X.", so the step is not said again. */
+  titleKey?: string;
+}) {
   const t = useT();
+  const { i18n } = useTranslation();
+  const stepInTitle = titleKey !== undefined && (titleKey === "ui.unknown_error_key" || !i18n.exists(titleKey));
   const cause = failureCause(events);
   if (!cause) return null;
   if (part === "words")
@@ -29,10 +44,10 @@ export default function RunFailureCause({ events, part, titleCode }: { events: r
       </p>
     ) : null;
   const code = cause.code && cause.code !== titleCode ? quotableCode(cause.code) : null;
-  if (!cause.node && !code) return null;
+  if ((!cause.node || stepInTitle) && !code) return null;
   return (
     <div className="grid gap-stack-xs">
-      {cause.node && <p data-testid="run-failed-step">{t("runs.failure.at_step", { name: cause.node })}</p>}
+      {cause.node && !stepInTitle && <p data-testid="run-failed-step">{t("runs.failure.at_step", { name: cause.node })}</p>}
       {code && (
         <p data-testid="run-failure-code" className="font-mono text-caption">
           {t("runs.failure.step_code", { code })}

@@ -246,7 +246,7 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
   if (view.done) return <HomeStart level={2} />;
   // Once the fifth answer is in, a run that ends is the wizard finishing: the saving and build-choice
   // path below decides what is shown, never "stopped".
-  if (end.ended && !view.finished) return <AssistantStopped end={end} onNew={onRestart} newLabel={t("assistant.stopped.restart")} />;
+  if (end.ended && !view.finished) return <AssistantStopped end={end} onNew={onRestart} newLabel={t("assistant.stopped.restart")} nextStep="restart" />;
   if (saveTimedOut)
     return (
       <div className="grid gap-3">

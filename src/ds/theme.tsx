@@ -93,6 +93,16 @@ export function ThemeProvider(props: { initial?: ThemeChoice; children: ReactNod
     void document.documentElement.offsetHeight;
   }, [resolved]);
   useEffect(() => keepTheme(theme), [theme]);
+  // Another open tab changed the choice (its copy on this device moved): follow it here too, without storing it
+  // again, since that tab stored it. Writing the same copy back fires no event, so the tabs do not echo.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_KEY && e.key !== null) return;
+      setThemeState(keptTheme() ?? "system");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const setTheme = useCallback((next: ThemeChoice) => {
     setThemeState(next);

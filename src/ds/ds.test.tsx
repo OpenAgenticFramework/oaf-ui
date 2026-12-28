@@ -49,9 +49,12 @@ describe("design system", () => {
   test("test_every_component_passes_axe", async () => {
     const { view } = await renderShell();
     // jsdom cannot compute colours; contrast is checked by the token script and in the browser suite.
-    const result = await axe.run(view.container, { rules: { "color-contrast": { enabled: false } } });
+    // Only the violations are read, so axe need not report the passes.
+    const result = await axe.run(view.container, { resultTypes: ["violations"], rules: { "color-contrast": { enabled: false } } });
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
-  });
+    // One axe pass over the whole gallery: alone it takes a few seconds, but on a loaded shared runner it passed the
+    // default 5 s (15 s in CI). A wider limit than any other unit test, for this one sweep only.
+  }, 60_000);
 
   test("test_state_shown_with_icon_and_label_not_colour_alone", () => {
     render(

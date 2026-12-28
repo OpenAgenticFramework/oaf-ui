@@ -52,7 +52,7 @@ import {
   Cpu,
   type LucideIcon,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { CanvasLegend, type LegendEdge } from "../../ds/canvas/CanvasLegend";
 import { NodeShape } from "../../ds/canvas/NodeShape";
 import { SHAPE_PADDING, type NodeRole } from "../../ds/canvas/shapes";
@@ -163,6 +163,16 @@ const shapePad = (role: NodeRole): CSSProperties => ({
   paddingInlineEnd: `calc(var(--_pad) + var(--oaf-border-width) + ${SHAPE_PADDING[role].end}px)`,
 });
 
+/** Whether this element has focus the browser would mark (keyboard, not a click). jsdom may not know the selector. */
+function focusVisible(el: EventTarget): boolean {
+  if (!(el instanceof Element)) return false;
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Drawn again only when what it shows changes: typing in the Edit tab re-renders the page on every key,
  * and most keys change nothing on the diagram. `onOpen` and `toolbar` must stay current without that
@@ -204,7 +214,11 @@ function AgentDiagramView({
   runStatus?: RunStatus;
 }) {
   const t = useT();
-  const [hover, setHover] = useState<string | null>(null);
+  // The node the pointer is over, and the node keyboard focus is on (`:focus-visible` only, as on the canvas: a
+  // click focuses too and must not light the lines). Keyboard focus wins, and moving the pointer away keeps it.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [keyed, setKeyed] = useState<string | null>(null);
+  const hover = keyed ?? pointed;
   const graphRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<{ width: number; height: number; list: Edge[] }>({ width: 0, height: 0, list: [] });
 
@@ -359,10 +373,14 @@ function AgentDiagramView({
     );
   };
   const pointer = (id: string) => ({
-    onPointerEnter: () => setHover(id),
-    onPointerLeave: () => setHover((h) => (h === id ? null : h)),
-    onFocus: () => setHover(id),
-    onBlur: () => setHover((h) => (h === id ? null : h)),
+    onPointerEnter: () => setPointed(id),
+    onPointerLeave: () => setPointed((h) => (h === id ? null : h)),
+    onFocus: (e: FocusEvent<HTMLElement>) => {
+      if (focusVisible(e.target)) setKeyed(id);
+    },
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setKeyed((k) => (k === id ? null : k));
+    },
   });
 
   const nodeView = (node: DiagramNode) => {

@@ -630,7 +630,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
             technical={
               <Suspense fallback={<RouteFallback />}>
-                <RunFailureCause events={events} part="where" titleCode={failure.error.code} />
+                <RunFailureCause events={events} part="where" titleCode={failure.error.code} titleKey={failure.error.message_key} />
               </Suspense>
             }
           >

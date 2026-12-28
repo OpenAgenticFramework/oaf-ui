@@ -287,7 +287,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
       {invites.isPending && <Loading />}
       {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
       {invites.data && invites.data.length > 0 && (
-        <Table stack>
+        <Table stack aria-labelledby="people-pending">
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.people.email")}</TableHead>
@@ -442,7 +442,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       {members.isPending && <Loading />}
       {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
       {others.length > 0 && (
-        <Table stack>
+        <Table stack aria-labelledby="people-members">
           <TableHeader>
             <TableRow>
               <TableHead>{t("password.reset.name")}</TableHead>

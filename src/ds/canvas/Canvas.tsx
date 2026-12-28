@@ -649,7 +649,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   // flow (`edgeFlow`), so a still diagram moves only where the person is looking (LAYOUT.md "Diagram edges").
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const lit = focused ?? hovered;
+  // A step that is gone (deleted from the keyboard or the panel) lights nothing, so a stale focus never outranks
+  // the hover, and an undo does not light edges nobody points at.
+  const stepIds = useMemo(() => new Set(graph.nodes.map((n) => n.id)), [graph]);
+  const lit = (focused !== null && stepIds.has(focused) ? focused : null) ?? (hovered !== null && stepIds.has(hovered) ? hovered : null);
   const onNodeEnter = useCallback((_: unknown, n: Node) => setHovered(n.id), []);
   const onNodeLeave = useCallback((_: unknown, n: Node) => setHovered((h) => (h === n.id ? null : h)), []);
   const onFocusLight = useCallback((e: FocusEvent<HTMLElement>) => {
@@ -717,6 +720,11 @@ export function Canvas({ ref, ...props }: CanvasProps) {
         });
       }
       setSelected((prev) => toggled(prev, changes));
+      for (const c of changes) {
+        if (c.type !== "remove") continue;
+        setFocused((f) => (f === c.id ? null : f));
+        setHovered((h) => (h === c.id ? null : h));
+      }
       if (!editing || !onChange) return;
       for (const c of changes) {
         // By name: the first node with it, which is the one drawn.

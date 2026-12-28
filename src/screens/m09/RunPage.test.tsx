@@ -135,6 +135,10 @@ test("a failure with no words names the step it failed at, when the run says whi
   const alert = await screen.findByRole("alert");
   await waitFor(() => expect(alert.querySelector("p.font-semibold")?.textContent).toBe("This run failed at step fetch_prices."));
   expect(alert).not.toHaveTextContent("Something went wrong");
+  // The title names the step, so the technical layer does not say it again; the code stays there for support.
+  const technical = within(alert).getByTestId("banner-technical");
+  await waitFor(() => expect(technical).toHaveTextContent(new RegExp(`reference\\s+${runId}`)));
+  expect(within(technical).queryByTestId("run-failed-step")).toBeNull();
 });
 
 test("a run that ended on a refused site names the cause and the fix, not a fault to report (OpenAgenticFramework#180)", async () => {

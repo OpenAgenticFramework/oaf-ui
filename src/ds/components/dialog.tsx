@@ -34,7 +34,8 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-lg font-semibold", className)} {...props} />;
+  // The title keeps clear of the close button at the dialog's top end (a long name wraps before it).
+  return <DialogPrimitive.Title className={cn("pr-(--oaf-dialog-close-room) text-lg font-semibold", className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {
@@ -89,8 +90,9 @@ export function CreateDialog({ title, description, bodyLabel, onClose, onSubmit,
         onInteractOutside={(e) => busy && e.preventDefault()}
         onEscapeKeyDown={(e) => busy && e.preventDefault()}
       >
-        <div className="grid shrink-0 gap-stack-xs border-b border-border px-inset-lg pt-inset-lg pr-12 pb-inset-md max-tablet:px-inset-md max-tablet:pt-inset-md max-tablet:pr-12">
-          <DialogTitle>{title}</DialogTitle>
+        <div className="grid shrink-0 gap-stack-xs border-b border-border px-inset-lg pt-inset-lg pr-(--oaf-dialog-close-room) pb-inset-md max-tablet:px-inset-md max-tablet:pt-inset-md max-tablet:pr-(--oaf-dialog-close-room)">
+          {/* the header keeps the close button's room for the title and the description */}
+          <DialogTitle className="pr-0">{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </div>
         <Form

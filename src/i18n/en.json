@@ -607,6 +607,11 @@
     "unknown_error_title": "This could not be completed.",
     "unknown_error_next": "Try again. If it keeps failing, tell whoever runs OAF and give them the reference below.",
     "unknown_error_next_no_reference": "Try again. If it keeps failing, tell whoever runs OAF what you were doing.",
+    "unknown_error_next_restart": "Choose Start again. If it keeps failing, tell whoever runs OAF and give them the reference below.",
+    "unknown_error_next_restart_no_reference": "Choose Start again. If it keeps failing, tell whoever runs OAF what you were doing.",
+    "unknown_error_next_setup": "Look for this reference in the OAF service's logs, then try again.",
+    "unknown_error_next_setup_no_reference": "Look in the OAF service's logs for what failed, then try again.",
+    "download_link_refused": "This file's download link points somewhere other than OAF, so it was not opened. Trying again will not help: whoever runs OAF can get the file from this run for you.",
     "cookie_unavailable": "You will need to sign in again after reloading this page."
   },
   "errors": {

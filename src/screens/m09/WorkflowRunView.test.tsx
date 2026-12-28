@@ -253,16 +253,17 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   const urgent = document.querySelector('[data-node="urgent"][data-state]') as HTMLElement;
   expect(within(urgent).getByText("Not reached")).toBeInTheDocument();
 
-  // The banner names the step; the box's own log line is never its words (only catalogued words are).
-  expect(screen.getByTestId("run-failed-step")).toHaveTextContent("It failed at step triage.");
+  // The banner names the step, in its title when the code has no words (then not again in the technical layer);
+  // the box's own log line is never its words (only catalogued words are).
+  expect(within(screen.getByTestId("run-failure")).getByText("This run failed at step triage.")).toHaveClass("font-semibold");
   // The two layers of proposal §4.6 (oaf-ui#129): catalogued words in the banner's body, for everyone;
-  // the step it failed at under the folded technical details; Copy report among the actions.
+  // the folded technical details (the step is in the title already); Copy report among the actions.
   const banner = screen.getByTestId("run-failure");
   expect(banner).not.toHaveTextContent("broker.request_form_refused");
   expect(within(banner).queryByTestId("run-failure-cause")).toBeNull();
   const technical = within(banner).getByTestId("banner-technical");
   expect(technical).not.toHaveAttribute("open");
-  expect(within(technical).getByTestId("run-failed-step")).toBeInTheDocument();
+  expect(within(technical).queryByTestId("run-failed-step")).toBeNull();
   expect(within(banner).getByRole("button", { name: "Copy report" })).toBeVisible();
 
   // The log shows the log line and labels the box stopping, with its reason.

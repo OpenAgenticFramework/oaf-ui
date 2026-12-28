@@ -89,7 +89,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
     <>
       <h2 className="text-lg font-semibold">{t("setup.admin.title")}</h2>
       <p className="text-sm text-fg-muted">{t("setup.admin.body")}</p>
-      {error && <ApiErrorMessage error={error} />}
+      {error && <ApiErrorMessage error={error} nextStep="setup" />}
       {/* The account already exists — a double submit, or the sign-in after it failed. The link
           cannot help any more; signing in with that account's password can, and the app sends
           an un-enrolled first admin straight back here to finish two-factor. */}

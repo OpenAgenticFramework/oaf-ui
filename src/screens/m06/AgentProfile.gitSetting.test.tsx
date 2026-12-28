@@ -57,7 +57,10 @@ test("an_invalid_branch_name_is_not_saved_rather_than_only_showing_a_message", a
 
   await userEvent.click(await screen.findByLabelText("Connection"));
   await userEvent.click(await screen.findByRole("option", { name: "Website repo" }));
-  await userEvent.type(await screen.findByLabelText("Branch to start from"), "a..b");
+  // Pasted, not typed: typed key by key, the prefix "a" is a valid branch and autosave (15 ms) may write it on a
+  // slow runner before the rest arrives.
+  await userEvent.click(await screen.findByLabelText("Branch to start from"));
+  await userEvent.paste("a..b");
 
   // **The point of the whole change.** oaf-api refuses `a..b`; this must be unsaveable here rather
   // than saved and refused at publish. Fails if `gitSettingValid` leaves the profile's save gate.

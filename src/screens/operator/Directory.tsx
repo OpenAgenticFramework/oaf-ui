@@ -132,7 +132,7 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
   return (
     <>
       <NoMatchStatus query={search} matches={rows.length} />
-      <Table stack>
+      <Table stack aria-label={t("operator.frame.section.workspaces")}>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.workspaces.name")}</TableHead>
@@ -209,7 +209,7 @@ function UserList({ search, onClearSearch }: { search: string; onClearSearch(): 
   return (
     <>
       <NoMatchStatus query={search} matches={rows.length} />
-      <Table stack>
+      <Table stack aria-label={t("operator.frame.section.users")}>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.users.name")}</TableHead>
