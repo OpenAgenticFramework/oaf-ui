@@ -71,6 +71,8 @@ export interface WorkflowRunModel {
   nodeOfStep: ReadonlyMap<string, string>;
   /** The pending action the run is waiting on, and what the event said owns it, while it waits. */
   waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
+  /** The run ended without succeeding (failed, timed out or cancelled): nothing in it is working any more. */
+  stopped: boolean;
 }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
@@ -126,6 +128,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
   const nodes = new Map<string, NodeRun>();
   const nodeOfStep = new Map<string, string>();
   let waiting: WorkflowRunModel["waiting"] = null;
+  let stopped = false;
   for (const event of events) {
     const p = (event.payload ?? {}) as Record<string, unknown>;
     const stepId = str(p.step_id);
@@ -195,6 +198,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       case "run.run.cancelled": {
         const end: RunNodeState = event.type === "run.run.cancelled" ? "skipped" : "failed";
         waiting = null;
+        stopped = true;
         for (const row of nodes.values()) {
           if (row.state !== "running") continue;
           for (const a of row.attempts) if (a.state === "running") a.state = "failed";
@@ -211,7 +215,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       }
     }
   }
-  return { nodes, nodeOfStep, waiting };
+  return { nodes, nodeOfStep, waiting, stopped };
 }
 
 /** What the view shows for one node: its state, the request it waits on, and its items so far. */
@@ -264,8 +268,11 @@ export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Reco
     const perItem = row.attempts.some((a) => a.itemIndex !== null);
     if (perItem && (state === "running" || state === "done")) {
       const rows = (input.steps ?? []).filter((r) => r.nodeId === id);
+      // A run that stopped has nothing working: a per-item step whose items all ended stays done, so its
+      // diagram is still and its badge does not say Running on a cancelled or failed run.
       const confirmed =
         input.runSucceeded ||
+        model.stopped ||
         (after.get(id) ?? []).some((next) => model.nodes.has(next)) ||
         rows.some((r) => r.itemIndex === null && r.status !== null && DONE_STATUSES.has(r.status));
       if (!confirmed) {

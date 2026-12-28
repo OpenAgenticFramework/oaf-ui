@@ -491,7 +491,29 @@ if (params.has("workflow_run")) {
   // E1 with its agent step run over three items (runs step 2f): two answered by agent runs, one naming none.
   // Its own workflow, so the harness's counts of Support intake runs stay as they were.
   const items = plantMultiItemRun(fake, 2, "Batch intake");
+  // `cancelledItems` (review #304 P2-1): E1 cancelled right after its triage step finished both its items, before
+  // the next step started and with no summary row for triage: a finished run, so nothing on its diagram moves.
+  const cancelledItems = fake.plantWorkflowRun({
+    workflowId: live.workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1, output: [{}, {}] } },
+          { type: "run.step.started", payload: { step_id: "stp_t0", node_id: "triage", item_index: 0, attempt: 1 } },
+          { type: "run.step.started", payload: { step_id: "stp_t1", node_id: "triage", item_index: 1, attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_t0", node_id: "triage", attempt: 1, output: [{}] } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_t1", node_id: "triage", attempt: 1, output: [{}] } },
+        ],
+      },
+      { status: "cancelled", events: [{ type: "run.run.cancelled", payload: {} }] },
+    ],
+  });
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    cancelledItems,
     stepWait,
     triageRun,
     elsewhere,

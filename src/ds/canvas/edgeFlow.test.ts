@@ -37,6 +37,24 @@ function mediaBlocks(css: string, query: string): { inside: string; outside: str
   return { inside: inside.join("\n"), outside: outside.join("\n") };
 }
 
+/**
+ * The declarations of the rules whose selector is or ends with this one, whitespace folded: the tests read what a rule sets,
+ * not how it is laid out, so reformatting the stylesheet does not break them.
+ */
+function declarations(css: string, selector: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const fold = (s: string) => s.replace(/\s+/g, " ").trim();
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // Top-level commas only: `:is(a, b)` is one selector.
+    if (!m[1].split(/,(?![^(]*\))/).map(fold).some((s) => s.endsWith(fold(selector)))) continue;
+    for (const d of m[2].split(";")) {
+      const at = d.indexOf(":");
+      if (at > 0) out[fold(d.slice(0, at))] = fold(d.slice(at + 1));
+    }
+  }
+  return out;
+}
+
 const reducedMotionRules = (css: string) => mediaBlocks(css, "(prefers-reduced-motion: reduce)").inside;
 const motionAllowed = (css: string) => mediaBlocks(css, "(prefers-reduced-motion: no-preference)");
 
@@ -80,17 +98,20 @@ test("test_the_canvas_flows_only_on_hover_focus_or_a_live_run", () => {
   expect(rest).toContain("stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap)");
   expect(rest).not.toMatch(/animation: oaf-canvas-edge-flow/);
   // The flow: on hover, keyboard focus, a lit step's edges and a live run's edge, faster on the last.
-  expect(allowed).toMatch(/\.oaf-edge-flow:is\(:hover, :focus-visible, \.oaf-edge-lit, \.oaf-edge-running\) \.react-flow__edge-path \{\s*animation: oaf-canvas-edge-flow var\(--oaf-diagram-edge-flow-calm-duration\) linear infinite;/);
-  expect(allowed).toMatch(/\.oaf-edge-running \.react-flow__edge-path \{\s*animation-duration: var\(--oaf-diagram-edge-flow-duration\);/);
+  expect(declarations(allowed, ".oaf-edge-flow:is(:hover, :focus-visible, .oaf-edge-lit, .oaf-edge-running) .react-flow__edge-path").animation).toBe(
+    "oaf-canvas-edge-flow var(--oaf-diagram-edge-flow-calm-duration) linear infinite",
+  );
+  expect(declarations(allowed, ".oaf-edge-flow.oaf-edge-running .react-flow__edge-path")["animation-duration"]).toBe("var(--oaf-diagram-edge-flow-duration)");
 });
 
 test("test_the_agent_diagram_flows_only_on_a_lit_node_or_its_live_edge", () => {
   const { outside: rest, inside: allowed } = motionAllowed(agentCss);
   expect(rest).toContain("stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap)");
   expect(rest).not.toMatch(/animation: oaf-ad-edge-calm/);
-  expect(allowed).toMatch(/\.oaf-ad__line\[data-active\] \{ animation: oaf-ad-edge-calm var\(--oaf-diagram-edge-flow-calm-duration\) linear infinite; \}/);
-  // The live edge's own flow stays (hidden under reduced motion, below).
-  expect(agentCss).toMatch(/\.oaf-ad__flow \{[^}]*animation: oaf-ad-edge-flow var\(--oaf-diagram-edge-flow-duration\) linear infinite;/);
+  expect(declarations(allowed, ".oaf-ad__line[data-active]").animation).toBe("oaf-ad-edge-calm var(--oaf-diagram-edge-flow-calm-duration) linear infinite");
+  // The live edge's own flow stays, inside the motion-allowed block too (hidden under reduced motion, below).
+  expect(rest).not.toMatch(/animation: oaf-ad-edge-flow/);
+  expect(declarations(allowed, ".oaf-ad__flow").animation).toBe("oaf-ad-edge-flow var(--oaf-diagram-edge-flow-duration) linear infinite");
 });
 
 test("test_nothing_moves_under_reduced_motion_and_the_chevron_shows", () => {
@@ -105,5 +126,5 @@ test("test_nothing_moves_under_reduced_motion_and_the_chevron_shows", () => {
     expect(reduced).not.toMatch(/stroke-dasharray: none/);
     expect(reduced).toMatch(/\.oaf-(edge-mid|ad__mid) \{\s*display: inline;/);
   }
-  expect(reducedMotionRules(agentCss)).toMatch(/\.oaf-ad__flow \{ display: none; \}/);
+  expect(declarations(reducedMotionRules(agentCss), ".oaf-ad__flow").display).toBe("none");
 });

@@ -68,23 +68,31 @@ function expectStill(all: Flow[]) {
 }
 
 /**
- * The line's dash offset read twice, `ms` apart inside the page (no round trip between the reads), really moved
- * towards the target: it fell by a small step (modulo one dash plus gap, the keyframes' span), as the dashes
- * travel along the path towards its end.
+ * The line's flow is running and moves towards the target: with the animation's own clock (`currentTime`) set to
+ * two points a tenth of a cycle apart, the dash offset falls by a small step (modulo one dash plus gap, the
+ * keyframes' span), as the dashes travel along the path towards its end. Reading the clock, not the wall time,
+ * keeps the check true on a loaded machine where timers fire late.
  */
-async function expectMovesTowardsTarget(line: Locator, ms = 120) {
-  const { span, first, second } = await line.evaluate(
-    (p, wait) =>
-      new Promise<{ span: number; first: number; second: number }>((resolve) => {
-        const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
-        const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
-        const span = frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
-        const read = () => parseFloat(getComputedStyle(p).strokeDashoffset);
-        const first = read();
-        setTimeout(() => resolve({ span, first, second: read() }), wait);
-      }),
-    ms,
-  );
+async function expectMovesTowardsTarget(line: Locator) {
+  const { running, span, first, second } = await line.evaluate((p) => {
+    const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
+    if (!animation) return { running: false, span: 0, first: 0, second: 0 };
+    const running = animation.playState === "running";
+    const frames = (animation.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+    const span = frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
+    const cycle = Number(animation.effect?.getTiming().duration ?? 0);
+    const read = () => parseFloat(getComputedStyle(p).strokeDashoffset);
+    const was = animation.currentTime;
+    animation.pause();
+    animation.currentTime = cycle * 0.2;
+    const first = read();
+    animation.currentTime = cycle * 0.3;
+    const second = read();
+    animation.currentTime = was;
+    animation.play();
+    return { running, span, first, second };
+  });
+  expect(running).toBe(true);
   expect(span).toBeGreaterThan(0);
   const fell = (((first - second) % span) + span) % span;
   expect(fell).toBeGreaterThan(0);
@@ -162,6 +170,32 @@ test("canvas_keyboard_focus_on_a_step_runs_its_edges", async ({ page }) => {
   await expectMovesTowardsTarget(lit.first());
 });
 
+test("canvas_blur_clears_the_lit_edges", async ({ page }) => {
+  await openCanvas(page, "readonly");
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.classList.contains("react-flow__node") ?? false)) break;
+  }
+  await expect(page.locator(".react-flow__edge.oaf-edge-lit").first()).toBeAttached();
+  // Focus leaves the diagram: nothing stays lit, nothing moves.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.locator(".react-flow__edge.oaf-edge-lit")).toHaveCount(0);
+  expectStill(await flows(canvasLines(page)));
+});
+
+test("canvas_keyboard_focus_on_an_edge_runs_that_edge", async ({ page }) => {
+  await openCanvas(page, "readonly");
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.classList.contains("react-flow__edge") ?? false)) break;
+  }
+  const edge = page.locator(".react-flow__edge:focus-visible");
+  await expect(edge).toHaveCount(1);
+  const path = edge.locator(".react-flow__edge-path");
+  expectFlowing(await flows(path));
+  await expectMovesTowardsTarget(path);
+});
+
 test("canvas_live_run_flows_on_the_running_edge_only_and_faster", async ({ page }) => {
   await openCanvas(page, "run");
   const running = page.locator(".react-flow__edge.oaf-edge-running .react-flow__edge-path");
@@ -230,6 +264,22 @@ test("agent_diagram_hover_on_a_node_runs_its_lines_source_to_target", async ({ p
   expectFlowing(await flows(lit));
   await expectMovesTowardsTarget(lit.first());
   expectStill(await flows(page.locator(".oaf-ad__line:not([data-active])")));
+});
+
+test("agent_diagram_lights_on_keyboard_focus_only_and_keeps_it_when_the_pointer_leaves", async ({ page }) => {
+  await openAgentDiagram(page);
+  const lit = page.locator(".oaf-ad__line[data-active]");
+  // A click focuses too, but is not keyboard focus: once the pointer is away, nothing is lit.
+  await agentNode(page).locator("button, [tabindex]").first().click();
+  await page.mouse.move(0, 0);
+  await expect(lit).toHaveCount(0);
+  // Keyboard focus on the node: its lines light and stay lit while the pointer comes and goes.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(lit.first()).toBeAttached();
+  await agentNode(page).hover();
+  await page.mouse.move(0, 0);
+  await expect(lit.first()).toBeAttached();
 });
 
 test("agent_diagram_live_edge_flows_while_live_then_the_diagram_is_still", async ({ page }) => {

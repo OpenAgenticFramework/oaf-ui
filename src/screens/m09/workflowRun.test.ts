@@ -122,6 +122,21 @@ test("a per-item node is done only when the server says so; until then it is run
   expect(views(both, { runSucceeded: true }).triage.state).toBe("done");
 });
 
+test.each(["run.run.cancelled", "run.run.failed", "run.run.timed_out"])("a per-item step whose items all ended stays done once the run is %s, so nothing keeps moving", (end) => {
+  const items = [
+    { type: "run.step.started", payload: { step_id: "s_t", node_id: "triage", item_index: 0, attempt: 1 } },
+    { type: "run.step.started", payload: { step_id: "s_t2", node_id: "triage", item_index: 1, attempt: 1 } },
+    { type: "run.step.succeeded", payload: { step_id: "s_t", node_id: "triage", attempt: 1, output: [{}] } },
+    { type: "run.step.succeeded", payload: { step_id: "s_t2", node_id: "triage", attempt: 1, output: [{}] } },
+  ];
+  // Live, with no later step and no summary row, it reads as still running n of m (above).
+  expect(views(workflowRunModel(events(items))).triage.state).toBe("running");
+  const ended = workflowRunModel(events([...items, { type: end, payload: {} }]));
+  expect(ended.stopped).toBe(true);
+  expect(views(ended).triage).toEqual({ state: "done", pendingActionId: null, progress: null });
+  expect(Object.values(nodeStates(views(ended)))).not.toContain("running");
+});
+
 test("a wait with no pending action (a timer) is not a person", () => {
   const model = workflowRunModel(
     events([
