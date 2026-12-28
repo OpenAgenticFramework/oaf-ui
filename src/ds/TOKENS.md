@@ -210,6 +210,11 @@ Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), e
 (`src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from `src/ds/avatar`; never draw
 one by hand.
 
+- **Wherever an agent is named, its avatar comes first; never a generic glyph or a raw id.** The same agent shows
+  the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
+  connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
+  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the picture
+  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
   `alt=""`. It never replaces the name, a status or an action.
 - **Sizes** (`size`): 16 or 20 inline (a meta line, a chat label), 24 in rows and canvas steps, 28 in the agent's

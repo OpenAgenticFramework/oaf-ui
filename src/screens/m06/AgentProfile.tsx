@@ -749,6 +749,7 @@ export default function AgentProfile({
         tools: toolCatalogue.data,
         knowledge: knowledgeRead.data,
         agentNames: new Map((childAgents.data ?? []).map((a) => [a.id, a.name])),
+        agentPictures: new Map((childAgents.data ?? []).flatMap((a) => (a.avatar_file_id ? [[a.id, a.avatar_file_id] as const] : []))),
       },
       t,
     );

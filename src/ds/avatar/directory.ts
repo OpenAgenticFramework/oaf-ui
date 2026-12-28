@@ -43,8 +43,8 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
   return names;
 }
 
-/** The agent `id` when the person may read it; `undefined` while reading or otherwise. */
-export function useAgentEntry(client: ApiClient, id: string): DirectoryEntry | undefined {
+/** Every agent the person may read, by id; `undefined` while reading or when the list cannot be read. */
+export function useAgentDirectory(client: ApiClient): ReadonlyMap<string, DirectoryEntry> | undefined {
   const query = useQuery({
     queryKey: AGENT_DIRECTORY_KEY,
     queryFn: () => readAgentDirectory(client),
@@ -52,7 +52,12 @@ export function useAgentEntry(client: ApiClient, id: string): DirectoryEntry | u
     retry: false,
     retryOnMount: false,
   });
-  return query.data?.get(id);
+  return query.data;
+}
+
+/** The agent `id` when the person may read it; `undefined` while reading or otherwise. */
+export function useAgentEntry(client: ApiClient, id: string): DirectoryEntry | undefined {
+  return useAgentDirectory(client)?.get(id);
 }
 
 /** The name of the agent `id` when the person may read it; `undefined` while reading or otherwise. */

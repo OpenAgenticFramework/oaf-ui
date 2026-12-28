@@ -72,6 +72,8 @@ export interface DiagramNode {
   badge?: string;
   status?: NodeStatus;
   target: NodeTarget;
+  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; pictureFileId: string | null };
 }
 
 export interface AgentFacet {
@@ -81,6 +83,8 @@ export interface AgentFacet {
   value: string;
   status?: NodeStatus;
   target: NodeTarget;
+  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; pictureFileId: string | null };
 }
 
 export interface AgentDiagramData {
@@ -108,6 +112,8 @@ export interface DiagramInput {
   knowledge?: AgentKnowledge;
   /** Published agents by id, for the names of the sub-agents. */
   agentNames?: ReadonlyMap<string, string>;
+  /** The same agents' uploaded pictures (`avatar_file_id`) by id; an agent with none is absent. */
+  agentPictures?: ReadonlyMap<string, string>;
 }
 
 const firstLine = (text: string, max = 80): string => {
@@ -230,6 +236,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       kind: t("agent_page.node.child_kind"),
       notes: [],
       target: { section: "ai_tools", find: t("agents.profile.child_agents") },
+      agent: { id: child, pictureFileId: input.agentPictures?.get(child) ?? null },
     });
   }
   if (values.allowedHosts.length > 0) {

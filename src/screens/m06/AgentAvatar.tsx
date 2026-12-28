@@ -15,12 +15,16 @@
  * shape a knowledge file has, and M18 expires an unpinned file. The alternative, uploading inside
  * the save, would make one PATCH into two writes that can half-fail, and the draft's save is one
  * write against one revision by design (`draft.ts`).
+ *
+ * **The result shows beside the choice**: the agent's avatar at 48 px with the draft's picture, or its
+ * robot when there is none, exactly as every other place will draw it once saved.
  */
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { uploadFile } from "../../api/upload";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
@@ -85,7 +89,7 @@ export function AgentAvatar({
   if (!editable && !set) return null;
 
   return (
-    <div className="grid gap-stack-sm" data-testid="agent-avatar">
+    <div className="grid gap-stack-sm" data-testid="agent-picture-field">
       {editable && (
         <Field label={t("agents.profile.avatar")} description={t("agents.profile.avatar_hint")} error={problem ?? undefined} className="sm:max-w-sm">
           {(p) => (
@@ -102,6 +106,7 @@ export function AgentAvatar({
         </Field>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+        <AgentRobotAvatar agentId={agentId} pictureFileId={fileId} size={48} />
         {/* Uploading is the activity look: a turning spinner and the words, in the activity tone. */}
         <span role="status" className={busy ? "inline-flex items-center gap-inline-xs font-medium text-activity" : undefined}>
           {busy && <ActivitySpinner className="size-icon-sm shrink-0" />}

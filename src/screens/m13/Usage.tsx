@@ -31,6 +31,7 @@ import { asErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
@@ -338,12 +339,16 @@ function AgentName({ usageKey }: { usageKey: string | null }) {
   // still real and still this workspace's.
   const label = agent.data?.name ?? ref.agentId;
   const version = /^\d+$/.test(ref.version) ? t("settings.usage.version", { version: ref.version }) : t("settings.usage.test_snapshot", { snapshot: ref.version });
+  // The agent's avatar leads its name (TOKENS.md "Agent avatars"); one that cannot be read keeps the robot drawn from its id.
   return (
-    <span className="grid">
-      <Link href={`/agents/${encodeURIComponent(ref.agentId)}`} className={agent.data ? "w-fit text-accent underline-offset-4 hover:underline" : "w-fit font-mono text-xs break-all text-accent underline-offset-4 hover:underline"}>
-        {label}
-      </Link>
-      <span className="text-xs text-fg-muted">{version}</span>
+    <span className="flex items-start gap-inline-sm">
+      <AgentRobotAvatar agentId={ref.agentId} pictureFileId={agent.data?.avatar_file_id} size={20} />
+      <span className="grid min-w-0">
+        <Link href={`/agents/${encodeURIComponent(ref.agentId)}`} className={agent.data ? "w-fit text-accent underline-offset-4 hover:underline" : "w-fit font-mono text-xs break-all text-accent underline-offset-4 hover:underline"}>
+          {label}
+        </Link>
+        <span className="text-xs text-fg-muted">{version}</span>
+      </span>
     </span>
   );
 }
