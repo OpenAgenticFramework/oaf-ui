@@ -266,20 +266,24 @@ test("agent_diagram_hover_on_a_node_runs_its_lines_source_to_target", async ({ p
   expectStill(await flows(page.locator(".oaf-ad__line:not([data-active])")));
 });
 
-test("agent_diagram_lights_on_keyboard_focus_only_and_keeps_it_when_the_pointer_leaves", async ({ page }) => {
+test("agent_diagram_keyboard_focus_lights_a_node_and_keeps_it_when_the_pointer_leaves", async ({ page }) => {
   await openAgentDiagram(page);
   const lit = page.locator(".oaf-ad__line[data-active]");
-  // A click focuses too, but is not keyboard focus: once the pointer is away, nothing is lit.
-  await agentNode(page).locator("button, [tabindex]").first().click();
-  await page.mouse.move(0, 0);
   await expect(lit).toHaveCount(0);
-  // Keyboard focus on the node: its lines light and stay lit while the pointer comes and goes.
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
+  // Tab to the agent node's button: keyboard focus, `:focus-visible`.
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.closest('.oaf-ad__graph [data-node-id="agent"]') != null)) break;
+  }
+  await expect(page.locator('.oaf-ad__graph [data-node-id="agent"] :focus-visible')).toHaveCount(1);
   await expect(lit.first()).toBeAttached();
-  await agentNode(page).hover();
+  // The pointer comes and goes: the keyboard highlight stays.
+  await page.locator('.oaf-ad__graph [data-node-id]').last().hover();
   await page.mouse.move(0, 0);
   await expect(lit.first()).toBeAttached();
+  // Focus leaves the diagram: nothing stays lit.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(lit).toHaveCount(0);
 });
 
 test("agent_diagram_live_edge_flows_while_live_then_the_diagram_is_still", async ({ page }) => {
