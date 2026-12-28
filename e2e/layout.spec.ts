@@ -215,3 +215,60 @@ test("a panel tab's focus ring is whole inside the scrolling tab row at 1440", a
   // Drawn inside the tab's own box: the offset takes back at least the ring's width.
   expect(ring.offset + ring.width).toBeLessThanOrEqual(0);
 });
+
+/**
+ * The overlay navigation drawer at 200 % text (`html { font-size: 200% }`): its width, and for each name or label in it
+ * the room its box has against the width of its text, `[text, box, needed]`.
+ */
+async function overlayDrawerAt200(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/runs")}&theme=light`);
+  await expect(page.locator("#main h1")).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const drawer = page.getByRole("dialog", { name: "Main navigation" });
+  await expect(drawer).toBeVisible();
+  await expect.poll(async () => Math.round((await drawer.boundingBox())!.width)).toBe(Math.round(Math.min(14.5 * 32, width * 0.85)));
+  const room = (selector: string) =>
+    drawer.evaluate(
+      (root, selector) =>
+        [...root.querySelectorAll<HTMLElement>(selector)].map((el) => {
+          const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const r = range.getBoundingClientRect();
+          // An inline label cannot be cut, only wrapped: its lines say it.
+          const box = getComputedStyle(el).display === "inline" ? Number.MAX_SAFE_INTEGER : el.clientWidth;
+          return { text: text.textContent!.trim(), box, needed: Math.ceil(r.width), lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)) };
+        }),
+      selector,
+    );
+  return { room };
+}
+
+const TITLE = "a[href='/'] > .truncate";
+const ACCOUNT = "button[data-rail-item] > .truncate";
+const NAV_LABELS = "nav[aria-label='Main'] a > span:not([aria-hidden])";
+
+test("at 200 % text on a phone the overlay drawer is not capped like the docked one: the nav labels stay on one line", async ({ page }) => {
+  // min(14.5rem, 85vw): 331 px on a 390 px screen, where the docked drawer's 22 % cap would give 232.
+  const { room } = await overlayDrawerAt200(page, 390);
+  const labels = await room(NAV_LABELS);
+  expect(labels.length).toBeGreaterThan(2);
+  for (const l of labels) expect([l.text, l.lines, l.needed <= l.box + 1]).toEqual([l.text, 1, true]);
+});
+
+test("at 200 % text on a tablet the overlay drawer holds the product name, the account name and the nav labels whole", async ({ page }) => {
+  const { room } = await overlayDrawerAt200(page, 768);
+  for (const l of [...(await room(TITLE)), ...(await room(ACCOUNT)), ...(await room(NAV_LABELS))]) expect([l.text, l.lines, l.needed <= l.box + 1]).toEqual([l.text, 1, true]);
+});
+
+test("the docked drawer keeps its cap at 1440: 232 px at 16 px text, 22 % of the window at 200 %", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/runs")}&theme=light`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  const aside = page.locator("aside.oaf-navdrawer");
+  expect(Math.round((await aside.boundingBox())!.width)).toBe(232);
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await expect.poll(async () => Math.round((await aside.boundingBox())!.width)).toBe(Math.round(1440 * 0.22));
+});
