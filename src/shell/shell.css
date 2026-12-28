@@ -33,7 +33,15 @@
   inset-block-start: var(--oaf-shell-float-inset);
   inset-inline-start: var(--oaf-shell-float-inset);
 }
-.oaf-shell-float > button { box-shadow: var(--oaf-shadow-popover); }
+/* the floating layer's material (TOKENS.md "Shape, depth, layers") over the Button's own fill and border */
+.oaf-shell-float > button {
+  background: var(--oaf-material-bg);
+  -webkit-backdrop-filter: var(--oaf-material-filter);
+  backdrop-filter: var(--oaf-material-filter);
+  border-color: var(--oaf-material-border);
+  box-shadow: var(--oaf-material-shadow);
+}
+.oaf-shell-float > button:is(:hover, :active) { background: var(--oaf-material-bg-hover); }
 
 /* the rail: 56 px of icons; each label stays the accessible name and shows as a tooltip */
 .oaf-shell[data-shell="rail"] { --oaf-shell-drawer-width: var(--oaf-shell-rail-width); }

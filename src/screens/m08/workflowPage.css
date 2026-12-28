@@ -79,15 +79,22 @@
   align-items: center;
   gap: var(--oaf-space-inline-sm);
   padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
-  background: var(--oaf-color-bg-surface);
-  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  /* the floating layer's material (TOKENS.md "Shape, depth, layers"); solid where it falls back */
+  background: var(--oaf-material-bg);
+  -webkit-backdrop-filter: var(--oaf-material-filter);
+  backdrop-filter: var(--oaf-material-filter);
+  border: var(--oaf-border-width) solid var(--oaf-material-border);
   border-radius: var(--oaf-radius-md);
-  box-shadow: var(--oaf-shadow-popover);
+  box-shadow: var(--oaf-material-shadow);
 }
-/* on a phone the island sits at the top of the list, in the flow, so it never covers a step */
+/* on a phone the island sits at the top of the list, in the flow, so it never covers a step: in the content layer, flat */
 @media (max-width: 599px) {
   .oaf-wf-page__tools {
     position: static;
+    background: var(--oaf-color-bg-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--oaf-color-border);
     margin: 0 var(--oaf-space-inline-lg) var(--oaf-space-stack-sm);
     margin-inline-start: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-lg));
     box-shadow: none;

@@ -220,7 +220,7 @@
   --font-weight-medium: var(--oaf-font-weight-medium);
   --font-weight-semibold: var(--oaf-font-weight-semibold);
 
-  /* shape and depth: flat surfaces, shadows only for floating layers */
+  /* shape and depth: flat surfaces; shadows and the material (--oaf-material-*, plain CSS only) for the floating layer */
   --radius-*: initial;
   --radius: var(--oaf-radius-sm);
   --radius-sm: var(--oaf-radius-sm);

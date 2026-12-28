@@ -286,10 +286,13 @@
   align-items: center;
   gap: var(--oaf-space-inline-sm);
   padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
-  background: var(--oaf-color-bg-surface);
-  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  /* the floating layer's material (TOKENS.md "Shape, depth, layers"); solid where it falls back */
+  background: var(--oaf-material-bg);
+  -webkit-backdrop-filter: var(--oaf-material-filter);
+  backdrop-filter: var(--oaf-material-filter);
+  border: var(--oaf-border-width) solid var(--oaf-material-border);
   border-radius: var(--oaf-radius-md);
-  box-shadow: var(--oaf-shadow-popover);
+  box-shadow: var(--oaf-material-shadow);
 }
 /* The legend beside the switch: a passed edge on this diagram is drawn in the active edge colour (activity), so its sample is too. */
 .oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
