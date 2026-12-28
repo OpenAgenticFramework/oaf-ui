@@ -593,12 +593,13 @@
 
   /* The floating layer's material (TOKENS.md "Shape, depth, layers"): the Menu button, the ribbons, the canvas
      tools island and the bottom sheet's peek. A translucent surface tint over a blurred, slightly saturated backdrop.
-     The opacity keeps fg and fg-muted at 4.5:1 and the focus ring at 3:1 over a pure white or pure black ground in
-     both themes (contrast.ts composes the worst grounds); fg-subtle is never drawn on it. The hairline is adaptive
+     The opacity keeps fg, fg-muted and the status and accent words a view draws on it (save state, Working, a lock,
+     a link: MATERIAL_WORDS) at 4.5:1, and the focus ring at 3:1, over a pure white or pure black ground in both themes
+     (contrast.ts composes the worst grounds); fg-subtle is never drawn on it. The hairline is adaptive
      (dark on light, light on dark) and decorative: what is on the material is told by its label or icon. */
   --oaf-material-tint: var(--oaf-color-bg-surface);
   --oaf-material-tint-hover: var(--oaf-color-bg-hover);
-  --oaf-material-opacity: 84%;
+  --oaf-material-opacity: 92%;
   --oaf-material-blur: 24px;
   --oaf-material-saturate: 1.4;
   --oaf-material-bg: color-mix(in srgb, var(--oaf-material-tint) var(--oaf-material-opacity), transparent);
@@ -625,8 +626,9 @@
 /*
  * WebKit (Safari, and every browser on iOS) draws the solid fallback for now: panning and zooming the canvas on a phone
  * dropped about five times more frames with the material than without it, in WebKit emulation on a desktop host
- * (measurements/material-perf.spec.ts). Only WebKit still answers to the prefixed property. Lift this block once a
- * real iPhone shows the cost is gone.
+ * (measurements/material-perf.spec.ts). Only WebKit still answers to the prefixed property, so desktop Safari is
+ * solid too: on purpose, it was not measured, and one rule for the engine keeps the fallback simple to lift. Lift
+ * this block once a real iPhone shows the cost is gone.
  */
 @supports (-webkit-backdrop-filter: blur(1px)) {
   :root,
@@ -707,6 +709,8 @@
     --oaf-color-activity-border: var(--oaf-color-activity);
     /* the working ring's track is now the full tone, so its sweeping head is a gap of the ground instead */
     --oaf-activity-sheen: var(--oaf-color-bg-surface);
+    /* the material is solid here (the block above); said again as its opacity so check:contrast measures it so */
+    --oaf-material-opacity: 100%;
     --oaf-focus-ring-width: 3px;
   }
 }

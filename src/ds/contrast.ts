@@ -51,6 +51,9 @@ const STRIPE_TONES = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
  */
 export const MATERIAL_GROUNDS = ["material-over-white", "material-over-black", "material-hover-over-white", "material-hover-over-black"] as const;
 
+/** Tones whose words may sit on the material (save state, Working, a lock, a link), besides fg and fg-muted. */
+export const MATERIAL_WORDS = ["success", "warning", "danger", "activity", "offline", "blocked", "accent"] as const;
+
 /** Text on a background: WCAG 2.2 AA 1.4.3, at least 4.5:1. */
 export const TEXT_PAIRS: Pair[] = [
   ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
@@ -77,6 +80,9 @@ export const TEXT_PAIRS: Pair[] = [
   // (a hovered ribbon or Menu button draws fg-muted icons, never fg-muted words).
   ...on(c("fg"), MATERIAL_GROUNDS),
   ...on(c("fg-muted"), MATERIAL_GROUNDS.filter((g) => !g.includes("hover"))),
+  // Status words a view draws straight on the material, at rest (the bottom sheet's peek holds the panel header's
+  // `below` row: save state, assistant working), and the accent link on the canvas tools island.
+  ...MATERIAL_WORDS.flatMap((w) => on(c(w), MATERIAL_GROUNDS.filter((g) => !g.includes("hover")))),
 ];
 
 /**

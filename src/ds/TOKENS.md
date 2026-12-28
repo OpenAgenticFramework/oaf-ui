@@ -300,12 +300,16 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   flat. Plain CSS reads `--oaf-material-bg` (and `-bg-hover`), `--oaf-material-filter` (as `backdrop-filter` and
   `-webkit-backdrop-filter`), `--oaf-material-border` and `--oaf-material-shadow`; there is no Tailwind class on
   purpose, so it cannot spread to the content layer.
-  - The values: the surface tint (`bg-surface`, `bg-hover` for hover) at `--oaf-material-opacity` 84 % over a
+  - The values: the surface tint (`bg-surface`, `bg-hover` for hover) at `--oaf-material-opacity` 92 % over a
     `blur(24px) saturate(1.4)` backdrop, an adaptive hairline (`fg` at 16 %: dark on light, light on dark) and the
     popover shadow. The opacity is set by contrast, not taste: `contrast.ts` composes the tint over a pure white and a
     pure black ground (the worst any blurred ground can be) and holds `fg` and `fg-muted` text to 4.5:1 and `fg`,
-    `fg-muted` icons and the focus ring to 3:1 there, in both themes. `fg-muted` words only at rest (a hovered ribbon
-    draws `fg-muted` icons only), never `fg-subtle` on the material. Status flags on a ribbon keep their own fills.
+    `fg-muted` icons and the focus ring to 3:1 there, in both themes. The status and accent words a view draws on it
+    at rest (`MATERIAL_WORDS`: success, warning, danger, activity, offline, blocked and the accent link; the sheet's
+    peek holds the panel header's save state and Working line) are held to 4.5:1 there too, which is what set 92 %
+    (at 84 % light success fell to 3.70:1 over black). `fg-muted` words only at rest (a hovered ribbon draws `fg-muted`
+    icons only), never `fg-subtle` on the material. Under increased contrast the material is solid, and its opacity
+    reads 100 % so the check measures it that way. Status flags on a ribbon keep their own fills.
     The hairline is decorative: what sits on the material is told by its label or icon.
   - Solid fallback, the surface it replaced with the `border-strong` edge and no filter: where the browser has no
     `backdrop-filter` (`@supports not`), in WebKit for now (below), under `prefers-contrast: more` and under

@@ -261,12 +261,12 @@ describe("increased contrast (prefers-contrast: more)", () => {
 });
 
 test("the floating layer's material composes its worst grounds from the surface tint and its opacity", () => {
-  // 84 % of the light surface (#ffffff) over black is 0.84 * 255 = 214; over white it stays white.
-  expect(grounds.light["material-over-black"]).toBe("#d6d6d6");
+  // 92 % of the light surface (#ffffff) over black is 0.92 * 255 = 234.6, so #ebebeb; over white it stays white.
+  expect(grounds.light["material-over-black"]).toBe("#ebebeb");
   expect(grounds.light["material-over-white"]).toBe("#ffffff");
-  // The dark surface (#171717) at 84 % over white: 23 * 0.84 + 255 * 0.16 = 60.12, so #3c3c3c.
-  expect(grounds.dark["material-over-white"]).toBe("#3c3c3c");
-  expect(grounds.dark["material-over-black"]).toBe(mixSrgb("#171717", "#000000", 0.84));
+  // The dark surface (#171717) at 92 % over white: 23 * 0.92 + 255 * 0.08 = 41.56, so #2a2a2a.
+  expect(grounds.dark["material-over-white"]).toBe("#2a2a2a");
+  expect(grounds.dark["material-over-black"]).toBe(mixSrgb("#171717", "#000000", 0.92));
   // A set without the material tokens is left as it is.
   expect(withMaterialGrounds({ "color-fg": "#000000" })).toEqual({ "color-fg": "#000000" });
 });
