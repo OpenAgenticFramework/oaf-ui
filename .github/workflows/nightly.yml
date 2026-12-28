@@ -18,8 +18,10 @@ concurrency:
 jobs:
   e2e:
     name: End-to-end and axe (Firefox, WebKit)
-    # the runner host, like test.yml's Playwright run; it is quiet at this hour.
-    runs-on: [self-hosted, heavy]
+    # Not the `heavy` host that test.yml uses: the two browsers fill all its cores while other jobs run there.
+    # This runner is arm64 and itself a container on a desktop engine, so a port a job publishes on
+    # 127.0.0.1 is not reachable from its steps. This job publishes none; test.yml's web server check does.
+    runs-on: [self-hosted, mac-arm]
     steps:
       # Same reason as in test.yml: a cancelled job can leave its end-to-end container running.
       - name: Remove an end-to-end container left in this workspace
@@ -71,7 +73,8 @@ jobs:
   report:
     name: Report a nightly failure
     needs: e2e
-    if: ${{ failure() }}
+    # Only main: a run dispatched on a branch must not report that main's nightly failed.
+    if: ${{ failure() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
