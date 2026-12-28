@@ -10,8 +10,8 @@
  * - two rows below 1600 px of viewport, ONE line from 1600 px;
  * - each link shows the step's name only, bordered, with an arrow; its accessible name is longer and starts with
  *   the row's label ("Input: open the step start");
- * - the links are compact (24 px) for a fine pointer and 44 px tall for a coarse one (touch), whatever the width.
- *   Not `h-control-sm`: that token also grows under 600 px of width with a fine pointer.
+ * - the links are compact for a fine pointer. HIG first (TOKENS.md "Sizes") replaced their 24 px: each is drawn
+ *   `h-control-sm` (28; 44 under 600 px or with touch) and has the 44 px region (`hit-target`) at every pointer.
  *
  * The header places the rows (`RunHeaderSlots`); the workflow and agent views fill them.
  */
@@ -119,7 +119,7 @@ function RowLink({ link }: { link: IoRowLink }) {
       aria-current={link.current ? "true" : undefined}
       data-testid={link.testId}
       className={cn(
-        "inline-flex h-[var(--oaf-ref-size-24)] flex-none items-center pointer-coarse:h-[var(--oaf-ref-size-44)] gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm text-caption font-semibold whitespace-nowrap text-accent",
+        "inline-flex h-control-sm flex-none items-center hit-target gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm text-caption font-semibold whitespace-nowrap text-accent",
         "hover:border-accent hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         "aria-[current=true]:border-accent aria-[current=true]:bg-selected forced-colors:border-[LinkText] forced-colors:text-[LinkText]",
       )}
@@ -134,7 +134,7 @@ function RowLink({ link }: { link: IoRowLink }) {
 export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
   const t = useT();
   const row = (label: string, r: IoRow, testId: string) => (
-    <div className="grid min-w-0 grid-cols-1 items-center gap-x-2 gap-y-0.5 py-0.5 sm:min-h-[26px] sm:grid-cols-[3.5rem_minmax(0,auto)] sm:py-0 min-[1600px]:max-w-[50%]" data-testid={testId}>
+    <div className="grid min-w-0 grid-cols-1 items-center gap-x-2 gap-y-0.5 py-0.5 sm:min-h-control-sm sm:grid-cols-[3.5rem_minmax(0,auto)] sm:py-0 min-[1600px]:max-w-[50%]" data-testid={testId}>
       <dt className="text-caption font-semibold text-fg-muted">{label}</dt>
       <dd className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-nowrap">
         {"wait" in r ? (
@@ -154,8 +154,9 @@ export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
     </div>
   );
   return (
-    // Two rows; from 1600 px of viewport both on one line (the user's decision), each at most half of it.
-    <dl aria-label={t("run_page.io_rows.label")} className="grid gap-0.5 min-[1600px]:flex min-[1600px]:items-center min-[1600px]:gap-x-8" data-testid="run-io-rows">
+    // Two rows; from 1600 px of viewport both on one line (the user's decision), each at most half of it. The rows
+    // sit `hit-gap-sm` apart, so the two links' 44 px regions meet without overlapping (TOKENS.md "Sizes").
+    <dl aria-label={t("run_page.io_rows.label")} className="grid gap-y-hit-sm min-[1600px]:flex min-[1600px]:items-center min-[1600px]:gap-x-8" data-testid="run-io-rows">
       {row(t("run_page.io_rows.input"), input, "run-io-input")}
       {row(t("run_page.io_rows.result"), result, "run-io-result")}
     </dl>

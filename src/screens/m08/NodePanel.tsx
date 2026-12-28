@@ -23,6 +23,8 @@ import { Input, Textarea } from "../../ds/components/input";
 import { ProblemList } from "../../ds/canvas/problems";
 import type { GraphProblem, WorkflowNode } from "../../ds/canvas/graph";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
+import { cn } from "../../ds/cn";
+import { ACTION_LINK } from "../../ds/patterns/ActionLink";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { useT, type Translate } from "../../i18n";
 import { SELECT_CLASS } from "./selectClass";
@@ -380,7 +382,7 @@ function RawSettings({ settings, editable, check, onCommit }: { settings: Record
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        className="w-fit rounded-sm text-sm text-accent underline-offset-4 hover:underline"
+        className={cn(ACTION_LINK, "w-fit rounded-sm text-sm")}
         onClick={() => {
           if (!open) setText(JSON.stringify(settings, null, 2));
           setOpen((o) => !o);

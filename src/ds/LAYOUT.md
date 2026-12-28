@@ -373,7 +373,8 @@ copy of anything is a bug.
 - **Sizes**: the right panel's width (336 to 640, default 440, 336 when the page is under 1100 px) and the bottom
   panel's height (from 120) are dragged on their separators (`role="separator"`, arrows, Home / End to the least
   and most, double click to the default) and kept in `localStorage` (`oaf.runs.workbench`), with the bottom panel's
-  fold. The grid reads them as `--oaf-bench-side`, `--oaf-bench-dock` and `--oaf-bench-h` (set at run time).
+  fold. Each separator draws a 4 px grip and takes a 24 px hit band centred on the 16 px gap, so 4 px over each
+  pane's edge, where it is above what the pane draws there. The grid reads them as `--oaf-bench-side`, `--oaf-bench-dock` and `--oaf-bench-h` (set at run time).
 - **F6 / Shift+F6** move between the header and each pane (`[data-pane-stop]`).
 - **Below 960 px** the panes stack (main, right, bottom) and the separators go; a chosen step is a pushed view that
   replaces the main pane, never a modal (decision 20). The diagram opens on its List below 600 px.

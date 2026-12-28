@@ -357,7 +357,9 @@ export function draftRowsOf(builds: readonly Build[], agentDrafts: readonly Agen
 function Row({ row }: { row: HomeRow }) {
   const { icon: Icon, className } = ICON[row.kind];
   return (
-    <li className="home-row" data-kind={row.kind}>
+    // A stacked row is drawn at the 44 px target (`min-h-target`, TOKENS.md "Sizes"): a row of one line (a Needs you
+    // item with no meta line) would otherwise put its action's region over the next row's.
+    <li className="home-row min-h-target" data-kind={row.kind}>
       <Icon aria-hidden className={`home-row__icon size-icon-sm ${className}`} />
       <div className="home-row__text">
         <p className="text-ui text-fg">{row.text}</p>

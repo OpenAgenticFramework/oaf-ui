@@ -30,9 +30,21 @@ export default tseslint.config(
     },
   },
   {
-    // A standalone button or link is a control with a 44 px target (TOKENS.md "Sizes"). The design system first;
-    // the screens follow when their own targets are fixed.
-    files: ["src/ds/**/*.tsx"],
+    // A standalone button or link is a control with a 44 px target (TOKENS.md "Sizes"). The design system, the shell
+    // and the screens whose targets are fixed; a screen joins this list once it passes.
+    files: [
+      "src/ds/**/*.tsx",
+      "src/shell/AppShell.tsx",
+      "src/screens/m01/SignIn.tsx",
+      "src/screens/m08/NodePanel.tsx",
+      "src/screens/m08/TestsPanel.tsx",
+      "src/screens/m09/RawTimeline.tsx",
+      "src/screens/m09/RunIoRows.tsx",
+      "src/screens/m09/RunView.tsx",
+      "src/screens/m09/RunWorkbench.tsx",
+      "src/screens/m09/WorkflowStepPanel.tsx",
+      "src/screens/starters/UseStarter.tsx",
+    ],
     ignores: ["src/**/*.test.tsx"],
     plugins: { oaf },
     rules: { "oaf/control-target": "error" },

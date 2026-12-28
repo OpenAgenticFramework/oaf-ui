@@ -20,6 +20,7 @@ import { Button } from "../../ds/components/button";
 import { Field, FieldError, Form, type FieldControlProps } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { LoadingLabel } from "../../ds/patterns/Loading";
@@ -42,10 +43,10 @@ export function UseStarter({ slug }: { slug: string }) {
   return (
     <Page width="form">
       <div className="grid gap-1">
-        <Link href={TEMPLATES_PATH} className="inline-flex w-fit items-center gap-1 text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-          <ArrowLeft aria-hidden className="size-4" />
+        <ActionLink href={TEMPLATES_PATH} className="w-fit text-sm text-fg-muted hover:text-fg">
+          <ArrowLeft aria-hidden />
           {t("nav.templates")}
-        </Link>
+        </ActionLink>
         <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")}>
           {starter && (
             <Badge icon={KIND_ICON[starter.kind]}>{t(starter.kind === "agent" ? "starters.agent_template" : "starters.workflow_template")}</Badge>
@@ -171,6 +172,7 @@ function NoModel() {
       <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
       <p>
         {t("starters.no_model")}{" "}
+        {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
         <Link href="/settings" className={LINK}>
           {t("starters.open_settings")}
         </Link>
@@ -269,6 +271,7 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
     return (
       <p className="text-sm text-fg">
         {t("starters.no_connection")}{" "}
+        {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
         <Link id={control.id} href="/connections/services" className={LINK} aria-describedby={control["aria-describedby"]}>
           {t("starters.add_connection")}
         </Link>

@@ -337,10 +337,12 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   with `hit-target`). Only a link inside a sentence stays inline text, the size of its words (WCAG 2.5.8's inline
   exception).
 - **The lint rule `oaf/control-target`** (eslint-rules/oaf.js) flags a `<button>`, `<a href>`, `<Link>` or a Radix
-  `*.Close` (without `asChild`) whose classes have none of `hit-target`, `min-h-target`, `h-target`, `size-target`,
-  `h-control-lg`, `min-h-control-lg`, `size-control-lg`. The `-sm` and `-md` control sizes (28 and 36 with a fine
-  pointer) count only together with `hit-target`. It is an error in `src/ds`; a link inside a sentence disables it
-  on its line with the reason.
+  `*.Close` or `*.Trigger` (without `asChild`) whose classes have none of `hit-target`, `min-h-target`, `h-target`,
+  `size-target`, `h-control-lg`, `min-h-control-lg`, `size-control-lg`. The `-sm` and `-md` control sizes (28 and 36
+  with a fine pointer) count only together with `hit-target`. The child of `<Button asChild>` is drawn with the
+  button's classes, so it is not checked on its own. It is an error in `src/ds`, the shell's `AppShell.tsx` and the
+  screens listed in `eslint.config.js`; a screen joins the list once it passes. A link inside a sentence, or a
+  control drawn by its own CSS (a separator's band, the right panel's tabs), disables it on its line with the reason.
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
 - Menu selection: the chosen option of a `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
   `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
