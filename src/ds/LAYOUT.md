@@ -38,7 +38,7 @@ being read (`RunPage`'s fallback, `RunView` before the run is read) and the pend
 work area, as wide as a diagram, a trace and its payloads need, and the same edges from a row to its run. It stops at
 2240 only where a very wide screen gives more (2560 px: 2264 docked, 2440 as the rail), centred like every page, so
 a row's status and its name never sit a whole 2560 px screen apart. The 1280 list cap below does not hold for runs:
-a run's row is one link from its name. An empty or no-match box inside a `wide` page keeps the reading width
+a run's whole row opens the run (`TableRow rowLink`, "Tables on phones"). An empty or no-match box inside a `wide` page keeps the reading width
 (`CardGridEmpty`).
 
 **Why Home is `list`, and only Home** (Home v2, the user's decision of 2026-12-26). Home's own view (`screens/home/HomeView.tsx`)
@@ -216,8 +216,8 @@ the parts take explicit table roles so a card row is still announced as a row of
 <Table stack aria-label={t("runs.list.title")}>
   <TableHeader>…</TableHeader>
   <TableBody>
-    <TableRow>
-      <TableCell slot="title"><Link href={…}>{title}</Link></TableCell>
+    <TableRow rowLink>
+      <TableCell slot="title"><TableRowLink href={…}>{title}</TableRowLink></TableCell>
       <TableCell slot="status"><StatusBadge state={run.state} /></TableCell>
       <TableCell label={t("runs.list.started")}><time>…</time></TableCell>
       <TableCell slot="actions"><Button size="sm">…</Button></TableCell>
@@ -226,11 +226,28 @@ the parts take explicit table roles so a card row is still announced as a row of
 </Table>
 ```
 
-`TableCell` props: `slot` (`title` once per row · `status` · `meta`, the default · `when`, a time with no label that shares the
+`TableRow` props: `rowLink` (below). `TableCell` props: `slot` (`title` once per row · `status` · `meta`, the default · `when`, a time with no label that shares the
 last line with the `status` cell placed after it, which drops to a line of its own when both do not fit · `actions`) · `label` (the column's
 name, shown before the value only in a card; pass the same words as the header). Use `stack` for any list people
 read on a phone (runs, Needs you, connections, usage, people, versions); leave it off for a matrix compared across
 columns (the roles table), which scrolls sideways in its box instead.
+
+**A row that opens something is one target** (`TableRow rowLink`; audit runs-1 and runs-2). Its title cell holds one
+`TableRowLink`, whose box is stretched over the whole row, or the whole card on a phone (`::after`, inset 0, on the
+positioned row; the pattern `LinkCard` uses). A click or tap anywhere on the row opens it; it stays one real link, so
+Tab stops once per row, it opens in a new tab, and a screen reader reads it by the title. Under a pointer (not after a tap on a touch screen) the row
+takes `bg-hover` and the title underlines; keyboard focus draws the 2 px ring on the stretched box, around the whole
+row. Every other link, button or field in the row, and text marked `data-row-raised` (an id to select), sits above
+the stretched link (`z-raised`), each with its own 44 px target (`hit-target`), and spaced so their targets do not
+meet. Nothing else in the row paints over the stretched box: it sits at `z-index: 1`, above a positioned or animated
+badge or icon, so a click on the status still opens the row. Text under it can show no tooltip, so a cell that would
+truncate wraps instead (the "Started by" name; HIG `typography.md › Supporting Dynamic Type`: "Avoid truncating text in
+scrollable regions unless people can open a separate view to read the rest of the content"). On a card a chevron at the trailing edge, on the title's line, says the card opens, and the `actions` cell takes
+its own 44 px line under a hairline (an empty one draws nothing). Opt-in: a row without `rowLink` is drawn as before,
+and a row that only shows data (no single place it opens) leaves it off. Checked in Chromium and WebKit
+(`e2e/runs-row-targets.spec.ts`). HIG: `buttons.md › Best practices` ("a button needs a hit region of at least 44x44
+pt"), `accessibility.md › Mobility` ("Consider spacing between controls as important as size"),
+`lists-and-tables.md › Best practices` ("Provide appropriate feedback when people select a list item").
 
 Every container is **controlled or uncontrolled**: pass `open` + `onOpenChange` (or `value`, `wide`, `expanded` with
 their `on…Change`) to own the state, or `defaultOpen` etc. to let the component keep it. **No text inside**: every

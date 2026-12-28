@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
+import { ChevronRight } from "lucide-react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { Link } from "../../shell/router";
 import { cn } from "../cn";
 import "./table.css";
 
@@ -104,9 +106,42 @@ export function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
   return <tfoot role={stack ? "rowgroup" : undefined} className={cn("border-t-2 border-border-strong font-medium text-fg", className)} {...props} />;
 }
 
-export function TableRow({ className, ...props }: ComponentProps<"tr">) {
+/**
+ * A table row. **`rowLink`: a row that opens something is one target** (LAYOUT.md "Tables on phones"). Put one
+ * `TableRowLink` in its title cell: that link's box is stretched over the whole row (or card), so a click or tap
+ * anywhere on the row follows it, while it stays one real link (Tab stops once per row, it opens in a new tab, a
+ * screen reader reads it by the row's title). The row takes `bg-hover` and the title underlines under the pointer;
+ * keyboard focus draws the ring around the whole row. Every other link, button or field in the row, and anything
+ * marked `data-row-raised` (text to select, such as an id), sits above the stretched link and keeps its own target
+ * (give it `hit-target`). Opt-in: a row without it is drawn as before.
+ */
+export function TableRow({ className, rowLink = false, ...props }: ComponentProps<"tr"> & { rowLink?: boolean }) {
   const stack = useContext(StackContext);
-  return <tr role={stack ? "row" : undefined} className={cn("border-b border-border hover:bg-surface-muted", className)} {...props} />;
+  return (
+    <tr
+      role={stack ? "row" : undefined}
+      data-row-link={rowLink ? "" : undefined}
+      className={cn("border-b border-border", rowLink ? "transition-colors duration-fast" : "hover:bg-surface-muted", className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * The link of a `TableRow rowLink`, in its title cell: its words are the row's name. In a stacked card a chevron at
+ * the card's trailing edge says the card opens (decorative: the link already says where it goes).
+ */
+export function TableRowLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  return (
+    <>
+      {/* The whole row is this link's target (its `::after` covers the row, table.css). */}
+      {/* eslint-disable-next-line oaf/control-target */}
+      <Link href={href} className={cn("oaf-row-link w-fit font-medium text-fg underline-offset-4", className)}>
+        {children}
+      </Link>
+      <ChevronRight aria-hidden className="oaf-row-chevron size-icon-md text-fg-subtle" />
+    </>
+  );
 }
 
 export function TableHead({ className, ...props }: ComponentProps<"th">) {

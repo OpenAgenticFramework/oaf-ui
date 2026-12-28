@@ -9,7 +9,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowLink } from "../../ds/components/table";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useWaitOn, WaitAwareBadge } from "./conversationRun";
@@ -67,7 +67,8 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
           const name = readableName(readable, run.definition);
           return (
             // A run that has just come onto the page arrives (fade and rise, once); nothing under reduced motion.
-            <TableRow key={run.id} data-run-id={run.id} data-fresh={fresh.has(run.id) || undefined} className={fresh.has(run.id) ? "fb-enter" : undefined}>
+            // The whole row (a card on a phone) opens the run: `rowLink`, the title's link stretched over it (runs-1).
+            <TableRow rowLink key={run.id} data-run-id={run.id} data-fresh={fresh.has(run.id) || undefined} className={fresh.has(run.id) ? "fb-enter" : undefined}>
               {/* A column of its own; on a card the run and its status lead and the type is the first line under them. */}
               <TableCell label={t("runs.list_v1.type_col")} className="whitespace-nowrap">
                 <RunTypeLabel type={type} />
@@ -77,11 +78,12 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
               <TableCell slot="title" className="@min-[600px]:w-full">
                 <div className="grid">
                   {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
-                      words are the run's title; the id is the line below, plain text to copy. */}
-                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-fg underline-offset-4 hover:underline">
+                      words are the run's title; the id is the line below, plain text to copy (raised above
+                      the stretched link so it can be selected). */}
+                  <TableRowLink href={`/runs/${encodeURIComponent(run.id)}`}>
                     <RunTitle run={run} />
-                  </Link>
-                  <span data-testid="run-id" className="w-fit select-all font-mono text-caption text-fg-muted">
+                  </TableRowLink>
+                  <span data-testid="run-id" data-row-raised="" className="w-fit select-all font-mono text-caption text-fg-muted">
                     {run.id}
                   </span>
                 </div>
@@ -124,7 +126,7 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
                     data-testid="run-definition-link"
                     aria-label={name ? t(`runs.list_v1.open_${type}_named`, { name }) : undefined}
                     title={name ? t(`runs.list_v1.open_${type}_named`, { name }) : t(`runs.list_v1.open_${type}`)}
-                    className="inline-flex items-center justify-center gap-inline-xs text-accent underline-offset-4 hover:underline @min-[600px]:max-desktop:size-control-md"
+                    className="hit-target inline-flex items-center justify-center gap-inline-xs text-accent underline-offset-4 hover:underline @min-[600px]:max-desktop:size-control-md"
                   >
                     {/* A table too narrow for the word keeps the arrow, and the link its name. */}
                     <span className="@min-[600px]:max-desktop:sr-only">{t(`runs.list_v1.open_${type}`)}</span>

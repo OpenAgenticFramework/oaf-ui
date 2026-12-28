@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, TableRowLink } from "./table";
 
 function Runs({ stack }: { stack?: boolean }) {
   return (
@@ -175,5 +175,54 @@ describe("a table that scrolls sideways", () => {
     expect(box).toHaveAttribute("tabindex", "0");
     expect(box).not.toHaveAttribute("role");
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs a name"));
+  });
+});
+
+describe("TableRow rowLink (a row that opens something is one target)", () => {
+  function Linked({ rowLink = true }: { rowLink?: boolean }) {
+    return (
+      <Table stack aria-label="Runs">
+        <TableBody>
+          <TableRow rowLink={rowLink}>
+            <TableCell slot="title">
+              <TableRowLink href="/runs/r1">Daily news</TableRowLink>
+              <span data-row-raised="">r1</span>
+            </TableCell>
+            <TableCell slot="actions">
+              <a href="/agents/a1" className="hit-target">
+                Open agent
+              </a>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    );
+  }
+
+  test("the row is marked and keeps one real link, named by the title alone; the chevron is decorative", () => {
+    render(<Linked />);
+    const row = screen.getAllByRole("row")[0];
+    expect(row).toHaveAttribute("data-row-link");
+    expect(row.className).not.toMatch(/hover:bg-surface-muted/);
+    const links = within(row).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/runs/r1", "/agents/a1"]);
+    expect(within(row).getByRole("link", { name: "Daily news" })).toHaveClass("oaf-row-link");
+    expect(row.querySelector(".oaf-row-chevron")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("without the option a row is drawn as before", () => {
+    render(<Linked rowLink={false} />);
+    const row = screen.getAllByRole("row")[0];
+    expect(row).not.toHaveAttribute("data-row-link");
+    expect(row.className).toMatch(/hover:bg-surface-muted/);
+  });
+
+  test("the CSS stretches the link over its own row, raises the rest and rings the whole row on focus", () => {
+    const css = readFileSync("src/ds/components/table.css", "utf8");
+    expect(css).toMatch(/> tr\[data-row-link\] \{ position: relative; \}/);
+    expect(css).toMatch(/\.oaf-row-link::after \{\s*content: "";\s*position: absolute;\s*inset: 0;/);
+    expect(css).toMatch(/\.oaf-row-link:focus-visible::after \{\s*outline: var\(--oaf-focus-ring-width\) solid var\(--oaf-color-focus\)/);
+    expect(css).toMatch(/\[data-row-raised\]\):not\(\.oaf-row-link\) \{\s*z-index: var\(--oaf-z-raised\);/);
+    expect(css).toMatch(/td\[data-slot="actions"\] :is\(a\[href\], button\) \{ min-height: var\(--oaf-size-target-min\); \}/);
   });
 });
