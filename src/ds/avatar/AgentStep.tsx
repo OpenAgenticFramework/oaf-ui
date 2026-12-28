@@ -31,13 +31,13 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
  * tile's own 32 px, or smaller where the step is a row (the canvas's List, 20 px). Never a generic glyph: the same
  * avatar as the agent's card, wherever the step shows.
  */
-export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 20 | 32; className?: string }) {
+export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 16 | 20 | 32; className?: string }) {
   const api = useOptionalApiContext();
   if (!api) return <AgentRobotAvatar agentId={agentId} size={size} className={className} />;
   return <PicturedStep client={api.client} agentId={agentId} size={size} className={className} />;
 }
 
-function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 20 | 32; className?: string }) {
+function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 16 | 20 | 32; className?: string }) {
   const entry = useAgentEntry(client, agentId);
   return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
 }

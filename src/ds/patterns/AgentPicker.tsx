@@ -87,7 +87,9 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
   const descId = `${id}-desc`;
   const noteId = `${id}-note`;
   const valueId = `${id}-value`;
-  const describedBy = state === "missing" || state === "draft" ? `${valueId}-sub ${noteId}` : state === "empty" ? noteId : descId;
+  const describedBy = state === "missing" || state === "draft" || state === "empty" ? noteId : descId;
+  // Everything the button shows is in its name (WCAG 2.5.3): the label, the agent, and its second line.
+  const hasSub = state === "chosen" || state === "draft" || state === "missing";
 
   return (
     <div
@@ -111,7 +113,7 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? `${id}-pop` : undefined}
-          aria-labelledby={`${id}-label ${valueId}`}
+          aria-labelledby={hasSub ? `${id}-label ${valueId} ${valueId}-sub` : `${id}-label ${valueId}`}
           aria-describedby={describedBy}
           aria-invalid={state === "empty" ? true : undefined}
           disabled={disabled}
@@ -143,7 +145,9 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
                     ? t("ds.agent_picker.missing")
                     : chosen!.name}
             </span>
-            {(state === "chosen" || state === "draft" || state === "missing") && (
+            {/* A space between the two lines, so the button's text reads as its name does. */}
+            {hasSub && " "}
+            {hasSub && (
               <span id={`${valueId}-sub`} className={cn("truncate text-caption text-fg-muted", state === "missing" && "font-mono")}>
                 {state === "missing" ? chosenId : state === "draft" ? t("ds.agent_picker.draft") : t("ds.agent_picker.published_version", { version: chosen!.version })}
               </span>
@@ -256,7 +260,7 @@ function AgentList({
       >
         <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.pictureFileId} size={28} />
         <span className="grid min-w-0 flex-1">
-          <span className="truncate text-sm">{agent.name}</span>
+          <span className="truncate text-sm">{agent.name}</span>{" "}
           <span className="truncate text-caption text-fg-muted">
             {agent.published ? t("ds.agent_picker.published_version", { version: agent.version }) : t("ds.agent_picker.draft")}
           </span>

@@ -477,7 +477,8 @@ step falls back to the text box it had.
   "Required. Choose an agent so the step can run." (`aria-invalid`). A saved id the list does not hold: "Agent not
   found" with the robot its id draws (as the canvas tile), the id in mono and a warning note under the button; nothing changes until another agent is chosen
   (like `StepToolPicker`). A saved agent that is a draft now: its name, "Draft" and a note to publish it or choose
-  another. Its name is the label plus the value ("Agent Lead triage").
+  another. Its accessible name is everything it shows (WCAG 2.5.3): the label, the agent and its second line ("Agent
+  Lead triage Published v1").
 - **The list** opens under the button: a search field ("Find an agent", narrows by name as you type), **Published**
   (avatar, name, "Published vN", a check on the chosen one), then **Drafts: publish them to use them here**, greyed
   (`aria-disabled`, muted text that keeps its contrast, the avatar at half opacity) and never chosen, then

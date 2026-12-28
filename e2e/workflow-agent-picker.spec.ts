@@ -46,7 +46,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    const chosen = panel.getByRole("button", { name: "Agent Support replies" });
+    const chosen = panel.getByRole("button", { name: "Agent Support replies Published v1" });
     await expect(chosen).toBeFocused();
     await expect(chosen).toContainText("Published v1");
 
@@ -70,5 +70,5 @@ test("on a phone the list opens in the panel's flow, under the button", async ({
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
   await panel.getByRole("option", { name: /Lead triage/ }).click();
-  await expect(panel.getByRole("button", { name: "Agent Lead triage" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Agent Lead triage Published v1" })).toBeVisible();
 });

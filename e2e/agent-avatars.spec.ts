@@ -126,7 +126,7 @@ test("the step panel's head and agent picker show each agent's own avatar, as it
   await list.getByRole("option", { name: /Support replies/ }).click();
 
   // The chosen button and the panel's head: the agent's avatar, its name, no glyph.
-  const button = panel.getByRole("button", { name: "Agent Support replies" });
+  const button = panel.getByRole("button", { name: "Agent Support replies Published v1" });
   await expect(button.getByTestId("agent-avatar")).toHaveAttribute("data-hue", hues.support);
   await expect(button.locator("svg.lucide-bot")).toHaveCount(0);
   const heading = panel.getByRole("heading", { name: "published (Agent · Support replies)" });
@@ -138,7 +138,7 @@ test("the step panel's head and agent picker show each agent's own avatar, as it
   // A saved id that is in no list (deleted, or not this person's to read): the robot that id draws, kept.
   await panel.getByRole("button", { name: "Edit the settings as JSON" }).click();
   await panel.getByLabel("Settings as JSON").fill('{ "agent_id": "agt_gone" }');
-  const missing = panel.getByRole("button", { name: "Agent Agent not found" });
+  const missing = panel.getByRole("button", { name: /^Agent Agent not found/ });
   await expect(missing).toContainText("agt_gone");
   await expect(missing.getByTestId("agent-avatar")).toHaveAttribute("data-hue", /\d+/);
   await expect(missing.locator("svg.lucide-bot")).toHaveCount(0);

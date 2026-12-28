@@ -70,7 +70,7 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   // The agent is chosen by name from the published agents (workflow-2), not typed as an id.
   await panel.getByRole("button", { name: "Agent Choose an agent" }).click();
   await panel.getByRole("option", { name: /Support replies/ }).click();
-  await expect(panel.getByRole("button", { name: "Agent Support replies" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Agent Support replies Published v1" })).toBeVisible();
 
   await addStep("If", "if");
   await panel.getByLabel("Condition").fill("item.data.urgent");

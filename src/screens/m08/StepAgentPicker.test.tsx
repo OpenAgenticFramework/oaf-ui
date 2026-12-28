@@ -41,14 +41,14 @@ test("a saved agent shows by name and its published version", async () => {
   const fake = new FakeApi();
   const lead = fake.publishAgent({ name: "Lead triage" });
   await panel(fake, { agent_id: lead.id });
-  expect(await screen.findByRole("button", { name: "Agent Lead triage" })).toHaveTextContent("Published v1");
+  expect(await screen.findByRole("button", { name: "Agent Lead triage Published v1" })).toHaveTextContent("Published v1");
 });
 
 test("a saved id the list does not hold stays, shown as not found", async () => {
   const fake = new FakeApi();
   fake.publishAgent({ name: "Lead triage" });
   const changed = await panel(fake, { agent_id: "agt_gone" });
-  const button = await screen.findByRole("button", { name: "Agent Agent not found" });
+  const button = await screen.findByRole("button", { name: /^Agent Agent not found/ });
   expect(button).toHaveTextContent("agt_gone");
   expect(screen.getByText("That agent was deleted or you cannot see it. Choose another; the rest of the step stays as it is.")).toBeVisible();
   expect(changed).toEqual([]);
@@ -65,7 +65,7 @@ test("read-only, the agent is shown and cannot be changed", async () => {
   const fake = new FakeApi();
   const lead = fake.publishAgent({ name: "Lead triage" });
   await panel(fake, { agent_id: lead.id }, false);
-  expect(await screen.findByRole("button", { name: "Agent Lead triage" })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: "Agent Lead triage Published v1" })).toBeDisabled();
 });
 
 test("each row and the button show the same avatar as the agent's card: its robot, or its uploaded picture, drafts too", async () => {
@@ -90,7 +90,7 @@ test("each row and the button show the same avatar as the agent's card: its robo
     const avatarIn = (scope: HTMLElement) => within(scope).getByTestId("agent-avatar");
     const robotOf = (avatar: HTMLElement) => ({ hue: avatar.dataset.hue, drawing: avatar.querySelector("[data-testid=agent-avatar-robot]")?.innerHTML });
 
-    const button = await screen.findByRole("button", { name: "Agent Lead triage" });
+    const button = await screen.findByRole("button", { name: "Agent Lead triage Published v1" });
     await waitFor(() => expect(card("Lead triage")).toBeTruthy());
     expect(robotOf(avatarIn(button))).toEqual(robotOf(avatarIn(card("Lead triage"))));
 
@@ -115,7 +115,7 @@ test("a saved id not in the list shows the robot that id draws, as the canvas ti
   const fake = new FakeApi();
   fake.publishAgent({ name: "Lead triage" });
   await panel(fake, { agent_id: "agt_gone" });
-  const button = await screen.findByRole("button", { name: "Agent Agent not found" });
+  const button = await screen.findByRole("button", { name: /^Agent Agent not found/ });
   expect(within(button).getByTestId("agent-avatar")).toBeInTheDocument();
 });
 

@@ -44,7 +44,7 @@ const button = () => screen.getByRole("button", { name: /^Agent / });
 
 test("the chosen agent shows its name and its published version, named with the label", () => {
   render(<Harness start="agt_lead" />);
-  expect(button()).toHaveAccessibleName("Agent Lead triage");
+  expect(button()).toHaveAccessibleName("Agent Lead triage Published v1");
   expect(button()).toHaveTextContent("Published v1");
   expect(screen.getByText("Required. Published agents only.")).toBeVisible();
   expect(button()).toHaveAttribute("aria-haspopup", "listbox");
@@ -62,7 +62,8 @@ test("a saved id the list does not hold is kept and shown with the id and what t
   render(<Harness start="agt_7662f0c1" />);
   expect(button()).toHaveTextContent("Agent not found");
   expect(button()).toHaveTextContent("agt_7662f0c1");
-  expect(button()).toHaveAccessibleDescription(/agt_7662f0c1 That agent was deleted or you cannot see it\. Choose another; the rest of the step stays as it is\./);
+  expect(button()).toHaveAccessibleName("Agent Agent not found agt_7662f0c1");
+  expect(button()).toHaveAccessibleDescription("That agent was deleted or you cannot see it. Choose another; the rest of the step stays as it is.");
 });
 
 test("open, the list shows published agents by name, then drafts greyed and not choosable, and the count", async () => {
@@ -75,11 +76,11 @@ test("open, the list shows published agents by name, then drafts greyed and not 
   expect(search).toHaveFocus();
   const list = screen.getByRole("listbox", { name: "Agent" });
   const published = within(within(list).getByRole("group", { name: "Published" })).getAllByRole("option");
-  expect(published.map((o) => o.textContent)).toEqual(["Lead triagePublished v1", "Support repliesPublished v2", "Web researcherPublished v3"]);
+  expect(published.map((o) => o.textContent)).toEqual(["Lead triage Published v1", "Support replies Published v2", "Web researcher Published v3"]);
   expect(published[0]).toHaveAttribute("aria-selected", "true");
   const draft = within(within(list).getByRole("group", { name: "Drafts: publish them to use them here" })).getByRole("option");
   expect(draft).toHaveAttribute("aria-disabled", "true");
-  expect(draft).toHaveTextContent("Weekly reportDraft");
+  expect(draft).toHaveTextContent("Weekly report Draft");
   await user.click(draft);
   expect(picked).toEqual([]);
   expect(screen.getByText("4 of 4 agents")).toBeVisible();
@@ -104,7 +105,7 @@ test("keys: the chosen one is active first, arrows move over published agents on
   expect(picked).toEqual(["agt_web"]);
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(button()).toHaveFocus();
-  expect(button()).toHaveAccessibleName("Agent Web researcher");
+  expect(button()).toHaveAccessibleName("Agent Web researcher Published v3");
 });
 
 test("Escape closes and gives focus back; a click outside closes", async () => {
@@ -125,7 +126,7 @@ test("search narrows by name and says when nothing matches", async () => {
   render(<Harness start="agt_lead" />);
   await user.click(button());
   await user.keyboard("rep");
-  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Support repliesPublished v2", "Weekly reportDraft"]);
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Support replies Published v2", "Weekly report Draft"]);
   expect(screen.getByText("2 of 2 agents")).toBeVisible();
   await user.keyboard("zzz");
   expect(screen.queryAllByRole("option")).toHaveLength(0);
