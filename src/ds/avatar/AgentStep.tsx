@@ -26,16 +26,20 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
   return typeof id === "string" && id !== "" ? id : null;
 }
 
-/** The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the tile's own 32 px. */
-export function AgentStepAvatar({ agentId }: { agentId: string }) {
+/**
+ * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the canvas
+ * tile's own 32 px, or smaller where the step is a row (the canvas's List, 20 px). Never a generic glyph: the same
+ * avatar as the agent's card, wherever the step shows.
+ */
+export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 20 | 32; className?: string }) {
   const api = useOptionalApiContext();
-  if (!api) return <AgentRobotAvatar agentId={agentId} size={32} />;
-  return <PicturedStep client={api.client} agentId={agentId} />;
+  if (!api) return <AgentRobotAvatar agentId={agentId} size={size} className={className} />;
+  return <PicturedStep client={api.client} agentId={agentId} size={size} className={className} />;
 }
 
-function PicturedStep({ client, agentId }: { client: ApiClient; agentId: string }) {
+function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 20 | 32; className?: string }) {
   const entry = useAgentEntry(client, agentId);
-  return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={32} />;
+  return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
 }
 
 /** The kind line with the agent's name once known: `kindLabel` alone until then. */
