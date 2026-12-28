@@ -6,6 +6,8 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--oaf-space-inline-xs);
+  /* Wrapped rows sit a hit gap apart so the 44 px regions of two rows touch without overlapping. */
+  row-gap: var(--oaf-space-hit-gap-sm);
   padding: var(--oaf-space-inline-xs);
   border: var(--oaf-border-width) solid var(--oaf-color-border);
   border-radius: var(--oaf-radius-md);
@@ -26,6 +28,17 @@
   line-height: var(--oaf-text-ui-line);
   color: var(--oaf-color-fg-muted);
   cursor: pointer;
+}
+/* The 44 px hit region (TOKENS.md "Sizes"): as tall as the target and as wide as the item plus half the gap on
+   each side, so neighbouring options have contiguous regions that never overlap (pointing-devices.md). */
+.oaf-segmented__item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(calc(100% + var(--oaf-space-inline-xs)), var(--oaf-size-target-min));
+  height: max(100%, var(--oaf-size-target-min));
+  translate: -50% -50%;
 }
 .oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); color: var(--oaf-color-fg); }
 .oaf-segmented__item[data-checked] {

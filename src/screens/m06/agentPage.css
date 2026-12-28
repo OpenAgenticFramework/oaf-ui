@@ -74,16 +74,19 @@
   stroke-width: var(--oaf-diagram-link-width);
   transition: stroke var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
-/* The diagram rule (as the workflow canvas, src/ds/canvas/canvas.css): every line always shows a calm flow from
-   its source to its target, the way the data goes, and an arrowhead at its target; under reduced motion the dashes
-   stay, still, and a chevron at the middle of each line (`oaf-ad__mid`, shown only then) points the way (below). */
+/* The diagram rule (as the workflow canvas, src/ds/canvas/canvas.css; LAYOUT.md "Diagram edges"): at rest every
+   line is still, drawn with the calm dashes and an arrowhead at its target, which shows the way the data goes. The
+   dashes travel from the source to the target only while the person points at or focuses a node the line touches
+   (`data-active`, the same highlight), and the run's live edge carries its own flow (`.oaf-ad__flow`, below). Under
+   reduced motion nothing moves, and a chevron at the middle of each line (`oaf-ad__mid`, shown only then) points
+   the way too (below). */
 @keyframes oaf-ad-edge-calm {
   from { stroke-dashoffset: calc(var(--oaf-diagram-edge-flow-calm-dash) + var(--oaf-diagram-edge-flow-calm-gap)); }
   to { stroke-dashoffset: 0; }
 }
-.oaf-ad__line {
-  stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);
-  animation: oaf-ad-edge-calm var(--oaf-diagram-edge-flow-calm-duration) linear infinite;
+.oaf-ad__line { stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap); }
+@media (prefers-reduced-motion: no-preference) {
+  .oaf-ad__line[data-active] { animation: oaf-ad-edge-calm var(--oaf-diagram-edge-flow-calm-duration) linear infinite; }
 }
 .oaf-ad__line[data-active] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__line[data-dim] { stroke: var(--oaf-diagram-edge-color-dim); }
@@ -330,14 +333,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__line, .oaf-ad__node { transition: none; }
-  .oaf-ad__line { animation: none; }
+  .oaf-ad__line, .oaf-ad__line[data-active] { animation: none; }
   .oaf-ad__mid { display: inline; }
 }
 
 /*
  * A draft run in Chat on the diagram (slice C3c; PATTERNS.md "A run moves along the diagram"): the edges it took
- * stay highlighted, with the calm flow every line has; the edge it is on now is a solid highlighted line with
- * faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
+ * stay highlighted, with the still calm dashes every line has at rest; the edge it is on now is a solid
+ * highlighted line with faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
  * node it works in has an activity ring outside its border (feedback states, working A: the activity tone, never
  * the accent, which stays the selected mark's), a failed one a danger ring. Reduced motion: no flow anywhere, the
  * live edge keeps still dashes in its 2 px stroke, with the mid-line chevron, and the working ring is dashed (the
@@ -363,7 +366,7 @@
 .oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
 /* A called node's pair (call out, result back): the one that is the run's moment carries the flow above; a result
    that came back failed is red and, while it is the moment, its flow is red too. The other edge of the pair, and
-   every pair that is not the moment, is dim with its calm flow (`data-dim`, above). */
+   every pair that is not the moment, is dim with its still calm dashes (`data-dim`, above). */
 .oaf-ad__line[data-run="failed"][data-moment] { stroke-dasharray: none; animation: none; }
 .oaf-ad__flow[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); }
 @media (prefers-reduced-motion: reduce) {

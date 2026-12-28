@@ -190,7 +190,7 @@ section, and `aria-current="page"` marks the open one (fg text and a 2 px accent
 under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
 **They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
 sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
-is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
+is left out, never disabled. Each link is drawn 44 px tall and at least 44 wide (`min-h-target min-w-target`). Not for in-page views without an address (Radix
 `Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
 
 **The open section does not repeat its link's name as a visible heading.** The link already says it, in the row
@@ -385,8 +385,9 @@ copy of anything is a bug.
   note "Appears when ... ends" and no link before that). Agent run: Input links to the step that received it (its
   Input tab), Result to the answer's heading (`#run-answer-heading`, focus moves there), never the answer's words. A
   plain click chooses the step in place (on the tab named) and marks the link `aria-current`; a new-tab click keeps
-  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; the links are 24 px tall for a
-  fine pointer and 44 px for a coarse one (`pointer-coarse:`), at any width (user's decisions of 2026-12-24).
+  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; each link has a 44 px hit
+  region at every pointer (TOKENS.md "Sizes", HIG first: this replaces the 24 px links for a fine pointer of the user's
+  decisions of 2026-12-24); with a fine pointer it may stay drawn compact and take the region from `hit-target`.
 - **The header's slots** (`RunHeaderSlotsContext`, `InHeader`): the header draws the places, under the title for the
   rows and under the actions for a moving workflow run's "Step n of m"; the agent and workflow views fill them
   through a portal, with data only they read.
@@ -474,38 +475,53 @@ const canvas = useRef<CanvasHandle>(null);
 
 Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open or focus them: use these.
 
-### Diagram edges: the flow is always shown
+### Diagram edges: still at rest, flowing while live or pointed at
 
 The rule for **every** diagram (the workflow canvas in each mode: the workflow page, the builder, a run; and the
-agent diagram, `src/screens/m06/AgentDiagram.tsx`): each edge always shows the direction the data goes, from its
-source to its target, not only during a run.
+agent diagram, `src/screens/m06/AgentDiagram.tsx`, at every width, including the stacked layout below 960 px once
+it draws connectors): each edge always shows the direction the data goes, from its source to its target, and it
+moves only when there is a reason to. HIG: `motion.md › Providing feedback`, "In apps, generally avoid adding motion
+to UI interactions that occur frequently"; `accessibility.md › Cognitive`, reduce "automatic and repetitive
+animations". This replaced the earlier rule that every edge always shows a looping flow (2026-12-27).
 
-- **The flow.** Dashes with short gaps travel along the line towards the target: `--oaf-diagram-edge-flow-calm-dash`
-  (12) / `-gap` (4), one cycle every `--oaf-diagram-edge-flow-calm-duration` (1600 ms), linear, looping. It is calm on
-  purpose: it reads as direction, not as activity. `Canvas` gives every edge the class `oaf-edge-flow` (`canvas.css`);
-  the agent diagram does it on `.oaf-ad__line` (`agentPage.css`).
-- **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
-  `-head` markers on the agent diagram).
-- **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
-  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the activity tone, 3 px, and the
-  faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
-  agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
-  never the only sign: the steps' badges say their state in words.
-- **Reduced motion** (`prefers-reduced-motion: reduce`): nothing moves, and the direction still shows. The dashes
-  stay, still, and a chevron at the middle of each edge points towards the target, with the arrowhead at its end; the
-  run colours and widths stay (the agent diagram's live edge keeps still dashes too). The chevron is an open "›"
-  path at the edge's midpoint, turned along it, in the edge's colour, drawn only under reduced motion by the shared
-  `EdgeMidChevron` (`src/ds/canvas/edgeMid.tsx`, exported from `src/ds/canvas`): give it the edge's path
-  (`<EdgeMidChevron d={edge.d} className="oaf-ad__mid" />` on the agent diagram), or none, and it measures the
-  sibling `.react-flow__edge-path` (the canvas wraps every edge type, a caller's `edgeComponent` too, with
-  `withMidChevron`). `oaf-edge-mid` on the canvas (`canvas.css`), `oaf-ad__mid` on the agent diagram
-  (`agentPage.css`).
+- **At rest: still.** Every edge is drawn with the calm dashes, `--oaf-diagram-edge-flow-calm-dash` (12) / `-gap`
+  (4), standing still. `Canvas` gives every edge the class `oaf-edge-flow` (`canvas.css`); the agent diagram draws
+  `.oaf-ad__line` the same way (`agentPage.css`). The rest look is the reduced-motion look, so turning motion on adds
+  movement and never changes the drawing.
+- **An arrowhead** at the target of every edge, always (`MarkerType.ArrowClosed` in the line's colour on the canvas,
+  the `-head` markers on the agent diagram). The arrowhead alone carries the direction at rest.
+- **The flow: while the person points or focuses.** The dashes travel along the line towards the target, one cycle
+  every `--oaf-diagram-edge-flow-calm-duration` (1600 ms), linear, looping, only while the pointer is over the edge or
+  one of the steps it joins, or keyboard focus is on either (`:focus-visible`). On the canvas: `:hover` and
+  `:focus-visible` on the edge, and `oaf-edge-lit`, which `Canvas` sets on the edges into and out of the step pointed
+  at or focused. On the agent diagram: the lines of the node pointed at or focused (`data-active`, the highlight they
+  already take). Only those edges move, never the whole diagram: the canvas fills the work area and the pointer
+  rests on it while a person builds, so a whole-diagram hover would keep every edge moving through the most frequent
+  interaction there is.
+- **The flow: while a run is live** (canvas `mode="run"` with `states`): an edge feeding a working step (or one
+  waiting for a person) takes the activity tone, 3 px, and the faster flow, `--oaf-diagram-edge-flow-duration`
+  (900 ms) (`oaf-edge-running`). An edge items have passed along takes the done colour, 2.5 px (`oaf-edge-passed`),
+  and is still. Each has its own arrowhead colour. A finished run (succeeded, failed, cancelled, timed out) has no
+  working step, so its diagram is still. The agent diagram keeps its run marks: taken (highlighted, still), live
+  (a solid line with its own fast dashes, `.oaf-ad__flow`, for as long as the run is on it) and failed in red.
+  Colour is never the only sign: the steps' badges say their state in words.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): nothing moves, ever: not on hover or focus, not in a live
+  run. Every flow rule sits inside `@media (prefers-reduced-motion: no-preference)`, and the reduce block sets
+  `animation: none` as well. The dashes stay, still, the arrowhead stays, and a chevron at the middle of each edge
+  points towards the target; the run colours and widths stay (the agent diagram's live edge keeps still dashes too).
+  The chevron is drawn only under reduced motion: at rest without it the arrowhead is enough, and there the chevron
+  stands in for the flow that hover, focus and a live run would add. It is an open "›" path at the edge's midpoint,
+  turned along it, in the edge's colour, drawn by the shared `EdgeMidChevron` (`src/ds/canvas/edgeMid.tsx`, exported
+  from `src/ds/canvas`): give it the edge's path (`<EdgeMidChevron d={edge.d} className="oaf-ad__mid" />` on the
+  agent diagram), or none, and it measures the sibling `.react-flow__edge-path` (the canvas wraps every edge type, a
+  caller's `edgeComponent` too, with `withMidChevron`). `oaf-edge-mid` on the canvas (`canvas.css`), `oaf-ad__mid`
+  on the agent diagram (`agentPage.css`).
 
-A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
-animation from these tokens, an arrowhead and a mid-edge chevron, and under reduced motion stop the animation while
-the dashes and the chevron stay. Checked by
-`src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
-edges", and `?canvas`, `?canvas=run`).
+A new diagram keeps this: draw each edge as one path from its source to its target, with the still calm dashes and
+an arrowhead; run the calm flow from these tokens only on hover or focus of the edge or its step and, faster, on a
+live run's edge, inside `prefers-reduced-motion: no-preference`; and under reduced motion add the mid-edge chevron.
+Checked by `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`,
+"Diagram edges", and `?canvas`, `?canvas=run`).
 
 ### Canvas: node shapes and legend
 
@@ -667,11 +683,26 @@ part of the label's accessible name.
 ```
 
 Props: `name` (the group's) · `checked` · `title` (the accessible name) · `description` (its description; for a
-disabled card, **the reason**, never disabled without one) · `onChange` · `disabled?` · `side?` (a trailing badge or
+disabled card, **the reason**, never disabled without one) · `onChange` (optional on a read-only card) · `disabled?` ·
+`readOnly?` (text, not a radio; see below) · `side?` (a trailing badge or
 icon) · `value?` · `className?`. A native radio inside a label: the whole card is the hit area, arrows move and pick
 within the group. Checked: accent edge, selected fill, filled radio. One per option of a "pick one, then confirm"
 group (how to start, a template, an agent to copy); not for actions or navigation (links), not for two or three short
 options side by side (`Segmented`).
+
+**Read-only is not disabled** (DS-5). Someone who may see a choice but not change it (Settings → Web access for
+anyone but an admin) gets the current choice as text, not the group with its radios disabled: disabled radios cannot
+be focused, and their greyed value fails 4.5:1 (`text-fg-disabled` is contrast-exempt, for unavailable controls
+only). `ReadOnlyChoice` keeps the question as the group's name, shows the current option as `<ChoiceCard readOnly>`
+(title in `text-fg`, its line in `text-fg-muted`, no radio, no `bg-disabled`) and says who can change it as the
+group's description, as Settings → Models does for its values:
+
+```tsx
+<ReadOnlyChoice legend={t("settings.web_access.question")} reason={t("settings.web_access.admins_only")}>
+  <ChoiceCard readOnly name={name} value={current} checked
+    title={t(`settings.web_access.mode.${current}`)} description={t(`settings.web_access.mode_help.${current}`)} />
+</ReadOnlyChoice>
+```
 
 ## Feedback and detail patterns
 
@@ -813,8 +844,8 @@ page) · `testId?`. Import it from `src/ds/patterns/Markdown` (or the patterns i
   `aria-expanded` + `aria-controls`; the wide toggle is `aria-pressed` with a fixed name; the sheet's expand button has
   `aria-expanded`. Closed, the panel's h1 stays in the accessibility tree (visually hidden), so the page keeps its
   heading; everything else in it is `inert`.
-- **Targets** ≥ 24 px (`min-w-target`), 44 px on phones and touch (the `control-md` token grows there). Focus is the
-  global `:focus-visible` ring; nothing removes it.
+- **Targets** 44 px at every pointer (TOKENS.md "Sizes"): compact controls keep their drawn size and get `hit-target`,
+  rows that stack are drawn `min-h-target`. Focus is the global `:focus-visible` ring; nothing removes it.
 - **Motion** (decision 17): the panel enters from the right moving left and leaves moving right; its ribbon travels with
   it (leaves moving left as the panel arrives, comes back moving right after half the exit). The drawer enters from
   the left; the Menu ribbon mirrors it. The sheet rises from and falls to its peek. `duration-enter` / `duration-exit`,

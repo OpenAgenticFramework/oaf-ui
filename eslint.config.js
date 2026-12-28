@@ -30,6 +30,14 @@ export default tseslint.config(
     },
   },
   {
+    // A standalone button or link is a control with a 44 px target (TOKENS.md "Sizes"). The design system first;
+    // the screens follow when their own targets are fixed.
+    files: ["src/ds/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx"],
+    plugins: { oaf },
+    rules: { "oaf/control-target": "error" },
+  },
+  {
     files: ["src/lazyRoute.ts"],
     rules: { "no-restricted-imports": "off" },
   },

@@ -603,9 +603,10 @@
     "network_unreachable": "No se puede contactar al servicio. Revisa tu conexión e inténtalo de nuevo.",
     "session_expired": "Tu sesión terminó. Vuelve a iniciar sesión para continuar.",
     "stream_interrupted": "Las actualizaciones en vivo se interrumpieron. Reconectando…",
-    "unknown_error_key": "Algo salió mal. Referencia: {request_id}",
-    "unknown_error_no_reference": "Algo salió mal y no hay referencia para este error.",
-    "unknown_error_title": "Algo salió mal.",
+    "unknown_error_key": "No se pudo completar. Referencia: {request_id}",
+    "unknown_error_title": "No se pudo completar.",
+    "unknown_error_next": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale la referencia de abajo.",
+    "unknown_error_next_no_reference": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y cuéntale qué estabas haciendo.",
     "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página."
   },
   "errors": {
@@ -1051,7 +1052,8 @@
       "downloading": "Descargando",
       "stopping": "Deteniendo",
       "undoing": "Deshaciendo",
-      "taking_over": "Tomando el control"
+      "taking_over": "Tomando el control",
+      "discarding": "Descartando"
     },
     "needs_you": "Te necesita",
     "read_only": "Solo lectura",
@@ -1373,6 +1375,10 @@
       "delete": "Eliminar",
       "delete_title": "¿Eliminar {name}?",
       "delete_body": "Se eliminan el agente y sus versiones. No se puede deshacer.",
+      "discard_draft": "Descartar borrador",
+      "discard_title": "¿Descartar {name}?",
+      "discard_body": "Pierdes el agente {name} y todo lo que tiene configurado hasta ahora. No se puede deshacer.",
+      "discard": "Descartar",
       "referrers": "Lo usan",
       "referrer": "{kind} {id}, versión {version}",
       "lock_free": "Nadie está editando este borrador ahora. Elige Editar para hacer cambios.",
@@ -1828,6 +1834,8 @@
     },
     "failure": {
       "at_step": "Falló en el paso {name}.",
+      "failed_at": "Esta ejecución falló en el paso {name}.",
+      "failed": "Esta ejecución falló.",
       "step_failed": "Falló un paso de esta ejecución.",
       "fix_then_again": "Corrige ese paso y vuelve a ejecutarlo.",
       "change_then_again": "Cámbialo y vuelve a ejecutarlo.",

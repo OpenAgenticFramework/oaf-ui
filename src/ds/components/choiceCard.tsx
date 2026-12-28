@@ -11,6 +11,9 @@
  *
  * Checked: the accent edge and the selected fill, plus the filled radio (never colour alone).
  * Disabled: the disabled fill and a disabled title, never a fade; the reason under it keeps its readable colour.
+ * Read-only (`readOnly`): the choice someone may see but not change. Not disabled: no radio, no disabled fill,
+ * the title in `text-fg`, so the value reads at full contrast (TOKENS.md: `bg-disabled` is not for read-only
+ * content). Show the current choice alone, inside `ReadOnlyChoice`, which says why it cannot be changed.
  */
 import { useId, type ReactNode } from "react";
 import { cn } from "../cn";
@@ -23,17 +26,35 @@ export interface ChoiceCardProps {
   title: ReactNode;
   /** The line under the title (its description); for a disabled option, the reason it is. */
   description: ReactNode;
-  onChange(): void;
+  /** Picks this option; not called on a read-only card. */
+  onChange?(): void;
   disabled?: boolean;
+  /** Shown as text, not as a radio: a value this person may see but not change (`ReadOnlyChoice`). */
+  readOnly?: boolean;
   /** A trailing badge or icon, centred on the card's height (`.oaf-choice__side`). */
   side?: ReactNode;
   value?: string;
   className?: string;
 }
 
-export function ChoiceCard({ name, checked, title, description, onChange, disabled = false, side, value, className }: ChoiceCardProps) {
+export function ChoiceCard({ name, checked, title, description, onChange, disabled = false, readOnly = false, side, value, className }: ChoiceCardProps) {
   const titleId = useId();
   const descriptionId = useId();
+  if (readOnly) {
+    return (
+      <div
+        data-readonly=""
+        data-value={value}
+        className={cn("flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-sm", className)}
+      >
+        <span className="grid min-w-0 flex-1 gap-stack-xs">
+          <span className="font-medium text-fg">{title}</span>
+          <span className="text-fg-muted">{description}</span>
+        </span>
+        {side && <span className="shrink-0 self-center">{side}</span>}
+      </div>
+    );
+  }
   return (
     <label
       data-checked={checked ? "" : undefined}
@@ -65,5 +86,37 @@ export function ChoiceCard({ name, checked, title, description, onChange, disabl
       </span>
       {side && <span className="shrink-0 self-center">{side}</span>}
     </label>
+  );
+}
+
+/**
+ * **A read-only choice** (DS-5): what a "pick one" group is set to, for someone who may see it but not change
+ * it. The question stays as the group's name, the current choice is shown as a read-only `ChoiceCard` (text,
+ * not a disabled radio, so it reads at full contrast and a screen reader reads it as text), and `reason` says
+ * who can change it ("Only an admin can change this."), as the group's description. Never a disabled
+ * fieldset: disabled radios cannot be focused, and their greyed value fails 4.5:1.
+ */
+export function ReadOnlyChoice({ legend, reason, children, className, "data-testid": testId }: {
+  /** The question the choices answer: the group's accessible name. */
+  legend: ReactNode;
+  /** Why it cannot be changed here, and who can. */
+  reason: ReactNode;
+  /** The current choice, as `<ChoiceCard readOnly …/>`. */
+  children: ReactNode;
+  className?: string;
+  "data-testid"?: string;
+}) {
+  const legendId = useId();
+  const reasonId = useId();
+  return (
+    <div role="group" aria-labelledby={legendId} aria-describedby={reasonId} data-readonly="" data-testid={testId} className={cn("grid gap-stack-sm", className)}>
+      <p id={legendId} className="mb-stack-sm text-sm font-medium text-fg">
+        {legend}
+      </p>
+      {children}
+      <p id={reasonId} className="text-sm text-fg-muted">
+        {reason}
+      </p>
+    </div>
   );
 }

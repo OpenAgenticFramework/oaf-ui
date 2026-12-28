@@ -8,7 +8,7 @@ import { I18nextProvider } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
 import { Button } from "./button";
-import { ChoiceCard } from "./choiceCard";
+import { ChoiceCard, ReadOnlyChoice } from "./choiceCard";
 import { CreateDialog } from "./dialog";
 import { Field } from "./form";
 import { Input } from "./input";
@@ -44,6 +44,33 @@ describe("ChoiceCard", () => {
     screen.getByRole("radio", { name: "With the assistant" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("radio", { name: "Blank" })).toBeChecked();
+  });
+});
+
+describe("ReadOnlyChoice", () => {
+  test("the current choice as text in the full-contrast ink, never a disabled radio; the reason describes the group", () => {
+    render(
+      <ReadOnlyChoice legend="Which websites may agents open?" reason="Only an admin can change this.">
+        <ChoiceCard readOnly name="mode" checked title="No websites" description="Agents open no sites." />
+      </ReadOnlyChoice>,
+    );
+    const group = screen.getByRole("group", { name: "Which websites may agents open?" });
+    expect(group).toHaveAccessibleDescription("Only an admin can change this.");
+    expect(screen.queryByRole("radio")).toBeNull();
+    const title = screen.getByText("No websites");
+    expect(title).toHaveClass("text-fg");
+    expect(title).not.toHaveClass("text-fg-disabled");
+    const card = title.closest("[data-readonly]");
+    expect(card).not.toHaveClass("bg-disabled");
+    expect(card).not.toHaveClass("cursor-not-allowed");
+    expect(screen.getByText("Agents open no sites.")).toHaveClass("text-fg-muted");
+  });
+
+  test("a read-only card never calls onChange", async () => {
+    const onChange = vi.fn();
+    render(<ChoiceCard readOnly name="mode" checked title="Blank" description="Empty." onChange={onChange} />);
+    await userEvent.click(screen.getByText("Blank"));
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

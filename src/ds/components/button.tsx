@@ -25,7 +25,16 @@ export const buttonVariants = cva(
         danger: cn("border border-transparent bg-danger text-danger-fg hover:bg-danger-hover", DISABLED_FILL),
         link: cn("text-accent underline-offset-4 hover:underline", DISABLED_TEXT),
       },
-      size: { sm: "h-control-sm px-inline-md", md: "h-control-md px-inline-md", lg: "h-control-lg px-inline-lg", icon: "size-control-md" },
+      // Every size has a 44 px target (TOKENS.md "Sizes"): `lg` is drawn 44, the compact ones keep their look and
+      // get the rest from `hit-target`. `link` (with `variant="link"`) is an action drawn as text, lined up with
+      // the text around it: no padding, at least 28 tall, the same 44 px hit region.
+      size: {
+        sm: "h-control-sm px-inline-md hit-target",
+        md: "h-control-md px-inline-md hit-target",
+        lg: "h-control-lg px-inline-lg",
+        icon: "size-control-md hit-target",
+        link: "min-h-control-sm px-0 hit-target",
+      },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

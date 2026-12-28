@@ -9,7 +9,7 @@
  *
  * - **The panel's head is the page header** (`PanelHeader`): the agent's name as the h1 ("New agent" until
  *   the assistant names it), Draft or Published vN, "Needs you" while a request waits, and ⋯ (Edit by hand,
- *   Delete draft; none, no ⋯). Its second row is the save state and **Publish**, the one primary. Publish
+ *   Discard draft, which removes the draft and ends its conversation (`DiscardBuild`); none, no ⋯). Its second row is the save state and **Publish**, the one primary. Publish
  *   never publishes from here: it asks the assistant (a message sent through the chat), whose request comes
  *   back as an **approval card**, so publishing always waits for an approval (decision 8). While a card is
  *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
@@ -66,7 +66,6 @@ import builderCanvasWords from "../../i18n/lazy/builderCanvas.json";
 import builderWords from "../../i18n/lazy/builderWords.json";
 import waitingWords from "../../i18n/lazy/waitingForYou.json";
 import { Link, navigate } from "../../shell/router";
-import { DeleteAgent } from "../m06/AgentActions";
 import { AgentDiagram, nodeDomId, type OpenNode } from "../m06/AgentDiagram";
 import { agentDiagram } from "../m06/agentDiagramModel";
 import { AgentStateBadge } from "../m06/AgentsList";
@@ -83,6 +82,7 @@ import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
+import { discardMenuKey, discardOffer, DiscardBuild } from "./DiscardBuild";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./builderChanges";
 import { modelFailureOf } from "./modelFailure";
@@ -187,9 +187,13 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     enabled: agentId !== null,
     placeholderData: (previous) => previous,
     refetchInterval: publishing ? pollMs : false,
+    // Gone (404) is an answer, null; any other refusal is a failed read, so Discard never takes it for
+    // "nothing built" (`discardOffer`).
     queryFn: async () => {
-      const { data } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: agentId! } } });
-      return data ?? null;
+      const { data, error, response } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: agentId! } } });
+      if (data) return data;
+      if (response.status === 404) return null;
+      throw error;
     },
   });
   const built = agentRead.data ?? null;
@@ -294,6 +298,8 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const [outbox, setOutbox] = useState<{ text: string; key: number } | undefined>(undefined);
   const [stepsFocus, setStepsFocus] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  // The ⋯ trigger: focus goes back to it when Discard's dialog closes (its menu item is gone by then).
+  const moreRef = useRef<HTMLButtonElement>(null);
   // The next steps show once the assistant has done something and stopped, with nothing waiting; Keep
   // building puts them away until the assistant does something more.
   const [kept, setKept] = useState(-1);
@@ -463,11 +469,24 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 
   // ⋯ holds actions only (History is a tab): nothing to offer, no ⋯.
   const offerEdit = built !== null && mayEdit;
-  const offerDelete = built !== null && !published && actions.has(AGENT_DELETE);
-  const menu = (offerEdit || offerDelete) && (
+  // Discard: a true draft goes and its conversation ends (DiscardBuild, `discardOffer`). Nothing is offered
+  // until the builder knows what it builds; a published or stopped agent is never a draft here.
+  const closeConversation = maySend && !ended;
+  const discardTarget = discardOffer({
+    kind: "agent",
+    changesKnown: changes.data !== undefined,
+    changesFailed: changes.isError,
+    id: agentId,
+    item: agentRead.data,
+    readFailed: agentRead.isError,
+    mayDelete: actions.has(AGENT_DELETE),
+    mayClose: closeConversation,
+    ended,
+  });
+  const menu = (offerEdit || discardTarget) && (
     <Menu modal={false}>
       <MenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("agent_page.more")}>
+        <Button ref={moreRef} variant="ghost" size="icon" aria-label={t("agent_page.more")}>
           <Ellipsis aria-hidden />
         </Button>
       </MenuTrigger>
@@ -478,12 +497,12 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
             {t("builder_canvas.edit_by_hand")}
           </MenuItem>
         )}
-        {offerDelete && (
+        {discardTarget && (
           <>
             {offerEdit && <MenuSeparator />}
             <MenuItem onSelect={() => setDeleting(true)} className="text-danger">
               <Trash2 aria-hidden />
-              {t("builder_canvas.delete_draft")}
+              {t(discardMenuKey(discardTarget))}
             </MenuItem>
           </>
         )}
@@ -545,7 +564,18 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           <EmptyStage working={busy === "working"} />
         )}
       </div>
-      {deleting && built && <DeleteAgent agent={built} open onOpenChange={(next) => !next && setDeleting(false)} />}
+      {deleting && discardTarget && (
+        <DiscardBuild
+          target={discardTarget}
+          conversationId={closeConversation ? conversation.id : null}
+          onClose={() => setDeleting(false)}
+          onRetry={() => {
+            void changes.refetch();
+            void agentRead.refetch();
+          }}
+          returnFocus={moreRef}
+        />
+      )}
     </div>
   );
 }

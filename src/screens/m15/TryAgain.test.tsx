@@ -212,7 +212,7 @@ test("a run that failed with a code nobody lists offers Try again, and the box s
 
 test.each([
   ["platform.unavailable", "The service is not available right now. Try again shortly."],
-  ["engine.never_heard_of_it", /^Something went wrong/],
+  ["engine.never_heard_of_it", "This could not be completed."],
 ])("a run that failed with %s is no dead end: Try again, or a new build (OpenAgenticFramework#53)", async (code, words) => {
   const fake = builderFake();
   const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });

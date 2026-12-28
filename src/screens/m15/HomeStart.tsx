@@ -110,7 +110,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
         </Heading>
         {mayAny && <p className="max-w-prose text-body text-fg-muted">{t("home.start.lead")}</p>}
         {lock && (
-          <div className="flex min-h-target items-center">
+          <div className="flex items-center py-stack-xs">
             <LockLine message={t(lock)} />
           </div>
         )}

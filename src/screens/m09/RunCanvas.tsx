@@ -94,7 +94,7 @@ const boxesOf = (state: ReactFlowState) => state.nodeLookup;
 
 /**
  * An edge of the banded run drawing: one path from its source to its target, on the sides that face each
- * other (`facingSides`), or down a lane beside the column when other steps lie between (`downRoute`). It keeps the canvas's class (the calm flow towards the target, `oaf-edge-flow`,
+ * other (`facingSides`), or down a lane beside the column when other steps lie between (`downRoute`). It keeps the canvas's class (the calm dashes, flowing towards the target on hover, focus or a live run, `oaf-edge-flow`,
  * set on the edge by `Canvas`) and its arrowhead, so the direction reads with and without motion.
  */
 export function FacingEdge(props: EdgeProps) {

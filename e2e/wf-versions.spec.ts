@@ -4,8 +4,8 @@
 /**
  * A version of a workflow opened to be read, in a browser over the gallery's FakeApi (test pass, WF-6):
  * Versions' "View" draws the version's graph on the canvas in place of the current one, under a banner with its
- * number, its date and the way back; the diagram rule holds (every edge flows from its source to its target, with
- * an arrowhead; still under reduced motion); nothing to edit; no dialog; and axe passes.
+ * number, its date and the way back; the diagram rule holds (every edge still at rest, with an arrowhead at its
+ * target; still under reduced motion too); nothing to edit; no dialog; and axe passes.
  *
  * `?workflow_run` plants "Support intake" with its runs: one published version, which is the live one.
  */
@@ -43,13 +43,13 @@ for (const theme of ["light", "dark"] as const) {
     // Read-only: no Add step, and the graph's steps cannot be dragged or deleted.
     await expect(page.getByRole("button", { name: "Add step" })).toHaveCount(0);
     await expect(canvas.locator(".oaf-canvas")).toHaveAttribute("data-mode", "readonly");
-    // The diagram rule: every edge flows source to target and carries an arrowhead.
+    // The diagram rule: at rest every edge is still and carries an arrowhead (it flows only on hover or focus).
     const lines = canvas.locator(".react-flow__edge .react-flow__edge-path");
     await expect(lines.first()).toBeAttached();
     const flows = await lines.evaluateAll((paths) => paths.map((p) => ({ animation: getComputedStyle(p).animationName, marker: p.getAttribute("marker-end") })));
     expect(flows.length).toBeGreaterThan(0);
     for (const f of flows) {
-      expect(f.animation).not.toBe("none");
+      expect(f.animation).toBe("none");
       expect(f.marker).toMatch(/^url\(/);
     }
     await settled(page);

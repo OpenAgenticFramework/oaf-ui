@@ -16,7 +16,7 @@ import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { mapItems, onShapeFailure, shapeFailures } from "../api/fake.steps";
-import { e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
+import { E1_GRAPH, e1Script, e1StepRows, lineRows, lineScript, plantE1Run, plantLiveAgentStepRun, plantMultiItemRun } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
@@ -632,7 +632,7 @@ if (params.has("tool_moments")) {
 }
 // ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
 // `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
-// words for (so its banner falls back to "Something went wrong." with the run as the reference), and whose
+// words for (so its banner falls back to "This run failed." with the run as the reference), and whose
 // steps used a tool with a long id: the words that ran past the banner and the rows. Its id is on
 // `window.__oafOverflowRun`.
 if (params.has("run_overflow")) {
@@ -833,8 +833,10 @@ if (params.has("onboarded")) fake.onboardingProfile().completed = true;
 // `?home_since=items` (Home v2, the approved mockup): what "Since your last visit" shows, planted
 // with today's times: two open Needs you requests, a failure among Ticket triage's runs, Meeting notes' runs
 // all done, and a hand-made draft of the person's. `?home_since=long` adds enough for the 5-row cap.
+// `?home_since=mixed` is `items` plus what Runs lists and Home does not count: a workflow run with a step run
+// of its own, and a test run (the Home link names the moment, not a count, because of these rows).
 const homeSince = params.get("home_since");
-if (homeSince === "items" || homeSince === "long") {
+if (homeSince === "items" || homeSince === "long" || homeSince === "mixed") {
   const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
   const agent = (name: string) => fake.publishAgent({ name });
   const runs = (agentId: string, outcomes: FakeRunOutcome[], from: number) => outcomes.forEach((outcome, i) => fake.plantRun({ agentId, outcome, startedAt: at(from + i * 7), ended: true }));
@@ -847,6 +849,16 @@ if (homeSince === "items" || homeSince === "long") {
   runs(agent("Ticket triage").id, ["failed", "succeeded", "succeeded", "succeeded"], 20);
   runs(agent("Meeting notes").id, Array.from({ length: 12 }, () => "succeeded" as const), 15);
   fake.draftAgent("Email replies");
+  if (homeSince === "mixed") {
+    const workflowId = fake.workflows.draft("Support intake", E1_GRAPH).id;
+    fake.workflows.publishAsSomebody(workflowId);
+    const succeeded = [{ status: "running" as const, events: [] }, { status: "succeeded" as const, events: [{ type: "run.run.succeeded", payload: {} }] }];
+    const workflowRun = fake.plantWorkflowRun({ workflowId, version: 1, script: succeeded, advance: true });
+    const stepRun = fake.plantTraceRun({ agentId: agent("Step helper").id, steps: [], parentRunId: workflowRun });
+    const testRun = fake.plantRun({ agentId: agent("Draft checker").id, outcome: "succeeded", ended: true });
+    for (const [id, minutesAgo] of [[workflowRun, 12], [stepRun, 11], [testRun, 10]] as const) fake.runs.get(id)!.run.started_at = at(minutesAgo);
+    fake.runs.get(testRun)!.run.test = true;
+  }
   if (homeSince === "long") {
     ask("Invoice intake", "Approve paying invoice 2291", 70);
     runs(agent("Lead scoring").id, ["succeeded", "succeeded", "timed_out"], 40);

@@ -237,7 +237,13 @@
   --oaf-size-control-lg: var(--oaf-ref-size-44);
   --oaf-size-icon-sm: var(--oaf-ref-size-16);
   --oaf-size-icon-md: var(--oaf-ref-size-20);
-  --oaf-size-target-min: var(--oaf-ref-size-24);
+  /* The least hit region of any action, at every pointer (HIG buttons.md "Best practices": 44x44 pt "whether they
+     use a fingertip, a pointer"). A compact control keeps its drawn size and gets the rest from `hit-target`. */
+  --oaf-size-target-min: var(--oaf-ref-size-44);
+  /* The gap between compact controls in a bar, so their 44 px hit regions touch and never overlap (HIG
+     pointing-devices.md "contiguous hit regions"); at least space-1 where the controls are drawn 44 already. */
+  --oaf-space-hit-gap-sm: max(var(--oaf-ref-space-1), calc(var(--oaf-size-target-min) - var(--oaf-size-control-sm)));
+  --oaf-space-hit-gap-md: max(var(--oaf-ref-space-1), calc(var(--oaf-size-target-min) - var(--oaf-size-control-md)));
   --oaf-size-header: var(--oaf-ref-size-56);
 
   /* container and layout widths */
@@ -330,8 +336,9 @@
   --oaf-diagram-edge-dash: 4px;
   --oaf-diagram-edge-dash-gap: 8px;
   --oaf-diagram-edge-flow-duration: 900ms;
-  /* The calm flow every edge always shows, source to target (dashes with short gaps travelling along the
-     line); a run's edge into a working step uses the faster flow-duration above. */
+  /* The calm dashes every edge is drawn with (dashes with short gaps), still at rest; they travel source to
+     target while the person points at or focuses the edge or its step (LAYOUT.md "Diagram edges"). A live
+     run's edge into a working step uses the faster flow-duration above. */
   --oaf-diagram-edge-flow-calm-dash: var(--oaf-ref-space-3);
   --oaf-diagram-edge-flow-calm-gap: var(--oaf-ref-space-1);
   --oaf-diagram-edge-flow-calm-duration: 1600ms;
@@ -692,15 +699,14 @@
   }
 }
 
-/* Mobile and touch: bigger targets, tighter gutter, field text in the body role (breakpoints: mobile < 600, tablet
-   < 960, desktop ≥ 960) */
+/* Mobile and touch: compact controls are drawn 44 (the target is 44 everywhere), tighter gutter, field text in the
+   body role (breakpoints: mobile < 600, tablet < 960, desktop ≥ 960) */
 @media (max-width: 599px), (pointer: coarse) {
   :root,
   .dark {
     --oaf-space-gutter: var(--oaf-ref-space-4);
     --oaf-size-control-sm: var(--oaf-ref-size-44);
     --oaf-size-control-md: var(--oaf-ref-size-44);
-    --oaf-size-target-min: var(--oaf-ref-size-44);
     --oaf-input-text-size: var(--oaf-text-body-size);
     --oaf-input-text-line: var(--oaf-text-body-line);
   }

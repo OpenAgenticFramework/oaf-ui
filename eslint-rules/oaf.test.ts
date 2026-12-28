@@ -65,3 +65,47 @@ describe("no raw colours", () => {
       ],
     });
   });
+
+describe("control target", () => {
+    tester.run("control-target", oaf.rules["control-target"], {
+      valid: [
+        "const a = <button className='h-control-sm px-2 hit-target' />;",
+        "const a = <button className={cn('size-control-md', 'hit-target', open && 'bg-accent')} />;",
+        "const a = <button className='h-control-lg px-2' />;",
+        "const a = <button className='size-target' />;",
+        "const a = <Link href='/x' className='inline-flex min-h-target items-center' />;",
+        "const a = <a href='/x' className={`text-accent hit-target ${extra}`} />;",
+        "const a = <button className='desktop:h-control-lg' />;",
+        "const ITEM = 'flex min-h-target'; const a = <button className={ITEM} />;",
+        "const a = <button className={cn(open ? 'h-control-md' : 'h-control-sm', 'hit-target', className)} />;",
+        // Its classes come from the caller or a variants call: checked where they are written.
+        "const a = <button {...props} />;",
+        "const a = <button className={className} />;",
+        "const a = <Link href='/x' className={buttonVariants({ variant: 'link' })} />;",
+        "const a = <Link href='/x' className={cn(buttonVariants({ size: 'sm' }), 'w-full')} />;",
+        "import { ACTION_LINK } from './ActionLink'; const a = <a href='/x' className={cn(ACTION_LINK, 'text-xs')} />;",
+        // An anchor with no href is not an action; other elements are not checked.
+        "const a = <a id='top' />;",
+        "const a = <span className='text-sm' />;",
+        // A Radix Close draws a button: it needs a target too, unless asChild hands it to a checked child.
+        "const a = <DialogPrimitive.Close className='absolute top-3 right-3 size-control-sm hit-target' />;",
+        "const a = <DialogPrimitive.Close asChild><Button>Cancel</Button></DialogPrimitive.Close>;",
+        "const a = <DialogPrimitive.Title className='text-lg' />;",
+      ],
+      invalid: [
+        { code: "const a = <button className='px-2 py-1 text-sm' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button type='button' onClick={go} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <Link href='/x' className='text-accent underline' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <a href='/x' className={cn('text-accent', className)} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button className='h-target-ish' />;", errors: [{ messageId: "target" }] },
+        { code: "import { OTHER } from './x'; const a = <a href='/x' className={cn(OTHER, 'text-xs')} />;", errors: [{ messageId: "target" }] },
+        { code: "let c = 'h-control-md'; const a = <button className={c + ' px-2'} />;", errors: [{ messageId: "target" }] },
+        // The -sm and -md control sizes are 28 and 36 px with a fine pointer: on their own they are not a target.
+        { code: "const a = <button className='h-control-sm px-2' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button className={cn('size-control-md', open && 'bg-accent')} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <a href='/x' className='min-h-control-md' />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <button className={cn(open ? 'h-control-md' : 'h-control-sm', className)} />;", errors: [{ messageId: "target" }] },
+        { code: "const a = <ToastPrimitive.Close className='absolute top-3 right-3 rounded-sm' />;", errors: [{ messageId: "target" }] },
+      ],
+    });
+  });

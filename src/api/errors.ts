@@ -30,7 +30,7 @@ export function asErrorBody(thrown: unknown): ApiErrorBody {
   if (thrown instanceof NetworkUnreachableError) return thrown.body;
   // A fetch outside the client (a page's code, a lazy screen) rejects with a bare `TypeError` when there is
   // no network. While the browser says it is offline, that is what it is: the offline variant, not
-  // "Something went wrong" (feedback states, offline A).
+  // the unknown error (feedback states, offline A).
   if (thrown instanceof TypeError && browserOffline()) return uiError("ui.network_unreachable");
   return uiError("ui.unknown_error_key");
 }

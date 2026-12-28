@@ -174,7 +174,8 @@
   min-height: var(--oaf-size-control-md);
   justify-content: center;
 }
-.oaf-panel-head__actions { flex: none; display: flex; align-items: center; gap: var(--oaf-space-inline-xs); min-height: var(--oaf-size-control-md); }
+/* `hit-gap-md` between its 36 px icon buttons: their 44 px regions touch, never overlap (TOKENS.md "Sizes"). */
+.oaf-panel-head__actions { flex: none; display: flex; align-items: center; gap: var(--oaf-space-hit-gap-md); min-height: var(--oaf-size-control-md); }
 .oaf-panel-head__below {
   display: flex;
   align-items: center;

@@ -255,7 +255,7 @@ export function detailText(detail: NonNullable<ReturnType<typeof eventDetail>>, 
  * The catalogue key for a failure code. An API error code names its module (`run.not_found`, under
  * `errors.*`); a run's `status_reason` is the orchestrator's bare word (`agent_not_pinned`,
  * `box_exited`), whose words, where the UI has them, are the run page's own (`runs.failure.reason.*`;
- * oaf-ui#144, A3). A code with no words reads "Something went wrong." as before.
+ * oaf-ui#144, A3). A code with no words reads as the unknown error (DS-9).
  */
 export function reasonKey(code: string): string {
   return code.includes(".") ? `errors.${code}` : `runs.failure.reason.${code}`;

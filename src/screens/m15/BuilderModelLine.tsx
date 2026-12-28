@@ -65,7 +65,7 @@ export function BuilderModelLine({ centered = false, home = false }: { centered?
           </span>
         )}
         {mayManage && (
-          <Link href={MODEL_SETTINGS_PATH} className={home ? "home-link" : "text-accent underline-offset-4 hover:underline"}>
+          <Link href={MODEL_SETTINGS_PATH} className={home ? "home-link hit-target" : "text-accent underline-offset-4 hover:underline"}>
             {t("assistant.model_line.change")}
           </Link>
         )}

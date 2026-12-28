@@ -118,8 +118,23 @@ test("a failure reason with no translation says so in words, the run named in th
 
   const alert = await screen.findByRole("alert");
   // The title says what went wrong in words; the reference (the run) is in the technical layer and the report.
-  expect(alert.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  // DS-9: what is known, the run failed (at its step when the events name one), never "Something went wrong".
+  expect(alert.querySelector("p.font-semibold")?.textContent).toMatch(/^This run failed( at step \S+)?\.$/);
   expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
+});
+
+test("a failure with no words names the step it failed at, when the run says which (DS-9)", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed" });
+  const failed = fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.run.failed")!;
+  failed.payload.reason = "run.something_new";
+  failed.payload.failed_node = "fetch_prices";
+  fake.playRunToEnd(runId);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const alert = await screen.findByRole("alert");
+  await waitFor(() => expect(alert.querySelector("p.font-semibold")?.textContent).toBe("This run failed at step fetch_prices."));
+  expect(alert).not.toHaveTextContent("Something went wrong");
 });
 
 test("a run that ended on a refused site names the cause and the fix, not a fault to report (OpenAgenticFramework#180)", async () => {
