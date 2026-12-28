@@ -14,8 +14,9 @@ import { axe, inTheme } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
+/** `planted_run` and `workflow_run` plant agent and workflow runs beside the chat agent's, so the list has several rows. */
 async function visit(page: Page, theme: "light" | "dark" = "light", extra = "") {
-  await page.goto(`${HARNESS}?screens&providers&chat_agent${extra}&theme=${theme}&at=${encodeURIComponent("/runs")}`);
+  await page.goto(`${HARNESS}?screens&providers&chat_agent&planted_run&workflow_run${extra}&theme=${theme}&at=${encodeURIComponent("/runs")}`);
   await expect(page.getByRole("table", { name: "Runs" })).toBeVisible();
   await expect(page.locator("#main tr[data-run-id]").first()).toBeVisible();
   await inTheme(page, theme);
@@ -24,7 +25,8 @@ async function visit(page: Page, theme: "light" | "dark" = "light", extra = "") 
 type Probe = { row: string; x: number; y: number; hit: string | null };
 
 /**
- * Points on each row that hold nothing of their own (the corners of the row's box and of its plain cells), and
+ * Points on each row that hold nothing of their own (the corners of the row's box and of its cells, less the ones a
+ * secondary link's target or the id covers), and
  * which row's link the browser hands each one to. If the row were not the stretched box's containing block, every
  * point would land on one row's link (the last), or on none.
  */
@@ -32,6 +34,8 @@ async function probes(page: Page): Promise<Probe[]> {
   return page.locator("#main table[aria-label='Runs'] tbody > tr").evaluateAll((rows) => {
     const out: { row: string; x: number; y: number; hit: string | null }[] = [];
     for (const row of rows as HTMLElement[]) {
+      // elementFromPoint only sees the viewport: bring each row into it first.
+      row.scrollIntoView({ block: "center" });
       const r = row.getBoundingClientRect();
       const points: [number, number][] = [
         [r.left + 4, r.top + 4],
@@ -43,7 +47,10 @@ async function probes(page: Page): Promise<Probe[]> {
         if (c.width > 8 && c.height > 8) points.push([c.left + 2, c.top + 2]);
       }
       for (const [x, y] of points) {
-        const link = document.elementFromPoint(x, y)?.closest<HTMLElement>("a.oaf-row-link");
+        const at = document.elementFromPoint(x, y);
+        // A secondary link's own 44 px region, or the id's text, may reach a cell's corner: that is theirs by design.
+        if (at?.closest("a[href]:not(.oaf-row-link), [data-row-raised]")) continue;
+        const link = at?.closest<HTMLElement>("a.oaf-row-link");
         out.push({ row: row.dataset.runId!, x: Math.round(x), y: Math.round(y), hit: link?.closest<HTMLElement>("tr")?.dataset.runId ?? null });
       }
     }
@@ -55,6 +62,7 @@ async function probes(page: Page): Promise<Probe[]> {
 async function secondaryTargets(page: Page): Promise<{ name: string; up: boolean; down: boolean }[]> {
   return page.locator("#main table[aria-label='Runs'] tbody > tr a[href]:not(.oaf-row-link)").evaluateAll((links) =>
     (links as HTMLElement[]).map((link) => {
+      link.scrollIntoView({ block: "center" });
       const r = link.getBoundingClientRect();
       const x = r.left + r.width / 2;
       const y = r.top + r.height / 2;
@@ -72,7 +80,7 @@ for (const size of [
     await page.setViewportSize({ width: size.width, height: size.height });
     await visit(page);
     const all = await probes(page);
-    expect(all.length).toBeGreaterThan(0);
+    expect(new Set(all.map((p) => p.row)).size).toBeGreaterThan(1);
     for (const probe of all) expect(probe, `point ${probe.x},${probe.y}`).toMatchObject({ hit: probe.row });
 
     const secondary = await secondaryTargets(page);
@@ -81,6 +89,7 @@ for (const size of [
 
     // A click on a plain part of the row (its bottom edge) opens that run.
     const row = page.locator("#main tr[data-run-id]").first();
+    await row.scrollIntoViewIfNeeded();
     const id = await row.getAttribute("data-run-id");
     const box = (await row.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3);
@@ -91,7 +100,7 @@ for (const size of [
 test("runs_list_desktop_hover_marks_the_row_and_underlines_the_title_keyboard_focus_rings_the_row", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await visit(page);
-  const row = page.locator("#main tr[data-run-id]").nth(1);
+  const row = page.locator("#main tr[data-run-id]").first();
   const box = (await row.boundingBox())!;
   await page.mouse.move(box.x + 6, box.y + box.height / 2);
   await expect.poll(() => row.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
@@ -114,6 +123,7 @@ test("runs_list_phone_card_has_a_chevron_at_its_trailing_edge_and_the_actions_on
   await visit(page);
   const cards = await page.locator("#main table[aria-label='Runs'] tbody > tr").evaluateAll((rows) =>
     (rows as HTMLElement[]).map((row) => {
+      row.scrollIntoView({ block: "center" });
       const r = row.getBoundingClientRect();
       const chevron = row.querySelector(".oaf-row-chevron")!.getBoundingClientRect();
       const title = row.querySelector("td[data-slot='title']")!.getBoundingClientRect();

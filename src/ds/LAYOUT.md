@@ -235,7 +235,7 @@ columns (the roles table), which scrolls sideways in its box instead.
 **A row that opens something is one target** (`TableRow rowLink`; audit runs-1 and runs-2). Its title cell holds one
 `TableRowLink`, whose box is stretched over the whole row, or the whole card on a phone (`::after`, inset 0, on the
 positioned row; the pattern `LinkCard` uses). A click or tap anywhere on the row opens it; it stays one real link, so
-Tab stops once per row, it opens in a new tab, and a screen reader reads it by the title. Under the pointer the row
+Tab stops once per row, it opens in a new tab, and a screen reader reads it by the title. Under a pointer (not after a tap on a touch screen) the row
 takes `bg-hover` and the title underlines; keyboard focus draws the 2 px ring on the stretched box, around the whole
 row. Every other link, button or field in the row, and text marked `data-row-raised` (an id to select), sits above
 the stretched link (`z-raised`), each with its own 44 px target (`hit-target`), and spaced so their targets do not

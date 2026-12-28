@@ -14,13 +14,16 @@
  * underlined. Keyboard: the ring is drawn on the stretched box, inside the row's edges, so the whole row is ringed.
  */
 .oaf-table > :is(tbody, tfoot) > tr[data-row-link] { position: relative; }
-.oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+/* hover only where there is a pointer: a tap on a touch screen would leave the row marked */
+@media (hover: hover) {
+  .oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+  tr[data-row-link]:hover .oaf-row-link { text-decoration-line: underline; }
+}
 .oaf-row-link::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-tr[data-row-link]:hover .oaf-row-link { text-decoration-line: underline; }
 .oaf-row-link:focus-visible { outline: none; }
 .oaf-row-link:focus-visible::after {
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
@@ -109,7 +112,9 @@ tr[data-row-link] :is(a[href], button, input, select, textarea, summary, [data-r
     inset-inline-end: var(--oaf-space-inset-md);
     top: calc(var(--oaf-space-inset-md) + (1lh - var(--oaf-size-icon-md)) / 2);
   }
-  .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+  @media (hover: hover) {
+    .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr[data-row-link]:hover { background-color: var(--oaf-color-bg-hover); }
+  }
   .oaf-table-box[data-stack] .oaf-row-link:focus-visible::after { border-radius: var(--oaf-radius-lg); }
   .oaf-table-box[data-stack] tr[data-row-link] td[data-slot="actions"] {
     padding-block-start: 0;
