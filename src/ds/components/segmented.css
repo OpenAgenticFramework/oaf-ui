@@ -84,5 +84,6 @@
 }
 @media (max-width: 599px) {
   .oaf-segmented { display: flex; width: 100%; }
-  .oaf-segmented__item { flex: 1; justify-content: center; }
+  /* Shared width, never narrower than the words: at large text the options wrap onto another row. */
+  .oaf-segmented__item { flex: 1 0 auto; max-width: 100%; justify-content: center; text-align: center; overflow-wrap: anywhere; }
 }

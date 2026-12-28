@@ -581,9 +581,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // Every run, of any kind and before it is read, has the runs pages' one width (LAYOUT.md "Page widths"): the
   // column keeps the list's edges, and does not move once the run's kind is known.
   return (
-    // The page's rows sit `stack-md` apart, not the usual `lg` / `xl`: the workbench starts high (run-1, LAYOUT.md "The
-    // run page's workbench").
-    <Page width="wide" className="oaf-explain-beside gap-stack-md tablet:gap-stack-md">
+    // The workbench's rhythm: its rows `stack-md` apart, so the workbench starts high (run-1, LAYOUT.md "A page's rhythm").
+    <Page width="wide" rhythm="workbench" className="oaf-explain-beside">
       <RunHeaderSlotsContext.Provider value={slots}>
         {/* `data-offset-first-row`: on a phone only the way-back row sits beside the Menu button (shell.css); the
             title and its facts start at the page's edge, as in the wave 2 mockup. */}

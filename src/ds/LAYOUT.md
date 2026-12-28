@@ -90,7 +90,10 @@ section.
 
 **A page's rhythm.** A `Page` spaces its children `stack-xl` (32) apart, `stack-lg` (24) below 600 px, as the
 mockups' `.oaf-page`; a page never sets its own gap (no `className="gap-*"` on a `Page`). So each child is one
-section, and what belongs together is grouped in one child with a smaller step:
+section, and what belongs together is grouped in one child with a smaller step. One other rhythm exists, named on the
+`Page`: `rhythm="workbench"` (the run page) spaces its head, its one-line failure and the workbench `stack-md` (16)
+apart at every width, so the workbench starts high and the page fits the window (wave 2 run-1; HIG `layout.md ›
+Visual hierarchy`: "place the most important items near the top"):
 
 | Group | Inside it | Example |
 |---|---|---|
@@ -387,7 +390,7 @@ of the page has one place**; a second copy of anything is a bug. There is no bot
   (`ApiErrorBanner compact`, `role="alert"`): its icon, the words in bold, the cause, then Explain, Copy report and a
   "Details" disclosure that holds the technical layer. At 1440 x 900 the workbench starts near y = 208 and the
   diagram shows every step of a four-step run; the page's rows sit `stack-md` apart (not the usual `lg` / `xl`), so
-  the whole page fits the window with nothing to scroll. On a phone the secondary action ("Open on the canvas", "Show
+  the whole page fits the window with nothing to scroll (`Page rhythm="workbench"`, "A page's rhythm"). On a phone the secondary action ("Open on the canvas", "Show
   on the diagram") moves into a More (…) menu beside the primary; with no primary (an ended run with no Try again) More
   sits at the end of the way-back row instead, as a navigation bar's trailing button, never alone on a row. Only that
   first row sits beside the floating Menu button (`data-offset-first-row`, shell.css); the title, its facts and the

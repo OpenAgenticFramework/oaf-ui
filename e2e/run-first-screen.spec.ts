@@ -111,7 +111,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     const panel = page.locator('[data-testid=node-run-panel][data-node="published"]');
     await expect(panel.getByRole("heading", { level: 2, name: "published" })).toBeVisible();
     // Each tab holds its own words: none narrower than its label, none over its neighbour.
-    const tabs = await panel.getByRole("tab").evaluateAll((els) =>
+    // Every segment in the panel: its tabs, and the Input | Output switch in the step's box.
+    const tabs = await panel.locator(".oaf-segmented__item").evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
         // The words' own box (a Range), not scrollWidth: the 44 px hit region (::after) reaches past the segment on purpose.
@@ -168,6 +169,13 @@ test("on a phone the panes stack, the drawing opens stacked and the first step i
     const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
     const over = legend.x < box.x + box.width && box.x < legend.x + legend.width && legend.y < box.y + box.height && box.y < legend.y + legend.height;
     expect(over, `Legend over ${node}`).toBe(false);
+  }
+  // The zoom tools (the single-pointer way to zoom, WCAG 2.5.1) sit beside the steps, over none of them.
+  const zoom = (await page.locator(".react-flow__controls").boundingBox())!;
+  for (const node of NODES) {
+    const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
+    const over = zoom.x < box.x + box.width && box.x < zoom.x + zoom.width && zoom.y < box.y + box.height && box.y < zoom.y + zoom.height;
+    expect(over, `zoom tools over ${node}`).toBe(false);
   }
   // Stacked: each step below the one before.
   const second = (await page.locator('.react-flow__node[data-id="published"]').boundingBox())!;
