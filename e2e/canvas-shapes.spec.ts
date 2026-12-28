@@ -37,10 +37,16 @@ async function openAgent(page: Page, name: string) {
 const stepShape = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"] .oaf-shape`);
 const agentShape = (page: Page, id: string) => page.locator(`.oaf-ad__node[data-node-id="${id}"] > .oaf-shape`);
 
-/** The outline's drawn size: the SVG covers its node's box, so the shape is not a token on a corner. */
+/**
+ * The outline's drawn size: the SVG covers its node's box, so the shape is not a token on a corner.
+ * It polls, because the outline follows its box a moment after the box's own size changes: in WebKit it was
+ * still the earlier size for 0.1 to 0.5 s after the diagram showed.
+ */
 async function coversItsNode(shape: Locator) {
-  const [svg, host] = await shape.evaluate((el) => [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()].map((r) => [Math.round(r.width), Math.round(r.height)]));
-  expect(svg).toEqual(host);
+  await expect(async () => {
+    const [svg, host] = await shape.evaluate((el) => [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()].map((r) => [Math.round(r.width), Math.round(r.height)]));
+    expect(svg).toEqual(host);
+  }).toPass({ timeout: 5_000 });
 }
 
 test("canvas_each_step_draws_its_roles_shape", async ({ page }) => {
