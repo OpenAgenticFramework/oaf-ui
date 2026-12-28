@@ -198,11 +198,13 @@ test("agent_canvas_viewer_gets_chat_and_runs_and_read_only_details", async ({ pa
   await expect(details.getByRole("heading", { name: "About this part" })).toBeFocused();
 });
 
-test("agent_canvas_on_a_phone_is_a_list_with_the_sheet_folded_to_its_peek", async ({ page }) => {
+test("agent_canvas_on_a_phone_opens_on_the_diagram_with_the_sheet_folded_to_its_peek", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAgent(page, "Triage bot");
-  // The list first, its switch beside the Menu ribbon.
-  await expect(page.getByRole("switch", { name: "View as list" })).toBeChecked();
+  // The diagram first (agent-detail-1), its stages joined by connectors; Diagram | List beside the Menu ribbon.
+  await expect(page.getByRole("radio", { name: "Diagram" })).toBeChecked();
+  await expect(page.locator("[data-stacked] .oaf-ad__line")).toHaveCount(3);
+  await page.getByRole("radio", { name: "View as list" }).check();
   await expect(page.getByText(/The flow goes in this order/)).toBeVisible();
   // The sheet's peek holds the page header; expanding it shows the tabs.
   const expand = page.getByRole("button", { name: "Open Chat" });

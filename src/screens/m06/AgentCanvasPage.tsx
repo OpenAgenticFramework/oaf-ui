@@ -15,6 +15,11 @@
  *   Edit when the address (`?tab=edit`) or the draft says so; × and Esc close it and its ribbon, with
  *   flags for unpublished changes and a problem, opens it again. Below 600 px it is a bottom sheet that
  *   starts as its peek.
+ * - **Edit's sections are one grouped list** (agent-detail-4, `PushList`): Configuration, AI & Tools, Memory,
+ *   Triggers & API, Tests, each a 44 px row with a one-line summary read from the diagram. A row pushes its
+ *   section in the panel under Back and the section's title (never a modal); Back returns to the list.
+ * - **The diagram first at every width**, with its tools in one row above it (agent-detail-2): the run picker
+ *   and Diagram | List; the Legend at the row's end, or, on a phone, in the More menu.
  * - **A node opens its place**: Edit at that node's field for an editor (the section is chosen, the field
  *   scrolled to and focused, and Esc from it closes the panel), or the node's read-only details at the top
  *   of Chat for a viewer. The node stays marked until the panel closes or shows another tab, and focus
@@ -32,13 +37,14 @@
  * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
  */
-import { Activity, History, MessageSquare, Pencil } from "lucide-react";
+import { Activity, Brain, CircleCheck, Code, Cpu, History, List, MessageSquare, Pencil, Settings, Workflow, type LucideIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { MOBILE_QUERY } from "../../ds/components/layoutShared";
+import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import type { RibbonFlag } from "../../ds/components/ribbon";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
+import { Segmented } from "../../ds/components/segmented";
 import { Button } from "../../ds/components/button";
+import { PushedHead, PushList, pushRowId, type PushListItem } from "../../ds/patterns/PushList";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { RunPicker, type RunPickerProps } from "../../ds/patterns/RunPicker";
 import { useLiveRun } from "../../api/poll";
@@ -52,6 +58,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AgentRobotAvatar } from "../../ds/avatar";
 import { asErrorBody } from "../../api/errors";
 import { AgentDiagram, nodeDomId, type OpenNode } from "./AgentDiagram";
+import { AgentMenuLegendContext } from "./AgentMenu";
 import { createRunTraceStore, runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
 import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
 import type { ProfileTab, ProfileTabProps } from "./profile";
@@ -109,6 +116,32 @@ export function findField(root: ParentNode, text: string): HTMLElement | null {
 }
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
+/** Each Edit section's icon in the list of sections. */
+const SECTION_ICONS: Record<string, LucideIcon> = { configuration: Settings, ai_tools: Cpu, memory: Brain, triggers_api: Code, tests: CircleCheck };
+
+/**
+ * The one-line summary of each Edit section, read from the diagram (what it shows is what the section holds):
+ * the model and the tools, the memory, the ways in. A section the diagram says nothing about has a fixed line.
+ */
+export function sectionSummary(id: string, diagram: AgentDiagramData, t: (key: string, values?: Record<string, unknown>) => string): string | undefined {
+  const facet = (name: string) => diagram.agent.facets.find((f) => f.id === name)?.value;
+  const few = (names: string[]) => (names.length > 2 ? [...names.slice(0, 2), t("agent_page.sections.more", { count: names.length - 2 })] : names);
+  switch (id) {
+    case "configuration":
+      return t("agent_page.sections.configuration");
+    case "ai_tools":
+      return [facet("model"), ...few(diagram.capabilities.map((n) => n.title))].filter(Boolean).join(" · ");
+    case "memory":
+      return facet("memory");
+    case "triggers_api":
+      return diagram.inputs.length > 0 ? few(diagram.inputs.map((n) => n.title)).join(" · ") : t("agent_page.sections.triggers_none");
+    case "tests":
+      return t("agent_page.sections.tests");
+    default:
+      return undefined;
+  }
+}
 
 export interface CanvasPageProps {
   /** The agent: whose runs the picker lists. */
@@ -193,6 +226,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   usePageTitle(name);
   const prefix = `oaf-agent-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+  // Heard as the width changes: on a phone the Legend is in the More menu.
+  const phoneNow = useMediaQuery(MOBILE_QUERY);
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
   // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
@@ -200,10 +235,24 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // the diagram: the sheet stays at its peek (Runs chosen, folded) so the marks show, as on the workflow page.
   const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && runFromUrl(window.location.search) === null));
   const [wide, setWide] = useState(false);
-  const [section, setSection] = useState<string>(sections[0]?.id ?? "configuration");
+  // The Edit section pushed in the panel; `null` is the list of sections.
+  const [section, setSection] = useState<string | null>(null);
+  const sectionsId = `${useId().replace(/[^a-zA-Z0-9_-]/g, "")}-sections`;
+  // Focus goes to the pushed section's title when a row pushed it, and back to its row on Back.
+  const focusSection = useRef<"title" | string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<OpenNode | null>(null);
-  const [listView, setListView] = useState(phone);
+  // The diagram first at every width (the connectors show the order on a phone too).
+  const [listView, setListView] = useState(false);
+  // The Legend opened from the More menu (phone), and the button focus goes back to when it closes.
+  const [legendOpen, setLegendOpen] = useState(false);
+  const legendFrom = useRef<HTMLElement | null>(null);
+  const legendReturnFocus = useCallback(() => legendFrom.current, []);
+  const openLegend = useCallback((from: HTMLElement | null) => {
+    legendFrom.current = from;
+    // After the menu has closed and put focus back on ⋯, so the legend's own focus move comes last.
+    requestAnimationFrame(() => setLegendOpen(true));
+  }, []);
   const [peek, setPeek] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ target: NodeTarget; at: number } | null>(null);
   // The run picked for the diagram: `undefined` follows the default, `null` is "No run" chosen. A picked
@@ -293,6 +342,20 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     openNode.current = openNodeNow;
   });
 
+  // A section pushed or put back by a person: focus its title, or the row it came from.
+  useEffect(() => {
+    const target = focusSection.current;
+    focusSection.current = null;
+    if (target === null) return;
+    if (target === "title") document.getElementById(`${sectionsId}-title`)?.focus();
+    else document.getElementById(pushRowId(sectionsId, target))?.focus();
+  }, [section, sectionsId]);
+  const pushSection = (next: string | null) => {
+    focusSection.current = next === null ? section : "title";
+    setSection(next);
+    props.onLeaveField?.();
+  };
+
   // A node's field: wait for its section (some load with it), then scroll to it and focus it. Esc from
   // that field closes the panel (`data-esc-closes`, LAYOUT.md), and focus goes back to the node.
   useEffect(() => {
@@ -347,6 +410,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     </div>
   );
 
+  const pushed = section === null ? undefined : sections.find((s) => s.id === section);
+  const sectionItems: PushListItem[] = sections.map((s) => ({ id: s.id, label: t(s.labelKey), summary: sectionSummary(s.id, diagram, t), icon: SECTION_ICONS[s.id] }));
+
   const panelTabs: PanelTab[] = [
     {
       value: "chat",
@@ -376,27 +442,19 @@ export function AgentCanvasPage(props: CanvasPageProps) {
           }}
         >
           {editTop}
-          <Tabs
-            value={section}
-            onValueChange={(next) => {
-              setSection(next);
-              props.onLeaveField?.();
-            }}
-            data-edit-sections=""
-          >
-            <TabsList aria-label={t("agent_page.edit_sections")} className="flex-wrap">
-              {sections.map((s) => (
-                <TabsTrigger key={s.id} value={s.id}>
-                  {t(s.labelKey)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            {sections.map((s) => (
-              <TabsContent key={s.id} value={s.id}>
-                {s.render(tabProps)}
-              </TabsContent>
-            ))}
-          </Tabs>
+          {pushed ? (
+            <section key={pushed.id} aria-labelledby={`${sectionsId}-title`} className="grid gap-4" data-edit-sections="" data-section={pushed.id}>
+              <PushedHead
+                back={t("agent_page.sections.back")}
+                title={t(pushed.labelKey)}
+                onBack={() => pushSection(null)}
+                titleId={`${sectionsId}-title`}
+              />
+              {pushed.render(tabProps)}
+            </section>
+          ) : (
+            <PushList id={sectionsId} label={t("agent_page.edit_sections")} items={sectionItems} onOpen={(id) => pushSection(id)} />
+          )}
         </div>
       ),
     });
@@ -451,7 +509,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   const runNotice =
     refusedRun ? (
-      <p role="status" className="flex flex-wrap items-center gap-x-3 px-2 text-sm text-fg" data-testid="canvas-run-refused" data-reason={check.state}>
+      <p role="status" className="flex basis-full flex-wrap items-center gap-x-3 px-2 text-sm text-fg" data-testid="canvas-run-refused" data-reason={check.state}>
         {check.state === "foreign" && (
           <>
             <span>{t("agent_page.run_picker.other_agent")}</span>
@@ -465,7 +523,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
       </p>
     ) : null;
   const pickerProps: RunPickerProps = {
-    className: "basis-full tablet:basis-auto",
+    className: "oaf-ad__picker",
     runs: pickerItems(recent.data, drawn),
     value: pickerValue,
     // A refused run is named: "No run" puts the notice away.
@@ -483,22 +541,24 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     <div className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
           Publish and ⋯ before the diagram. */}
-      <RightPanel
-        id={panelId}
-        label={t("agent_page.panel")}
-        tabs={panelTabs}
-        value={tab}
-        onValueChange={setTab}
-        open={open}
-        onOpenChange={openPanel}
-        wide={wide}
-        onWideChange={setWide}
-        onPeekHeightChange={setPeek}
-        labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
-        ribbon={{ flags }}
-        returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
-        header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
-      />
+      <AgentMenuLegendContext.Provider value={phoneNow ? openLegend : null}>
+        <RightPanel
+          id={panelId}
+          label={t("agent_page.panel")}
+          tabs={panelTabs}
+          value={tab}
+          onValueChange={setTab}
+          open={open}
+          onOpenChange={openPanel}
+          wide={wide}
+          onWideChange={setWide}
+          onPeekHeightChange={setPeek}
+          labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
+          ribbon={{ flags }}
+          returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
+          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
+        />
+      </AgentMenuLegendContext.Provider>
       <div className="oaf-agent-page__stage">
         {drawnId && <PickedRunFeed key={drawnId} runId={drawnId} store={pickedTrace} onRun={setDrawnRun} />}
         <RunPickerContext.Provider value={{ picker: pickerProps, notice: runNotice }}>
@@ -509,15 +569,24 @@ export function AgentCanvasPage(props: CanvasPageProps) {
             selected={selected}
             listView={listView}
             onOpen={onOpenNode}
+            legendInMenu={phoneNow}
+            legendOpen={legendOpen}
+            onLegendOpenChange={setLegendOpen}
+            legendReturnFocus={legendReturnFocus}
             toolbar={
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {/* First on the island; on a phone a row of its own. */}
+              <>
                 <DiagramRunPicker />
-                <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-                  <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-                  {t("agent_page.view_as_list")}
-                </label>
-              </div>
+                <Segmented
+                  iconOnly
+                  label={t("agent_page.show_as")}
+                  value={listView ? "list" : "diagram"}
+                  onValueChange={(next) => setListView(next === "list")}
+                  options={[
+                    { value: "diagram", label: t("agent_page.show_diagram"), icon: Workflow },
+                    { value: "list", label: t("agent_page.view_as_list"), icon: List },
+                  ]}
+                />
+              </>
             }
           />
         </RunPickerContext.Provider>

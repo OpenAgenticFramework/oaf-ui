@@ -142,45 +142,43 @@ test("a_port_label_on_a_slanted_side_stays_inside_the_outline", async ({ page })
   expect(label.x + label.width).toBeLessThan(edge - 4 * zoom);
 });
 
-test("legend_on_the_agent_page_in_the_tools_island", async ({ page }) => {
+test("legend_on_the_agent_page_at_the_end_of_the_tools_row", async ({ page }) => {
   await openAgent(page, "Triage bot");
-  const tools = page.locator(".oaf-ad__tools");
+  const tools = page.getByRole("group", { name: "Diagram tools" });
   await tools.getByRole("button", { name: "Legend" }).click();
   await expect(tools.getByRole("list", { name: "Shapes" }).getByRole("listitem")).toHaveText(["Start", "Agent", "Tool or connection", "End"]);
   await page.keyboard.press("Escape");
   await expect(tools.getByRole("button", { name: "Legend" })).toBeFocused();
 });
 
-test("on_a_phone_the_agent_tools_island_wraps_inside_the_screen", async ({ page }) => {
-  // Opened at phone size, as a phone does: the panel is the bottom sheet, the diagram's island is on top.
+test("on_a_phone_the_agent_tools_row_sits_beside_the_menu_and_the_legend_opens_from_more", async ({ page }) => {
+  // Opened at phone size, as a phone does: the panel is the bottom sheet, the tools are in the top bar.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
   await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  const tools = page.locator(".oaf-ad__tools");
-  await expect(tools.getByRole("button", { name: "Legend" })).toBeVisible();
-  const inside = () =>
-    tools.evaluate((el) =>
-      [...el.children].map((c) => {
-        const r = c.getBoundingClientRect();
-        return { left: r.left >= 0, right: r.right <= window.innerWidth };
-      }),
-    );
-  for (const child of await inside()) expect(child).toEqual({ left: true, right: true });
-  // A full-width item, as a run picker is, takes its own row and everything still fits.
-  await tools.evaluate((el) => {
-    const wide = document.createElement("div");
-    wide.style.flexBasis = "100%";
-    wide.textContent = "Run: Done · 3 min ago · v4";
-    el.prepend(wide);
-  });
-  for (const child of await inside()) expect(child).toEqual({ left: true, right: true });
-  // The legend still opens across the screen.
-  await tools.getByRole("button", { name: "Legend" }).click();
-  const panel = (await tools.locator(".oaf-legend__panel").boundingBox())!;
-  expect(panel.x).toBeGreaterThanOrEqual(0);
-  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
-  expect(panel.width).toBeGreaterThan(300);
+  const tools = page.getByRole("group", { name: "Diagram tools" });
+  await expect(tools.getByRole("radiogroup", { name: "Show the agent as" })).toBeVisible();
+  // One line, on the Menu button's line and after it, inside the screen; nothing over the diagram.
+  const menu = await page.locator(".oaf-shell-float > button").first().boundingBox();
+  const row = await tools.boundingBox();
+  expect(row!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
+  expect(Math.abs(row!.y + row!.height / 2 - (menu!.y + menu!.height / 2))).toBeLessThanOrEqual(2);
+  expect(row!.x + row!.width).toBeLessThanOrEqual(390);
+  const diagram = await page.locator(".oaf-ad__scroll").boundingBox();
+  expect(diagram!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+  await expect(tools.getByRole("button", { name: "Legend" })).toHaveCount(0);
+  // The Legend is the first item of More; it opens across the screen and closes back on More.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Legend" }).click();
+  const legend = page.getByRole("group", { name: "What the diagram shows" });
+  await expect(legend).toBeFocused();
+  const box = await legend.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  await legend.getByRole("button", { name: "Close the legend" }).click();
+  await expect(legend).toBeHidden();
+  await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
 });
 
 /** Whether the shape's focus path is drawn, and the host's rectangular outline is off. */

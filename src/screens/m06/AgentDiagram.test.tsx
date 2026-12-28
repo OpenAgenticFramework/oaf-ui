@@ -10,7 +10,7 @@ import type { Run, RunEvent } from "../../api/runs";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
-import { AgentDiagram, agentLook, runDuration } from "./AgentDiagram";
+import { AgentDiagram, agentLook, runDuration, stackedRuns, strongestRun } from "./AgentDiagram";
 import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
 import { runHighlight, type RunHighlight } from "./runTrace";
 
@@ -228,3 +228,21 @@ describe("a called node's call and result edges", () => {
     expect(flowOn("cap-tool-email.send>agent")?.getAttribute("data-run")).toBe("failed");
   });
 });
+
+describe("stacked connectors (DS-8)", () => {
+  test("a_connector_takes_the_strongest_mark_of_the_edges_it_stands_for", () => {
+    expect(strongestRun([undefined, "run", "live"])).toBe("live");
+    expect(strongestRun(["live", "failed"])).toBe("failed");
+    expect(strongestRun(["run", undefined])).toBe("run");
+    expect(strongestRun([])).toBeUndefined();
+  });
+
+  test("a_connector_before_a_marked_one_is_taken_and_none_after_the_run", () => {
+    // In the agent, calling a tool: the way in is taken, the call is live, the output not reached.
+    expect(stackedRuns(["run", "live", undefined])).toEqual(["run", "live", undefined]);
+    // Answering after the call came back (the pair is no longer the moment): the call's connector is taken.
+    expect(stackedRuns(["run", undefined, "live"])).toEqual(["run", "run", "live"]);
+    expect(stackedRuns([undefined, undefined, undefined])).toEqual([undefined, undefined, undefined]);
+  });
+});
+

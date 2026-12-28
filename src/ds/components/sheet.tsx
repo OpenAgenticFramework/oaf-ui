@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { ChevronUp, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "../cn";
 import { Button } from "./button";
 import { escapeShouldClose, focusInto, useControllable } from "./layoutShared";
@@ -39,7 +39,15 @@ export interface BottomSheetProps {
  * content. Non-modal (the page behind stays usable). × or Esc (focus inside, no inner layer handled it,
  * not from a text field) fold it and focus the expand button; expanding moves focus into the content.
  * It rises from and falls to its peek (`duration-enter` / `duration-exit`), instantly under reduced motion.
+ *
+ * **A grabber on top** (HIG `sheets.md`, "Include a grabber in a resizable sheet"): drag it up to raise the
+ * sheet, down to fold it, or tap it to switch. It is a pointer shortcut only (hidden from assistive technology):
+ * the expand and × buttons stay the sheet's controls for the keyboard and screen readers.
  */
+
+/** How far (px) a drag on the grabber must travel to raise or fold the sheet; less is a tap. */
+export const GRAB_DISTANCE = 24;
+const TAP_SLOP = 6;
 export function BottomSheet(props: BottomSheetProps) {
   const { label, peek, children, labels, onPeekHeightChange, className } = props;
   const autoId = useId();
@@ -83,6 +91,23 @@ export function BottomSheet(props: BottomSheetProps) {
     setExpanded(next);
   };
 
+  // The grabber: where a drag began, and whether it moved past a tap.
+  const grab = useRef<{ y: number; id: number } | null>(null);
+  const onGrabDown = (e: PointerEvent<HTMLDivElement>) => {
+    grab.current = { y: e.clientY, id: e.pointerId };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onGrabUp = (e: PointerEvent<HTMLDivElement>) => {
+    const start = grab.current;
+    grab.current = null;
+    if (!start || start.id !== e.pointerId) return;
+    const dy = e.clientY - start.y;
+    // No focus move for a pointer gesture: the person is looking at the sheet, not tabbing into it.
+    if (Math.abs(dy) <= TAP_SLOP) setExpanded(!expanded);
+    else if (dy <= -GRAB_DISTANCE && !expanded) setExpanded(true);
+    else if (dy >= GRAB_DISTANCE && expanded) setExpanded(false);
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (!expanded || !escapeShouldClose(e)) return;
     e.preventDefault();
@@ -93,6 +118,16 @@ export function BottomSheet(props: BottomSheetProps) {
   return (
     <section id={id} aria-label={label} className={cn("oaf-bsheet", className)} data-state={expanded ? "expanded" : "peek"} style={style} onKeyDown={onKeyDown}>
       <div ref={peekRef} className="oaf-bsheet__peek">
+        <div
+          className="oaf-bsheet__grabber"
+          aria-hidden
+          data-testid="sheet-grabber"
+          onPointerDown={onGrabDown}
+          onPointerUp={onGrabUp}
+          onPointerCancel={() => (grab.current = null)}
+        >
+          <span className="oaf-bsheet__grabber-bar" />
+        </div>
         <div className="min-w-0 flex-1">{peek}</div>
         <div className="oaf-bsheet__toggle">
           {expanded ? (

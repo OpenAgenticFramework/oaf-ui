@@ -416,10 +416,12 @@ One choice among two or three, side by side: the Chat target and the workflow's 
 />
 ```
 
-Props: `label` (the group's name) · `options` (`{ value, label, icon? }`) · `value` · `onValueChange` · `name?` · any `div`
-prop (`data-testid`, `className`). A `radiogroup` of native radios: arrows move and pick, the label is what is seen; the
-checked segment has the surface fill, a strong edge, semibold and an accent icon (never colour alone); full width below
-600 px. Controlled only: the caller owns and remembers the choice. Not for actions, not for more than three, not for
+Props: `label` (the group's name) · `options` (`{ value, label, icon? }`) · `value` · `onValueChange` · `name?` ·
+`iconOnly?` · any `div` prop (`data-testid`, `className`). A `radiogroup` of native radios: arrows move and pick, the
+label is what is seen; the checked segment has the surface fill, a strong edge, semibold and an accent icon (never
+colour alone); full width below 600 px. `iconOnly` (a tool row with no room for words, the agent diagram's
+Diagram | List) shows only the icons, keeps the words as the radios' names and their tooltips, and keeps its own size
+on a phone. Controlled only: the caller owns and remembers the choice. Not for actions, not for more than three, not for
 views with their own address (those are links, `aria-current`).
 
 ### LockLine

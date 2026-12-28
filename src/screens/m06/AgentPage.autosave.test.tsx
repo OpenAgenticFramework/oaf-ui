@@ -15,7 +15,7 @@ import { FakeApi } from "../../api/fake";
 import { OfflineBanner } from "../../ds/patterns/OfflineBanner";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
+import { allSaved, AUTOSAVE, fillIn, savedChange, openSection } from "./agentPageTest";
 import { controlledLockIdle, NEVER_IDLE_MS } from "./lockIdleTest";
 
 afterEach(() => {
@@ -32,6 +32,7 @@ const state = () => screen.getByTestId("save-state");
 async function openDraft(fake: FakeApi, name = "Open draft", props: Record<string, unknown> = {}) {
   const draft = fake.draftAgent(name);
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} {...props} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name });
   return draft;
 }
@@ -92,6 +93,7 @@ test("offline: the change is kept, the head says it will retry, and it is writte
       <AgentProfile agentId={draft.id} {...FAST} />
     </>
   ));
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Guidelines"), "Be kind.");
@@ -178,6 +180,7 @@ test("offline banner: the editor's wording while the editor is on screen, the de
     );
   }
   await renderSignedIn(fake, () => <Page />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   // A first change takes the lock; from then on autosave sends again by itself.
   await fillIn(userEvent.setup(), screen.getByLabelText("Guidelines"), "Be kind.");
@@ -199,6 +202,7 @@ test("offline banner: before the lock is held, a first change made offline is pr
       <AgentProfile agentId={draft.id} {...FAST} />
     </>
   ));
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   fake.setNetworkDown(true);
   goOffline();
@@ -294,6 +298,7 @@ test("a draft somebody else is editing is read-only with Take over, and nothing 
   const draft = fake.draftAgent("Invoice reader");
   fake.plantLock(draft.id, "usr_2");
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByText(/Bruno Díaz is editing/);
   expect(screen.getByLabelText("Instructions")).toHaveAttribute("readonly");
   expect(screen.getByRole("button", { name: "Take over editing" })).toBeVisible();
@@ -305,6 +310,7 @@ test("a held lock with nothing left to save is given back after a quiet while", 
   const draft = fake.draftAgent("Open draft");
   const idle = controlledLockIdle((lockIdleMs) => <AgentProfile agentId={draft.id} {...FAST} lockIdleMs={lockIdleMs} />);
   await renderSignedIn(fake, idle.ui);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: draft.name });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Instructions"), "Done typing.");

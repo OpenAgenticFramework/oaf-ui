@@ -42,10 +42,34 @@ export async function fillIn(user: UserEvent, field: HTMLElement, text: string):
   if (text !== "") await user.paste(text);
 }
 
-/** Opens a section of the Edit tab ("Configuration", "AI & Tools", "Memory", …), choosing Edit first when needed. */
+/**
+ * The Edit tab's list of sections (agent-detail-4: one grouped list, each row pushes its section): chooses Edit
+ * first when needed, and goes Back from a section already pushed.
+ */
+export async function sectionList(user: UserEvent): Promise<HTMLElement> {
+  const list = () => screen.queryByRole("list", { name: "Edit sections" });
+  const back = () => screen.queryByRole("button", { name: "Sections" });
+  if (list()) return list()!;
+  if (!back()) await user.click(await screen.findByRole("tab", { name: "Edit" }));
+  if (list()) return list()!;
+  await user.click(await screen.findByRole("button", { name: "Sections" }));
+  return screen.findByRole("list", { name: "Edit sections" });
+}
+
+/**
+ * Opens a tab of the panel ("Chat", "Runs", …) or a section of the Edit tab ("Configuration", "AI & Tools",
+ * "Memory", …): Edit first when needed, then the section's row, which pushes it in the panel.
+ */
 export async function openSection(user: UserEvent, name: string): Promise<void> {
-  if (!screen.queryByRole("tab", { name })) await user.click(await screen.findByRole("tab", { name: "Edit" }));
-  await user.click(await screen.findByRole("tab", { name }));
+  const tab = screen.queryByRole("tab", { name });
+  if (tab) {
+    await user.click(tab);
+    return;
+  }
+  const pushedTitle = () => screen.queryAllByRole("heading", { level: 2, name }).find((h) => h.classList.contains("oaf-pushed-head__title"));
+  if (pushedTitle()) return;
+  await user.click(within(await sectionList(user)).getByRole("button", { name }));
+  await waitFor(() => expect(pushedTitle()).toBeDefined());
 }
 
 /** Chooses an action of the ⋯ menu ("Copy", "Unpublish", "Delete", "Export"). */

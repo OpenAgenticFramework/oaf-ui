@@ -53,7 +53,10 @@
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
   outline-offset: var(--oaf-focus-ring-offset);
 }
+/* Icons only (a tool row): square segments, the word kept as the radio's name (segmented.tsx). */
+.oaf-segmented[data-icon-only] { flex-wrap: nowrap; }
+.oaf-segmented[data-icon-only] .oaf-segmented__item { justify-content: center; min-width: var(--oaf-size-control-sm); padding-inline: var(--oaf-space-inline-sm); }
 @media (max-width: 599px) {
-  .oaf-segmented { display: flex; width: 100%; }
-  .oaf-segmented__item { flex: 1; justify-content: center; }
+  .oaf-segmented:not([data-icon-only]) { display: flex; width: 100%; }
+  .oaf-segmented:not([data-icon-only]) .oaf-segmented__item { flex: 1; justify-content: center; }
 }

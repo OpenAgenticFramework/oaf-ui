@@ -15,17 +15,19 @@
 }
 
 /*
- * The stage scrolls on its own, in both axes. It starts below the ribbons' line and never sits under a ribbon
- * or under the open panel (LAYOUT.md): its box ENDS at the panel's edge (a margin of the panel's width, read
- * from the panel's own `data-state` / `data-wide`), so what does not fit scrolls inside the stage instead of
- * passing under the panel. Its start keeps the Menu ribbon's room; closed, the end keeps the panel ribbon's.
+ * The stage: the tools row on the ribbons' line, then the diagram, which scrolls on its own in both axes
+ * (`.oaf-ad__scroll`). It never sits under a ribbon or under the open panel (LAYOUT.md): its box ENDS at the
+ * panel's edge (a margin of the panel's width, read from the panel's own `data-state` / `data-wide`), so what
+ * does not fit scrolls inside it instead of passing under the panel. Its start keeps the Menu ribbon's room;
+ * closed, the end keeps the panel ribbon's.
  */
 .oaf-agent-page__stage {
   container: agent-stage / inline-size;
   height: 100%;
-  overflow: auto;
-  padding-block: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md)) var(--oaf-space-stack-xl);
-  padding-block-end: calc(var(--oaf-space-stack-xl) + var(--oaf-size-control-md) + var(--oaf-agent-peek, 0px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block-start: var(--oaf-shell-ribbon-top);
   padding-inline: var(--oaf-canvas-ribbon-room);
 }
 @media (min-width: 960px) {
@@ -52,7 +54,16 @@
 }
 
 /* ---------- the diagram */
-.oaf-ad { --_gap: var(--oaf-diagram-link-gap); --_pad: var(--oaf-diagram-node-padding); --_min: var(--oaf-diagram-node-width-min); min-height: 100%; display: flex; flex-direction: column; }
+.oaf-ad { --_gap: var(--oaf-diagram-link-gap); --_pad: var(--oaf-diagram-node-padding); --_min: var(--oaf-diagram-node-width-min); flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Below the tools row: the diagram's own scroller, with room at its end for the phone sheet's peek. */
+.oaf-ad__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding-block: var(--oaf-space-stack-md) calc(var(--oaf-space-stack-xl) + var(--oaf-agent-peek, 0px));
+}
 /*
  * When the four columns do not fit the stage's free width, the diagram compresses first, by steps read from
  * the stage's own width (not the viewport's: the open panel takes part of it). The thresholds are the tokens'
@@ -136,11 +147,14 @@
   min-width: var(--_min);
 }
 
-/* below 960 px the stages stack top to bottom, without lines */
+/*
+ * Below 960 px the stages stack top to bottom, with one directed connector between each pair (DS-8; LAYOUT.md
+ * "Diagram edges", the stacked case): AgentDiagram reads `stacked` and draws them down the middle, in the room
+ * the wider row gap leaves.
+ */
 @media (max-width: 959px) {
-  .oaf-ad__graph { --oaf-ad-lines: none; margin: 0 auto; width: min(100%, var(--oaf-diagram-node-width-max-agent)); }
-  .oaf-ad__lines { display: none; }
-  .oaf-ad__stages { grid-template-columns: minmax(0, 1fr); row-gap: var(--oaf-space-stack-lg); }
+  .oaf-ad__graph { --oaf-ad-lines: stacked; margin: 0 auto; width: min(100%, var(--oaf-diagram-node-width-max-agent)); }
+  .oaf-ad__stages { grid-template-columns: minmax(0, 1fr); row-gap: var(--oaf-space-stack-2xl); }
 }
 
 /* a node: the workflow canvas's node (kind tile + name + kind line), 1 px border-strong because it is a control */
@@ -279,53 +293,40 @@
 .oaf-ad__outline-stage { display: grid; gap: var(--oaf-space-stack-sm); }
 .oaf-ad__outline .oaf-ad__nodes { justify-content: flex-start; }
 
-/* ---------- the floating island at the bottom start: "View as list" */
+/*
+ * ---------- the tools row (agent-detail-2): the run picker, Diagram | List and the Legend, one row above the
+ * diagram, in the page's flow, on the ribbons' line. Nothing floats over the diagram, so the row has no material
+ * of its own: it sits on the canvas like the Menu ribbon's neighbours.
+ */
 .oaf-ad__tools {
-  position: absolute;
+  flex: none;
+  position: relative;
   z-index: var(--oaf-z-raised);
-  inset-block-end: var(--oaf-space-stack-md);
-  inset-inline-start: var(--oaf-space-inline-lg);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--oaf-space-inline-sm);
-  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
-  /* the floating layer's material (TOKENS.md "Shape, depth, layers"); solid where it falls back */
-  background: var(--oaf-material-bg);
-  -webkit-backdrop-filter: var(--oaf-material-filter);
-  backdrop-filter: var(--oaf-material-filter);
-  border: var(--oaf-border-width) solid var(--oaf-material-border);
-  border-radius: var(--oaf-radius-md);
-  box-shadow: var(--oaf-material-shadow);
+  gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  min-width: 0;
+  min-height: var(--oaf-size-control-md);
 }
-/* The legend beside the switch: a passed edge on this diagram is drawn in the active edge colour (activity), so its sample is too. */
+.oaf-ad__legend { margin-inline-start: auto; }
+/* The legend's passed edge: on this diagram a passed edge is drawn in the active edge colour (activity), so its sample is too. */
 .oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
 /*
- * On a phone the switch sits beside the Menu ribbon, above the sheet's peek. The island spans from there to the
- * screen's end less the page's gutter and its items wrap onto more rows, so a full-width item (a run picker) and
- * the Legend button are never cut at the edge.
+ * On a phone the row sits beside the Menu ribbon (its room less the page's gutter), on one line: the picker takes
+ * what is left and cuts its words with an ellipsis. The Legend is opened from the More menu (no button here); its
+ * panel opens under the row, across the screen.
  */
 @media (max-width: 599px) {
   .oaf-ad__tools {
-    inset-block: var(--oaf-shell-ribbon-top) auto;
-    inset-inline: var(--oaf-shell-ribbon-room) var(--oaf-space-inline-lg);
-    flex-wrap: wrap;
-    row-gap: var(--oaf-space-stack-xs);
-    min-width: 0;
-    min-height: var(--oaf-size-control-md);
-    box-shadow: none;
+    flex-wrap: nowrap;
+    margin-inline-start: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-lg));
   }
-  .oaf-ad__tools > * { min-width: 0; max-width: 100%; }
-  /*
-   * The island is at the top here: the legend opens below it, across the screen's width (the island starts at the
-   * ribbon's room from the screen's edge, so the panel moves back by that much less the page's margin).
-   */
-  .oaf-ad__tools .oaf-legend[data-align] { position: static; }
-  .oaf-ad__tools .oaf-legend[data-align] .oaf-legend__panel {
-    inset-block: calc(100% + var(--oaf-space-stack-xs)) auto;
-    inset-inline: calc(var(--oaf-space-inline-lg) - var(--oaf-shell-ribbon-room)) auto;
-    width: calc(100vw - 2 * var(--oaf-space-inline-lg));
-    max-width: none;
-  }
+  .oaf-ad__picker { flex: 1 1 auto; flex-wrap: nowrap; }
+  .oaf-ad__picker [data-testid="run-picker-trigger"] { flex: 1 1 auto; }
+  .oaf-ad__picker [data-testid="run-picker-trigger"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .oaf-ad__tools .oaf-ad__legend { position: absolute; inset-block-start: 100%; inset-inline-end: 0; }
+  .oaf-ad__tools .oaf-legend__panel { width: calc(100vw - 2 * var(--oaf-space-inline-lg)); max-width: none; }
 }
 
 /* the read-only details of one part (a drill-in of Chat for whoever only uses the agent) */

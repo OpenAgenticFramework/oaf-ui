@@ -6,9 +6,10 @@
  * not the one primary, in the panel head beside the badges. Export, Unpublish, Copy and Delete, each
  * under the same role hint as before (`listRoles`; the service decides every call), and each asked in
  * its own dialog (`AgentActions`), opened once the menu has closed so focus goes back to ⋯ after it.
+ * On a phone the diagram's Legend is its first item (`AgentMenuLegendContext`).
  */
-import { CircleStop, Copy, Download, Ellipsis, Trash2, Share2 } from "lucide-react";
-import { useState } from "react";
+import { CircleStop, Copy, Download, Ellipsis, Shapes, Trash2, Share2 } from "lucide-react";
+import { createContext, useContext, useRef, useState } from "react";
 import { isNeverPublished } from "../../api/liveVersion";
 import { Button } from "../../ds/components/button";
 import { ShareDialog } from "../shared/ShareAccess";
@@ -28,20 +29,39 @@ export interface AgentMenuAllows {
   delete: boolean;
 }
 
+/**
+ * The agent page on a phone puts the diagram's Legend in this menu (agent-detail-2: no Legend button over or
+ * beside the diagram there). The page provides what opens it, handed the ⋯ button (where focus goes back when the
+ * Legend closes); elsewhere it is `null` and the menu has no Legend.
+ */
+export const AgentMenuLegendContext = createContext<((from: HTMLElement | null) => void) | null>(null);
+
 export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: AgentMenuAllows; onStopped(): Promise<void> }) {
   const t = useT();
   const [action, setAction] = useState<"share" | "stop" | "copy" | "delete" | null>(null);
-  if (!allows.share && !allows.export && !allows.stop && !allows.copy && !allows.delete) return null;
+  const openLegend = useContext(AgentMenuLegendContext);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const anyAction = allows.share || allows.export || allows.stop || allows.copy || allows.delete;
+  if (!anyAction && !openLegend) return null;
   const closed = (open: boolean) => !open && setAction(null);
   return (
     <>
       <Menu modal={false}>
         <MenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t("agent_page.more")}>
+          <Button ref={trigger} variant="ghost" size="icon" aria-label={t("agent_page.more")}>
             <Ellipsis aria-hidden />
           </Button>
         </MenuTrigger>
         <MenuContent align="end">
+          {openLegend && (
+            <>
+              <MenuItem onSelect={() => openLegend(trigger.current)}>
+                <Shapes aria-hidden />
+                {t("canvas.legend.button")}
+              </MenuItem>
+              {anyAction && <MenuSeparator />}
+            </>
+          )}
           {allows.share && (
             <MenuItem onSelect={() => setAction("share")}>
               <Share2 aria-hidden />

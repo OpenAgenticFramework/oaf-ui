@@ -305,7 +305,20 @@
   backdrop-filter: var(--oaf-material-filter);
   border-block-start-color: var(--oaf-material-border);
 }
-.oaf-bsheet__peek { flex: none; display: flex; align-items: flex-start; min-width: 0; }
+.oaf-bsheet__peek { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; min-width: 0; }
+/* The grabber (sheet.tsx): a 36 x 5 bar centred in a full-width strip on top, the drag and tap zone. */
+.oaf-bsheet__grabber {
+  flex: 0 0 100%;
+  display: grid;
+  place-items: center;
+  height: var(--oaf-space-stack-md);
+  touch-action: none;
+  cursor: grab;
+}
+.oaf-bsheet__grabber-bar { width: 2.25rem; height: 0.3125rem; border-radius: var(--oaf-radius-pill); background: var(--oaf-color-border-strong); }
+@media (forced-colors: active) {
+  .oaf-bsheet__grabber-bar { background: CanvasText; }
+}
 .oaf-bsheet__peek .oaf-panel-head { padding-inline-end: 0; }
 .oaf-bsheet__toggle {
   flex: none;
@@ -320,8 +333,40 @@
   visibility: hidden;
   transition: visibility 0s linear var(--oaf-motion-duration-exit);
 }
-.oaf-bsheet .oaf-panel-tabs { gap: 0; overflow-x: auto; padding-inline: var(--oaf-space-inline-sm); }
-.oaf-bsheet .oaf-panel-tab { flex: 1 1 auto; justify-content: center; }
+/*
+ * On the phone the views are a segmented control (HIG segmented-controls.md, "no more than about five segments on
+ * iPhone"): words only, equal segments on an inset track, the chosen one raised on the surface with a strong edge
+ * and semibold (never colour alone). Still a real tablist (Radix): arrows, Home / End.
+ */
+.oaf-bsheet .oaf-panel-tabs {
+  gap: var(--oaf-space-inline-xs);
+  margin: var(--oaf-space-stack-xs) var(--oaf-space-inset-md) var(--oaf-space-stack-sm);
+  padding: var(--oaf-space-inline-xs);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-inset);
+  box-shadow: none;
+}
+.oaf-bsheet .oaf-panel-tab {
+  flex: 1 1 0;
+  justify-content: center;
+  height: auto;
+  min-height: var(--oaf-size-control-sm);
+  padding-inline: var(--oaf-space-inline-sm);
+  border-radius: var(--oaf-radius-sm);
+}
+.oaf-bsheet .oaf-panel-tab__icon { display: none; }
+.oaf-bsheet .oaf-panel-tab:hover { background: var(--oaf-color-bg-hover); }
+.oaf-bsheet .oaf-panel-tab[data-state="active"] {
+  background: var(--oaf-color-bg-surface);
+  font-weight: var(--oaf-font-weight-semibold);
+  box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
+}
+.oaf-bsheet .oaf-panel-tab[data-state="active"]::after { content: none; }
+@media (forced-colors: active) {
+  .oaf-bsheet .oaf-panel-tabs { border-block-end: var(--oaf-border-width) solid CanvasText; }
+  .oaf-bsheet .oaf-panel-tab[data-state="active"] { outline: var(--oaf-border-width-strong) solid Highlight; outline-offset: calc(-1 * var(--oaf-border-width-strong)); }
+}
 
 /* ---------- NavDrawer: docked in the page flow, or an overlay from the left edge over a scrim */
 .oaf-navdrawer {

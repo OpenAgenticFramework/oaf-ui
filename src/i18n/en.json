@@ -2128,6 +2128,7 @@
     "legend": {
       "button": "Legend",
       "title": "What the diagram shows",
+      "close": "Close the legend",
       "shapes": "Shapes",
       "states": "Run states",
       "edges": "Connections",
