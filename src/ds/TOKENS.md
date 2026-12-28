@@ -256,6 +256,11 @@ Title 3, heading = Title 2, display = Title 1 (HIG `typography.md` › Ensuring 
 names do not change; the step lives in `tokens.css`. Write views so a 17 px label still fits (let it wrap, or give the
 row room), never by choosing a smaller role on phones.
 
+**Kept divergence: tablets.** A tablet (600 px and wider) keeps the desktop roles, so its default text is 14 px, while
+iPadOS's default is 17 pt (`typography.md` › Ensuring legibility, "iOS, iPadOS | 17 pt"). This is a known divergence
+from the HIG, kept because the desktop layouts are what tablets show today; touch screens already get 16 px field text
+(below). To re-check in wave 4 with a real iPad.
+
 **Field text.** What a person types (`Input`, `Textarea`, `Select`, the chat composer, which uses `Textarea`) wears
 `text-field`, the component token `--oaf-input-text-size` / `--oaf-input-text-line`: the ui role at desktop sizes, the
 body role on a phone or any touch screen (17 on a phone, 16 on a tablet), so a field is never under 16 px where mobile
@@ -268,7 +273,10 @@ a font size, line height, or the size of a control or an icon beside text in `px
 and container and panel widths. A box that holds a label is `rem` too, so the label never clips: the navigation drawer
 (`--oaf-container-sidebar`) and rail, the ribbons' room, the panel name's floor. Check a new screen at 200 % text
 (`html { font-size: 200% }`): nothing clipped or overlapping, the hierarchy still readable; a row of tabs that outgrows
-its panel scrolls sideways. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
+its panel scrolls sideways. That method scales the rem sizes but not the media queries; the browser's real text size
+setting also moves the `rem`/`em` breakpoints, so Tailwind's `lg:` (64rem), where the shell docks its drawer, comes later
+(at 200 %, 2048 px), while the px breakpoints (600, 960) do not move in either case. Check docking with the real
+setting when a layout depends on it. The root stays the browser's own size; `font: -apple-system-body` on `html` is not used:
 the WebKit we test with ignores it (the root stays 16 px, desktop and iPhone emulation), so its effect cannot be checked
 here, and it is expected to follow the system body size, which on a Mac is under 16 px and would shrink the desktop
 scale (not measured; to re-check on real devices).
@@ -352,8 +360,12 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
   that an attribute is currently in effect."). The state itself is `aria-checked`; the mark is `aria-hidden`.
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),
-  `split` 1280, `card` 320 (the least a `CardGrid` card is wide), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
-  (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for
+  `split` 1280, `card` 320 (the least a `CardGrid` card is wide; `20rem`), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer;
+  `min(14.5rem, max(232px, 22vw))`), `rail` 56 (`3.5rem`), and the right panel: `panel` 440 (narrow;
+  `max(440px, min(27.5rem, 50vw))`), `panel-wide` 640 (`max(640px, min(40rem, 60vw))`), `panel-tight` 336 (960–1279 px;
+  `max(336px, min(21rem, 40vw))`). The px are at the default text size: the boxes that hold a label (card, sidebar,
+  rail, panel) are rem and grow with the text, the drawer and the panel up to a share of the window and never under
+  their px. Tailwind's `max-w-sm` … `max-w-7xl` still exist for
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
@@ -362,8 +374,9 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
   `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
-  `--oaf-shell-ribbon-room` (112, kept clear for the Menu ribbon), `--oaf-canvas-ribbon-room` (128, for the panel's
-  ribbon), `--oaf-canvas-name-min` (96, the least the panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at
+  `--oaf-shell-ribbon-room` (112 at the default text size, `7rem`, kept clear for the Menu ribbon),
+  `--oaf-canvas-ribbon-room` (128, `8rem`, for the panel's ribbon), `--oaf-canvas-name-min` (96, `6rem`, the least the
+  panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at
   run time by `BottomSheet` (its measured peek).
 - Breakpoints: `tablet:` ≥ 600 px, `desktop:` ≥ 960 px (the redesign's: mobile < 600, tablet < 960, desktop ≥ 960); the
   shell docks its drawer at `lg:` (1024). Tailwind's `sm:`/`md:`/`lg:`/`xl:` still exist.

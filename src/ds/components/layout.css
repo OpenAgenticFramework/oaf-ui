@@ -218,6 +218,9 @@
   white-space: nowrap;
 }
 .oaf-panel-tab:hover, .oaf-panel-tab[data-state="active"] { color: var(--oaf-color-fg); }
+/* the ring is drawn inside the tab: the tab is as tall as the row, and the row's sideways scroller clips anything
+   outside it */
+.oaf-panel-tab:focus-visible { outline-offset: calc(-1 * var(--oaf-focus-ring-width)); }
 .oaf-panel-tab[data-state="active"]::after {
   content: "";
   position: absolute;

@@ -195,3 +195,23 @@ test("the workspace state badge is as wide as its label, not the card", async ({
   const [b, c] = [(await badge.boundingBox())!, (await card.boundingBox())!];
   expect(b.width).toBeLessThan(c.width / 4);
 });
+
+test("a panel tab's focus ring is whole inside the scrolling tab row at 1440", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent`);
+  const tab = page.locator(".oaf-panel-tab").first();
+  await expect(tab).toBeVisible();
+  // The row scrolls sideways at this width, so it clips anything drawn outside a tab.
+  expect(await page.locator(".oaf-panel-tabs").first().evaluate((el) => getComputedStyle(el).overflowY)).toBe("hidden");
+  await tab.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab).toBeFocused();
+  const ring = await tab.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset) };
+  });
+  expect(ring.style).toBe("solid");
+  // Drawn inside the tab's own box: the offset takes back at least the ring's width.
+  expect(ring.offset + ring.width).toBeLessThanOrEqual(0);
+});

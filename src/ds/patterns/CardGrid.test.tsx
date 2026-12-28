@@ -67,7 +67,8 @@ describe("CardGrid", () => {
     // jsdom lays nothing out; e2e/card-grid.spec.ts measures the columns at 390, 1440, 1920 and 2560.
     const css = readFileSync("src/ds/patterns/cardGrid.css", "utf8");
     expect(css).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(min\(var\(--oaf-container-card\), 100%\), 1fr\)\);/);
-    expect(readFileSync("src/ds/tokens.css", "utf8")).toMatch(/--oaf-container-card: 320px;/);
+    // 320 px at the default text size, in rem so larger text gives fewer, wider cards rather than clipped names.
+    expect(readFileSync("src/ds/tokens.css", "utf8")).toMatch(/--oaf-container-card: 20rem;/);
   });
 
   test("a card grid page has no width cap", () => {

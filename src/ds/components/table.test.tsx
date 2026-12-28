@@ -3,8 +3,8 @@
 
 import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { describe, expect, test, vi } from "vitest";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./table";
 
 function Runs({ stack }: { stack?: boolean }) {
   return (
@@ -86,12 +86,11 @@ describe("Table stack (rows as cards below 600 px)", () => {
 });
 
 describe("a table that scrolls sideways", () => {
-  test("its box is focusable and named only while it scrolls (keyboard reach, WCAG 2.1.1)", () => {
-    const widths = { scroll: 800, client: 390 };
-    const restore = [
-      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => widths.scroll),
-      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => widths.client),
-    ];
+  const widths = { scroll: 800, client: 390 };
+  beforeEach(() => {
+    widths.scroll = 800;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => widths.scroll);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => widths.client);
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -99,6 +98,14 @@ describe("a table that scrolls sideways", () => {
         disconnect() {}
       },
     );
+  });
+  // Restored even when an assertion fails, so no later test sees the stubs.
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  test("its box is focusable and named only while it scrolls (keyboard reach, WCAG 2.1.1)", () => {
     const { container, unmount } = render(
       <Table aria-label="Roles">
         <TableBody>
@@ -126,7 +133,47 @@ describe("a table that scrolls sideways", () => {
     const still = fits.container.querySelector(".oaf-table-box")!;
     expect(still).not.toHaveAttribute("tabindex");
     expect(still).not.toHaveAttribute("role");
-    restore.forEach((r) => r.mockRestore());
-    vi.unstubAllGlobals();
+  });
+
+  test("it takes its name from the heading it points at, or else from its caption", () => {
+    render(
+      <>
+        <h2 id="roles-heading">What each role can do</h2>
+        <Table aria-labelledby="roles-heading">
+          <TableBody>
+            <TableRow>
+              <TableCell>a</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Table>
+          <TableCaption>Usage by provider</TableCaption>
+          <TableBody>
+            <TableRow>
+              <TableCell>b</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </>,
+    );
+    expect(screen.getByRole("region", { name: "What each role can do" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("region", { name: "Usage by provider" })).toHaveAttribute("tabindex", "0");
+  });
+
+  test("scrolls, no label: still reachable by keyboard, never a nameless region, and a warning for the view", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { container } = render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell>a</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const box = container.querySelector(".oaf-table-box")!;
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box).not.toHaveAttribute("role");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs a name"));
   });
 });
