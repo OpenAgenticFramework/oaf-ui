@@ -260,6 +260,30 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
 - Shadow: only floating layers. `shadow-popover` (menus, selects, popovers, tooltips), `shadow-dialog` (dialogs,
   sheets), `shadow-toast`. Legacy `shadow`, `shadow-sm`, `shadow-md` = popover. Surfaces in the page are flat: a border,
   no shadow.
+- Material: the floating functional layer, and nothing else, wears a translucent material (Apple HIG
+  `materials.md › Liquid Glass`: "Don't use Liquid Glass in the content layer", "Limit these effects to the most
+  important functional elements"). It goes on four things: the floating Menu button (`shell.css`), the ribbons
+  (`components/layout.css`), the canvas tools island (`.oaf-ad__tools`, `.oaf-wf-page__tools` while it floats) and
+  the bottom sheet's peek. Page surfaces, cards, panels, the raised sheet, dialogs, menus, selects and popovers stay
+  flat. Plain CSS reads `--oaf-material-bg` (and `-bg-hover`), `--oaf-material-filter` (as `backdrop-filter` and
+  `-webkit-backdrop-filter`), `--oaf-material-border` and `--oaf-material-shadow`; there is no Tailwind class on
+  purpose, so it cannot spread to the content layer.
+  - The values: the surface tint (`bg-surface`, `bg-hover` for hover) at `--oaf-material-opacity` 84 % over a
+    `blur(24px) saturate(1.4)` backdrop, an adaptive hairline (`fg` at 16 %: dark on light, light on dark) and the
+    popover shadow. The opacity is set by contrast, not taste: `contrast.ts` composes the tint over a pure white and a
+    pure black ground (the worst any blurred ground can be) and holds `fg` and `fg-muted` text to 4.5:1 and `fg`,
+    `fg-muted` icons and the focus ring to 3:1 there, in both themes. `fg-muted` words only at rest (a hovered ribbon
+    draws `fg-muted` icons only), never `fg-subtle` on the material. Status flags on a ribbon keep their own fills.
+    The hairline is decorative: what sits on the material is told by its label or icon.
+  - Solid fallback, the surface it replaced with the `border-strong` edge and no filter: where the browser has no
+    `backdrop-filter` (`@supports not`), in WebKit for now (below), under `prefers-contrast: more` and under
+    `prefers-reduced-transparency: reduce` where the browser reports that setting. The tokens switch, so components
+    never test for it.
+  - Cost (`measurements/material-perf.spec.ts`, emulation on a desktop host, not a phone): Chromium showed none. In
+    WebKit, panning and zooming the canvas at phone size dropped about five times more frames with the material
+    than without it, so WebKit (Safari, every browser on iOS) draws the solid fallback until a real iPhone shows
+    otherwise (`@supports (-webkit-backdrop-filter: …)`: only WebKit still answers to the prefixed property). Keep
+    material regions few and small; one material never sits on another.
 - Borders: 1 px (`border`); 2 px (`border-2`) only for a selected-tab indicator or current-step marker, and canvas
   nodes.
 - z-index, never a number: `z-raised` (10, inside a component), `z-sticky` (100), `z-header` (200), `z-dropdown` (300,

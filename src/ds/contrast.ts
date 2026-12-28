@@ -43,6 +43,14 @@ const ALIASES = ["empty", "blocked", "offline", "online"] as const;
 /** Every tone a banner or toast stripe (--oaf-feedback-stripe-width) is drawn in. */
 const STRIPE_TONES = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
 
+/**
+ * The floating layer's material (tokens.css `--oaf-material-*`) is a tint at `material-opacity` over a blurred
+ * backdrop. Blur and saturation keep every channel of the backdrop between 0 and 255, so the composite always lies
+ * between the tint over pure black and the tint over pure white: those two grounds are the worst case, and
+ * `withMaterialGrounds` adds them (at rest and hovered) as computed tokens.
+ */
+export const MATERIAL_GROUNDS = ["material-over-white", "material-over-black", "material-hover-over-white", "material-hover-over-black"] as const;
+
 /** Text on a background: WCAG 2.2 AA 1.4.3, at least 4.5:1. */
 export const TEXT_PAIRS: Pair[] = [
   ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
@@ -65,6 +73,10 @@ export const TEXT_PAIRS: Pair[] = [
   ...ALIASES.flatMap((a) => on(c(a), [...BASE_SURFACES, c(`${a}-bg`)])),
   // A field's error message.
   ...on("field-error-color", BASE_SURFACES),
+  // The material: labels and ghost buttons (fg) over its worst grounds; secondary words (fg-muted) only at rest
+  // (a hovered ribbon or Menu button draws fg-muted icons, never fg-muted words).
+  ...on(c("fg"), MATERIAL_GROUNDS),
+  ...on(c("fg-muted"), MATERIAL_GROUNDS.filter((g) => !g.includes("hover"))),
 ];
 
 /**
@@ -90,6 +102,10 @@ export const NON_TEXT_PAIRS: Pair[] = [
   // The flow trio's container line, on the card at rest and hovered and on its own fill.
   ...on("flow-trio-border-color", [c("bg-surface"), c("bg-hover"), c("bg-subtle")]),
   [c("qr-dark"), c("qr-light")],
+  // The material: its icons (fg, fg-muted) and the focus ring over its worst grounds. Its hairline is decorative.
+  ...on(c("fg"), MATERIAL_GROUNDS),
+  ...on(c("fg-muted"), MATERIAL_GROUNDS),
+  ...on(c("focus"), MATERIAL_GROUNDS),
   // Feedback (src/ds/feedback.css): the activity ring, spinner, bar and dots, on every ground and on its track.
   ...on(c("activity"), [...BASE_SURFACES, c("bg-canvas"), c("activity-bg"), "activity-track"]),
   ...on("activity-sheen", [c("activity-border")]),
@@ -277,6 +293,20 @@ export function checkDistinctness(tokens: TokenSets, contrast: Contrast = "stand
   );
 }
 
+/** The material's worst grounds (MATERIAL_GROUNDS) from its tints and opacity, added to one theme's tokens. */
+export function withMaterialGrounds(set: Record<string, string>): Record<string, string> {
+  const opacity = /^([\d.]+)%$/.exec(set["material-opacity"] ?? "");
+  if (!opacity || !set["material-tint"] || !set["material-tint-hover"]) return set;
+  const p = Number(opacity[1]) / 100;
+  return {
+    ...set,
+    "material-over-white": mixSrgb(set["material-tint"], "#ffffff", p),
+    "material-over-black": mixSrgb(set["material-tint"], "#000000", p),
+    "material-hover-over-white": mixSrgb(set["material-tint-hover"], "#ffffff", p),
+    "material-hover-over-black": mixSrgb(set["material-tint-hover"], "#000000", p),
+  };
+}
+
 export interface PairResult {
   theme: Theme;
   contrast: Contrast;
@@ -291,7 +321,7 @@ export interface PairResult {
 export function checkContrast(tokens: TokenSets, contrast: Contrast = "standard"): PairResult[] {
   const results: PairResult[] = [];
   for (const theme of ["light", "dark"] as const) {
-    const set = tokens[theme];
+    const set = withMaterialGrounds(tokens[theme]);
     const value = (name: string) => {
       const v = set[name];
       if (!v) throw new Error(`token --oaf-${name} is not defined for ${theme}`);

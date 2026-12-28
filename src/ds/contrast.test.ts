@@ -19,11 +19,13 @@ import {
   STEP_PAIRS,
   TEXT_PAIRS,
   type TokenSets,
+  withMaterialGrounds,
 } from "./contrast";
 
 const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
 const results = checkContrast(tokens);
-const contrast = (theme: "light" | "dark", fg: string, bg: string) => contrastRatio(tokens[theme][fg], tokens[theme][bg]);
+const grounds = { light: withMaterialGrounds(tokens.light), dark: withMaterialGrounds(tokens.dark) };
+const contrast = (theme: "light" | "dark", fg: string, bg: string) => contrastRatio(grounds[theme][fg], grounds[theme][bg]);
 
 test("the contrast formula matches WCAG reference values", () => {
   expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
@@ -238,4 +240,38 @@ describe("increased contrast (prefers-contrast: more)", () => {
     expect([...light].filter((k) => !dark.has(k))).toEqual([]);
     expect([...dark].filter((k) => !light.has(k))).toEqual([]);
   });
+});
+
+test("the floating layer's material composes its worst grounds from the surface tint and its opacity", () => {
+  // 84 % of the light surface (#ffffff) over black is 0.84 * 255 = 214; over white it stays white.
+  expect(grounds.light["material-over-black"]).toBe("#d6d6d6");
+  expect(grounds.light["material-over-white"]).toBe("#ffffff");
+  // The dark surface (#171717) at 84 % over white: 23 * 0.84 + 255 * 0.16 = 60.12, so #3c3c3c.
+  expect(grounds.dark["material-over-white"]).toBe("#3c3c3c");
+  expect(grounds.dark["material-over-black"]).toBe(mixSrgb("#171717", "#000000", 0.84));
+  // A set without the material tokens is left as it is.
+  expect(withMaterialGrounds({ "color-fg": "#000000" })).toEqual({ "color-fg": "#000000" });
+});
+
+test("text and icons on the material hold 4.5:1 and 3:1 over a pure white and a pure black ground", () => {
+  for (const theme of ["light", "dark"] as const)
+    for (const ground of ["material-over-white", "material-over-black"]) {
+      expect(contrast(theme, "color-fg", ground), `${theme} fg on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme, "color-fg-muted", ground), `${theme} fg-muted on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme, "color-focus", ground), `${theme} focus on ${ground}`).toBeGreaterThanOrEqual(3);
+    }
+  // The pairs are in the lists check:contrast reads, so a token change cannot skip them.
+  expect(TEXT_PAIRS).toContainEqual(["color-fg-muted", "material-over-black"]);
+  expect(NON_TEXT_PAIRS).toContainEqual(["color-focus", "material-hover-over-white"]);
+  expect(results.filter((r) => r.bg.startsWith("material-") && !r.ok)).toEqual([]);
+});
+
+test("the material falls back to the solid surface without a backdrop filter, in WebKit, with more contrast and with less transparency", () => {
+  const css = readFileSync("src/ds/tokens.css", "utf8");
+  const solid = /--oaf-material-bg: var\(--oaf-material-tint\);[\s\S]*?--oaf-material-filter: none;[\s\S]*?--oaf-material-border: var\(--oaf-color-border-strong\);/;
+  const block = (at: string) => css.slice(css.indexOf(at), css.indexOf("}\n}", css.indexOf(at)));
+  expect(block("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))")).toMatch(solid);
+  expect(block("@media (prefers-contrast: more), (prefers-reduced-transparency: reduce)")).toMatch(solid);
+  // WebKit draws it solid too, until a real iPhone shows the measured cost is gone.
+  expect(block("@supports (-webkit-backdrop-filter: blur(1px)) {")).toMatch(solid);
 });
