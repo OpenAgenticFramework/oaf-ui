@@ -103,3 +103,36 @@ describe("SecretOnce", () => {
     expect(box.className).not.toContain("waiting_for_person");
   });
 });
+
+describe("ApiErrorMessage next step for an unknown error", () => {
+  const unknown = (requestId: string) => ({ error: { code: "x.y", message: "x", message_key: "x.no_words_here", details: {}, request_id: requestId } });
+
+  test("by default: try again, then tell whoever runs OAF; the reference in the ui role, muted, not the caption", () => {
+    wrap(<ApiErrorMessage error={unknown("req_9")} />);
+    expect(screen.getByTestId("unknown-error-next")).toHaveTextContent(/^Try again\./);
+    const reference = screen.getByTestId("unknown-error-reference");
+    expect(reference).toHaveClass("text-ui", "text-fg-muted", "font-mono");
+    expect(reference).not.toHaveClass("text-xs");
+  });
+
+  test("restart: where Start again is the only way on, it never says Try again", () => {
+    wrap(<ApiErrorMessage error={unknown("req_9")} nextStep="restart" />);
+    expect(screen.getByTestId("unknown-error-next")).toHaveTextContent(/^Choose Start again\./);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/Try again/);
+  });
+
+  test("setup: the person installing OAF looks in the service's logs, in both languages and without a reference", () => {
+    wrap(<ApiErrorMessage error={unknown("req_9")} nextStep="setup" />);
+    expect(screen.getByTestId("unknown-error-next")).toHaveTextContent("Look for this reference in the OAF service's logs, then try again.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/whoever runs OAF/);
+    wrap(<ApiErrorMessage error={unknown("")} nextStep="setup" />, "es");
+    expect(screen.getAllByTestId("unknown-error-next")[1]).toHaveTextContent("Revisa en los registros del servicio de OAF qué falló y vuelve a intentarlo.");
+  });
+
+  test("a refused download link has its own words: retrying cannot help, so it never says Try again", () => {
+    wrap(<ApiErrorMessage error={{ error: { code: "ui.download_link_refused", message: "x", message_key: "ui.download_link_refused", details: {}, request_id: "fil_1" } }} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Trying again will not help");
+    expect(screen.queryByTestId("unknown-error-next")).toBeNull();
+  });
+});

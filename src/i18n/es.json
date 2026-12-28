@@ -607,6 +607,11 @@
     "unknown_error_title": "No se pudo completar.",
     "unknown_error_next": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale la referencia de abajo.",
     "unknown_error_next_no_reference": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y cuéntale qué estabas haciendo.",
+    "unknown_error_next_restart": "Elige Empezar de nuevo. Si sigue fallando, avisa a quien administra OAF y pásale la referencia de abajo.",
+    "unknown_error_next_restart_no_reference": "Elige Empezar de nuevo. Si sigue fallando, avisa a quien administra OAF y cuéntale qué estabas haciendo.",
+    "unknown_error_next_setup": "Busca esta referencia en los registros del servicio de OAF y vuelve a intentarlo.",
+    "unknown_error_next_setup_no_reference": "Revisa en los registros del servicio de OAF qué falló y vuelve a intentarlo.",
+    "download_link_refused": "El enlace de descarga de este archivo apunta a un lugar que no es OAF, así que no se abrió. Volver a intentarlo no servirá: quien administra OAF puede sacarte el archivo de esta ejecución.",
     "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página."
   },
   "errors": {

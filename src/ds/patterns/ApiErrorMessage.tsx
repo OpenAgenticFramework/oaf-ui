@@ -87,6 +87,14 @@ function useApiErrorText(error: ApiErrorBody, inTitle = false, unknownTitle?: st
   return { text, known, secret, requestId, offline };
 }
 
+/** What an unknown error tells the person to do next (`ApiErrorMessage`'s `nextStep`). */
+export type UnknownErrorNextStep = "try_again" | "restart" | "setup";
+const NEXT_STEP: Record<UnknownErrorNextStep, string> = {
+  try_again: "ui.unknown_error_next",
+  restart: "ui.unknown_error_next_restart",
+  setup: "ui.unknown_error_next_setup",
+};
+
 /** A failure to reach the service at all (no answer came back), as opposed to a refusal. */
 export function isNetworkError(error: ApiErrorBody): boolean {
   return error.error.code === "ui.network_unreachable";
@@ -103,13 +111,17 @@ export function isNetworkError(error: ApiErrorBody): boolean {
  * thrown `TypeError` reaches here as `ui.unknown_error_key` with an empty id, and was shown as the bare
  * catalogue text, `{request_id}` and all (oaf-ui#110).
  *
+ * `nextStep` changes what an unknown error tells the person to do where "try again" is not the way: `restart` where
+ * the only way on is Start again (a wizard with no retry), `setup` while OAF is being installed (the person reading it
+ * is the one who runs OAF, so the service's logs are the next place to look).
+ *
  * `children` add what the caller knows beyond the code, inside the same alert (the run page puts the
  * step a run failed at and its own words there, OpenAgenticFramework#652).
  *
  * Feedback states (error B): it arrives once (`fb-enter`) and its icon pops. A network failure is the
  * offline variant (amber, WifiOff, "what you entered is still here"), not a red refusal: nothing was refused.
  */
-export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; children?: ReactNode }) {
+export function ApiErrorMessage({ error, nextStep = "try_again", children }: { error: ApiErrorBody; nextStep?: UnknownErrorNextStep; children?: ReactNode }) {
   const t = useT();
   const [showRef, setShowRef] = useState(false);
   const { text, known, secret, requestId, offline } = useApiErrorText(error);
@@ -130,10 +142,11 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
         {!known && !offline && (
           <>
             <p className="text-fg" data-testid="unknown-error-next">
-              {t(requestId ? "ui.unknown_error_next" : "ui.unknown_error_next_no_reference")}
+              {t(`${NEXT_STEP[nextStep]}${requestId ? "" : "_no_reference"}`)}
             </p>
             {requestId && (
-              <p className="font-mono text-xs text-fg-muted" data-testid="unknown-error-reference">
+              // Essential (the next step asks for it), so the ui role, kept secondary by colour, not by size.
+              <p className="font-mono text-ui text-fg-muted" data-testid="unknown-error-reference">
                 {t("ds.error.reference", { request_id: requestId })}
               </p>
             )}

@@ -20,7 +20,7 @@ import { asErrorBody, uiError, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { eventCursor } from "../../api/runs";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorMessage, type UnknownErrorNextStep } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/assistantStopped.json";
@@ -121,6 +121,7 @@ export function AssistantStopped({
   reason,
   retry,
   retryAny = false,
+  nextStep = "try_again",
 }: {
   end: ConversationEnd;
   onNew?: () => void;
@@ -133,19 +134,23 @@ export function AssistantStopped({
    * the builders, whose page is otherwise a dead end.
    */
   retryAny?: boolean;
+  /** What an unknown failure tells the person to do when Try again is not offered (the wizard: `restart`). */
+  nextStep?: UnknownErrorNextStep;
 }) {
   const t = useT();
   const modelFailed = end.failure?.error.code === LLM_ERROR;
   const toolsRefused = end.failure?.error.code === TOOLS_REFUSED;
   const key = modelFailed ? "assistant_stopped.model_failed" : toolsRefused ? "assistant_stopped.earlier_version" : null;
   const failure = key && end.failure ? { error: { ...end.failure.error, message_key: key } } : end.failure;
+  // Try again is only said where it is offered; otherwise the caller says what the way on is.
+  const offersRetry = Boolean((end.failure || retryAny) && retry);
   return (
     <div data-testid="assistant-stopped" className="grid gap-2">
       <p role="status" className="text-sm text-fg-muted">
         {end.failure ? t("assistant.stopped.failed") : t("assistant.chat.closed")}
       </p>
-      {failure && <ApiErrorMessage error={failure}>{modelFailed && reason && reason.kind !== "unknown" && <p>{reasonText(t, reason)}</p>}</ApiErrorMessage>}
-      {(end.failure || retryAny) && retry && <TryAgain retry={retry} />}
+      {failure && <ApiErrorMessage error={failure} nextStep={offersRetry ? "try_again" : nextStep}>{modelFailed && reason && reason.kind !== "unknown" && <p>{reasonText(t, reason)}</p>}</ApiErrorMessage>}
+      {offersRetry && retry && <TryAgain retry={retry} />}
       {onNew && (
         <Button className="w-fit" variant="secondary" onClick={onNew}>
           {newLabel ?? t("assistant.chat.new")}

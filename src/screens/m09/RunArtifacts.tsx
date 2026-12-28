@@ -90,8 +90,8 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
       if (!data) throw refused;
       const url = sameOriginLink(data.url, session.baseUrl);
       if (url === null) {
-        // A code with no words on purpose: `ApiErrorMessage` then reads `ui.unknown_error_key` with
-        // the file as the reference, which is what a person can quote.
+        // Its own words (retrying gets the same link, so "try again" would never help), with the file as the
+        // reference, which is what a person can quote to whoever runs OAF.
         const code = "ui.download_link_refused";
         setError({ error: { code, message: code, message_key: code, details: {}, request_id: file.id } });
         return;

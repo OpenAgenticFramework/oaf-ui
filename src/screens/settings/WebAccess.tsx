@@ -148,8 +148,11 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
   };
 
   const privateBlocked = (
-    <p className="mt-1 inline-flex items-start gap-inline-sm text-sm text-fg">
-      <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+    <p className="mt-stack-xs inline-flex items-start gap-inline-sm text-ui text-fg">
+      {/* as tall as one line of the text, so the icon sits on the first line however the text wraps or scales */}
+      <span className="flex h-[1lh] shrink-0 items-center">
+        <ShieldCheck aria-hidden className="size-icon-sm text-fg-muted" />
+      </span>
       {t("settings.web_access.private_blocked")}
     </p>
   );
@@ -160,9 +163,7 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
         <ReadOnlyChoice legend={t("settings.web_access.question")} reason={t("settings.web_access.admins_only")} data-testid="web-access-read-only">
           <ChoiceCard
             readOnly
-            name={name}
             value={current}
-            checked
             title={t(`settings.web_access.mode.${current}`)}
             description={t(`settings.web_access.mode_help.${current}`)}
           />

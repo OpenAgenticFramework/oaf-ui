@@ -167,7 +167,7 @@ export default function MasterKeyStep() {
         <TriangleAlert aria-hidden className="fb-tilt-once mt-0.5 size-icon-sm shrink-0 text-warning" />
         <p>{t("setup.master_key.warning")}</p>
       </div>
-      {error && <ApiErrorMessage error={error} />}
+      {error && <ApiErrorMessage error={error} nextStep="setup" />}
       {keyId === null ? (
         !error && <Loading />
       ) : (
