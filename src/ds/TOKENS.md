@@ -368,12 +368,13 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
   that an attribute is currently in effect."). The state itself is `aria-checked`; the mark is `aria-hidden`.
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),
-  `split` 1280, `card` 320 (the least a `CardGrid` card is wide; `20rem`), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer;
-  `min(14.5rem, max(232px, 22vw))`), `rail` 56 (`3.5rem`), and the right panel: `panel` 440 (narrow;
+  `split` 1280, `card` 320 (the least a `CardGrid` card is wide; `20rem`), `prose` 68ch, `toast` 380, `sidebar` 232 (the docked nav drawer;
+  `min(14.5rem, max(232px, 22vw))`; the overlay drawer is `--oaf-shell-drawer-overlay-width`, `min(14.5rem, 85vw)`:
+  it covers the page, so the window share does not cap it), `rail` 56 (`3.5rem`), and the right panel: `panel` 440 (narrow;
   `max(440px, min(27.5rem, 50vw))`), `panel-wide` 640 (`max(640px, min(40rem, 60vw))`), `panel-tight` 336 (960–1279 px;
   `max(336px, min(21rem, 40vw))`). The px are at the default text size: the boxes that hold a label (card, sidebar,
-  rail, panel) are rem and grow with the text, the drawer and the panel up to a share of the window and never under
-  their px. Tailwind's `max-w-sm` … `max-w-7xl` still exist for
+  rail, panel) are rem and grow with the text, the docked drawer and the panel up to a share of the window and never
+  under their px. Tailwind's `max-w-sm` … `max-w-7xl` still exist for
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.

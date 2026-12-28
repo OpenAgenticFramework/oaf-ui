@@ -338,7 +338,7 @@
   z-index: var(--oaf-z-dialog);
   inset-block: 0;
   inset-inline-start: 0;
-  width: min(var(--oaf-shell-drawer-width), 85vw);
+  width: var(--oaf-shell-drawer-overlay-width);
   box-shadow: var(--oaf-shadow-dialog);
 }
 .oaf-navdrawer[data-mode="overlay"][data-state="open"] { animation: oaf-drawer-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out); }

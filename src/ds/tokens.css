@@ -256,7 +256,9 @@
      16): a card holds a name beside its badge, so with larger text there are fewer, wider columns, not clipped names */
   --oaf-container-card: 20rem;
   /* rem, unlike the other widths: it holds the navigation's labels, so it grows with the text (232 px at 16), up to
-     a share of the window (22 %) so the work area keeps room at large text; never under 232 px */
+     a share of the window (22 %) so the work area keeps room at large text; never under 232 px. The docked drawer's
+     width: the overlay drawer covers the page, takes no room from it and is not capped by it
+     (--oaf-shell-drawer-overlay-width) */
   --oaf-container-sidebar: min(14.5rem, max(232px, 22vw));
   --oaf-container-prose: 68ch;
   --oaf-layout-form: var(--oaf-container-md);
@@ -371,6 +373,10 @@
 
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
+  /* the overlay drawer (below 1024 px, or immersive): over the page, so it takes no room from the work area and
+     grows with the text up to most of the window; at 200 % text the names and labels keep their room instead of
+     truncating (HIG typography.md: keep truncation to a minimum as font size increases) */
+  --oaf-shell-drawer-overlay-width: min(14.5rem, 85vw);
   --oaf-shell-rail-width: 3.5rem;
   /* the account button's initials disc (28 at the default text size): not a control, so it does not grow on touch */
   --oaf-shell-avatar-size: 1.75rem;

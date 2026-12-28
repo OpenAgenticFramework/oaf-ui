@@ -28,6 +28,8 @@
  * **When the run ends with a step still open** (the run failed, timed out or was cancelled while a node
  * was running), that node does not keep spinning for ever: it is failed when the run failed or timed
  * out, and skipped when the run was cancelled — the same judgement `runStatus.STATE_OF` makes for a run.
+ * A per-item node of a stopped run stays done only when every item known to it is done; with items that
+ * never ran it takes the same end state and keeps its "n of m".
  */
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import type { RunEvent } from "../../api/runs";
@@ -73,6 +75,8 @@ export interface WorkflowRunModel {
   waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
   /** The run ended without succeeding (failed, timed out or cancelled): nothing in it is working any more. */
   stopped: boolean;
+  /** What an unfinished node becomes when the run stopped: skipped when it was cancelled, failed otherwise. */
+  stoppedAs: "skipped" | "failed" | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
@@ -129,6 +133,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
   const nodeOfStep = new Map<string, string>();
   let waiting: WorkflowRunModel["waiting"] = null;
   let stopped = false;
+  let stoppedAs: WorkflowRunModel["stoppedAs"] = null;
   for (const event of events) {
     const p = (event.payload ?? {}) as Record<string, unknown>;
     const stepId = str(p.step_id);
@@ -196,9 +201,10 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       case "run.run.failed":
       case "run.run.timed_out":
       case "run.run.cancelled": {
-        const end: RunNodeState = event.type === "run.run.cancelled" ? "skipped" : "failed";
+        const end = event.type === "run.run.cancelled" ? "skipped" : "failed";
         waiting = null;
         stopped = true;
+        stoppedAs = end;
         for (const row of nodes.values()) {
           if (row.state !== "running") continue;
           for (const a of row.attempts) if (a.state === "running") a.state = "failed";
@@ -215,7 +221,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       }
     }
   }
-  return { nodes, nodeOfStep, waiting, stopped };
+  return { nodes, nodeOfStep, waiting, stopped, stoppedAs };
 }
 
 /** What the view shows for one node: its state, the request it waits on, and its items so far. */
@@ -268,11 +274,8 @@ export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Reco
     const perItem = row.attempts.some((a) => a.itemIndex !== null);
     if (perItem && (state === "running" || state === "done")) {
       const rows = (input.steps ?? []).filter((r) => r.nodeId === id);
-      // A run that stopped has nothing working: a per-item step whose items all ended stays done, so its
-      // diagram is still and its badge does not say Running on a cancelled or failed run.
       const confirmed =
         input.runSucceeded ||
-        model.stopped ||
         (after.get(id) ?? []).some((next) => model.nodes.has(next)) ||
         rows.some((r) => r.itemIndex === null && r.status !== null && DONE_STATUSES.has(r.status));
       if (!confirmed) {
@@ -280,8 +283,17 @@ export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Reco
         for (const a of row.attempts) if (a.itemIndex !== null) latest.set(a.itemIndex, a);
         const items = new Set<number>(latest.keys());
         for (const r of rows) if (r.itemIndex !== null) items.add(r.itemIndex);
-        state = "running";
-        progress = { done: [...latest.values()].filter((a) => a.state === "done").length, total: items.size };
+        const done = [...latest.values()].filter((a) => a.state === "done").length;
+        if (!model.stopped) {
+          state = "running";
+          progress = { done, total: items.size };
+        } else if (done < items.size) {
+          // A run that stopped has nothing working, so the badge never says Running. A per-item step stays
+          // done only when every item known to it is done; otherwise it takes the run's end (skipped when
+          // cancelled, failed otherwise) and keeps "n of m", so it never reads Done for items that never ran.
+          state = model.stoppedAs ?? "failed";
+          progress = { done, total: items.size };
+        }
       }
     }
     const waits = owner === id && state === "running" && row.attempts.some((a) => a.endedAt === null);
