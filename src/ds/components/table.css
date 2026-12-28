@@ -23,6 +23,9 @@
   content: "";
   position: absolute;
   inset: 0;
+  /* above the row's other positioned or animated content (a status badge's ring, a spinning icon), which would
+     otherwise paint over it and swallow the click; the raised items below stay above it at z-raised */
+  z-index: 1;
 }
 .oaf-row-link:focus-visible { outline: none; }
 .oaf-row-link:focus-visible::after {

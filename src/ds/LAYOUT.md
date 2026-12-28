@@ -239,7 +239,10 @@ Tab stops once per row, it opens in a new tab, and a screen reader reads it by t
 takes `bg-hover` and the title underlines; keyboard focus draws the 2 px ring on the stretched box, around the whole
 row. Every other link, button or field in the row, and text marked `data-row-raised` (an id to select), sits above
 the stretched link (`z-raised`), each with its own 44 px target (`hit-target`), and spaced so their targets do not
-meet. On a card a chevron at the trailing edge, on the title's line, says the card opens, and the `actions` cell takes
+meet. Nothing else in the row paints over the stretched box: it sits at `z-index: 1`, above a positioned or animated
+badge or icon, so a click on the status still opens the row. Text under it can show no tooltip, so a cell that would
+truncate wraps instead (the "Started by" name; HIG `typography.md › Supporting Dynamic Type`: "Avoid truncating text in
+scrollable regions unless people can open a separate view to read the rest of the content"). On a card a chevron at the trailing edge, on the title's line, says the card opens, and the `actions` cell takes
 its own 44 px line under a hairline (an empty one draws nothing). Opt-in: a row without `rowLink` is drawn as before,
 and a row that only shows data (no single place it opens) leaves it off. Checked in Chromium and WebKit
 (`e2e/runs-row-targets.spec.ts`). HIG: `buttons.md › Best practices` ("a button needs a hit region of at least 44x44

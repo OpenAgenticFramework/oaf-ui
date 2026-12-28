@@ -46,10 +46,24 @@ async function probes(page: Page): Promise<Probe[]> {
         const c = cell.getBoundingClientRect();
         if (c.width > 8 && c.height > 8) points.push([c.left + 2, c.top + 2]);
       }
+      // The centre of everything drawn inside the cells (a status badge and its ring, a spinning icon, a name), less
+      // what is raised on purpose: a positioned or animated child painted over the stretched box would be a dead spot.
+      const raised = "a[href]:not(.oaf-row-link), button, [data-row-raised]";
+      for (const el of row.querySelectorAll<Element>("td:not([data-slot='actions']) *")) {
+        if (el.closest(raised) || el.closest(".oaf-row-link")) continue;
+        const b = el.getBoundingClientRect();
+        if (b.width > 4 && b.height > 4) points.push([b.left + b.width / 2, b.top + b.height / 2]);
+      }
       for (const [x, y] of points) {
         const at = document.elementFromPoint(x, y);
-        // A secondary link's own 44 px region, or the id's text, may reach a cell's corner: that is theirs by design.
-        if (at?.closest("a[href]:not(.oaf-row-link), [data-row-raised]")) continue;
+        // A secondary link's own 44 px region, or the id's text, may reach a cell's corner: that is theirs by design,
+        // but only inside its own row. One that reaches into the next row is a fault.
+        const secondary = at?.closest<HTMLElement>(raised);
+        if (secondary) {
+          if (secondary.closest("tr") === row) continue;
+          out.push({ row: row.dataset.runId!, x: Math.round(x), y: Math.round(y), hit: `another row's ${secondary.tagName}` });
+          continue;
+        }
         const link = at?.closest<HTMLElement>("a.oaf-row-link");
         out.push({ row: row.dataset.runId!, x: Math.round(x), y: Math.round(y), hit: link?.closest<HTMLElement>("tr")?.dataset.runId ?? null });
       }
