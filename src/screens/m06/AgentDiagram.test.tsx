@@ -10,6 +10,7 @@ import type { Run, RunEvent } from "../../api/runs";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
+import { robotFeatures } from "../../ds/avatar";
 import { AgentDiagram, agentLook, runDuration } from "./AgentDiagram";
 import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
 import { runHighlight, type RunHighlight } from "./runTrace";
@@ -227,4 +228,20 @@ describe("a called node's call and result edges", () => {
     expect(back.hasAttribute("data-moment")).toBe(true);
     expect(flowOn("cap-tool-email.send>agent")?.getAttribute("data-run")).toBe("failed");
   });
+});
+
+test("a sub-agent's node shows the agent's own avatar in its tile, never the generic agent glyph", () => {
+  i18n.changeLanguage("en");
+  const child = node("cap-child-agt_9", "agent", { icon: "child", title: "Research a topic", agent: { id: "agt_9", pictureFileId: null } });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <AgentDiagram data={{ ...DATA, capabilities: [...DATA.capabilities, child] }} idPrefix="ad" selected={null} listView={false} onOpen={() => undefined} toolbar={null} run={null} />
+    </I18nextProvider>,
+  );
+  const el = nodeEl("cap-child-agt_9");
+  const avatar = within(el).getByTestId("agent-avatar");
+  expect(avatar).toHaveAttribute("data-hue", String(robotFeatures("agt_9").hue));
+  expect(avatar).toHaveClass("size-7");
+  expect(el.querySelector("svg.lucide-bot")).toBeNull();
+  expect(el.querySelector(".oaf-ad__icon")).toBeNull();
 });
