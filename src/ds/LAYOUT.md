@@ -345,9 +345,11 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 · `ribbon?` (`label`, `icon?`; omit it and bring your own trigger with `aria-controls={id}` and `returnFocus`) ·
 `returnFocus?` · `id?`.
 
-- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px at the default text size (`w-sidebar`, 14.5rem, so its labels grow with the text); place it in
+- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px at the default text size (`w-sidebar`, 14.5rem, so its labels grow with the text, up to 22 % of the window and never under 232 px); place it in
   the shell's grid. No ×, no ribbon. The rail (56 px, 3.5rem) and the collapse toggle are the shell's (C2).
-- **Overlay** (below 1024 px, or `immersive`): a modal dialog named `label`. Opening focuses its ×, Tab is trapped, the
+- **Overlay** (below 1024 px, or `immersive`): a modal dialog named `label`, `min(14.5rem, 85vw)` wide
+  (`--oaf-shell-drawer-overlay-width`): it covers the page, so unlike the docked drawer it has no 22 % cap and its
+  names and labels keep their room at large text. Opening focuses its ×, Tab is trapped, the
   rest is hidden from assistive tech, Esc / the scrim / × close it, focus returns to the ribbon (or `returnFocus`).
 
 ## BottomSheet
