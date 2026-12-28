@@ -13,11 +13,15 @@
  * Keyboard, as `WhatRanPicker.tsx`: the search field is a combobox over the listbox (↑ ↓ Home End move
  * over the agents that can be chosen, Enter picks); Esc closes and focus goes back to the button.
  *
+ * Every agent shows its own avatar (`AgentRobotAvatar`: the uploaded picture, else its robot), the one
+ * the agent cards show, on the button and on every row, drafts included (greyed).
+ *
  * The value stays the agent's id. A saved id the list does not hold is kept and shown as "Agent not
- * found" with the id, so nothing changes until a new agent is chosen. `agents` undefined means the
+ * found" with the id and the robot that id draws, so nothing changes until a new agent is chosen. Only
+ * with no agent chosen is the avatar slot an empty dashed tile. `agents` undefined means the
  * list is still being read; the caller decides what a failed read shows.
  */
-import { Bot, Check, ChevronDown, CircleAlert, Search } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { AgentRobotAvatar } from "../avatar/AgentRobotAvatar";
 import { FieldError, Label } from "../components/form";
@@ -122,12 +126,12 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
         >
           {state === "chosen" || state === "draft" ? (
             <AgentRobotAvatar agentId={chosen!.id} pictureFileId={chosen!.pictureFileId} size={32} />
-          ) : state === "loading" ? (
+          ) : state === "loading" || state === "missing" ? (
+            // Not in the list (or not read yet): the robot its id draws, as the step's canvas tile shows it.
             <AgentRobotAvatar agentId={chosenId!} size={32} />
           ) : (
-            <span aria-hidden className="oaf-agent-picker__blank">
-              <Bot />
-            </span>
+            // No agent yet: an empty dashed slot, never a stand-in glyph where an agent's avatar goes.
+            <span aria-hidden className="oaf-agent-picker__blank" />
           )}
           <span className="grid min-w-0 flex-1 text-start">
             <span id={valueId} className={cn("truncate text-sm", state === "empty" ? "text-fg-muted" : "text-fg")}>

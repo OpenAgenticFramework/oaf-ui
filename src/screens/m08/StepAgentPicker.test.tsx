@@ -9,6 +9,7 @@ import { FakeApi } from "../../api/fake";
 import { FAKE_NODE_KINDS } from "../../api/fake.workflows";
 import type { WorkflowNode } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
+import AgentsList from "../m06/AgentsList";
 import { NodePanel } from "./NodePanel";
 
 async function panel(fake: FakeApi, settings: Record<string, unknown>, editable = true) {
@@ -65,4 +66,55 @@ test("read-only, the agent is shown and cannot be changed", async () => {
   const lead = fake.publishAgent({ name: "Lead triage" });
   await panel(fake, { agent_id: lead.id }, false);
   expect(await screen.findByRole("button", { name: "Agent Lead triage" })).toBeDisabled();
+});
+
+test("each row and the button show the same avatar as the agent's card: its robot, or its uploaded picture, drafts too", async () => {
+  const realCreate = URL.createObjectURL;
+  URL.createObjectURL = (() => "blob:picture-1") as typeof URL.createObjectURL;
+  try {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    const lead = fake.publishAgent({ name: "Lead triage" });
+    const support = fake.publishAgent({ name: "Support replies" });
+    const draft = fake.draftAgent("Weekly report");
+    fake.plantAgentPicture(support.id);
+    const node: WorkflowNode = { id: "triage", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: lead.id }, position: { x: 0, y: 0 }, mode: "per_item" };
+    await renderSignedIn(fake, () => (
+      <>
+        <AgentsList />
+        <NodePanel node={node} kind={FAKE_NODE_KINDS.find((k) => k.slug === "agent.published")} problems={[]} editable onChange={() => {}} onClose={() => {}} />
+      </>
+    ));
+    const cards = await screen.findByRole("list", { name: "Agents" });
+    const card = (name: string) => within(cards).getAllByRole("listitem").find((item) => within(item).queryByRole("link", { name }))!;
+    const avatarIn = (scope: HTMLElement) => within(scope).getByTestId("agent-avatar");
+    const robotOf = (avatar: HTMLElement) => ({ hue: avatar.dataset.hue, drawing: avatar.querySelector("[data-testid=agent-avatar-robot]")?.innerHTML });
+
+    const button = await screen.findByRole("button", { name: "Agent Lead triage" });
+    await waitFor(() => expect(card("Lead triage")).toBeTruthy());
+    expect(robotOf(avatarIn(button))).toEqual(robotOf(avatarIn(card("Lead triage"))));
+
+    await user.click(button);
+    const list = await screen.findByRole("listbox", { name: "Agent" });
+    for (const name of ["Lead triage", "Support replies", "Weekly report"]) {
+      const row = within(list).getByRole("option", { name: new RegExp(name) });
+      expect(robotOf(avatarIn(row))).toEqual(robotOf(avatarIn(card(name))));
+    }
+    // The uploaded picture is the one the card shows, on the row as well.
+    const supportRow = within(list).getByRole("option", { name: /Support replies/ });
+    await waitFor(() => expect(within(supportRow).getByTestId("agent-avatar-picture")).toHaveAttribute("src", "blob:picture-1"));
+    await waitFor(() => expect(within(card("Support replies")).getByTestId("agent-avatar-picture")).toHaveAttribute("src", "blob:picture-1"));
+    expect(within(list).getByRole("option", { name: /Weekly report/ })).toHaveAttribute("aria-disabled", "true");
+    expect(draft.id).toMatch(/^agt_/);
+  } finally {
+    URL.createObjectURL = realCreate;
+  }
+});
+
+test("a saved id not in the list shows the robot that id draws, as the canvas tile does", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Lead triage" });
+  await panel(fake, { agent_id: "agt_gone" });
+  const button = await screen.findByRole("button", { name: "Agent Agent not found" });
+  expect(within(button).getByTestId("agent-avatar")).toBeInTheDocument();
 });

@@ -471,9 +471,11 @@ Props: `label` · `value` (the agent's id; `undefined` or `""` is none) · `agen
 step falls back to the text box it had.
 
 - **The button** is a field (strong border, field radius, 52 px tall with its 32 px `AgentRobotAvatar`): the chosen
-  agent's avatar, name and "Published vN". None chosen: a dashed empty tile, "Choose an agent" and the field error
+  agent's avatar, name and "Published vN". Every agent shows its own avatar, the one the agent cards show (`AgentRobotAvatar` with the uploaded
+  picture, else its robot), on the button and on every row, drafts included; never a generic glyph or an initial.
+  None chosen: an empty dashed slot (there is no agent to show), "Choose an agent" and the field error
   "Required. Choose an agent so the step can run." (`aria-invalid`). A saved id the list does not hold: "Agent not
-  found" with the id in mono and a warning note under the button; nothing changes until another agent is chosen
+  found" with the robot its id draws (as the canvas tile), the id in mono and a warning note under the button; nothing changes until another agent is chosen
   (like `StepToolPicker`). A saved agent that is a draft now: its name, "Draft" and a note to publish it or choose
   another. Its name is the label plus the value ("Agent Lead triage").
 - **The list** opens under the button: a search field ("Find an agent", narrows by name as you type), **Published**

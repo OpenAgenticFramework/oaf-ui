@@ -39,7 +39,7 @@
   color: var(--oaf-color-fg-muted);
 }
 
-/* No agent yet, or one not found: an empty dashed tile where the avatar goes. */
+/* No agent chosen yet: an empty dashed slot. Never a stand-in glyph: an agent always shows its own avatar. */
 .oaf-agent-picker__blank {
   display: grid;
   flex: none;
@@ -48,11 +48,6 @@
   height: var(--oaf-ref-space-8);
   border: 1px dashed var(--oaf-color-border-strong);
   border-radius: var(--oaf-radius-md);
-  color: var(--oaf-color-fg-muted);
-}
-.oaf-agent-picker__blank svg {
-  width: var(--oaf-size-icon-sm);
-  height: var(--oaf-size-icon-sm);
 }
 
 /* A saved agent that is not in the list, or no longer published: what happened and what to do, in the warning tone. */
