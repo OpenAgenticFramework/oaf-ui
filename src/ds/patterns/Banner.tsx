@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { CircleCheck, CircleDashed, CircleX, Inbox, Info, LoaderCircle, Lock, TriangleAlert, WifiOff, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronDown, CircleCheck, CircleDashed, CircleX, Inbox, Info, LoaderCircle, Lock, TriangleAlert, WifiOff, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { useT } from "../../i18n";
+import { Button } from "../components/button";
 import { cn } from "../cn";
 import { useTechnicalLevel } from "../technicalLevel";
 import { Disclosure } from "./Disclosure";
@@ -69,6 +70,12 @@ export type BannerProps = Omit<ComponentProps<"div">, "title" | "role"> & {
   /** Another icon than the tone's. */
   icon?: LucideIcon;
   /**
+   * One line in a page's header (the run page's failure, LAYOUT.md "Banner: the two-layer error"): the title and
+   * the body run on as one sentence, the actions and a "Details" disclosure sit at the end of the same line, and the
+   * technical layer opens under it. It wraps on a narrow screen.
+   */
+  compact?: boolean;
+  /**
    * Set to `false` to let the banner leave: it fades out (`duration-exit`), then is gone. Leave it out
    * for a banner the caller simply stops drawing.
    */
@@ -94,12 +101,18 @@ export type BannerProps = Omit<ComponentProps<"div">, "title" | "role"> & {
  * Tone, icon and a title, never colour alone. One banner per surface at a time. Any other prop
  * (`data-testid`, `id`, `aria-*`) goes to the banner itself.
  */
-export function Banner({ tone = "info", title, children, actions, technical, urgent, note, page, icon, open, className, ...rest }: BannerProps) {
+export function Banner({ tone = "info", title, children, actions, technical, urgent, note, page, icon, open, compact, className, ...rest }: BannerProps) {
   const t = useT();
   const level = useTechnicalLevel();
   const present = usePresence(open ?? true);
   const { box, icon: iconColour } = TONES[tone];
   if (!present) return null;
+  if (compact)
+    return (
+      <CompactBanner tone={tone} title={title} actions={actions} technical={technical} icon={icon} open={open} className={cn(box, className)} role={urgent ? "alert" : note ? "note" : "status"} rest={rest}>
+        {children}
+      </CompactBanner>
+    );
   return (
     <div
       data-tone={tone}
@@ -119,6 +132,75 @@ export function Banner({ tone = "info", title, children, actions, technical, urg
           </Disclosure>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The banner as one line (`compact`): the tone's icon, the title in bold and the body as one sentence, then the
+ * actions and "Details" at the end of the line. The technical layer is a button-driven disclosure whose region opens
+ * under the whole line, so the line keeps its height while it is closed; open by default at the technical level.
+ */
+function CompactBanner({
+  tone,
+  title,
+  children,
+  actions,
+  technical,
+  icon,
+  open,
+  className,
+  role,
+  rest,
+}: {
+  tone: BannerTone;
+  title: ReactNode;
+  children: ReactNode;
+  actions: ReactNode;
+  technical: ReactNode;
+  icon: LucideIcon | undefined;
+  open: boolean | undefined;
+  className: string;
+  role: string;
+  rest: Omit<ComponentProps<"div">, "title" | "role">;
+}) {
+  const t = useT();
+  const level = useTechnicalLevel();
+  const region = `${useId()}-technical`;
+  const [mine, setMine] = useState<boolean | null>(null);
+  const shown = mine ?? level === "technical";
+  return (
+    <div
+      data-tone={tone}
+      data-state={open === false ? "closed" : "open"}
+      data-compact=""
+      {...rest}
+      role={role}
+      className={cn("oaf-notice flex flex-wrap items-center gap-x-inline-md rounded-lg border ps-inset-md pe-inset-sm text-ui text-fg", className)}
+    >
+      <div className="flex min-w-0 flex-1 basis-80 items-start gap-inline-sm py-inset-sm">
+        <NoticeIcon tone={tone} icon={icon} className={cn("mt-0.5", TONES[tone].icon)} />
+        {/* One sentence: the body's paragraphs run on after the title. */}
+        <div className="min-w-0 wrap-anywhere [&_p]:inline [&>*]:inline [&>:not(:first-child)+*]:ms-1">
+          {title && <p className="font-semibold">{title}</p>} {children}
+        </div>
+      </div>
+      {(actions || technical) && (
+        <div className="flex flex-wrap items-center gap-x-inline-xs max-sm:-ms-inline-sm max-sm:w-full">
+          {actions}
+          {technical && (
+            <Button variant="ghost" size="sm" aria-expanded={shown} aria-controls={region} onClick={() => setMine(!shown)} data-testid="banner-technical-toggle">
+              {t("ds.banner.details")}
+              <ChevronDown aria-hidden className={cn("transition-transform duration-fast ease-out", shown && "rotate-180")} />
+            </Button>
+          )}
+        </div>
+      )}
+      {technical && (
+        <div id={region} hidden={!shown} className="grid basis-full gap-stack-sm pb-inset-sm wrap-anywhere" data-testid="banner-technical">
+          {technical}
+        </div>
+      )}
     </div>
   );
 }

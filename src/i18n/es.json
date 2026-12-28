@@ -1010,6 +1010,7 @@
     "banner": {
       "technical_details": "Detalles técnicos",
       "show_technical_details": "Mostrar detalles técnicos",
+      "details": "Detalles",
       "next_step": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale el informe.",
       "copy_report": "Copiar informe",
       "copied": "Copiado",

@@ -1010,6 +1010,7 @@
     "banner": {
       "technical_details": "Technical details",
       "show_technical_details": "Show technical details",
+      "details": "Details",
       "next_step": "Try again. If it keeps failing, tell whoever runs OAF and give them the report.",
       "copy_report": "Copy report",
       "copied": "Copied",

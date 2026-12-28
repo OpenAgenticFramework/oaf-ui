@@ -41,17 +41,41 @@
   translate: -50% -50%;
 }
 .oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); color: var(--oaf-color-fg); }
-.oaf-segmented__item[data-checked] {
+.oaf-segmented__item[data-checked],
+.oaf-segmented__item[data-state="active"] {
   background: var(--oaf-color-bg-surface);
   color: var(--oaf-color-fg);
   font-weight: var(--oaf-font-weight-semibold);
   box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
 }
-.oaf-segmented__item[data-checked] svg { color: var(--oaf-color-accent); }
+.oaf-segmented__item[data-checked] svg,
+.oaf-segmented__item[data-state="active"] svg { color: var(--oaf-color-accent); }
 .oaf-segmented__input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .oaf-segmented__item:has(.oaf-segmented__input:focus-visible) {
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
   outline-offset: var(--oaf-focus-ring-offset);
+}
+/* As tabs (tabs.tsx `SegmentedTabsList`): buttons, as wide as the panel, the segments sharing it. */
+.oaf-segmented--tabs { display: flex; width: 100%; }
+.oaf-segmented--tabs > .oaf-segmented__item {
+  flex: 1;
+  justify-content: center;
+  gap: var(--oaf-space-inline-xs);
+  border: 0;
+  background: transparent;
+  font-weight: var(--oaf-font-weight-medium);
+}
+.oaf-segmented--tabs > .oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); }
+.oaf-segmented--tabs > .oaf-segmented__item[data-state="active"] {
+  background: var(--oaf-color-bg-surface);
+  font-weight: var(--oaf-font-weight-semibold);
+}
+.oaf-segmented--tabs > .oaf-segmented__item:focus-visible {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+@media (forced-colors: active) {
+  .oaf-segmented__item[data-state="active"] { outline: 2px solid Highlight; }
 }
 @media (max-width: 599px) {
   .oaf-segmented { display: flex; width: 100%; }
