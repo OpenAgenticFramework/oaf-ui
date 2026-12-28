@@ -32,6 +32,7 @@ async function openAgent(page: Page, name: string, query = "&theme=light", locke
 test("second_editor_sees_ana_is_editing_and_live_updates", async ({ page }) => {
   await openAgent(page, "Invoice reader");
   await expect(page.getByText("Bruno Díaz is editing. You're seeing a read-only copy that updates as they work.")).toBeVisible();
+  await openSection(page, "Configuration");
   const instructions = page.getByLabel("Instructions");
   await expect(instructions).toHaveValue("Read each invoice and list its totals.");
   await expect(instructions).toHaveAttribute("readonly", "");
@@ -64,6 +65,7 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page
   const before = await polls();
   expect(before.sent.slice(1).every((tag) => tag === before.current)).toBe(true);
 
+  await openSection(page, "Configuration");
   await page.evaluate(() => (window as unknown as { __oafSaveAsHolder(p: string): void }).__oafSaveAsHolder("Second version."));
   await expect(page.getByLabel("Instructions")).toHaveValue("Second version.", { timeout: 10_000 });
   await expect
@@ -163,7 +165,7 @@ async function walkTabs(page: Page, label: string) {
  */
 async function walkSections(page: Page, label: string) {
   const list = page.getByRole("list", { name: "Edit sections" });
-  const names = (await list.locator(".oaf-pushlist__label").allTextContents()).map((n) => n.trim());
+  const names = (await list.locator(".oaf-pushlist__row").allTextContents()).map((n) => n.trim());
   expect(names).toEqual(expect.arrayContaining(["Configuration", "AI & Tools", "Memory"]));
   for (const name of names) {
     const row = list.getByRole("button", { name, exact: true });

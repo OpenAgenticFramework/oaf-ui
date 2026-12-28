@@ -74,6 +74,7 @@ test("autosave_saves_after_the_pause_and_refuses_an_invalid_field_without_a_save
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgent(page, "Open draft");
   for (const gone of ["Save changes", "Edit", "Done"]) await expect(page.getByRole("button", { name: gone, exact: true })).toHaveCount(0);
+  await openSection(page, "Configuration");
   await page.getByLabel("Instructions").fill("Answer briefly.");
   await expect(saveState(page)).toHaveText(/^Saving/);
   await expect(saveState(page)).toHaveText("All changes saved", { timeout: 10_000 });
@@ -89,6 +90,7 @@ test("autosave_saves_after_the_pause_and_refuses_an_invalid_field_without_a_save
 test("autosave_offline_keeps_the_change_retries_and_saves_when_back", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgent(page, "Open draft");
+  await openSection(page, "Configuration");
   await page.getByLabel("Instructions").fill("First.");
   await expect(saveState(page)).toHaveText("All changes saved", { timeout: 10_000 });
   await behind(page, "__oafNetworkDown", true);
@@ -104,6 +106,7 @@ test("autosave_offline_keeps_the_change_retries_and_saves_when_back", async ({ p
 test("autosave_conflict_pauses_shows_both_sides_and_keep_mine_saves_mine", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgent(page, "Open draft");
+  await openSection(page, "Configuration");
   await page.getByLabel("Guidelines").fill("Mine first.");
   await expect(saveState(page)).toHaveText("All changes saved", { timeout: 10_000 });
   await behind(page, "__oafSaveBehind", "Open draft", "Theirs.");
@@ -120,6 +123,7 @@ test("autosave_conflict_pauses_shows_both_sides_and_keep_mine_saves_mine", async
 test("autosave_lock_lost_keeps_the_change_and_names_who_has_it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgent(page, "Open draft");
+  await openSection(page, "Configuration");
   await page.getByLabel("Guidelines").fill("Saved before.");
   await expect(saveState(page)).toHaveText("All changes saved", { timeout: 10_000 });
   await behind(page, "__oafLockAs", "Open draft");

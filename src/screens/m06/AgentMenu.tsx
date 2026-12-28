@@ -41,6 +41,8 @@ export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: 
   const [action, setAction] = useState<"share" | "stop" | "copy" | "delete" | null>(null);
   const openLegend = useContext(AgentMenuLegendContext);
   const trigger = useRef<HTMLButtonElement>(null);
+  // The Legend takes focus when it opens: the menu must not hand it back to its trigger as it closes.
+  const legendChosen = useRef(false);
   const anyAction = allows.share || allows.export || allows.stop || allows.copy || allows.delete;
   if (!anyAction && !openLegend) return null;
   const closed = (open: boolean) => !open && setAction(null);
@@ -52,10 +54,22 @@ export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: 
             <Ellipsis aria-hidden />
           </Button>
         </MenuTrigger>
-        <MenuContent align="end">
+        <MenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (!legendChosen.current) return;
+            legendChosen.current = false;
+            event.preventDefault();
+          }}
+        >
           {openLegend && (
             <>
-              <MenuItem onSelect={() => openLegend(trigger.current)}>
+              <MenuItem
+                onSelect={() => {
+                  legendChosen.current = true;
+                  openLegend(trigger.current);
+                }}
+              >
                 <Shapes aria-hidden />
                 {t("canvas.legend.button")}
               </MenuItem>

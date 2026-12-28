@@ -160,7 +160,7 @@ test("on_a_phone_the_agent_tools_row_sits_beside_the_menu_and_the_legend_opens_f
   const tools = page.getByRole("group", { name: "Diagram tools" });
   await expect(tools.getByRole("radiogroup", { name: "Show the agent as" })).toBeVisible();
   // One line, on the Menu button's line and after it, inside the screen; nothing over the diagram.
-  const menu = await page.locator(".oaf-shell-float > button").first().boundingBox();
+  const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
   const row = await tools.boundingBox();
   expect(row!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
   expect(Math.abs(row!.y + row!.height / 2 - (menu!.y + menu!.height / 2))).toBeLessThanOrEqual(2);

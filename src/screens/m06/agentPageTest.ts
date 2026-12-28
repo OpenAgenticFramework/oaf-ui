@@ -61,6 +61,8 @@ export async function sectionList(user: UserEvent): Promise<HTMLElement> {
  * "Memory", …): Edit first when needed, then the section's row, which pushes it in the panel.
  */
 export async function openSection(user: UserEvent, name: string): Promise<void> {
+  // The panel's views first: until they are drawn, a view's tab and the Edit list are both missing.
+  await screen.findAllByRole("tab");
   const tab = screen.queryByRole("tab", { name });
   if (tab) {
     await user.click(tab);

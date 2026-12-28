@@ -168,8 +168,11 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeAttached({ timeout: FIRST_PAINT_MS });
     // Runs chosen, folded: the peek offers to open it.
     await expect(page.getByRole("button", { name: "Open Runs" })).toHaveAttribute("aria-expanded", "false");
-    // The diagram's list view (first on a phone) is in view and marks the timed-out run on the agent.
+    // The diagram (first on a phone), then its list view, mark the timed-out run on the agent.
     const diagram = page.getByRole("region", { name: "Agent diagram" });
+    await expect(diagram).toHaveAttribute("data-view", "diagram");
+    await expect(diagram.locator('[data-node-id="agent"]')).toHaveAttribute("data-run", "failed", { timeout: FIRST_PAINT_MS });
+    await page.getByRole("radio", { name: "View as list" }).check({ force: true });
     await expect(diagram).toHaveAttribute("data-view", "list");
     const agentNode = diagram.locator('[data-node-id="agent"]');
     await expect(agentNode).toHaveAttribute("data-run", "failed", { timeout: FIRST_PAINT_MS });

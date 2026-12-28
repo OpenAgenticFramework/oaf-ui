@@ -8,8 +8,9 @@
  * same place (the caller swaps the list for the page, under a `PushedHead`), never a modal; Back returns to the
  * list with focus on the row that was open.
  *
- * - A list named by `label`; each row's name is its label (`aria-labelledby`) and its summary is its
- *   description (`aria-describedby`), so the name stays short and exact ("AI & Tools").
+ * - A list named by `label`; each row's button holds only the label, so its name is short and exact
+ *   ("AI & Tools"), and the summary beside it is its description (`aria-describedby`). The button's
+ *   ::after covers the whole row, so the row is the target.
  * - The summary is one line, cut with an ellipsis; the row grows with larger text.
  * - A part a person may not use is left out by the caller, never shown disabled.
  *
@@ -40,28 +41,20 @@ export function PushList({ id, label, items, onOpen, className }: { id?: string;
       {items.map(({ id: itemId, label: name, summary, icon: Icon }) => {
         const rowId = pushRowId(listId, itemId);
         return (
-          <li key={itemId}>
-            <button
-              type="button"
-              id={rowId}
-              className="oaf-pushlist__row min-h-target"
-              aria-labelledby={`${rowId}-label`}
-              aria-describedby={summary ? `${rowId}-summary` : undefined}
-              onClick={() => onOpen(itemId)}
-            >
-              {Icon && <Icon aria-hidden className="oaf-pushlist__icon" />}
-              <span className="oaf-pushlist__text">
-                <span id={`${rowId}-label`} className="oaf-pushlist__label">
-                  {name}
+          <li key={itemId} className="oaf-pushlist__item">
+            {Icon && <Icon aria-hidden className="oaf-pushlist__icon" />}
+            <span className="oaf-pushlist__text">
+              {/* eslint-disable-next-line oaf/control-target -- its ::after covers the whole row (pushList.css), at least 44 px tall */}
+              <button type="button" id={rowId} className="oaf-pushlist__row" aria-describedby={summary ? `${rowId}-summary` : undefined} onClick={() => onOpen(itemId)}>
+                {name}
+              </button>
+              {summary && (
+                <span id={`${rowId}-summary`} className="oaf-pushlist__summary">
+                  {summary}
                 </span>
-                {summary && (
-                  <span id={`${rowId}-summary`} className="oaf-pushlist__summary">
-                    {summary}
-                  </span>
-                )}
-              </span>
-              <ChevronRight aria-hidden className="oaf-pushlist__chevron" />
-            </button>
+              )}
+            </span>
+            <ChevronRight aria-hidden className="oaf-pushlist__chevron" />
           </li>
         );
       })}

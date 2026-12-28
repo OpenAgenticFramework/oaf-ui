@@ -44,9 +44,10 @@ async function editAiAndTools(page: Page, agentId: string, edit = "Edit") {
   await go(page, `/agents/${agentId}`);
   await expect(page.getByRole("heading", { level: 1, name: "Credits reporter" })).toBeVisible();
   // No Edit button (slice C3b): the Edit tab, whose first change takes the lock and is saved as typed.
-  const section = page.getByRole("tab", { name: /^(AI & Tools|IA y herramientas)$/ });
-  if ((await section.count()) === 0) await page.getByRole("tab", { name: edit, exact: true }).click();
-  await section.click();
+  // Edit's sections are one list whose rows push the section in the panel (agent-detail-4).
+  await page.getByRole("tab", { name: edit, exact: true }).click();
+  await page.getByRole("button", { name: /^(AI & Tools|IA y herramientas)$/ }).click();
+  await expect(page.locator('[data-section="ai_tools"]')).toBeVisible();
 }
 
 async function assignWeatherToCredits(page: Page) {

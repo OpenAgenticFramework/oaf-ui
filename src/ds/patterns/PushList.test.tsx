@@ -33,7 +33,8 @@ describe("PushList", () => {
     const row = within(list).getByRole("button", { name: "AI & Tools" });
     expect(row).toHaveAccessibleDescription("lfm3:latest · web.fetch");
     expect(row.id).toBe(pushRowId("sections", "ai"));
-    expect(row).toHaveClass("min-h-target");
+    // The button's ::after covers its row, which is at least 44 px tall (pushList.css).
+    expect(row.closest("li")).toHaveClass("oaf-pushlist__item");
     expect((await axe.run(list)).violations).toEqual([]);
   });
 
