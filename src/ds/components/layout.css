@@ -307,7 +307,10 @@
 }
 .oaf-bsheet__peek { flex: none; display: flex; flex-direction: column; min-width: 0; }
 .oaf-bsheet__peek-row { display: flex; align-items: flex-start; min-width: 0; }
-/* The grabber (sheet.tsx): a 36 x 5 bar centred in a full-width strip on top, the drag and tap zone. */
+/*
+ * The grabber (sheet.tsx): a 36 x 5 bar centred in a full-width strip on top, the drag and tap zone. The strip
+ * stands in for the head's top padding (none here), so the sheet's head is hardly taller than without it.
+ */
 .oaf-bsheet__grabber {
   flex: none;
   display: grid;
@@ -320,13 +323,12 @@
 @media (forced-colors: active) {
   .oaf-bsheet__grabber-bar { background: CanvasText; }
 }
-.oaf-bsheet__peek .oaf-panel-head { padding-inline-end: 0; }
+.oaf-bsheet__peek .oaf-panel-head { padding-block-start: 0; padding-inline-end: 0; }
 .oaf-bsheet__toggle {
   flex: none;
   display: flex;
   align-items: center;
   min-height: var(--oaf-size-control-md);
-  margin-block-start: var(--oaf-shell-ribbon-top);
   padding-inline: var(--oaf-space-inline-xs) var(--oaf-space-inline-sm);
 }
 .oaf-bsheet__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transition: visibility 0s; }
@@ -341,7 +343,7 @@
  */
 .oaf-bsheet .oaf-panel-tabs {
   gap: var(--oaf-space-inline-xs);
-  margin: var(--oaf-space-stack-xs) var(--oaf-space-inset-md) var(--oaf-space-stack-sm);
+  margin: 0 var(--oaf-space-inset-md) var(--oaf-space-stack-xs);
   padding: var(--oaf-space-inline-xs);
   border: var(--oaf-border-width) solid var(--oaf-color-border);
   border-radius: var(--oaf-radius-md);

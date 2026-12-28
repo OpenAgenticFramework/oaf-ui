@@ -391,7 +391,8 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 
 Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
 (`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. A **grabber**
-(36 x 5, in a full-width strip on top, part of the peek) raises the sheet on a drag up of 24 px or more, folds it on
+(36 x 5, in a full-width strip on top, part of the peek; the strip stands in for the head's top padding, so the
+sheet gives up little of its height to it) raises the sheet on a drag up of 24 px or more, folds it on
 a drag down, and switches it on a tap; it is a pointer shortcut, hidden from assistive technology, and the expand and
 × buttons stay the controls (HIG `sheets.md › Mobile (iOS, iPadOS)`: "Include a grabber in a resizable sheet"). The peek's height
 is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured). Folded to its peek it
