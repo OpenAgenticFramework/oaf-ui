@@ -433,6 +433,21 @@ if (params.has("workflows")) {
   }
   w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
 }
+// ---- the run page's first screen (wave 2 run-1, C4b) ----------------------------------------------
+// `?failed_run` publishes "Lead triage flow", four steps in a row (a manual start, an agent step, two more), and plants
+// one run of it that failed at its agent step, `published`, the last two not reached. Its id is on
+// `window.__oafFailedRun`.
+if (params.has("failed_run")) {
+  const slugs = ["trigger.manual", "agent.quick", "data.set", "output.message"];
+  const ids = ["manual", "published", "approval", "write_file"];
+  const flow = fake.workflows.draft("Lead triage flow", {
+    nodes: ids.map((id, i) => ({ id, kind: { slug: slugs[i], version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: "all_items" as const })),
+    edges: ids.slice(1).map((id, i) => ({ from_node: ids[i], from_port: "main", to_node: id, to_port: "main" })),
+  });
+  fake.workflows.publishAsSomebody(flow.id);
+  const failed = fake.plantWorkflowRun({ workflowId: flow.id, version: 1, script: lineScript(ids, { to: 1, end: "failed" }), steps: lineRows(ids, { to: 1, failed: true }), advance: true });
+  (window as unknown as { __oafFailedRun: string }).__oafFailedRun = failed;
+}
 // ---- the tests panel and publish with tests (oaf-ui#18) ----------------------------------------
 // `?agent_tests` plants a draft nobody holds ("Tested bot") with one saved test that fails ("Says
 // hello": its output must contain "Hello", and the fake answers "Re: <message>"), and a reviewer

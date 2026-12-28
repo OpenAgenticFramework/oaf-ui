@@ -316,8 +316,9 @@ export function AgentRunView({
   const [wrap, setWrap] = useState(true);
   // The right panel's tab: a step chosen opens its Step tab (the first); "Show only these" opens Events.
   const [panelTab, setPanelTab] = useState("summary");
-  // A failure's "Show in timeline" opens Events, where its rows are marked; a new request while rendering.
-  const revealN = reveal ? `${reveal.step}:${reveal.n}` : null;
+  // A failure's "Show in timeline" pressed here opens Events, where its rows are marked; a new request while
+  // rendering. An address's `?step=` names a trace step to show: its Step tab.
+  const revealN = reveal?.pressed ? `${reveal.step}:${reveal.n}` : null;
   const [revealSeen, setRevealSeen] = useState<string | null>(null);
   if (revealN !== revealSeen) {
     setRevealSeen(revealN);

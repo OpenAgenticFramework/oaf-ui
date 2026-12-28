@@ -250,11 +250,13 @@ export default function WorkflowRunView({
   const [wrap, setWrap] = useState(true);
   // "Show in timeline": choose the step, and show its rows in the log.
   const revealN = reveal ? `${reveal.step}:${reveal.n}` : null;
-  // A new request opens the log, while rendering (no effect, no extra pass).
-  const [revealSeen, setRevealSeen] = useState<string | null>(null);
-  if (revealN !== revealSeen) {
-    setRevealSeen(revealN);
-    if (revealN !== null) setPanelTab("logs");
+  // A new request opens the Logs tab: one pressed on this page, or an address naming a step's id (a "Show in
+  // timeline" link from another page). An address naming a node is a step to show: its Step tab.
+  // Decided once per request, while rendering, as soon as the model knows what the step names.
+  const [revealTabbed, setRevealTabbed] = useState<string | null>(null);
+  if (reveal && revealN !== revealTabbed && (model.nodeOfStep.has(reveal.step) || known(reveal.step))) {
+    setRevealTabbed(revealN);
+    if (reveal.pressed || model.nodeOfStep.has(reveal.step)) setPanelTab("logs");
   }
   useEffect(() => {
     if (!reveal) return;

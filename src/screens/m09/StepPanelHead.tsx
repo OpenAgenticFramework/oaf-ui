@@ -36,7 +36,8 @@ export function StepPanelHead({
   const t = useT();
   return (
     <div className="grid flex-none gap-stack-xs border-b border-border px-inset-md pt-1 pb-inset-sm">
-      <div className="flex items-center gap-inline-xs">
+      {/* `gap-hit-sm`: the buttons' 44 px regions meet without overlapping (TOKENS.md "Sizes"). */}
+      <div className="flex items-center gap-hit-sm">
         <Button
           variant="ghost"
           size="sm"
