@@ -6,11 +6,13 @@ import { describe, expect, test } from "vitest";
 import {
   checkContrast,
   checkDistinctness,
+  checkNeutrals,
   contrastRatio,
   DISTINCT_FROM_ACCENT,
   hueDistance,
   mixSrgb,
   MORE_NON_TEXT_PAIRS,
+  NEUTRAL_MAX_CHROMA,
   NODE_STATE_RUN_STATUS,
   NON_TEXT_PAIRS,
   oklch,
@@ -20,6 +22,7 @@ import {
   STEP_PAIRS,
   SUBTLE_STEP_PAIRS,
   TEXT_PAIRS,
+  VIOLET_HUES,
   type TokenSets,
   withMaterialGrounds,
 } from "./contrast";
@@ -86,12 +89,12 @@ test("the dark theme sets its own value for every themed colour", () => {
 });
 
 test("derived colours are computed like the browser's color-mix and match the mockups", () => {
-  expect(mixSrgb("#2c4a9e", "#1b1b1b", 0.8)).toBe("#294184");
-  expect(tokens.light["color-accent-hover"]).toBe("#294184");
-  expect(tokens.dark["color-bg-selected"]).toBe("#252931");
+  expect(mixSrgb("#2c4a9e", "#161b21", 0.8)).toBe("#284185");
+  expect(tokens.light["color-accent-hover"]).toBe("#284185");
+  expect(tokens.dark["color-bg-selected"]).toBe("#222935");
   // Dark is a full set: the root's light values are overridden, not left behind.
-  expect(tokens.dark["color-bg-page"]).toBe("#111111");
-  expect(tokens.light["color-bg-page"]).toBe("#fafafa");
+  expect(tokens.dark["color-bg-page"]).toBe("#0d1116");
+  expect(tokens.light["color-bg-page"]).toBe("#f9fafc");
 });
 
 test("the feedback roles resolve to the approved colours in both themes", () => {
@@ -102,7 +105,7 @@ test("the feedback roles resolve to the approved colours in both themes", () => 
   expect(tokens.light["color-needs-you"]).toBe("#0f6a7a");
   expect(tokens.dark["color-needs-you"]).toBe("#5ec4d4");
   expect(tokens.light["color-fg-on-needs-you"]).toBe("#ffffff");
-  expect(tokens.dark["color-fg-on-needs-you"]).toBe("#111111");
+  expect(tokens.dark["color-fg-on-needs-you"]).toBe("#0d1116");
   for (const theme of ["light", "dark"] as const) {
     const t = tokens[theme];
     // Working, starting and queued read the activity tone; the diagram's live edge too.
@@ -264,9 +267,9 @@ test("the floating layer's material composes its worst grounds from the surface 
   // 92 % of the light surface (#ffffff) over black is 0.92 * 255 = 234.6, so #ebebeb; over white it stays white.
   expect(grounds.light["material-over-black"]).toBe("#ebebeb");
   expect(grounds.light["material-over-white"]).toBe("#ffffff");
-  // The dark surface (#171717) at 92 % over white: 23 * 0.92 + 255 * 0.08 = 41.56, so #2a2a2a.
-  expect(grounds.dark["material-over-white"]).toBe("#2a2a2a");
-  expect(grounds.dark["material-over-black"]).toBe(mixSrgb("#171717", "#000000", 0.92));
+  // The dark surface (#13171c) at 92 % over white: red 19 * 0.92 + 255 * 0.08 = 37.88, so 0x26; #262a2e in all.
+  expect(grounds.dark["material-over-white"]).toBe("#262a2e");
+  expect(grounds.dark["material-over-black"]).toBe(mixSrgb("#13171c", "#000000", 0.92));
   // A set without the material tokens is left as it is.
   expect(withMaterialGrounds({ "color-fg": "#000000" })).toEqual({ "color-fg": "#000000" });
 });
@@ -292,4 +295,43 @@ test("the material falls back to the solid surface without a backdrop filter, in
   expect(block("@media (prefers-contrast: more), (prefers-reduced-transparency: reduce)")).toMatch(solid);
   // WebKit draws it solid too, until a real iPhone shows the measured cost is gone.
   expect(block("@supports (-webkit-backdrop-filter: blur(1px)) {")).toMatch(solid);
+});
+
+describe("neutrals N1: a cool cast, never violet", () => {
+  test("every ref-gray step of tokens.css passes", () => {
+    for (const contrast of ["standard", "more"] as const)
+      for (const theme of ["light", "dark"] as const) {
+        const checked = checkNeutrals(parseTokens(readFileSync("src/ds/tokens.css", "utf8"), contrast)[theme]);
+        expect(checked.length).toBeGreaterThanOrEqual(19);
+        expect(checked.filter((r) => !r.ok)).toEqual([]);
+      }
+  });
+
+  test("the N1 ramp sits at hue 248 to 265 with chroma 0.015 at most", () => {
+    for (const r of checkNeutrals(tokens.light).filter((r) => r.chroma > 0.001)) {
+      expect(r.chroma, r.token).toBeLessThanOrEqual(NEUTRAL_MAX_CHROMA);
+      expect(r.hue, r.token).toBeGreaterThanOrEqual(248);
+      expect(r.hue, r.token).toBeLessThan(VIOLET_HUES[0]);
+    }
+  });
+
+  test("pure greys and the rounded near-whites pass", () => {
+    const ok = checkNeutrals({ "ref-gray-0": "#ffffff", "ref-gray-25": "#f9fafc", "ref-gray-500": "#6b6b6b", "ref-gray-1000": "#000000" });
+    expect(ok.every((r) => r.ok)).toBe(true);
+  });
+
+  test("a lilac step fails, and so does one with too much chroma", () => {
+    // A faint lilac, under the chroma cap: only the hue band catches it.
+    const [lilac, blue, violet] = checkNeutrals({ "ref-gray-500": "#68676f", "ref-gray-600": "#4a5a70", "ref-gray-700": "#3d3550" });
+    expect(lilac.chroma).toBeLessThanOrEqual(NEUTRAL_MAX_CHROMA);
+    expect(lilac.hue).toBeGreaterThan(VIOLET_HUES[0]);
+    expect(lilac.ok).toBe(false);
+    expect(blue.chroma).toBeGreaterThan(NEUTRAL_MAX_CHROMA);
+    expect(blue.ok).toBe(false);
+    expect(violet.ok).toBe(false);
+  });
+
+  test("only ref-gray tokens are checked", () => {
+    expect(checkNeutrals({ "ref-avatar-violet-ink-light": "#654a8f", "color-fg": "#161b21" })).toEqual([]);
+  });
 });
