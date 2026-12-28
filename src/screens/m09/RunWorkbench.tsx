@@ -203,6 +203,7 @@ export function RunWorkbench({
         <div className="oaf-bench-clip">{main}</div>
       </div>
       <div className="oaf-bench-pane" data-pane="side" data-testid="run-side">
+        {/* eslint-disable-next-line oaf/control-target -- a separator: a 24 px hit band in the 16 px gap between panes (runWorkbench.css), also moved by its keys */}
         <button
           type="button"
           role="separator"
@@ -223,6 +224,7 @@ export function RunWorkbench({
       </div>
       <div className="oaf-bench-pane" data-pane="dock" data-testid="run-dock">
         {!fold.folded && (
+          // eslint-disable-next-line oaf/control-target -- a separator: a 24 px hit band in the 16 px gap between panes (runWorkbench.css), also moved by its keys
           <button
             type="button"
             role="separator"

@@ -78,8 +78,8 @@ export function RawTimeline({
               {step && onSelect && (
                 <Button
                   variant="link"
-                  size="sm"
-                  className="oaf-current h-auto px-0 aria-[current=true]:font-semibold aria-[current=true]:text-fg aria-[current=true]:underline"
+                  size="link"
+                  className="oaf-current aria-[current=true]:font-semibold aria-[current=true]:text-fg aria-[current=true]:underline"
                   aria-label={t("run_page.step.choose", { name: step.label })}
                   aria-current={step.id === selected ? "true" : undefined}
                   onClick={() => onSelect(step.id)}

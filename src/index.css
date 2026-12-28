@@ -160,8 +160,9 @@
   --spacing-icon-sm: var(--oaf-size-icon-sm);
   --spacing-icon-md: var(--oaf-size-icon-md);
   --spacing-target: var(--oaf-size-target-min);
-  --spacing-hit-gap-sm: var(--oaf-space-hit-gap-sm);
-  --spacing-hit-gap-md: var(--oaf-space-hit-gap-md);
+  /* the hit gap (TOKENS.md "Sizes"): `gap-hit-sm`, `gap-y-hit-sm`, `gap-hit-md` */
+  --spacing-hit-sm: var(--oaf-space-hit-gap-sm);
+  --spacing-hit-md: var(--oaf-space-hit-gap-md);
   --spacing-header: var(--oaf-size-header);
 
   /* widths (max-w-, w-): Tailwind's xs…7xl stay for existing screens; new layouts use these */

@@ -39,6 +39,7 @@ import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import type { GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import { problemText } from "../../ds/canvas/problems";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
@@ -48,7 +49,6 @@ import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import type { Assertion } from "../m06/agentTests";
 import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, type AssertionDraft } from "../m06/AssertionEditor";
-import { Link } from "../../shell/router";
 import { SELECT_CLASS } from "./selectClass";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest, type WorkflowTestResult } from "./samples";
@@ -607,9 +607,9 @@ export function PublishWithTests({
           </p>
           <p className="text-fg-muted">{t("workflows.tests.gate_hint")}</p>
           {gate.runId && (
-            <Link href={`/runs/${encodeURIComponent(gate.runId)}`} className="w-fit font-medium text-accent underline underline-offset-4">
+            <ActionLink href={`/runs/${encodeURIComponent(gate.runId)}`} className="w-fit font-medium underline">
               {t("workflows.tests.see_run")}
-            </Link>
+            </ActionLink>
           )}
         </div>
       )}

@@ -3,8 +3,9 @@
 
 /**
  * The run header's Input and Result rows in a real browser (runs step 2b; the user's answers of 2026-12-24):
- * two rows below 1600 px of viewport and one line from 1600 px; the links compact (24 px) for a fine pointer and
- * 44 px tall for a coarse one, at any width; a link chooses its step in place.
+ * two rows below 1600 px of viewport and one line from 1600 px; a link chooses its step in place. HIG first
+ * (TOKENS.md "Sizes") replaced the 24 px links for a fine pointer: each link has a 44 px hit region at every
+ * pointer, drawn compact (28) with a fine pointer from 600 px and 44 tall on touch or under 600 px.
  */
 import { expect, test, type BrowserContext, type BrowserContextOptions, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
@@ -55,18 +56,58 @@ async function linkHeights(newContext: (options?: BrowserContextOptions) => Prom
   await openRun(page, await pastRun(page));
   const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
   const heights = [(await box(page, "run-io-input-link")).height, (await box(page, "run-io-result-link")).height];
+  const regions = await Promise.all(["run-io-input-link", "run-io-result-link"].map((id) => hitRegion(page, id)));
   await context.close();
-  return { coarse, heights };
+  return { coarse, heights, regions };
 }
 
-test("the header links are 24 px for a fine pointer and 44 px for a coarse one, at any width", async ({ newContext }) => {
+/**
+ * The link's hit region: the drawn box grown to the `hit-target` `::after`, and whether the pointer lands on the
+ * link at its four corners (2 px inside).
+ */
+async function hitRegion(page: Page, id: string) {
+  const link = page.getByTestId(id);
+  await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  return link.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const after = getComputedStyle(el, "::after");
+    const w = Math.max(r.width, parseFloat(after.width) || 0);
+    const h = Math.max(r.height, parseFloat(after.height) || 0);
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const corners = [
+      [cx - w / 2 + 2, cy - h / 2 + 2],
+      [cx + w / 2 - 2, cy - h / 2 + 2],
+      [cx - w / 2 + 2, cy + h / 2 - 2],
+      [cx + w / 2 - 2, cy + h / 2 - 2],
+    ].map(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && (hit === el || el.contains(hit));
+    });
+    return { top: cy - h / 2 + window.scrollY, bottom: cy + h / 2 + window.scrollY, left: cx - w / 2, right: cx + w / 2, w, h, corners };
+  });
+}
+
+test("the header links have a 44 px hit region at every pointer, drawn compact only for a fine pointer from 600 px", async ({ newContext }) => {
   for (const width of [390, 1280]) {
     const fine = await linkHeights(newContext, { hasTouch: false, width });
     expect(fine.coarse).toBe(false);
-    for (const h of fine.heights) expect(Math.round(h), `fine at ${width}`).toBe(24);
+    // 28 drawn from 600 px; under 600 px the compact size is drawn 44, as every compact control's.
+    for (const h of fine.heights) expect(Math.round(h), `fine at ${width}`).toBe(width < 600 ? 44 : 28);
     const touch = await linkHeights(newContext, { hasTouch: true, width });
     expect(touch.coarse).toBe(true);
     for (const h of touch.heights) expect(Math.round(h), `coarse at ${width}`).toBeGreaterThanOrEqual(44);
+    for (const { regions } of [fine, touch]) {
+      for (const region of regions) {
+        expect(Math.round(region.h)).toBeGreaterThanOrEqual(44);
+        expect(Math.round(region.w)).toBeGreaterThanOrEqual(44);
+        expect(region.corners, `corners at ${width}`).toEqual([true, true, true, true]);
+      }
+      // The rows sit `hit-gap-sm` apart: the Result link's region starts where the Input link's ends, or lower.
+      const [input, result] = regions;
+      const sideBySide = input.right <= result.left || result.right <= input.left;
+      if (!sideBySide) expect(result.top, `rows at ${width}`).toBeGreaterThanOrEqual(input.bottom - 0.5);
+    }
   }
 });
 

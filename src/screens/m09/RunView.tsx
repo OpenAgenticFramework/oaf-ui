@@ -39,6 +39,7 @@ import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { useApi } from "../../api/react";
 import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
+import { ACTION_LINK, ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Loading, LOADING_DELAY_MS, RouteFallback, Skeleton, useElapsed } from "../../ds/patterns/Loading";
 import { Markdown } from "../../ds/patterns/Markdown";
@@ -48,6 +49,7 @@ import { MetaLine } from "../../ds/patterns/MetaLine";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { AgentRobotAvatar } from "../../ds/avatar";
+import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
@@ -187,6 +189,7 @@ function RunMeta({ run, name, fromStep }: { run: Run; name: string | undefined; 
   const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
   items.push(
     href ? (
+      // eslint-disable-next-line oaf/control-target -- a name inside the meta line, read as words of that line (MetaLine)
       <Link key="what" href={href} data-testid={kind === "agent" ? "run-agent-link" : "run-workflow-link"} className="font-medium text-fg underline-offset-4 hover:text-accent hover:underline">
         {avatar}
         {name}
@@ -325,9 +328,9 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
           for *their* next message, and the screen should not claim otherwise. */}
       {t(paused ? (conversation ? "runs.conversation.paused_yours" : "runs.conversation.paused") : conversation ? "runs.conversation.waiting_yours" : "runs.conversation.waiting")}
       {path !== null && (
-        <Link href={path} data-testid="run-conversation-link" className="font-medium text-accent underline-offset-4 hover:underline">
+        <ActionLink href={path} data-testid="run-conversation-link" className="font-medium">
           {t("runs.conversation.open")}
-        </Link>
+        </ActionLink>
       )}
     </p>
   );
@@ -393,10 +396,10 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           {/* The address passed `safeHttpUrl`; `noopener noreferrer` keeps the forge's page from
               reaching back into this one or learning the run's address. */}
-          <a href={pullRequest.url} target="_blank" rel="noopener noreferrer" data-testid="run-pull-request" className="inline-flex w-fit items-center gap-inline-sm font-medium text-accent underline underline-offset-4">
-            <GitPullRequest aria-hidden className="size-4" />
+          <a href={pullRequest.url} target="_blank" rel="noopener noreferrer" data-testid="run-pull-request" className={cn(ACTION_LINK, "w-fit gap-inline-sm font-medium underline")}>
+            <GitPullRequest aria-hidden />
             {pullRequest.number !== null ? t("runs.run.pull_request", { number: pullRequest.number }) : t("runs.run.pull_request_unnumbered")}
-            <ExternalLink aria-hidden className="size-3.5" />
+            <ExternalLink aria-hidden />
           </a>
           {pullRequest.branch !== null && <span className="font-mono text-xs break-all text-fg-muted">{t("runs.run.pull_request_branch", { branch: pullRequest.branch })}</span>}
         </p>
@@ -405,6 +408,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
         // Two records of one result, each page showing it once and linking to the other (the user's decision 3).
         <p data-testid="run-answer-step-output" className="text-sm text-fg-muted">
           {t("run_page.answer_also")}{" "}
+          {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
           <Link href={`/runs/${encodeURIComponent(step.workflowRunId)}?step=${encodeURIComponent(step.nodeId)}&io=output`} className="font-medium text-accent underline underline-offset-4">
             {t("run_page.answer_step_output", { step: step.nodeId, run: step.workflowName })}
           </Link>
@@ -539,31 +543,33 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
     <Page width="wide" className="oaf-explain-beside">
       <RunHeaderSlotsContext.Provider value={slots}>
         <header ref={page} className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          {/* Each way back is a control with the 44 px region (ActionLink); the row's gap lets the regions meet
+              without overlapping (`gap-hit-sm`, TOKENS.md "Sizes"). */}
+          <div className="flex flex-wrap items-center gap-hit-sm text-sm">
             {/* Started by a workflow step, however the run was opened: the way back to that step comes first (ph3b,
                 the user's decision 2). The step's page chooses it and focuses its heading. */}
             {stepLink && (
-              <Link
+              <ActionLink
                 href={`/runs/${encodeURIComponent(stepLink.workflowRunId)}?step=${encodeURIComponent(stepLink.nodeId)}`}
                 data-testid="run-back-step"
-                className="inline-flex min-w-0 items-center gap-1 font-semibold text-accent underline-offset-4 hover:underline"
+                className="min-w-0 font-semibold"
               >
-                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                <ArrowLeft aria-hidden />
                 <span className="wrap-anywhere">{t("run_page.back_step", { step: stepLink.nodeId, run: stepLink.workflowName })}</span>
-              </Link>
+              </ActionLink>
             )}
-            <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-              <ArrowLeft aria-hidden className="size-4" />
+            <ActionLink href="/runs" className="w-fit text-fg-muted hover:text-fg">
+              <ArrowLeft aria-hidden />
               {t("run_page.back")}
-            </Link>
+            </ActionLink>
             {/* Back to what ran, when the person may open it; the run's list is still one link away. */}
             {definitionPage !== null && name && (
-              <Link href={definitionPage} data-testid="run-back-definition" className="inline-flex min-w-0 items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+              <ActionLink href={definitionPage} data-testid="run-back-definition" className="min-w-0 text-fg-muted hover:text-fg">
+                <ArrowLeft aria-hidden />
                 {/* The arrow says "back" to the eye; the words say it in a list of links. */}
                 <span className="sr-only">{t("run_page.back_to")}</span>{" "}
                 <span className="wrap-anywhere">{name}</span>
-              </Link>
+              </ActionLink>
             )}
           </div>
           {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}

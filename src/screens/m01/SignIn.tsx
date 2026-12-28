@@ -22,6 +22,7 @@ import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
@@ -290,14 +291,15 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
           </Button>
         </Form>
       )}
-      <Link href="/reset-password" className="w-fit text-sm text-accent underline underline-offset-4">
+      <ActionLink href="/reset-password" className="w-fit text-sm underline">
         {t("auth.sign_in.forgot")}
-      </Link>
+      </ActionLink>
       {/* Said only when the server says so: a failed read is not knowing, and stays quiet. */}
       {options.data?.sign_up === "invite_only" && <p className="text-sm text-fg-muted">{t("auth.sign_in.invite_only")}</p>}
       {options.data?.sign_up === "open" && (
         <p className="text-sm text-fg-muted">
           {t("auth.sign_in.no_account")}{" "}
+          {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
           <Link href="/sign-up" className="text-accent underline underline-offset-4">
             {t("auth.sign_in.create_account")}
           </Link>

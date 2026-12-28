@@ -141,7 +141,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="oaf-shell relative flex min-h-dvh bg-page text-fg" data-shell={mode}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-stack-sm focus:left-inline-sm focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:inline-flex focus:min-h-target focus:items-center focus:top-stack-sm focus:left-inline-sm focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
         {t("shell.skip_to_content")}
       </a>
       {mode === "overlay" && (
@@ -232,8 +232,8 @@ function DrawerHead({ docked, rail, onRailChange, onNavigate }: { docked: boolea
   return (
     <div className={cn("flex min-w-0 flex-1 items-center gap-2", rail && "justify-center")}>
       {!rail && (
-        <Link href="/" onClick={onNavigate} className="min-w-0 flex-1 truncate text-ui font-semibold">
-          {t("app.title")}
+        <Link href="/" onClick={onNavigate} className="flex min-h-target min-w-0 flex-1 items-center text-ui font-semibold">
+          <span className="truncate">{t("app.title")}</span>
         </Link>
       )}
       {docked && (
@@ -254,7 +254,8 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   const current = activeItem(groups.flatMap((g) => g.items), path);
   const itemClass = (active: boolean) =>
     cn(
-      "flex w-full items-center gap-inline-md rounded-md px-inline-md py-inset-sm text-ui font-medium",
+      // A stacked row is drawn at the 44 px target (TOKENS.md "Sizes").
+      "flex min-h-target w-full items-center gap-inline-md rounded-md px-inline-md py-inset-sm text-ui font-medium",
       rail && "justify-center px-0",
       active ? "bg-selected text-accent" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
     );
@@ -394,7 +395,7 @@ function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: strin
         <button
           type="button"
           data-rail-item=""
-          className={cn("flex w-full min-w-0 items-center gap-inline-md rounded-md px-inline-sm py-inset-sm text-ui font-medium text-fg hover:bg-surface-hover", rail && "justify-center px-0")}
+          className={cn("flex min-h-target w-full min-w-0 items-center gap-inline-md rounded-md px-inline-sm py-inset-sm text-ui font-medium text-fg hover:bg-surface-hover", rail && "justify-center px-0")}
         >
           <span aria-hidden className="grid size-(--oaf-shell-avatar-size) shrink-0 place-items-center rounded-full bg-subtle text-caption font-semibold">
             {initials(name)}

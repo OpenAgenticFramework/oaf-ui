@@ -28,6 +28,7 @@ import type { ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { readWholeRun } from "../../api/runEvents";
 import { Button } from "../../ds/components/button";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
@@ -223,9 +224,9 @@ export function WorkflowStepPanel(props: {
           </div>
         )}
         {pendingActionId && state === "waiting_for_person" && (
-          <Link href={`/runs/pending/${encodeURIComponent(pendingActionId)}`} data-testid="node-pending-action" className="w-fit text-sm text-accent underline underline-offset-4">
+          <ActionLink href={`/runs/pending/${encodeURIComponent(pendingActionId)}`} data-testid="node-pending-action" className="w-fit text-sm underline">
             {t("runs.workflow.panel.answer_request")}
-          </Link>
+          </ActionLink>
         )}
         {state === "skipped" && run?.skipReason && (
           <p className="text-sm text-fg-muted" data-testid="node-skip-reason">
@@ -252,10 +253,10 @@ export function WorkflowStepPanel(props: {
         )}
         {agentRun && (
           // A plain link: one history entry, and Back returns to this step (ph3b, "Open its agent run").
-          <Link href={`/runs/${encodeURIComponent(agentRun)}`} data-testid="node-agent-run" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-accent underline underline-offset-4">
+          <ActionLink href={`/runs/${encodeURIComponent(agentRun)}`} data-testid="node-agent-run" className="w-fit text-sm font-medium underline">
             {t("run_page.step.open_agent_run")}
-            <ArrowRight aria-hidden className="size-4" />
-          </Link>
+            <ArrowRight aria-hidden />
+          </ActionLink>
         )}
         {attempts.length === 1 && <AttemptError attempt={attempts[0]} />}
         {attempts.length > 1 && (
@@ -291,7 +292,7 @@ export function WorkflowStepPanel(props: {
               <ListFilter aria-hidden className="size-icon-sm" />
               {t("run_page.step.log_lines", { count: props.logCount })}
             </span>
-            <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={props.onShowLog} data-testid="node-show-log">
+            <Button variant="link" size="link" className="text-caption" onClick={props.onShowLog} data-testid="node-show-log">
               {t("run_page.step.show_only")}
             </Button>
           </p>
@@ -312,6 +313,7 @@ export function WorkflowStepPanel(props: {
           // Two records of one result, linked to each other (the user's decision 3): the agent run's answer.
           <p data-testid="step-output-agent-answer" className="text-sm text-fg-muted">
             {t("run_page.step.output_also")}{" "}
+            {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
             <Link href={`/runs/${encodeURIComponent(agentRun)}#${ANSWER_HEADING}`} className="font-medium text-accent underline underline-offset-4">
               {t("run_page.step.output_agent_answer")}
             </Link>

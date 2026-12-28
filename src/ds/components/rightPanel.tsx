@@ -160,6 +160,7 @@ export function RightPanel(props: RightPanelProps) {
   const tabList = (
     <TabsPrimitive.List aria-label={labels.tabList} className="oaf-panel-tabs" inert={!open}>
       {tabs.map((t) => (
+        // eslint-disable-next-line oaf/control-target -- drawn in layout.css (.oaf-panel-tab): the header's 56 px tall, at least the 44 px target wide
         <TabsPrimitive.Trigger
           key={t.value}
           value={t.value}

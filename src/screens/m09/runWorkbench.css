@@ -57,8 +57,12 @@
   overscroll-behavior: contain;
 }
 
-/* The handles: a separator in the gap beside the right panel and above the bottom panel. */
+/* The handles: a separator in the gap beside the right panel and above the bottom panel. Its hit band is 24 px,
+   centred on the 16 px gap (4 px over each pane's edge), wider than the 4 px grip it draws (HIG pointing-devices:
+   a region larger than what is drawn; LAYOUT.md "The run page's workbench"). */
 .oaf-bench-handle {
+  --oaf-bench-handle-band: var(--oaf-ref-size-24);
+  --oaf-bench-handle-start: calc(-0.5 * (var(--oaf-space-stack-md) + var(--oaf-bench-handle-band)));
   position: absolute;
   display: grid;
   place-items: center;
@@ -80,15 +84,15 @@
 }
 .oaf-bench-handle[aria-orientation="vertical"] {
   inset-block: 0;
-  inset-inline-start: calc(-1 * var(--oaf-space-stack-md));
-  width: var(--oaf-space-stack-md);
+  inset-inline-start: var(--oaf-bench-handle-start);
+  width: var(--oaf-bench-handle-band);
   cursor: col-resize;
 }
 .oaf-bench-handle[aria-orientation="vertical"]::after { width: 4px; height: 40px; }
 .oaf-bench-handle[aria-orientation="horizontal"] {
   inset-inline: 0;
-  top: calc(-1 * var(--oaf-space-stack-md));
-  height: var(--oaf-space-stack-md);
+  top: var(--oaf-bench-handle-start);
+  height: var(--oaf-bench-handle-band);
   cursor: row-resize;
 }
 .oaf-bench-handle[aria-orientation="horizontal"]::after { width: 40px; height: 4px; }
