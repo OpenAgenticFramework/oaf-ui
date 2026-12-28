@@ -100,7 +100,7 @@ export function StartedBy({ starter, names }: { starter: Starter; names: ActorNa
   if (starter.kind === "run") {
     return (
       <span data-testid="run-started-by" data-kind="run" className="grid">
-        <Link href={`/runs/${encodeURIComponent(starter.id)}`} className="w-fit whitespace-nowrap text-accent underline-offset-4 hover:underline">
+        <Link href={`/runs/${encodeURIComponent(starter.id)}`} className="hit-target w-fit whitespace-nowrap text-accent underline-offset-4 hover:underline">
           {kind}
           {/* Every row's link reads "Another run": the run's id tells them apart in a list of links. */}
           <span className="sr-only">{t("runs.list_v1.who.run_id", { id: starter.id })}</span>
