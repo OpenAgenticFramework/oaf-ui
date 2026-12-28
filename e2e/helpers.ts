@@ -173,21 +173,12 @@ export async function menuActions(page: Page): Promise<string[]> {
  * `inTheme` for a screen drawn **before the person's stored theme is known**: signed out, the setup
  * wizard, an approval link, the gate that refuses the first read.
  *
- * Those screens are dark whatever the system says (UX redesign v1.5: dark is the default, and the
- * provider only follows the system when the person chose "system"), so `emulateMedia` can no longer
- * reach the light theme there. Light is still on screen for them in practice — someone who chose it,
- * signed in and then out, keeps it — and its tokens still have to pass axe on these screens. So the
- * dark pass checks that the default really is dark, and the light pass takes the class off the way
- * that sign-out leaves it, then scans. Call it after every navigation: a new document starts dark.
+ * Before sign-in the theme follows the system (TOKENS.md › Themes: the default follows the device), so
+ * this is `inTheme`: the class must match the emulated system, on the first paint and after the app
+ * loads. Call it after every navigation: a new document paints again from the system.
  */
 export async function inThemeBeforeSignIn(page: Page, theme: "light" | "dark"): Promise<void> {
-  await page.emulateMedia({ colorScheme: theme });
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  if (theme === "light") {
-    await page.evaluate(() => document.documentElement.classList.remove("dark"));
-    await expect(page.locator("html")).toHaveClass(/^(?!.*dark).*$/);
-  }
-  await finishTransitions(page);
+  await inTheme(page, theme);
 }
 
 /**

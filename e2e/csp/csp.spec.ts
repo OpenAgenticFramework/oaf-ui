@@ -85,3 +85,21 @@ test("the page refuses to be framed, and says so in a report", async ({ page, ba
     expect(await frame.locator("#root").count().catch(() => 0)).toBe(0);
   }
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the built app paints the system's theme (${scheme}) before its module runs, under the policy`, async ({ browser }) => {
+    // TOKENS.md › Themes: theme-boot.js, a script of this origin, sets the class before the stylesheet
+    // and the app. With the app's scripts refused, what shows is that script and the stylesheet alone.
+    const context = await browser.newContext({ colorScheme: scheme });
+    const page = await context.newPage();
+    await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b).*$/);
+    const dark = await page.evaluate(() => {
+      const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+    });
+    expect(dark, "the page's background as first painted").toBe(scheme === "dark");
+    await context.close();
+  });
+}

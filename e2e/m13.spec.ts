@@ -232,7 +232,7 @@ test("operator_page_says_telegram_is_not_available", async ({ page }) => {
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe[m13] (${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    // The approval page is signed out, so its theme is the default (dark): see `inThemeBeforeSignIn`.
+    // The approval page is signed out, so its theme follows the system: see `inThemeBeforeSignIn`.
     for (const [actionId, ready] of [
       ["pact_change", "Change Report bot's schedule"],
       ["pact_ask", "Tell us the budget"],

@@ -393,8 +393,8 @@ test("every setup step is usable from the keyboard alone", async ({ page }) => {
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (setup, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    // The page first: before anybody is signed in the theme is the default (dark), and
-    // `inThemeBeforeSignIn` needs a page to be on to check it or to take the class off for light.
+    // The page first: before anybody is signed in the theme follows the system, and
+    // `inThemeBeforeSignIn` needs a page to be on to check the class against it.
     await visit(page, 1);
     await inThemeBeforeSignIn(page, theme);
     await settled(page);

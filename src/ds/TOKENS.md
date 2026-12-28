@@ -26,10 +26,27 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 
 ## Themes
 
-Dark is the default. Light is the root (`:root`); dark is the `dark` class on `<html>` (`theme.tsx`, which also offers
-light and "follow the system"). `index.html` starts with `class="dark"` so the first paint is dark. Write one class
-per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is only for a
-structural difference between themes, which should be rare.
+The default follows the device. Light is the root (`:root`); dark is the `dark` class on `<html>` (`theme.tsx`).
+"Follow the system" (`system`) is the theme before sign-in and for every account on `system` (oaf-api creates accounts
+with it), and it tracks the system's changes live, so the Auto setting switches the app while it is open.
+
+**The switch stays, by user decision over the HIG (2026-12-27).** The account menu keeps its theme group (Light,
+Dark, Follow the system), stored per account (`PATCH /v1/me`). The HIG says otherwise: `dark-mode.md › Best
+practices`, "Avoid offering an app-specific appearance setting." The user kept the switch on purpose, as an override
+of the device's appearance; do not remove it. Light or dark wins over the system until the person picks "Follow the
+system" again.
+
+**First paint.** No theme is written into `index.html`. `public/theme-boot.js`, loaded in `<head>` before the
+stylesheet and the app, sets the class from a light or dark choice kept on this device (`localStorage` `oaf.theme`,
+written by `theme.tsx` whenever the theme changes or the account's value is adopted, and removed for "system"), or
+else from `prefers-color-scheme`. So the page paints the right theme signed in or out, with no flash of the other one
+in either system appearance. It is a file of this origin, not an inline script, because the CSP allows script from
+`'self'` only (`security-headers.conf`); nginx serves it with `no-cache`, as the page that loads it.
+`<meta name="color-scheme" content="light dark">` covers the moment before the stylesheet. The gallery
+(`ds-gallery.html`) loads the same script.
+
+Write one class per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is
+only for a structural difference between themes, which should be rare.
 
 ## Colour
 
@@ -282,6 +299,9 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   pointer) count only together with `hit-target`. It is an error in `src/ds`; a link inside a sentence disables it
   on its line with the reason.
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
+- Menu selection: the chosen option of a `MenuRadioItem` group, or a `MenuCheckboxItem` that is on, carries a lucide
+  `Check` at `size-icon-sm` in the item's leading slot (`menus.md › Toggled items`: "Consider using a checkmark to show
+  that an attribute is currently in effect."). The state itself is `aria-checked`; the mark is `aria-hidden`.
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040 (1280 from 1920 px: `--oaf-layout-list-wide`, see LAYOUT.md "Page widths"), `--oaf-layout-wide` 2240 (the runs pages' one width, read by `page.css`, no utility),
   `split` 1280, `card` 320 (the least a `CardGrid` card is wide), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
   (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for

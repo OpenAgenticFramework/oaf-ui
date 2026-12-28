@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../cn";
@@ -70,16 +70,38 @@ export function MenuItem({ className, disabledReason, onSelect, children, ...pro
   );
 }
 
+/**
+ * The selected option's mark (DS-3): a check at the small icon size in the item's leading slot, the way a
+ * menu shows an option in effect (HIG `menus.md › Toggled items`, `lists-and-tables.md › Best practices`).
+ * Radix gives the item its state (`aria-checked`, `data-state`); the mark is only what the eye scans for.
+ */
+function SelectedMark() {
+  return (
+    <span className="absolute left-2 flex size-icon-sm items-center justify-center">
+      <MenuPrimitive.ItemIndicator className="flex">
+        <Check aria-hidden data-selected-mark className="size-icon-sm" />
+      </MenuPrimitive.ItemIndicator>
+    </span>
+  );
+}
+
+/** One option of a `MenuRadioGroup` (theme, language, a filter): the chosen one carries the check. */
 export function MenuRadioItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.RadioItem>) {
   return (
     <MenuPrimitive.RadioItem className={cn(itemClass, "pl-8", className)} {...props}>
-      <span className="absolute left-2 flex size-4 items-center justify-center">
-        <MenuPrimitive.ItemIndicator>
-          <span aria-hidden className="size-2 rounded-full bg-current" />
-        </MenuPrimitive.ItemIndicator>
-      </span>
+      <SelectedMark />
       {children}
     </MenuPrimitive.RadioItem>
+  );
+}
+
+/** An item that is on or off on its own (`checked`, `onCheckedChange`): on, it carries the check. */
+export function MenuCheckboxItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
+  return (
+    <MenuPrimitive.CheckboxItem className={cn(itemClass, "pl-8", className)} {...props}>
+      <SelectedMark />
+      {children}
+    </MenuPrimitive.CheckboxItem>
   );
 }
 

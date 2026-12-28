@@ -3,7 +3,7 @@
 
 /**
  * `feedback-activity.html`: the activity and status primitives on one page, over no API, for the
- * browser checks and screenshots. `?theme=light` draws the light theme (dark is the default);
+ * browser checks and screenshots. `?theme=light` draws the light theme (dark otherwise: this page has no theme provider);
  * `?lang=es` the Spanish words.
  */
 import { StrictMode } from "react";
