@@ -64,9 +64,12 @@ export function ExplainButton({
   onOpen,
   expanded,
   controls,
+  quiet,
   ref,
 }: {
   onOpen(): void;
+  /** Drawn quiet (ghost), among the actions of a one-line notice (a run's failure, `Banner` `compact`). */
+  quiet?: boolean;
   /** Whether what it opens is open: only for a button that stays in view while it is. */
   expanded?: boolean;
   /** The id of what it opens, while that is on the page. */
@@ -76,7 +79,7 @@ export function ExplainButton({
   const t = useT();
   if (!useCanExplain()) return null;
   return (
-    <Button ref={ref} variant="secondary" size="sm" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} onClick={onOpen}>
+    <Button ref={ref} variant={quiet ? "ghost" : "secondary"} size="sm" aria-expanded={expanded} aria-controls={expanded ? controls : undefined} onClick={onOpen}>
       <MessageCircleQuestion aria-hidden />
       {t("assistant.explain.button")}
     </Button>

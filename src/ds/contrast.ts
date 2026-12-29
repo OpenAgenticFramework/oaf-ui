@@ -313,6 +313,35 @@ export function checkDistinctness(tokens: TokenSets, contrast: Contrast = "stand
   );
 }
 
+/**
+ * Neutrals N1 (TOKENS.md): the `--oaf-ref-gray-*` ramp may carry a slight cool cast, never a violet one. A step fails
+ * when its OKLCH chroma is above NEUTRAL_MAX_CHROMA, or when it is visibly tinted (chroma NEUTRAL_TINT_CHROMA or more)
+ * with a hue inside VIOLET_HUES (lilac to magenta). Pure greys (chroma 0) and the near-white steps, whose 8-bit rounding
+ * reads a hue near 264 at chroma 0.003, pass.
+ */
+export const NEUTRAL_MAX_CHROMA = 0.015;
+export const NEUTRAL_TINT_CHROMA = 0.01;
+export const VIOLET_HUES: readonly [from: number, to: number] = [265, 345];
+
+export interface NeutralResult {
+  token: string;
+  value: string;
+  chroma: number;
+  hue: number;
+  ok: boolean;
+}
+
+/** Each `ref-gray-*` token of one resolved token set against the N1 limits. */
+export function checkNeutrals(set: Record<string, string>): NeutralResult[] {
+  return Object.entries(set)
+    .filter(([name]) => /^ref-gray-\d+$/.test(name))
+    .map(([token, value]) => {
+      const [, chroma, hue] = oklch(value);
+      const violet = chroma >= NEUTRAL_TINT_CHROMA && hue >= VIOLET_HUES[0] && hue <= VIOLET_HUES[1];
+      return { token, value, chroma, hue, ok: chroma <= NEUTRAL_MAX_CHROMA && !violet };
+    });
+}
+
 /** The material's worst grounds (MATERIAL_GROUNDS) from its tints and opacity, added to one theme's tokens. */
 export function withMaterialGrounds(set: Record<string, string>): Record<string, string> {
   const opacity = /^([\d.]+)%$/.exec(set["material-opacity"] ?? "");

@@ -41,13 +41,15 @@
   translate: -50% -50%;
 }
 .oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); color: var(--oaf-color-fg); }
-.oaf-segmented__item[data-checked] {
+.oaf-segmented__item[data-checked],
+.oaf-segmented__item[data-state="active"] {
   background: var(--oaf-color-bg-surface);
   color: var(--oaf-color-fg);
   font-weight: var(--oaf-font-weight-semibold);
   box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
 }
-.oaf-segmented__item[data-checked] svg { color: var(--oaf-color-accent); }
+.oaf-segmented__item[data-checked] svg,
+.oaf-segmented__item[data-state="active"] svg { color: var(--oaf-color-accent); }
 /* Forced colours drop the chosen segment's fill and edge (a box-shadow): a system-colour outline marks it instead
    (review 313 P2-2; accessibility.md: never colour alone). */
 @media (forced-colors: active) {
@@ -67,7 +69,36 @@
   min-height: calc(var(--oaf-size-control-md) - 2 * var(--oaf-space-inline-xs) - 2 * var(--oaf-border-width));
   padding-inline: var(--oaf-space-inline-sm);
 }
+/* As tabs (tabs.tsx `SegmentedTabsList`): buttons, as wide as the panel, the segments sharing it. */
+.oaf-segmented--tabs { display: flex; width: 100%; }
+/* Segments share the width but never shrink below their words: at large text they wrap onto a second row, and a
+   label wider than the whole control wraps inside its segment (accessibility.md › Vision, 200 % text). */
+.oaf-segmented--tabs > .oaf-segmented__item {
+  flex: 1 0 auto;
+  max-width: 100%;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+  gap: var(--oaf-space-inline-xs);
+  border: 0;
+  background: transparent;
+  font-weight: var(--oaf-font-weight-medium);
+}
+.oaf-segmented--tabs > .oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); }
+.oaf-segmented--tabs > .oaf-segmented__item[data-state="active"] {
+  background: var(--oaf-color-bg-surface);
+  font-weight: var(--oaf-font-weight-semibold);
+}
+.oaf-segmented--tabs > .oaf-segmented__item:focus-visible {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+@media (forced-colors: active) {
+  .oaf-segmented__item[data-state="active"] { outline: 2px solid Highlight; }
+}
 @media (max-width: 599px) {
+  /* Not an icons-only control (a tool row keeps its own size): as wide as its place. */
   .oaf-segmented:not([data-icon-only]) { display: flex; width: 100%; }
-  .oaf-segmented:not([data-icon-only]) .oaf-segmented__item { flex: 1; justify-content: center; }
+  /* Shared width, never narrower than the words: at large text the options wrap onto another row. */
+  .oaf-segmented:not([data-icon-only]) .oaf-segmented__item { flex: 1 0 auto; max-width: 100%; justify-content: center; text-align: center; overflow-wrap: anywhere; }
 }

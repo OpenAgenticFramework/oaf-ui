@@ -6,9 +6,10 @@
  *
  * - **Main pane**: the run's pinned graph on the canvas with each step in its state and time (`RunCanvas`), or the
  *   same as a list.
- * - **Right panel**: the run summary while nothing is chosen (`summary`, what is shown nowhere else), or the chosen
- *   step (`WorkflowStepPanel`): its head, facts, and its one Input | Output box.
- * - **Bottom panel**: "Timeline and logs" (`RunDock`): the timeline (`StepTimeline`) and the log (`RunTimeline`).
+ * - **Right panel** ("This run", `RunSidePanel`; wave 2 C4b): three tabs drawn as a segmented control. Summary (what
+ *   is shown nowhere else, `summary`), or Step while a step is chosen (`WorkflowStepPanel`: its facts and its one
+ *   Input | Output box, under its head); Timeline (`StepTimeline`); Logs (`RunTimeline`). The tools head the tab they
+ *   act on. Choosing a step opens its Step tab; "Show in timeline" and "Show only these" open Logs.
  *
  * One selection for the page (`useRunSelection`, `?step=`): a node on the drawing or in the list, a timeline row
  * and a step name in the log choose the same step, and each place marks it (`aria-current`). An older link's
@@ -45,15 +46,16 @@ import { useT } from "../../i18n";
 import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
 import { RunCanvas } from "./RunCanvas";
-import { downloadText, RunDock } from "./RunDock";
+import { downloadText, LogTools, PanelTitle, RunSidePanel } from "./RunSidePanel";
 import { announce } from "./runAnnounce";
 import { focusStepOrigin, movedByHistory, useRunSelection } from "./runSelection";
 import { clockTicks, RunStepsProvider } from "./runStepWords";
 import { nodeOf, RunTimeline } from "./RunTimeline";
 import { RunWorkbench } from "./RunWorkbench";
+import { agentStepId } from "../../ds/avatar/AgentStep";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
-import { TokensWords, WorkflowStepPanel } from "./WorkflowStepPanel";
+import { stepHeadingId, TokensWords, WorkflowStepHead, WorkflowStepPanel } from "./WorkflowStepPanel";
 import { listAllRunSteps } from "./parentStep";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
@@ -158,13 +160,22 @@ export default function WorkflowRunView({
   const opener = useRef<HTMLElement | null>(null);
   const focusPanel = useRef(false);
   const focusBack = useRef(false);
+  // The right panel's tab: a step chosen opens its Step tab (the first); "Show in timeline" and "Show only these" open
+  // Logs.
+  const [panelTab, setPanelTab] = useState("summary");
+  // The tab a step was chosen from: Back goes back to it, where focus returns to the row that chose it.
+  const fromTab = useRef("summary");
   const choose = useCallback(
     (id: string) => {
-      if (selection.step === null && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+      if (selection.step === null) {
+        if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+        fromTab.current = panelTab;
+      }
       focusPanel.current = true;
+      setPanelTab("summary");
       selection.select(id);
     },
-    [selection],
+    [selection, panelTab],
   );
   // A header link (ph3b): the step it names, on its Output tab.
   const followFromHeader = useCallback(
@@ -174,7 +185,8 @@ export default function WorkflowRunView({
         // The step already chosen: nothing changes, so the page says it again and its heading takes focus
         // (review #280 P3-2).
         announce(t("run_page.announce.step", { name: id, n: nodeIds.indexOf(id) + 1, total: nodeIds.length }));
-        document.getElementById(`step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+        setPanelTab("summary");
+        document.getElementById(stepHeadingId(id))?.focus();
         return;
       }
       choose(id);
@@ -185,7 +197,7 @@ export default function WorkflowRunView({
     focusBack.current = true;
     selection.clear();
   }, [selection]);
-  const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const headingOf = stepHeadingId;
   // What was shown before, to say the change and to find what opened it after the browser's Back.
   const shown = useRef(selected);
   // Arriving with a step in the address ("Back to step" on its agent run, a shared link): the step is said and its
@@ -220,6 +232,8 @@ export default function WorkflowRunView({
       return;
     }
     announce(t("run_page.announce.summary"));
+    setPanelTab(fromTab.current);
+    fromTab.current = "summary";
     if (focusBack.current || movedByHistory()) {
       // What opened the step, by the page's Back or the browser's; the step's own node or row when it is gone (a
       // pushed view on a phone, a drawing drawn anew).
@@ -232,17 +246,18 @@ export default function WorkflowRunView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  // The bottom panel's state: its tab while narrow, and the log's tools.
-  const [dockTab, setDockTab] = useState("timeline");
+  // The log's tools.
   const [only, setOnly] = useState(false);
   const [wrap, setWrap] = useState(true);
   // "Show in timeline": choose the step, and show its rows in the log.
   const revealN = reveal ? `${reveal.step}:${reveal.n}` : null;
-  // A new request opens the log, while rendering (no effect, no extra pass).
-  const [revealSeen, setRevealSeen] = useState<string | null>(null);
-  if (revealN !== revealSeen) {
-    setRevealSeen(revealN);
-    if (revealN !== null) setDockTab("logs");
+  // A new request opens the Logs tab: one pressed on this page, or an address naming a step's id (a "Show in
+  // timeline" link from another page). An address naming a node is a step to show: its Step tab.
+  // Decided once per request, while rendering, as soon as the model knows what the step names.
+  const [revealTabbed, setRevealTabbed] = useState<string | null>(null);
+  if (reveal && revealN !== revealTabbed && (model.nodeOfStep.has(reveal.step) || known(reveal.step))) {
+    setRevealTabbed(revealN);
+    if (reveal.pressed || model.nodeOfStep.has(reveal.step)) setPanelTab("logs");
   }
   useEffect(() => {
     if (!reveal) return;
@@ -254,12 +269,17 @@ export default function WorkflowRunView({
   const showLog = () => {
     setOnly(true);
     if (selected !== null) announce(t("run_page.announce.only_lines", { count: logCount, name: selected }));
-    setDockTab("logs");
+    setPanelTab("logs");
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=workflow-timeline]")?.closest<HTMLElement>(".oaf-bench-scroll")?.focus());
   };
 
   const selectedNode = selected === null ? undefined : graph?.nodes.find((n) => n.id === selected);
   const selectedKind = selectedNode ? kindOf(index, selectedNode) : undefined;
+  // Each agent step's agent, for its avatar on the Timeline's rows.
+  const agentsOf = useMemo(() => new Map((graph?.nodes ?? []).flatMap((n) => {
+    const id = agentStepId(n);
+    return id ? [[n.id, id] as const] : [];
+  })), [graph]);
   const dataKept = run.data_kept && !run.summary_only;
   const nodeSteps = selected === null ? [] : (steps.data ?? []).filter((s) => s.nodeId === selected);
   const at = selected === null ? -1 : nodeIds.indexOf(selected);
@@ -303,45 +323,109 @@ export default function WorkflowRunView({
     </section>
   );
 
-  const side =
-    selected !== null ? (
-      <div className="oaf-bench-scroll">
-        <WorkflowStepPanel
-          key={selected}
-          nodeId={selected}
-          kindLabel={selectedKind ? t(selectedKind.label_key) : null}
-          callsModel={selectedNode ? callsModel(selectedNode.kind.slug) : false}
-          index={Math.max(0, at)}
-          total={nodeIds.length}
-          run={model.nodes.get(selected)}
-          view={views[selected]}
-          steps={nodeSteps}
-          stepsError={steps.isError ? asErrorBody(steps.error) : null}
-          onRetrySteps={() => void steps.refetch()}
-          dataKept={dataKept}
-          over={over}
-          io={selection.io}
-          onIo={selection.setIo}
-          onBack={back}
-          onMove={(by) => {
-            const next = nodeIds[at + by];
-            if (next !== undefined) {
-              focusPanel.current = true;
-              selection.select(next);
+  const tools = (tab: "timeline" | "logs") => (
+    <LogTools
+      tab={tab}
+      only={only && selected !== null}
+      onOnly={setOnly}
+      canOnly={selected !== null}
+      wrap={wrap}
+      onWrap={tab === "logs" ? setWrap : undefined}
+      onDownload={() => downloadText(`run-log.txt`, logText(events, model))}
+    />
+  );
+  const panelHeading = selected !== null ? headingOf(selected) : "run-panel-title";
+  const side = (
+    <RunSidePanel
+      headingId={panelHeading}
+      head={
+        selected !== null ? (
+          <WorkflowStepHead
+            key={selected}
+            nodeId={selected}
+            kindLabel={selectedKind ? t(selectedKind.label_key) : null}
+            agentId={selectedNode ? agentStepId(selectedNode) : null}
+            index={Math.max(0, at)}
+            total={nodeIds.length}
+            state={views[selected]?.state ?? model.nodes.get(selected)?.state ?? "waiting"}
+            onBack={back}
+            onMove={(by) => {
+              const next = nodeIds[at + by];
+              if (next !== undefined) {
+                focusPanel.current = true;
+                selection.select(next);
+              }
+            }}
+          />
+        ) : (
+          <PanelTitle id={panelHeading} />
+        )
+      }
+      tab={panelTab}
+      onTab={setPanelTab}
+      testId={selected !== null ? "node-run-panel" : undefined}
+      node={selected ?? undefined}
+      tabs={[
+        selected !== null
+          ? {
+              id: "summary",
+              label: t("run_page.panel.step"),
+              content: (
+                <WorkflowStepPanel
+                  key={selected}
+                  nodeId={selected}
+                  callsModel={selectedNode ? callsModel(selectedNode.kind.slug) : false}
+                  run={model.nodes.get(selected)}
+                  view={views[selected]}
+                  steps={nodeSteps}
+                  stepsError={steps.isError ? asErrorBody(steps.error) : null}
+                  onRetrySteps={() => void steps.refetch()}
+                  dataKept={dataKept}
+                  over={over}
+                  io={selection.io}
+                  onIo={selection.setIo}
+                  logCount={logCount}
+                  onShowLog={showLog}
+                />
+              ),
             }
-          }}
-          logCount={logCount}
-          onShowLog={showLog}
-        />
-      </div>
-    ) : (
-      <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
-        <WorkflowTotals model={model} over={over} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
-        {summary}
-      </RunSummaryPanel>
-    );
+          : {
+              id: "summary",
+              label: t("run_page.panel.summary"),
+              content: (
+                <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
+                  <WorkflowTotals model={model} over={over} callsModel={graph ? graph.nodes.some((n) => callsModel(n.kind.slug)) : true} />
+                  {summary}
+                </RunSummaryPanel>
+              ),
+            },
+        {
+          id: "timeline",
+          label: t("run_page.timeline.title"),
+          tools: tools("timeline"),
+          content: (
+            <StepTimeline
+              nodeIds={only && selected !== null ? [selected] : nodeIds}
+              agents={agentsOf}
+              model={model}
+              runStartedAt={run.started_at ?? null}
+              runEndedAt={run.ended_at ?? null}
+              selected={selected}
+              onSelect={choose}
+            />
+          ),
+        },
+        {
+          id: "logs",
+          label: t("run_page.log.logs"),
+          count: events.length,
+          tools: tools("logs"),
+          content: <RunTimeline events={events} model={model} onOpenNode={choose} reveal={reveal} selected={selected} only={only} wrap={wrap} />,
+        },
+      ]}
+    />
+  );
 
-  const dockTitle = t("run_page.dock.timeline_and_logs");
   return (
     <RunStepsProvider source={stepSource} clock={clock}>
       {graph && (
@@ -358,33 +442,7 @@ export default function WorkflowRunView({
           <PlainIoRows run={run} over={over} />
         )}
       </InHeader>
-      <RunWorkbench
-        main={main}
-        side={side}
-        pushed={selected !== null}
-        onEscape={back}
-        dockLabel={dockTitle}
-        dock={(fold) => (
-          <RunDock
-            title={dockTitle}
-            tab={dockTab}
-            onTab={setDockTab}
-            fold={fold}
-            tools={{
-              only: only && selected !== null,
-              onOnly: setOnly,
-              canOnly: selected !== null,
-              wrap,
-              onWrap: setWrap,
-              onDownload: () => downloadText(`run-log.txt`, logText(events, model)),
-            }}
-            parts={[
-              { id: "timeline", label: t("run_page.timeline.title"), content: <StepTimeline nodeIds={nodeIds} model={model} runStartedAt={run.started_at ?? null} runEndedAt={run.ended_at ?? null} selected={selected} onSelect={choose} /> },
-              { id: "logs", label: t("run_page.dock.logs"), count: events.length, content: <RunTimeline events={events} model={model} onOpenNode={choose} reveal={reveal} selected={selected} only={only} wrap={wrap} /> },
-            ]}
-          />
-        )}
-      />
+      <RunWorkbench main={main} side={side} pushed={selected !== null} onEscape={back} />
     </RunStepsProvider>
   );
 }

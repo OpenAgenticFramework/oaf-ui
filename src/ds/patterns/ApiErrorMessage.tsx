@@ -191,6 +191,7 @@ export function ApiErrorBanner({
   technical,
   page,
   unknownTitle,
+  compact,
   children,
   ...rest
 }: {
@@ -204,6 +205,8 @@ export function ApiErrorBanner({
   page?: boolean;
   /** The title when the code has no words, from what the caller knows ("This run failed at step fetch."). */
   unknownTitle?: string;
+  /** One line in a page's header (`Banner`'s `compact`): quiet actions and "Details" at the end of the line. */
+  compact?: boolean;
   children?: ReactNode;
   "data-testid"?: string;
 }) {
@@ -223,17 +226,18 @@ export function ApiErrorBanner({
       icon={offline ? undefined : CircleAlert}
       urgent
       page={page}
+      compact={compact}
       title={text}
       data-testid={rest["data-testid"]}
       actions={
         <>
           {onRetry && (
-            <Button size="sm" variant="secondary" onClick={onRetry}>
+            <Button size="sm" variant={compact ? "ghost" : "secondary"} onClick={onRetry}>
               {t("ds.retry")}
             </Button>
           )}
           {actions}
-          <Button size="sm" variant="secondary" onClick={report}>
+          <Button size="sm" variant={compact ? "ghost" : "secondary"} onClick={report}>
             {copied ? <Check aria-hidden ref={drawIconRef} data-copied className="fb-draw text-success" /> : <Copy aria-hidden />}
             {copied ? t("ds.banner.copied") : t("ds.banner.copy_report")}
           </Button>

@@ -2,10 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **An agent run's events** (oaf-ui#116; runs step 2: the run page's bottom panel, "Events"): every event of the run
- * in stream order. The trace tells the same story in a person's words; this is the record behind it. Each event
- * names the trace step it belongs to, as a button that chooses that step; the chosen step's names are marked
- * (`aria-current`) and "Only the selected step" keeps its events alone.
+ * **An agent run's events** (oaf-ui#116; runs step 2: the run page's right panel, its "Events" tab): every event of the
+ * run in stream order. The trace tells the same story in a person's words; this is the record behind it. The first
+ * event of each trace step names it, as a button that chooses that step (run-9: only where the step changes, not on
+ * every row); the chosen step's names are marked (`aria-current`) and "Only the selected step" keeps its events alone.
  *
  * **Everything the person reads comes from a key**: each event through `runs.event.*`, a failure through
  * its code in the catalogue. A tool call is a row with the tool's name, its state and, for `files.*`, the
@@ -61,9 +61,11 @@ export function RawTimeline({
     // "waiting for the first events" would be a claim that something is still coming.
     return <p className="text-sm text-fg-muted empty:hidden">{error ? "" : t("runs.run.waiting_for_events")}</p>;
   return (
-    <ol aria-label={t("run_page.dock.events")} data-testid="run-events" className={cn("grid gap-stack-sm px-inset-md py-2", !wrap && "overflow-x-auto [&_li]:flex-nowrap [&_li_span]:whitespace-nowrap")}>
-      {shown.map((event) => {
+    <ol aria-label={t("run_page.log.events")} data-testid="run-events" className={cn("grid gap-stack-sm px-inset-md py-2", !wrap && "overflow-x-auto [&_li]:flex-nowrap [&_li_span]:whitespace-nowrap")}>
+      {shown.map((event, n) => {
         const step = stepOf?.(event) ?? null;
+        // The step's name on its first row only: the rows under it are its own until the step changes (run-9).
+        const stepChanged = step !== null && (n === 0 || stepOf?.(shown[n - 1])?.id !== step.id);
         const detail = eventDetail(event);
         const tool = toolRowOf(event);
         return (
@@ -75,7 +77,7 @@ export function RawTimeline({
               <span data-testid="event-words" className="text-sm text-fg">
                 {eventWords(event, t, (key) => i18n.exists(key), time)}
               </span>
-              {step && onSelect && (
+              {step && stepChanged && onSelect && (
                 <Button
                   variant="link"
                   size="link"

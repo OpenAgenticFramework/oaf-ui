@@ -367,7 +367,8 @@ test("the pull request link and tool rows read in Spanish", async () => {
     for (const step of used) {
       fireEvent.click(step);
       await waitFor(() => expect(step).toHaveAttribute("aria-current", "true"));
-      said.push(within(screen.getByTestId("agent-step-panel")).queryByText(refused) !== null);
+      // The Step tab's own words (the Events tab is in the same panel).
+      said.push(within(screen.getByTestId("run-panel-summary")).queryByText(refused) !== null);
     }
     expect(said).toContain(true);
   } finally {
@@ -523,8 +524,9 @@ test("an agent run links back to its agent and to its diagram, as a secondary ac
   const back = await screen.findByTestId("run-back-definition");
   expect(back).toHaveAttribute("href", `/agents/${agent.id}`);
   expect(back).toHaveTextContent("Support bot");
-  // The arrow says "back" to the eye; the name says it in a list of links.
-  expect(back).toHaveAccessibleName("Back to Support bot");
+  // run-8: one Back arrow (on Runs), then a path; the link says what it is in the breadcrumb.
+  expect(back).toHaveAccessibleName("Agent: Support bot");
+  expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toContainElement(back);
   // The list stays one link away, and the meta line keeps its link.
   expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
   expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
@@ -540,6 +542,19 @@ test("an agent run links back to its agent and to its diagram, as a secondary ac
   expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
   const actions = within(screen.getByTestId("run-actions")).getAllByRole("link");
   expect(actions.at(-1)).toBe(screen.getByTestId("run-continue"));
+});
+
+test("on a phone, Open on the canvas is in More (...) beside the primary; from 640 px it is its own button", async () => {
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const more = await screen.findByTestId("run-more");
+  expect(more).toHaveAccessibleName("More actions: Open on the canvas");
+  expect(more).toHaveClass("sm:hidden");
+  expect(screen.getByTestId("run-open-diagram")).toHaveClass("max-sm:hidden");
+  await userEvent.setup().click(more);
+  await userEvent.setup().click(await screen.findByRole("menuitem", { name: "Open on the canvas" }));
+  await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/workflows/${workflowId}?tab=runs&run=${runId}`));
 });
 
 test("a workflow run links back to its workflow and opens on the canvas", async () => {
@@ -867,7 +882,8 @@ test("the run summary and the events show for every reader, folded for none (run
     await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
     expect(screen.getByTestId("run-summary")).toBeVisible();
     expect(screen.queryByTestId("run-details")).toBeNull();
-    expect(screen.getByTestId("dock-fold")).toHaveAttribute("aria-expanded", "true");
+    // No bottom panel to fold (C4b): Events is a tab of the right panel.
+    expect(screen.queryByTestId("run-dock")).toBeNull();
     expect(await openTimeline()).toBeVisible();
     shown.unmount();
   }

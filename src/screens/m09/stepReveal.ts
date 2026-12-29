@@ -20,6 +20,8 @@ export interface StepReveal {
   runId: string;
   step: string;
   n: number;
+  /** Pressed on this page ("Show in timeline"), not read from the address it opened with. */
+  pressed?: boolean;
 }
 
 /** The address of the run page that opens with a step shown in its timeline. */
@@ -60,6 +62,6 @@ export function useStepReveal(runId: string): [reveal: StepReveal | null, show: 
     const step = stepFromAddress();
     return step === null ? null : { runId, step, n: 1 };
   });
-  const show = useCallback((step: string) => setRequest((current) => ({ runId, step, n: (current?.n ?? 0) + 1 })), [runId]);
+  const show = useCallback((step: string) => setRequest((current) => ({ runId, step, n: (current?.n ?? 0) + 1, pressed: true })), [runId]);
   return [request?.runId === runId ? request : null, show];
 }

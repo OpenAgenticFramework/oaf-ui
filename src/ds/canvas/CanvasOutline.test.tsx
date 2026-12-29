@@ -336,3 +336,12 @@ test("a refused edit and the problems say so with an error icon, not red text al
   expect(alert.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   expect(alert.textContent).not.toBe("");
 });
+
+test("an agent step's row shows its agent's avatar, as the drawn node does; other steps keep their kind's icon", () => {
+  const { container } = renderIn(<CanvasOutline graph={sampleDraft()} kinds={CATALOGUE_V1} mode="run" label="Flow" />);
+  const row = (id: string) => container.querySelector<HTMLElement>(`li[data-node="${id}"]`)!;
+  const avatar = within(row("triage")).getByTestId("agent-avatar");
+  expect(within(avatar).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  expect(avatar).toHaveClass("size-5");
+  expect(within(row("webhook")).queryByTestId("agent-avatar")).toBeNull();
+});
