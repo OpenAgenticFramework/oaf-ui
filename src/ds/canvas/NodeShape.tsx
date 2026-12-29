@@ -42,11 +42,11 @@ export type ShapeTone = "idle" | "problem" | "unused" | RunNodeState | "timed_ou
 
 export interface NodeShapeProps {
   role: NodeRole;
-  /** A run state colours the outline; it wins over `unused`. */
+  /** A run state: the neutral outline, 2 px while running or failed, and its ring; it wins over `unused`. Never a colour. */
   state?: RunNodeState;
-  /** The state's finer look: `timed_out` draws the warning outline (a limit, not a failure). */
+  /** The state's finer look (`timed_out`): kept for the badge's words; the outline stays neutral. */
   look?: StatusLook;
-  /** The node has problems: the danger outline, over any state. */
+  /** The node has problems: the frame says so with the warning icon and words; the outline stays neutral. */
   problem?: boolean;
   /** The node starts nothing as things stand: a dashed outline in `border-strong` on the page colour. */
   unused?: boolean;

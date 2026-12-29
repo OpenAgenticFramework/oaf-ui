@@ -67,6 +67,8 @@ export const TEXT_PAIRS: Pair[] = [
   // A card's title link or button while its card is hovered, focused (bg-hover) or pressed (bg-active): LinkCard,
   // the template card.
   ...on(c("accent"), [c("bg-hover"), c("bg-active")]),
+  // A diagram node with a problem: its danger words on the hovered fill (selected, the words turn to the ink).
+  [c("danger"), c("bg-hover")],
   ...on(c("fg-on-accent"), [c("accent"), c("accent-hover")]),
   ...on(c("fg-on-danger"), [c("danger"), c("danger-hover")]),
   ...FEEDBACK.flatMap((f) => on(c(f), [...BASE_SURFACES, c(`${f}-bg`)])),
@@ -99,7 +101,8 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ...on(c("accent"), [...BASE_SURFACES, c("bg-hover"), c("bg-canvas")]), // a filled button against its ground
   ...on(c("focus"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c)]),
   ...FEEDBACK.flatMap((f) => on(c(f), [c("bg-page"), c("bg-surface"), c(`${f}-bg`)])),
-  [c("danger"), c("bg-canvas")], // a node with a problem
+  // A node or facet with a problem: its warning icon on the canvas, and on the hovered or selected fill.
+  ...on(c("danger"), [c("bg-canvas"), c("bg-hover"), c("bg-selected")]),
   ...RUN_STATUSES.flatMap((s) =>
     on(`run-status-${s}-icon`, [`run-status-${s}-bg`, c("bg-page"), c("bg-surface"), c("bg-canvas")]),
   ),
@@ -167,11 +170,6 @@ export const STEP_MIN = 1.15;
 export const SUBTLE_STEP_PAIRS: Pair[] = on(c("bg-subtle"), [c("bg-page"), c("bg-surface")]);
 export const SUBTLE_STEP_MIN = 1.05;
 
-/**
- * Increased contrast only: a tinted banner's or panel's edge is its tone, so it reads as a line (3:1) on the grounds
- * it is drawn on. The standard theme draws these edges as decorative 40% mixes.
- */
-export const MORE_NON_TEXT_PAIRS: Pair[] = [...FEEDBACK, ...ROLES].flatMap((t) => on(c(`${t}-border`), BASE_SURFACES));
 
 /**
  * Status colours that must stay apart from the accent in hue (OKLCH, at least DISTINCT_MIN_HUE degrees in both
@@ -392,7 +390,7 @@ export function checkContrast(tokens: TokenSets, contrast: Contrast = "standard"
       ["non-text", NON_TEXT_PAIRS, 3],
     ];
     if (contrast === "more")
-      checks.push(["non-text", MORE_NON_TEXT_PAIRS, 3], ["step", STEP_PAIRS, STEP_MIN], ["step", SUBTLE_STEP_PAIRS, SUBTLE_STEP_MIN]);
+      checks.push(["step", STEP_PAIRS, STEP_MIN], ["step", SUBTLE_STEP_PAIRS, SUBTLE_STEP_MIN]);
     for (const [kind, pairs, min] of checks) {
       for (const [fg, bg] of pairs) {
         const ratio = contrastRatio(value(fg), value(bg));

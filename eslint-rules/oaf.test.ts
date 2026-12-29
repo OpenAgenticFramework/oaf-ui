@@ -158,7 +158,12 @@ describe("no coloured borders", () => {
         "const c = 'border-b-2 border-transparent data-[state=active]:border-fg';",
         "const c = 'border border-border-strong bg-selected border-dashed border-s-2 divide-y divide-border';",
         "const c = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';",
-        "const c = 'has-focus-visible:outline-accent focus:ring-focus';",
+        "const c = 'has-focus-visible:outline-accent group-focus-visible:ring-focus';",
+        "const c = 'border-s-(length:--oaf-border-width-strong) border-(--oaf-color-border) shadow-[inset_0_0_0_1px_var(--oaf-color-fg)]';",
+        "const a = <div style={{ borderInlineStart: '1px solid var(--oaf-color-border)', outline: 'none', boxShadow: 'var(--oaf-shadow-popover)' }} />;",
+        "el.style.borderColor = 'transparent';",
+        "const c = `gap-${n} p-2`;",
+        "const c = 'border-[var(--oaf-field-error-border)]';",
         "const c = 'forced-colors:aria-[current=true]:border-[Highlight] forced-colors:border-[LinkText]';",
         "const c = 'border-[var(--oaf-color-border-strong)] border-[3px] shadow-[var(--oaf-shadow-popover)]';",
         // A test id or a class of another kind that only looks like a line utility.
@@ -183,6 +188,24 @@ describe("no coloured borders", () => {
         { code: "const c = `p-2 ${x} border-l-4 border-l-info`;", errors: [{ messageId: "line" }] },
         // The open section link's accent bar at its start edge.
         { code: "const c = cn(open && 'text-fg after:bg-accent', 'desktop:after:w-0.5');", errors: [{ messageId: "bar" }] },
+        // A ring on a mouse click is not a keyboard focus ring.
+        { code: "const c = 'focus:ring-focus';", errors: [{ messageId: "line" }] },
+        // Tailwind 4 syntax: a variable in parentheses, a typed value, an arbitrary property, a fallback colour.
+        { code: "const c = 'border-(--oaf-color-danger) border-l-(color:--oaf-color-info)';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = '[border-color:var(--oaf-color-accent)] [border-left:3px_solid_red]';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'border-[red] border-[var(--x,red)] outline-[--oaf-color-activity] border-[#d00]';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'ring-offset-danger inset-ring-accent border-bs-warning border-ie-success';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'shadow-accent inset-shadow-[0_1px_var(--oaf-color-danger)] drop-shadow-[0_0_2px_red]';", errors: [{ messageId: "shadow" }, { messageId: "shadow" }, { messageId: "shadow" }] },
+        // A pseudo-element's own line, and a bar read from a variable.
+        { code: "const c = 'before:border-l-danger after:ring-accent after:bg-(--oaf-color-accent)';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "bar" }] },
+        // A line class whose colour comes from an expression cannot be checked.
+        { code: "const c = `rounded border-${tone}`;", errors: [{ messageId: "dynamic" }] },
+        { code: "const c = `hover:ring-${look}/40`;", errors: [{ messageId: "dynamic" }] },
+        // Style objects, style properties and setProperty.
+        { code: "const a = <div style={{ borderLeft: '3px solid var(--oaf-color-danger)' }} />;", errors: [{ messageId: "style" }] },
+        { code: "const s = { borderColor: 'red', boxShadow: 'inset 3px 0 0 var(--oaf-color-accent)', outline: `2px solid ${c} #00f` };", errors: [{ messageId: "style" }, { messageId: "style" }, { messageId: "style" }] },
+        { code: "el.style.borderLeftColor = 'var(--oaf-color-warning)';", errors: [{ messageId: "style" }] },
+        { code: "el.style.setProperty('border-color', 'rgb(200 0 0)');", errors: [{ messageId: "style" }] },
       ],
     });
   });

@@ -8,8 +8,8 @@
  * says which one is open.
  *
  * - A `nav` named by `label`, then a list of links; the open one has `fg` text and a 2 px bar in the ink on
- *   the rule, the rest are muted (never colour alone: the bar and the weight of the text; never a coloured
- *   bar, TOKENS.md "No coloured borders").
+ *   the rule, the rest are muted (never colour alone: the bar, and in the side list the semibold label; never
+ *   a coloured bar, TOKENS.md "No coloured borders").
  * - **They wrap by default** (`overflow="wrap"`): at 390 px none is cut off or hidden off screen, whatever
  *   the language. Every row has its own rule: each item draws the rule under itself (its gap included)
  *   and the last one stretches to the end of its row, so a wrapped first row's bar sits on a line.
@@ -17,7 +17,8 @@
  *   the row is one rule long, the open link is scrolled into view when the section opens, and a link
  *   reached with Tab scrolls itself into view, so none is out of reach.
  * - **`layout="side"` is a list of sections beside the page from 960 px** (`desktop`, oaf-ui#135): one link
- *   per line on a rule at the start edge, the open one on the selected tint (no bar at its start edge); it stays in view
+ *   per line on a rule at the start edge, the open one semibold in `fg` on the selected tint (no bar at its
+ *   start edge: the weight, not the tint, is what tells it from a hovered link); it stays in view
  *   while the section scrolls. Below 960 px it is the row, as `overflow` says. The caller puts the list
  *   and the section side by side (`SECTION_LINKS_SIDE_FRAME`).
  * - A section a person may not use is left out by the caller, never shown disabled.
@@ -108,7 +109,7 @@ export function SectionLinks<Id extends string>({
                   side &&
                     "desktop:flex desktop:w-full desktop:justify-start desktop:rounded-none desktop:rounded-e-sm desktop:px-inline-md desktop:whitespace-normal desktop:after:inset-x-auto desktop:after:inset-y-1 desktop:after:-start-px desktop:after:h-auto desktop:after:w-0.5 desktop:hover:bg-surface-muted",
                   open && "text-fg after:bg-fg",
-                  open && side && "desktop:bg-selected desktop:after:bg-transparent",
+                  open && side && "desktop:bg-selected desktop:font-semibold desktop:after:bg-transparent",
                 )}
               >
                 {link.label}

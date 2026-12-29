@@ -133,7 +133,8 @@ export function ExpressionBox({
           className={cn(
             box,
             "absolute inset-0 resize-none overflow-hidden border border-border-strong bg-transparent text-transparent caret-fg selection:bg-accent-subtle selection:text-fg disabled:opacity-60",
-            problemRange && "border-fg",
+            // A problem: a 2 px edge in the ink, as an invalid field has, and the message with its icon below.
+            problemRange && "border-fg shadow-[inset_0_0_0_1px_var(--oaf-color-fg)]",
           )}
           spellCheck={false}
           autoComplete="off"

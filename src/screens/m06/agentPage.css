@@ -204,6 +204,10 @@
 .oaf-ad__kind { display: flex; flex-direction: column; overflow-wrap: break-word; gap: var(--oaf-space-stack-xs); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 .oaf-ad__note { font-style: italic; }
 .oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-danger); font-style: normal; }
+/* a problem is the warning icon and the danger words, never a red edge (TOKENS.md "No coloured borders") */
+.oaf-ad__note[data-tone="danger"] { display: inline-flex; align-items: center; gap: var(--oaf-space-inline-xs); font-weight: var(--oaf-font-weight-medium); }
+.oaf-ad__node[data-status="selected"] .oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-fg); }
+.oaf-ad__note-icon { flex: none; color: var(--oaf-color-danger); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
 .oaf-ad__badge {
   position: relative;
   display: inline-flex;
@@ -246,6 +250,8 @@
 .oaf-ad__facet:hover { background: var(--oaf-color-bg-hover); }
 .oaf-ad__facet-icon { margin-top: var(--oaf-space-stack-xs); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); color: var(--oaf-color-fg-muted); }
 .oaf-ad__facet-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; }
+.oaf-ad__facet[data-problem] .oaf-ad__facet-icon { color: var(--oaf-color-danger); }
+.oaf-ad__facet[data-problem] .oaf-ad__facet-value { color: var(--oaf-color-fg); font-weight: var(--oaf-font-weight-semibold); }
 .oaf-ad__facet-label { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 
 .oaf-ad__placeholder {

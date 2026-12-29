@@ -39,10 +39,32 @@ describe("check:border-colour", () => {
     expect(at(".a { border-radius: 4px; border-width: 2px; border-style: dashed; outline-offset: 2px; }")).toEqual([]);
   });
 
-  test("the focus ring stays: the focus token anywhere, the accent inside a :focus selector", () => {
+  test("the focus ring stays: the focus token on a ring anywhere, any line inside a focus selector", () => {
     expect(at(".a:focus-visible { outline: 2px solid var(--oaf-color-focus); }")).toEqual([]);
     expect(at(".a[data-active] { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); }")).toEqual([]);
     expect(at(".a:focus-within { outline: 2px solid var(--oaf-color-accent); }")).toEqual([]);
+    expect(at(".h:has(.r:focus-visible) { outline: 2px solid var(--oaf-color-focus); border-color: var(--oaf-color-accent); }")).toEqual([]);
+    expect(at(".a:focus-visible, .b:focus-visible > .c { border-color: var(--oaf-color-focus); }")).toEqual([]);
+  });
+
+  test("a focus exemption holds only where the focused element draws it", () => {
+    // Not focused: under :not(), or a sibling after the focused one.
+    expect(at(".v:not(:focus) { outline: 2px solid var(--oaf-color-accent); }")).toEqual(["1 outline: 2px solid var(--oaf-color-accent)"]);
+    expect(at(".w:focus ~ .x { border-color: var(--oaf-color-accent); }")).toEqual(["1 border-color: var(--oaf-color-accent)"]);
+    expect(at(".w:focus-visible + .x { outline: 1px solid var(--oaf-color-accent); }")).toEqual(["1 outline: 1px solid var(--oaf-color-accent)"]);
+    // A list is a focus selector only if every part is.
+    expect(at(".a:focus-visible, .b { outline: 1px solid var(--oaf-color-accent); }")).toEqual(["1 outline: 1px solid var(--oaf-color-accent)"]);
+    // The focus token is a ring's colour, not a border's, outside a focus selector.
+    expect(at(".a[data-open] { border-color: var(--oaf-color-focus); }")).toEqual(["1 border-color: var(--oaf-color-focus)"]);
+  });
+
+  test("currentColor, border-image and -webkit- lines are read too", () => {
+    expect(at(".a { color: var(--oaf-color-danger); border: 1px solid currentColor; }")).toEqual(["1 border: 1px solid currentColor"]);
+    expect(at(".a { border-image: linear-gradient(var(--oaf-color-accent), transparent) 1; }")).toEqual(["1 border-image: linear-gradient(var(--oaf-color-accent), transparent) 1"]);
+    expect(at(".a { -webkit-box-shadow: inset 3px 0 0 var(--oaf-color-danger); }")).toEqual(["1 box-shadow: inset 3px 0 0 var(--oaf-color-danger)"]);
+    expect(at(".a { border-image-source: linear-gradient(var(--oaf-color-border), transparent); }")).toEqual([]);
+    // A diagram shape's stroke follows its colour, which is checked on its own.
+    expect(at(".oaf-shape__halo path { stroke: currentColor; }")).toEqual([]);
   });
 
   test("elevation shadows pass; a coloured inset bar or ring fails", () => {
@@ -79,6 +101,18 @@ describe("check:border-colour", () => {
     const bar = ".t::after { content: \"\"; position: absolute; inset-inline: 0; inset-block-end: 0; height: var(--oaf-border-width-strong); background: var(--oaf-color-accent); }";
     expect(at(bar)).toEqual(["1 stripe or bar: var(--oaf-color-accent)"]);
     expect(at(bar.replace("var(--oaf-color-accent)", "var(--oaf-color-fg)"))).toEqual([]);
+  });
+
+  test("a stripe is found however its edges, width or fill are written", () => {
+    expect(at(".n::before { inset: 0 auto 0 0; width: 3px; background: var(--oaf-color-danger); }")).toEqual(["1 stripe or bar: var(--oaf-color-danger)"]);
+    expect(at(".n::before { top: 0; bottom: 0; right: 0; width: 0.25rem; background-color: var(--oaf-color-accent); }")).toEqual(["1 stripe or bar: var(--oaf-color-accent)"]);
+    expect(at(".n::after { inset: auto 0 0; height: 2px; background-image: linear-gradient(to right, var(--oaf-color-accent), var(--oaf-color-danger)); }")).toEqual([
+      "1 stripe or bar: linear-gradient(to right, var(--oaf-color-accent), var(--oaf-color-danger))",
+    ]);
+    expect(at(".n::after { inset: auto 0 0; height: 2px; background-image: linear-gradient(to right, var(--oaf-color-border), transparent); }")).toEqual([]);
+    // A wide panel or a full overlay is not a stripe.
+    expect(at(".n::before { inset: 0; background: var(--oaf-color-accent); }")).toEqual([]);
+    expect(at(".n::before { inset: 0 auto 0 0; width: 2rem; background: var(--oaf-color-accent); }")).toEqual([]);
   });
 
   test("comments are not declarations", () => {

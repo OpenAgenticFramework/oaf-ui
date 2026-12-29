@@ -5,7 +5,9 @@
  * The rule behind `pnpm check:border-colour` (TOKENS.md "No coloured borders"): a stylesheet draws no border, outline,
  * ring (a `box-shadow`) or side stripe in a colour. A line is neutral (the grounds, the ink, the two line greys,
  * system colours for forced colours) or it is not drawn; a state is an icon and a word, on a tint when it needs one.
- * The focus ring stays: an outline or shadow in `--oaf-color-focus`, or in the accent inside a `:focus` selector.
+ * The focus ring stays: an outline, shadow or shape stroke in `--oaf-color-focus`, or any line in the focus token or the
+ * accent inside a focus selector (`:focus-visible`, `:focus-within`, `:has(… :focus-visible)`; never under `:not()`
+ * or before a sibling combinator, where the line is drawn on something that is not focused).
  * A diagram node's shape (`.oaf-shape`, an SVG outline) counts as its border: its `stroke` and `color` are checked too.
  * Diagram edges are not borders: their colour and flow stay.
  * The lint rule `oaf/no-colour-borders` holds the same line for class names in TypeScript.
@@ -29,13 +31,27 @@ const NEUTRAL_ROOTS = new Set([
 /** The grey reference ramp is neutral by construction. */
 const NEUTRAL_REF = /^--oaf-ref-gray-\d+$/;
 const FOCUS = "--oaf-color-focus";
-/** Windows contrast themes: system colours, and the two keywords that are never a tone. */
+/**
+ * Windows contrast themes: system colours, and the keywords that are never a tone. `currentColor` is not here: a line
+ * in the text's colour is a tone whenever the text is (`color: danger; border: 1px solid currentColor`). Only a
+ * diagram shape's stroke may take it, since the shape's `color` is checked as its border.
+ */
 const NEUTRAL_WORD =
-  /^(?:transparent|currentcolor|inherit|initial|unset|none|canvas|canvastext|linktext|visitedtext|activetext|buttonface|buttontext|buttonborder|field|fieldtext|highlight|highlighttext|selecteditem|selecteditemtext|mark|marktext|graytext|accentcolor|accentcolortext)$/i;
+  /^(?:transparent|inherit|initial|unset|none|canvas|canvastext|linktext|visitedtext|activetext|buttonface|buttontext|buttonborder|field|fieldtext|highlight|highlighttext|selecteditem|selecteditemtext|mark|marktext|graytext|accentcolor|accentcolortext)$/i;
 
-/** Properties that draw a line around or along a box. Widths, styles and radii are not colours. */
+/** Properties that draw a line around or along a box (a `-webkit-` prefix is read through). Widths, styles and radii are not colours. */
 const LINE_PROPERTY =
-  /^(?:border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?|outline(?:-color)?|box-shadow|column-rule(?:-color)?)$/;
+  /^(?:border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?|border-image(?:-source)?|outline(?:-color)?|box-shadow|column-rule(?:-color)?)$/;
+/** Properties where only an outline-like focus ring is drawn: the focus token may stand there in any selector. */
+const RING_PROPERTY = /^(?:outline(?:-color)?|box-shadow|stroke)$/;
+
+/** Whether every selector in a list draws on the focused element itself (or a host that `:has()` it). */
+export function focusSelector(selector: string): boolean {
+  return selector.split(",").every((one) => {
+    const plain = one.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, "");
+    return /:focus(?:-visible|-within)?(?![\w-])/.test(plain) && !/:focus(?:-visible|-within)?[^\s>~+,]*\s*[~+]/.test(plain);
+  });
+}
 
 export interface Finding {
   readonly file: string;
@@ -75,7 +91,7 @@ function wordsIn(value: string): string[] {
   return bare
     .split(/[\s,()]+/)
     .filter(Boolean)
-    .filter((w) => !/^(?:solid|dashed|dotted|double|groove|ridge|hidden|inset|outset|medium|thin|thick|auto|!important)$/i.test(w));
+    .filter((w) => !/^(?:solid|dashed|dotted|double|groove|ridge|hidden|inset|outset|medium|thin|thick|auto|!important|(?:repeating-)?(?:linear|radial|conic)-gradient|to|top|bottom|left|right|center|in|srgb|oklab|oklch)$/i.test(w));
 }
 
 /** Whether a token (with every definition it has) ends only in neutral tokens or words. */
@@ -140,34 +156,54 @@ export function findings(file: string, css: string, defs: Map<string, string[]>)
   const out: Finding[] = [];
   const lineOf = (index: number) => text.slice(0, index).split("\n").length;
   for (const b of blocks(text)) {
-    const focus = /:focus(?:-visible|-within)?\b/.test(b.selector);
-    const decls = [...b.body.matchAll(/(?<![\w-])([a-z-]+)\s*:\s*([^;]*)/gi)].map((m) => ({ property: m[1].toLowerCase(), value: m[2].trim(), index: b.start + m.index }));
+    const focus = focusSelector(b.selector);
+    const decls = [...b.body.matchAll(/(?<![\w-])([a-z-]+)\s*:\s*([^;]*)/gi)].map((m) => ({ property: m[1].toLowerCase().replace(/^-webkit-/, ""), value: m[2].trim(), index: b.start + m.index }));
     for (const d of decls) {
       // A diagram node's outline is an SVG shape: its `stroke`, and the `color` its strokes take, are its border.
       const shapeLine = /\.oaf-shape(?:__[a-z-]+|-glyph)?(?![\w-])/.test(b.selector) && (d.property === "stroke" || d.property === "color");
       if (!(LINE_PROPERTY.test(d.property) || shapeLine) || !d.value) continue;
       const vars = varsIn(d.value);
       // The focus ring: drawn in the focus token anywhere, or in the accent inside a :focus selector.
-      const ok = (v: string) => v === FOCUS || (focus && v === "--oaf-color-accent") || neutralToken(v, all);
-      if (vars.every(ok) && wordsIn(d.value).every((w) => NEUTRAL_WORD.test(w))) continue;
+      const ok = (v: string) => (v === FOCUS && (focus || RING_PROPERTY.test(d.property))) || (focus && v === "--oaf-color-accent") || neutralToken(v, all);
+      const word = (w: string) => NEUTRAL_WORD.test(w) || (shapeLine && d.property === "stroke" && /^currentcolor$/i.test(w));
+      if (vars.every(ok) && wordsIn(d.value).every(word)) continue;
       // `box-shadow` carries depth too: shadow tokens are elevation, not a line.
       if (d.property === "box-shadow" && vars.length > 0 && vars.every((v) => /^--oaf-(?:shadow|material-shadow)/.test(v) || ok(v))) continue;
       out.push({ file, line: lineOf(d.index), selector: b.selector, property: d.property, value: d.value.replace(/\s+/g, " ") });
     }
     // A stripe or bar drawn as a pseudo-element: pinned along one edge (full height at the start or end, or full
-    // width at the top or bottom), thin, a coloured fill. A loading bar's 30 % segment is not thin.
+    // width at the top or bottom), thin, a coloured fill or gradient. A loading bar's 30 % segment is not thin.
     if (/::?(?:before|after)\b/.test(b.selector)) {
-      const get = (p: string) => decls.find((d) => d.property === p)?.value;
-      const zero = (...ps: string[]) => ps.some((p) => get(p) === "0");
-      const thin = (v = "") => /^(?:[0-6](?:\.\d+)?px|var\(--[a-z0-9-]*(?:stripe|edge|bar-width|border-width)[a-z0-9-]*\))$/.test(v);
-      const side = (get("inset-block") === "0" || (get("top") === "0" && get("bottom") === "0")) && zero("inset-inline-start", "inset-inline-end", "left", "right") && thin(get("width"));
-      const rule = (get("inset-inline") === "0" || (get("left") === "0" && get("right") === "0")) && zero("inset-block-start", "inset-block-end", "top", "bottom") && thin(get("height"));
-      const fill = get("background") ?? get("background-color");
-      if ((side || rule) && fill && !neutralValue(fill, all)) {
-        const d = decls.find((x) => x.property === "background" || x.property === "background-color")!;
-        out.push({ file, line: lineOf(d.index), selector: b.selector, property: "stripe or bar", value: fill });
-      }
+      const get = (p: string) => decls.filter((d) => d.property === p).pop()?.value;
+      const edge = edges(get);
+      const zero = (v?: string) => v !== undefined && /^0(?:px|rem|%)?$/.test(v);
+      const thin = (v = "") =>
+        /^(?:[0-6](?:\.\d+)?px|0?\.(?:[0-3]\d*|375)rem|var\(--[a-z0-9-]*(?:stripe|edge|bar-width|border-width)[a-z0-9-]*\))$/.test(v);
+      const side = zero(edge.top) && zero(edge.bottom) && (zero(edge.left) || zero(edge.right)) && thin(get("width") ?? get("inline-size"));
+      const rule = zero(edge.left) && zero(edge.right) && (zero(edge.top) || zero(edge.bottom)) && thin(get("height") ?? get("block-size"));
+      const fills = decls.filter((x) => x.property === "background" || x.property === "background-color" || x.property === "background-image");
+      const bad = fills.find((f) => !neutralValue(f.value, all));
+      if ((side || rule) && bad) out.push({ file, line: lineOf(bad.index), selector: b.selector, property: "stripe or bar", value: bad.value });
     }
   }
   return out;
+}
+
+/** A box's four edges from `inset`, `inset-block`/`inset-inline` and the single sides (logical read as physical). */
+function edges(get: (p: string) => string | undefined): { top?: string; right?: string; bottom?: string; left?: string } {
+  const e: { top?: string; right?: string; bottom?: string; left?: string } = {};
+  const inset = get("inset")?.split(/\s+/);
+  if (inset) {
+    const [t, r = t, b = t, l = r] = inset;
+    Object.assign(e, { top: t, right: r, bottom: b, left: l });
+  }
+  const block = get("inset-block")?.split(/\s+/);
+  if (block) Object.assign(e, { top: block[0], bottom: block[1] ?? block[0] });
+  const inline = get("inset-inline")?.split(/\s+/);
+  if (inline) Object.assign(e, { left: inline[0], right: inline[1] ?? inline[0] });
+  for (const [prop, side] of [["top", "top"], ["inset-block-start", "top"], ["bottom", "bottom"], ["inset-block-end", "bottom"], ["left", "left"], ["inset-inline-start", "left"], ["right", "right"], ["inset-inline-end", "right"]] as const) {
+    const v = get(prop);
+    if (v !== undefined) e[side] = v;
+  }
+  return e;
 }

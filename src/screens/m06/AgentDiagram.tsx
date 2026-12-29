@@ -58,6 +58,7 @@ import {
   Webhook,
   Wrench,
   Cpu,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
@@ -517,6 +518,7 @@ function AgentDiagramView({
             {node.kind}
             {node.notes.map((note) => (
               <span key={note} className="oaf-ad__note" data-tone={node.status === "problem" ? "danger" : undefined}>
+                {node.status === "problem" && <TriangleAlert aria-hidden className="oaf-ad__note-icon" />}
                 {note}
               </span>
             ))}
@@ -566,7 +568,9 @@ function AgentDiagramView({
       </div>
       <ul className="oaf-ad__facets">
         {data.agent.facets.map((facet) => {
-          const Icon = ICONS[facet.icon];
+          // A problem facet trades its kind's icon for the warning one and says so in its value: never a red edge.
+          const problem = facet.status === "problem";
+          const Icon = problem ? TriangleAlert : ICONS[facet.icon];
           const id = `facet-${facet.id}`;
           return (
             <li key={facet.id}>
@@ -575,6 +579,7 @@ function AgentDiagramView({
                 id={nodeDomId(idPrefix, id)}
                 className="oaf-ad__facet"
                 data-status={selected === id ? "selected" : facet.status}
+                data-problem={problem ? "" : undefined}
                 aria-current={selected === id ? "true" : undefined}
                 onClick={() => onOpen({ id, facet })}
                 {...pointer(id)}

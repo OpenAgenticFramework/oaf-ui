@@ -211,15 +211,15 @@ function PortHandles({ ports, type, role, size }: { ports: string[]; type: "targ
 }
 
 /**
- * The node frame draws its outline in its role's shape (`NodeShape`; canvas design note, section 1). A
- * run's state colours it (6.8, feedback states: waiting not reached grey, running in the activity tone,
- * done green, failed red, timed out amber, skipped dimmed with its outline kept, waiting for a person in
- * the Needs you teal) and rings it (`NodeShape`): a running step has a ring with a head sweeping round, a
- * step that needs a person a slow ring until it was seen, an outcome one ring as it lands, so a live run
+ * The node frame draws its outline in its role's shape (`NodeShape`; canvas design note, section 1). The
+ * outline is always neutral (TOKENS.md "No coloured borders"): a run's state is its badge's icon and word, a
+ * running or failed step a 2 px stroke, skipped dimmed with its outline kept, and a neutral ring (`NodeShape`):
+ * a running step has a ring with a head sweeping round, a step that needs a person a slow ring until it was
+ * seen, an outcome one ring as it lands, so a live run
  * reads at a glance which step is moving (OpenAgenticFramework#652). Only the ring: pulsing the whole node
  * faded its words to half and it read as disabled (oaf-ui#142, A11). A step that starts nothing as things stand (`CanvasProps.unused`; mockup
  * `[data-status="unused"]`) has a dashed outline in `border-strong` on the page colour, its name muted,
- * and its meta says why in words. Neither the colour nor the shape is ever the only sign: the state's
+ * and its meta says why in words. Neither the ring nor the shape is ever the only sign: the state's
  * badge, with its icon and label, is inside every node in run mode, and the kind is written in words.
  */
 const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<FlowNode>) {

@@ -573,24 +573,14 @@
   --oaf-color-accent-hover: color-mix(in srgb, var(--oaf-color-accent) 80%, var(--oaf-color-fg));
   --oaf-color-focus: var(--oaf-color-accent);
   --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
-  --oaf-color-success-border: color-mix(in srgb, var(--oaf-color-success) 40%, var(--oaf-color-bg-surface));
-  --oaf-color-warning-border: color-mix(in srgb, var(--oaf-color-warning) 40%, var(--oaf-color-bg-surface));
   --oaf-color-danger-hover: color-mix(in srgb, var(--oaf-color-danger) 80%, var(--oaf-color-fg));
-  --oaf-color-danger-border: color-mix(in srgb, var(--oaf-color-danger) 40%, var(--oaf-color-bg-surface));
-  --oaf-color-info-border: color-mix(in srgb, var(--oaf-color-info) 40%, var(--oaf-color-bg-surface));
-  /* activity: the system is busy for you (working, starting, queued, loading, saving, progress). Never the accent. */
-  --oaf-color-activity-border: color-mix(in srgb, var(--oaf-color-activity) 40%, var(--oaf-color-bg-surface));
-  /* needs you: a person must act. Teal like info today, its own role so info can move without it. */
-  --oaf-color-needs-you-border: color-mix(in srgb, var(--oaf-color-needs-you) 40%, var(--oaf-color-bg-surface));
   /* aliases of existing tones: empty = info; blocked and offline = warning; back online = success */
   --oaf-color-empty: var(--oaf-color-info);
   --oaf-color-empty-bg: var(--oaf-color-info-bg);
   --oaf-color-blocked: var(--oaf-color-warning);
   --oaf-color-blocked-bg: var(--oaf-color-warning-bg);
-  --oaf-color-blocked-border: var(--oaf-color-warning-border);
   --oaf-color-offline: var(--oaf-color-warning);
   --oaf-color-offline-bg: var(--oaf-color-warning-bg);
-  --oaf-color-offline-border: var(--oaf-color-warning-border);
   --oaf-color-online: var(--oaf-color-success);
   --oaf-color-online-bg: var(--oaf-color-success-bg);
   --oaf-input-border: var(--oaf-color-border-strong);
@@ -742,7 +732,7 @@
    macOS and iOS, a high contrast setting elsewhere), in either theme. Decorative lines take the control line's
    value and control lines get stronger; fg-subtle takes fg-muted's value and the text steps darken (light) or
    lighten (dark); the page steps away from the surface; hover, pressed and selected fills step further apart;
-   the focus ring is wider; a tinted banner's edge is its tone. The two theme blocks name the same tokens (the
+   the focus ring is wider; the working ring's track is `border-strong`. The two theme blocks name the same tokens (the
    light one also applies under `.dark`, so the dark one must override every value it sets). Checked by
    check:contrast as the "more" variant of both themes. Not forced colours: that is its own mode (forced-colors.css). */
 @media (prefers-contrast: more) {
@@ -790,13 +780,7 @@
 
   :root,
   .dark {
-    --oaf-color-success-border: var(--oaf-color-success);
-    --oaf-color-warning-border: var(--oaf-color-warning);
-    --oaf-color-danger-border: var(--oaf-color-danger);
-    --oaf-color-info-border: var(--oaf-color-info);
-    --oaf-color-needs-you-border: var(--oaf-color-needs-you);
-    --oaf-color-activity-border: var(--oaf-color-activity);
-    /* the working ring's track is now the full tone, so its sweeping head is a gap of the ground instead */
+    /* the working ring's track is border-strong here, so its sweeping head is a gap of the ground instead */
     --oaf-activity-sheen: var(--oaf-color-bg-surface);
     --oaf-activity-ring-track: var(--oaf-color-border-strong);
     /* the material is solid here (the block above); said again as its opacity so check:contrast measures it so */

@@ -80,7 +80,7 @@ tokens change (standard → increased, light / dark):
 | `accent` (`--oaf-brand-accent`, `--oaf-brand-accent-dark`) | One step further from the ground: darker in light, so accent text holds 4.5:1 on the 30% selected fill; lighter in dark | `blue-600` → `blue-700` (5.54 → 4.78:1 on selected) | `blue-300` → `blue-200` (#5fa7ff → #7db8ff; 4.88 → 5.60:1 on the 20% selected fill, 6.45 → 7.76:1 on the quiet fill) |
 | `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
 | `activity-ring-track` | The working ring's neutral track | `border` → `border-strong` | same |
-| `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
+| `activity-sheen` | The working ring's head is a gap of the ground on the `border-strong` track | `fg-muted` → `bg-surface` | same |
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
@@ -92,7 +92,7 @@ Status colours keep their values; the light accent takes one darker step (#0050d
 lighter step (#5fa7ff → #7db8ff, `--oaf-ref-blue-200`). They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
 pair below in both themes of both variants, and with increased contrast also the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
 the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
-flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
+flatter than the standard theme's 1.05:1). Tinted panels have no edge in a tone in any theme ("No coloured borders"). To check a brand override with it, run `pnpm check:contrast its-brand.css`
 as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
 increased-contrast accent inside its own `@media (prefers-contrast: more)` block; the check reads that too. To look at
 it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature prefers-contrast", or Playwright
@@ -722,32 +722,50 @@ information"), and they separate content with neutral separators or space.
 - **A line is neutral or absent.** `border-border` (decorative edge, divider), `border-border-strong` (a control a
   person must find; a selected or open item beside its tint), `border-fg` (the selected tab's indicator, the invalid
   field's 2 px edge), a ground colour (a gap), `transparent`. Never a status tone, an alias tone, a run status colour or
-  the accent.
+  the accent. Not a line: an expression's wavy underline under the characters with a problem (`decoration-danger`)
+  marks text, like a spelling squiggle, and stays.
 - **No side stripes.** No `border-s-*`/`border-l-*` bar in a colour, no inset `box-shadow` bar, no `::before` stripe.
   Banners, toasts, the failed-run alert and the chosen step have none.
 - **Status is an icon and a word**, plus a tint behind them only when the block needs to stand apart: a banner is its
   tone's `-bg` tint with the tone icon and the text (`border-transparent`, so forced colours still draws an edge); a
   badge is its tint, icon and word; a card that needs you is the neutral card with the solid Needs you pill in it.
 - **Selection** is the selected tint (`bg-selected`) with `border-border-strong`, plus the control's own mark (radio,
-  check, `aria-current`). Hover strengthens the neutral line (`hover:border-border-strong`) or tints the fill.
-- **An invalid field** keeps the red message and icon under it; its edge turns 2 px in the ink.
+  check, `aria-current`). Where the resting edge is already `border-strong` (a secondary button pressed, the current
+  input or result link), the selected one takes a 2 px edge in the ink (`border-fg` and a 1 px inset line in `fg`); a
+  side list's open section is semibold. The tint is never the only cue. Hover strengthens the neutral line
+  (`hover:border-border-strong`) or tints the fill.
+- **An invalid field** keeps the red message and icon under it; its edge turns 2 px in the ink (an expression with a
+  problem too).
+- **One mark, several meanings (accepted).** The 2 px ink edge marks an invalid field, a pressed or current item, the
+  open tab and the selected node. Each sits beside its own words or control mark (the error message, `aria-pressed`,
+  `aria-current`, the tab's label), so the edge is never read alone; the trade is taken over a colour per meaning.
 - **Focus rings stay.** The global `:focus-visible` outline in `--oaf-color-focus` (the accent), 2 px with a 2 px offset
   (3 px with increased contrast); a custom listbox's active option takes the same ring inside its edge. In classes: a
   focus variant (`focus-visible:outline-accent`, `has-focus-visible:outline-accent`). Forced colours: system colours
   (`Highlight`, `CanvasText`, `LinkText`).
-- **Guards.** `oaf/no-colour-borders` fails a `border-*`, `outline-*`, `ring-*` or `divide-*` class in a theme colour
-  that is not neutral (outside a focus variant), a tone edge class (`*-border`), and an arbitrary shadow or line that
-  reads a colour token. `pnpm check:border-colour` (CI, and its unit test) fails a stylesheet's `border*`, `outline*`
-  or `box-shadow` whose colour tokens do not resolve, in every mode, to a neutral token, and a thin pseudo-element
-  stripe in a colour. SVG strokes (diagram edges and node shapes) are drawings, not checked here.
+- **Guards.** `oaf/no-colour-borders` fails a `border-*`, `outline-*`, `ring-*`, `ring-offset-*`, `inset-ring-*`,
+  `divide-*` or `shadow-*` class in a colour that is not neutral (every side, logical ones included; outside a
+  `focus-visible` variant), a tone edge class (`*-border`), Tailwind 4's `border-(--x)` and `[border-color:…]` forms, a
+  colour written out (`border-[red]`), a pseudo-element's bar or line in a colour, a line class built from an
+  expression (`` `border-${tone}` ``), and a style object or `style.*` property that draws a line in a colour.
+  `pnpm check:border-colour` (CI, and its unit test) fails a stylesheet's `border*`, `border-image`, `outline*`,
+  `box-shadow` or `column-rule` (with or without `-webkit-`) whose colour does not resolve, in every mode, to a
+  neutral token (`currentColor` counts as a tone), a thin pseudo-element stripe or bar in a colour or gradient however
+  its edges are written, and a diagram node shape's `stroke` and `color` (`.oaf-shape`). The focus token may draw an
+  outline, shadow or shape stroke anywhere; the accent only in a selector that is focused itself (`:focus-visible`,
+  `:has(… :focus-visible)`, never under `:not()` or before `~`/`+`). Diagram edges are not checked: an edge is not a
+  border.
 - **Status rings and diagram nodes are neutral too** (the user, 2026-12-29). The working ring (`fb-sweep-ring`, and a
   node's sweep) is a `--oaf-activity-ring-track` track (`border`) with a darker head (`--oaf-activity-sheen`,
-  `fg-muted`); the attention and outcome rings (`fb-ring-attention`, `fb-ring-once`, `fb-ring-static`, a node's Needs
+  `fg-muted`). The track is faint on purpose (about 1.25:1 at rest, light and dark): the moving head carries the
+  state (about 6:1), and with reduced motion the ring is a dashed `border-strong` ring, so it never rests on the
+  track alone; the attention and outcome rings (`fb-ring-attention`, `fb-ring-once`, `fb-ring-static`, a node's Needs
   you and outcome rings) draw in `--oaf-attention-ring-color` (`border-strong`, a canvas node's Needs you ring
   too). Every node shape tone draws the `border-strong` outline: a running or failed step a 2 px stroke, a problem its
-  note in danger words, each state its badge's icon and word. A selected node is the selected surface plus a ring in
+  warning icon and its note or value in words (a facet: the warning icon in place of its own, the value semibold),
+  each state its badge's icon and word. A selected node is the selected surface plus a ring in
   the ink outside the outline; keyboard focus draws the focus ring outside that. Diagram edges keep their colours and
-  their flow animation: an edge is not a border. The guard checks a node shape's `stroke` and `color` (`.oaf-shape`).
+  their flow animation: an edge is not a border.
 
 ## Focus
 

@@ -5,7 +5,7 @@
  * `pnpm check:contrast`: every token pair of src/ds/contrast.ts (the allowed pairings, src/ds/TOKENS.md), in both
  * themes (ADR 0007 point 7), standard and with increased contrast (`prefers-contrast: more`), and every status
  * colour's hue distance from the accent, and that the grey ramp (`--oaf-ref-gray-*`, Neutrals N1) never drifts to violet. With increased contrast it also checks the steps between fills
- * (STEP_PAIRS, SUBTLE_STEP_PAIRS) and the tinted edges (MORE_NON_TEXT_PAIRS). An installation checks its brand override by naming its stylesheet after the command
+ * (STEP_PAIRS, SUBTLE_STEP_PAIRS). An installation checks its brand override by naming its stylesheet after the command
  * (`pnpm check:contrast brand.css`): it is read after tokens.css, so its `--oaf-brand-*` values win, in both
  * variants.
  */
