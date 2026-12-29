@@ -35,6 +35,12 @@
  *
  * A screen that holds something a reload would lose passes `beforeReload`, called right before the
  * reload and only then. If it throws, the page is not reloaded and the import's error is shown.
+ *
+ * The development gallery (`ds-gallery.html`) turns the recovery off with `neverReloadOnFailedImport`
+ * before it draws (oaf-ui#329). It puts the app's path in the address bar, so a reload there would load
+ * the app's `index.html` instead of the gallery, and a test would end on Sign in with no trace of the
+ * failed import. There a failed import is rethrown to the screen's error boundary, before anything is
+ * written to `sessionStorage`. Only the gallery's entry calls it; the app's entry never does.
  */
 import { createElement, lazy, type ComponentProps, type ComponentType, type FunctionComponent } from "react";
 
@@ -46,6 +52,18 @@ export interface ReloadDeps {
   reload(): void;
   now(): number;
   online(): boolean;
+  /** True where a failed import must never reload the page (the development gallery). */
+  neverReload?(): boolean;
+}
+
+let reloadTurnedOff = false;
+
+/**
+ * Turns the reload-once recovery off for every lazy screen of this page: a failed import is rethrown,
+ * the page stays where it is. For the development gallery's entry only, called before its first render.
+ */
+export function neverReloadOnFailedImport(): void {
+  reloadTurnedOff = true;
 }
 
 const browser: ReloadDeps = {
@@ -53,6 +71,7 @@ const browser: ReloadDeps = {
   reload: () => window.location.reload(),
   now: () => Date.now(),
   online: () => window.navigator.onLine !== false,
+  neverReload: () => reloadTurnedOff,
 };
 
 /** Runs `load`; on failure reloads the page once (see above) and otherwise rethrows. */
@@ -60,7 +79,7 @@ export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps =
   try {
     return await load();
   } catch (error) {
-    if (!deps.online()) throw error;
+    if (deps.neverReload?.() || !deps.online()) throw error;
     let last: number;
     try {
       const storage = deps.storage();
