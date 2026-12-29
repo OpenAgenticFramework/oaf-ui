@@ -15,7 +15,10 @@ import { expect, test, type Page, type Route } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
 // The workflows list: a lazy screen of its own (the builder's start page it used was retired, oaf-ui#121).
-const LIST = `${HARNESS}?screens&theme=light&path=${encodeURIComponent("/workflows")}`;
+// `chunk_reload`: the harness turns the recovery off unless asked (oaf-ui#329), and here it is what is tested.
+const LIST = `${HARNESS}?screens&theme=light&chunk_reload&path=${encodeURIComponent("/workflows")}`;
+// The same screen as most specs open one: the app's path in the address bar (`at=`), recovery off.
+const LIST_AT = `${HARNESS}?screens&theme=light&at=${encodeURIComponent("/workflows")}`;
 // The development server's module, or the production build's hashed chunk (the CSP run serves a
 // build: playwright.csp.config.ts).
 const CHUNK = /\/(src\/screens\/m08\/WorkflowList\.tsx|assets\/WorkflowList-[\w-]+\.js)(\?.*)?$/;
@@ -59,4 +62,21 @@ test("a chunk still missing after that reload shows the error, and does not relo
   // Settled, not between reloads: it stays at two documents.
   await page.waitForTimeout(1_000);
   expect(upgrade.loads()).toBe(2);
+});
+
+test("in the gallery a chunk that fails shows the error and stays in the harness, with no reload (oaf-ui#329)", async ({ page }) => {
+  await upgradeUnder(page, Infinity);
+  // Every document, whatever its address: a reload here would fetch the app's path, not the harness.
+  let documents = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents += 1;
+  });
+  await page.goto(LIST_AT);
+  await expect(page.getByText("This could not be completed.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  // Settled: one document, the harness's, and no Sign in.
+  await page.waitForTimeout(1_000);
+  expect(documents).toBe(1);
+  expect(await page.evaluate(() => typeof (window as unknown as { __oafRefreshCalls?: unknown }).__oafRefreshCalls)).toBe("function");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
 });

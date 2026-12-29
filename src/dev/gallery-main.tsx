@@ -22,6 +22,7 @@ import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
 import { SAMPLE_EXPLAIN, SAMPLE_NOTE, SAMPLE_REASON } from "./sampleExplain";
+import { neverReloadOnFailedImport } from "../lazyRoute";
 
 /** An 8 x 8 PNG of one colour: the gallery's uploaded agent picture (`?agent_picture`). */
 const AGENT_PICTURE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mO4Ga+NFTEMLQkA2UZYwclwBUYAAAAASUVORK5CYII=";
@@ -1359,6 +1360,11 @@ const at = params.get("at");
 // A fragment on the harness's own address is kept when `at` names none: it is how a test hands the
 // page an approval link without the value ever being part of a query string.
 if (at) window.history.replaceState(null, "", at.includes("#") ? at : `${at}${window.location.hash}`);
+// A reload would load that address, which is the app and not this harness: a test would end on Sign
+// in. So a lazy screen whose import fails shows its error boundary here instead (oaf-ui#329).
+// `?chunk_reload` keeps the app's reload-once recovery, for the spec that proves it (oaf-ui#126,
+// `e2e/stale-chunk.spec.ts`); its pages keep the harness's own address (`path=`, not `at=`).
+if (!params.has("chunk_reload")) neverReloadOnFailedImport();
 
 const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
 const root = createRoot(document.getElementById("root")!);
