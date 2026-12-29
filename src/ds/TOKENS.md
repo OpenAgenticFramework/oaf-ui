@@ -267,8 +267,20 @@ one by hand.
   has none. The agent made from a template gets its own robot from the id the service gives it, which exists only
   once the agent is made: the form says so first, and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
+- **Traits.** Seven, each one word of the id's stream in this order: hue (8), head (6), eyes (8), mouth (4),
+  antenna (5), ears (2), corners (12): 167,424 combinations. Below 24 px the mouth and ears are left out, so 20,928
+  combinations at 16 and 20 px (combinations, not a promise that each one can be told apart at a glance).
+  **Corners** (added 2026-12-29) are ink pieces on the head's two top corners (round, pointed or long ears, horns,
+  lugs, bolts, double spikes, four with a single piece, or none), drawn under the robot: they change its outline,
+  which is what still reads at 16 px (HIG `icons.md`: "Create a recognizable, highly simplified design"), so they
+  stay at every size. Same ink, no new colour. They keep about 1 unit (half a pixel at 16 px) clear of the antenna:
+  in 10 head and antenna pairs that would touch, the corner moves out and down and the pieces shrink
+  (`CORNER_CLEARANCE` in `robot.ts`, measured for every head, antenna and corners option by `robot.test.ts`). The
+  square, tv and tall heads with two antennas draw no corners at all (pieces small enough to clear the antennas
+  did not read at 16 px), and their `corners` feature is none, so telling robots apart counts them as none.
 - **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
-  agent's face. A new look is a new style.
+  agent's face. A new look is a new style. A new trait is only ever appended as a later word of the stream and
+  must leave every earlier feature and shape byte-identical (`robot.golden.test.ts` pins 208 ids).
 
 ## Space (4 px base)
 
