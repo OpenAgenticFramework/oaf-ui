@@ -57,7 +57,7 @@
 .home-intro { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
 .home-cta { display: flex; flex-wrap: wrap; gap: var(--oaf-space-inline-sm); padding-top: var(--oaf-space-stack-sm); }
 
-/* One-click examples: text only, one button each, no icon tiles. */
+/* One-click examples: one button each, led by its decorative drawing (TOKENS.md "Illustrations"), no icon tiles. */
 .home-examples { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
 .home-examples__list {
   list-style: none;
@@ -78,8 +78,9 @@
   /* A control a person must find: the strong edge (TOKENS.md, border-strong, at least 3:1). */
   border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
   border-radius: var(--oaf-radius-lg);
-  /* Solid, in the page colour: its text never sits on a dot of the page grid (TOKENS.md "Page ground"). */
-  background: var(--oaf-color-bg-page);
+  /* Solid, raised: its text never sits on a dot of the page grid (TOKENS.md "Page ground"), and in dark the
+     drawing's near-black panel reads inside it (TOKENS.md "Illustrations"). */
+  background: var(--oaf-color-bg-surface);
   text-align: start;
   cursor: pointer;
 }
@@ -88,6 +89,9 @@
 .home-example:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
 .home-example:disabled { cursor: not-allowed; border-color: var(--oaf-color-border); }
 .home-example:disabled > * { color: var(--oaf-color-fg-disabled); }
+.home-example__drawing { margin-bottom: var(--oaf-space-stack-xs); }
+/* The card is the one container: the drawing's panel keeps its fill, not a second edge (forced colours keep it). */
+@media (forced-colors: none) { .home-example__drawing { border-color: transparent; } }
 .home-example__kind { margin-top: auto; padding-top: var(--oaf-space-stack-xs); }
 
 /* ---- since your last visit: quiet, grouped, at most 5 rows */

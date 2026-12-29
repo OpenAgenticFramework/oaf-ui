@@ -324,6 +324,22 @@
   --oaf-toast-duration-default: 5000ms;
   --oaf-field-error-icon-size: var(--oaf-ref-size-16);
 
+  /* component: illustration (src/ds/illustration, TOKENS.md "Illustrations"). LED style: rows of dot-size dots every
+     dot-pitch along each line, over a faint solid trace (stroke at trace-opacity); the faint dot grid inside one or two
+     shapes at fill-opacity; a tint wash behind the drawing. The panel: empty states, onboarding and the blocked page
+     (panel-width by panel-height, smaller on a phone, below); a Home example card's band (band-height). */
+  --oaf-illustration-stroke: 1px;
+  --oaf-illustration-stroke-more: 2px;
+  --oaf-illustration-dot-size: 1.7px;
+  --oaf-illustration-dot-pitch: 3.2;
+  --oaf-illustration-trace-opacity: 0.22;
+  --oaf-illustration-fill-opacity: 0.45;
+  --oaf-illustration-wash: 7%;
+  --oaf-illustration-panel-width: 11rem;
+  --oaf-illustration-panel-height: 6.5rem;
+  --oaf-illustration-band-height: 4rem;
+  --oaf-illustration-radius: var(--oaf-radius-lg);
+
   /* component: diagram (the agent diagram and the edit canvas) */
   --oaf-diagram-link-gap: var(--oaf-ref-space-16);
   --oaf-diagram-link-gap-compact: var(--oaf-ref-space-12);
@@ -473,6 +489,11 @@
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-light);
   --oaf-diagram-edge-color-dim: var(--oaf-ref-gray-400);
+  /* Illustrations: the panel and the three tints (white-grey line, electric blue = the accent, Needs you teal).
+     Light: no glow (a tint wash instead). */
+  --oaf-illustration-panel: var(--oaf-color-bg-subtle);
+  --oaf-illustration-line: var(--oaf-ref-gray-600);
+  --oaf-illustration-glow: none;
 }
 
 /* Theme values: dark (the default theme, v1.5) */
@@ -532,6 +553,12 @@
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-dark-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-dark);
   --oaf-diagram-edge-color-dim: var(--oaf-ref-gray-500);
+  /* Illustrations: a near-black panel (the page colour) inside the raised card (the surface), and a soft glow, two
+     drop-shadows in the drawing's own tint (currentColor), only inside the illustration. */
+  --oaf-illustration-panel: var(--oaf-color-bg-page);
+  --oaf-illustration-line: var(--oaf-ref-gray-150);
+  --oaf-illustration-glow: drop-shadow(0 0 1.5px color-mix(in srgb, currentColor 75%, transparent))
+    drop-shadow(0 0 6px color-mix(in srgb, currentColor 40%, transparent));
 }
 
 /* Derived from the theme values: redeclared on both, so they recompute in each theme */
@@ -621,6 +648,12 @@
   --oaf-diagram-edge-color-failed: var(--oaf-color-danger);
   --oaf-diagram-edge-color-passed: var(--oaf-color-success);
   --oaf-diagram-dot-color: var(--oaf-color-border);
+  /* Illustrations: electric blue is the accent (TOKENS.md rule 5's one exception, "Illustrations"); teal is the
+     Needs you tone and is drawn only on the Needs you screen. */
+  --oaf-illustration-blue: var(--oaf-color-accent);
+  --oaf-illustration-teal: var(--oaf-color-needs-you);
+  /* the panel's hairline: decorative (the drawing is aria-hidden), so it holds its shape on any ground */
+  --oaf-illustration-border: var(--oaf-color-border);
 
   /* The page ground (TOKENS.md "Page ground"): the diagram canvas's dot grid behind every page, one full-colour
      1 px dot every 24 px, as the canvas draws it (React Flow's Background, gap 24, size 1). Drawn on the root's
@@ -757,6 +790,12 @@
     /* the material is solid here (the block above); said again as its opacity so check:contrast measures it so */
     --oaf-material-opacity: 100%;
     --oaf-focus-ring-width: 3px;
+    /* Illustrations: solid lines in full ink (the dots, the inner grid, the glow and the wash go: illustration.css) */
+    --oaf-illustration-line: var(--oaf-color-fg);
+    --oaf-illustration-blue: var(--oaf-color-fg);
+    --oaf-illustration-teal: var(--oaf-color-fg);
+    --oaf-illustration-glow: none;
+    --oaf-illustration-wash: 0%;
   }
 }
 
@@ -811,6 +850,9 @@
     --oaf-text-heading-line: var(--oaf-ref-line-height-28);
     --oaf-text-display-size: var(--oaf-ref-font-size-28);
     --oaf-text-display-line: var(--oaf-ref-line-height-34);
+    /* an illustration's panel on a phone: 160 by 96 (the drawing scales down with it) */
+    --oaf-illustration-panel-width: 10rem;
+    --oaf-illustration-panel-height: 6rem;
   }
 }
 

@@ -71,7 +71,7 @@ export default function OAuthApps() {
       <ResultLine text={notice} />
       {apps.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
+          <EmptyState illustration="connections" titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.oauth_apps")}>

@@ -1,0 +1,139 @@
+/*
+ * Illustration (Illustration.tsx; TOKENS.md "Illustrations"). Tokens only: `--oaf-illustration-*` (tokens.css) and the
+ * motion tokens. One tint per drawing (`data-tint`): white-grey `line`, electric blue `blue` (the accent: rule 5's one
+ * exception), Needs you `teal`. The drawing's shapes are drawn twice from one <g>: a faint solid trace, then rows of
+ * round dots (a zero-length dash every dot pitch with round caps). Node dots (`.nd`) are solid. Decorative only.
+ */
+.oaf-illustration {
+  --oaf-illustration-tone: var(--oaf-illustration-line);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--oaf-illustration-panel-width);
+  max-width: 100%;
+  height: var(--oaf-illustration-panel-height);
+  border: var(--oaf-border-width) solid var(--oaf-illustration-border);
+  border-radius: var(--oaf-illustration-radius);
+  overflow: hidden;
+  color: var(--oaf-illustration-tone);
+  /* the soft tint wash behind the drawing, on the solid panel (no page dot ever falls inside a drawing) */
+  background:
+    radial-gradient(
+      60% 70% at 50% 50%,
+      color-mix(in srgb, var(--oaf-illustration-tone) var(--oaf-illustration-wash), transparent),
+      transparent 70%
+    ),
+    var(--oaf-illustration-panel);
+}
+/* Left out on phones where it would push the task down (`hideOnPhone`). */
+@media (max-width: 599px) {
+  .oaf-illustration--wide-only { display: none; }
+}
+.oaf-illustration[data-tint="blue"] {
+  --oaf-illustration-tone: var(--oaf-illustration-blue);
+}
+.oaf-illustration[data-tint="teal"] {
+  --oaf-illustration-tone: var(--oaf-illustration-teal);
+}
+/* a Home example card: a band as wide as the card */
+.oaf-illustration[data-size="band"] {
+  width: 100%;
+  height: var(--oaf-illustration-band-height);
+}
+
+.oaf-illustration__svg {
+  display: block;
+  overflow: visible;
+  /* drawn at its own size, smaller where the panel is (a phone): never cropped */
+  max-width: calc(100% - var(--oaf-space-inset-lg));
+  max-height: calc(100% - var(--oaf-space-inset-sm));
+  height: auto;
+  /* dark: the glow, two soft drop-shadows in the tint; light: none */
+  filter: var(--oaf-illustration-glow);
+}
+.oaf-illustration use {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oaf-illustration__trace {
+  stroke-width: var(--oaf-illustration-stroke);
+  opacity: var(--oaf-illustration-trace-opacity);
+}
+.oaf-illustration__dots {
+  stroke-width: var(--oaf-illustration-dot-size);
+  stroke-dasharray: 0 var(--oaf-illustration-dot-pitch);
+}
+.oaf-illustration .nd {
+  fill: currentColor;
+  stroke: none;
+}
+.oaf-illustration__grid {
+  fill: currentColor;
+  opacity: var(--oaf-illustration-fill-opacity);
+}
+
+/* The draw-in: a mask that opens left to right (the data-flow direction) once, over duration-illustrate. Transform
+   only (TOKENS.md "Motion"); never loops; nothing moves under reduced motion. */
+.oaf-illustration mask {
+  mask-type: alpha;
+}
+.oaf-illustration__reveal {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oaf-illustration__reveal {
+    animation: oaf-illustration-draw var(--oaf-motion-duration-illustrate) var(--oaf-motion-ease-out) both;
+  }
+}
+@keyframes oaf-illustration-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Reduced transparency: no blur glow, no wash. */
+@media (prefers-reduced-transparency: reduce) {
+  .oaf-illustration {
+    --oaf-illustration-glow: none;
+    --oaf-illustration-wash: 0%;
+  }
+}
+
+/* Increased contrast: solid lines in full ink (the colours, glow and wash are set in tokens.css), no dots, no grid. */
+@media (prefers-contrast: more) {
+  .oaf-illustration {
+    --oaf-illustration-fill-opacity: 0;
+  }
+  .oaf-illustration__trace {
+    opacity: 1;
+    stroke-width: var(--oaf-illustration-stroke-more);
+  }
+  .oaf-illustration__dots {
+    display: none;
+  }
+}
+
+/* Forced colours: solid lines in the system ink on the system ground; no dots, grid, glow or wash. */
+@media (forced-colors: active) {
+  .oaf-illustration,
+  .oaf-illustration[data-tint] {
+    forced-color-adjust: none;
+    --oaf-illustration-tone: CanvasText;
+    --oaf-illustration-glow: none;
+    --oaf-illustration-wash: 0%;
+    --oaf-illustration-fill-opacity: 0;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .oaf-illustration__trace {
+    opacity: 1;
+    stroke-width: var(--oaf-illustration-stroke-more);
+  }
+  .oaf-illustration__dots {
+    display: none;
+  }
+}

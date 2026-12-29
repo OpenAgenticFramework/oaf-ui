@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import { errorResponse, FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { plantE1Run } from "../../api/fake.workflowRuns";
-import { renderSignedIn } from "../harness";
+import { markupOf, renderSignedIn } from "../harness";
 import PendingActions, { PendingActionPage, isOwnAction } from "./PendingActions";
 
 function seeded() {
@@ -266,7 +266,7 @@ test("a request this person may not open reads exactly as one that does not exis
     expect(screen.getByRole("link", { name: "Needs you" })).toHaveAttribute("href", "/runs/pending");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(view.container).not.toHaveTextContent("pact_x");
-    pages.push(view.container.innerHTML);
+    pages.push(markupOf(view.container));
     titles.push(document.title);
     view.unmount();
   }

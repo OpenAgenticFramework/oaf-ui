@@ -15,7 +15,7 @@
  *   agent as a whole and for threads the caller owns, admins included (ruling 8).
  */
 import { useInfiniteQuery, type UseInfiniteQueryResult, type InfiniteData } from "@tanstack/react-query";
-import { KeyRound, MessagesSquare, StickyNote, User } from "lucide-react";
+import { KeyRound, StickyNote, User } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -103,7 +103,7 @@ export function ThreadsPanel({
       </div>
       {threads.isError && <ApiErrorMessage error={asErrorBody(threads.error)} />}
       {threads.isPending && <Loading thing={t("agents.threads.title").toLowerCase()} onRetry={() => void threads.refetch()} />}
-      {threads.isSuccess && rows.length === 0 && !threads.hasNextPage && <EmptyState titleKey="agents.threads.empty" bodyKey="agent_feedback.threads_empty_body" icon={MessagesSquare} />}
+      {threads.isSuccess && rows.length === 0 && !threads.hasNextPage && <EmptyState titleKey="agents.threads.empty" bodyKey="agent_feedback.threads_empty_body" />}
       {threads.isSuccess && rows.length === 0 && threads.hasNextPage && <NothingHereYet />}
       {rows.length > 0 && (
         <Table stack aria-label={t("agents.threads.title")}>

@@ -114,7 +114,12 @@ Visual hierarchy`: "place the most important items near the top"):
 `stack-2xl` (48) above and below, `stack-md` (16) between its parts, a dashed edge. `EmptyState` (what goes here, with
 its offers) and `NoMatch` (a search or filter found nothing, with one way out) both wear it, and so does the empty
 canvas's card; a new page does not draw its own (a few older boxes remain: the Runs no-match and the Runs tabs'
-empty boxes, Alert rules, Upgrade check). Take an optional `icon` (decoration) above the title. On a page wider than
+empty boxes, Alert rules, Upgrade check). Above the title sits a line drawing on its own panel (`Illustration`, 176
+by 104, 160 by 96 on a phone; TOKENS.md "Illustrations"): the area's own (`illustration`: `runs`, `agents`, `workflows`,
+`connections`, `templates`, `needsYou` on the Needs you inbox), else `empty`; `NoMatch` draws `noMatch`. It is
+decoration (`aria-hidden`), the box's first part, centred, `stack-md` above the title, and draws in once; the
+words carry the meaning. In dark the box is the slightly raised card (`bg-surface`) and the drawing's panel the
+near-black page colour. The empty canvas's card keeps its 56 px icon tile (no drawing on the canvas). On a page wider than
 reading width (`grid`, and a `list` page such as Connections) wrap it in `CardGridEmpty`, which keeps it at 760 and centred.
 
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an

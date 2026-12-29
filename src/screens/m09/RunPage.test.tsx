@@ -9,7 +9,7 @@ import { e1Script, e1StepRows, plantE1Run } from "../../api/fake.workflowRuns";
 import { buttonVariants } from "../../ds/components/button";
 import { TechnicalLevelContext } from "../../ds/technicalLevel";
 import { i18n } from "../../i18n";
-import { renderSignedIn } from "../harness";
+import { markupOf, renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import { heldRunLink, runOnDiagramPath } from "./PendingActionShared";
 import { useReadable } from "./readable";
@@ -203,7 +203,7 @@ test("a run this person may not open reads exactly as one that does not exist", 
     expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this run, or you can't open it");
     expect(screen.getByRole("link", { name: "All runs" })).toHaveAttribute("href", "/runs");
     expect(screen.queryByRole("alert")).toBeNull();
-    pages.push(view.container.innerHTML);
+    pages.push(markupOf(view.container));
     titles.push(document.title);
     view.unmount();
   }

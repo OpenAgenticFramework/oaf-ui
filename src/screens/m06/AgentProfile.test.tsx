@@ -5,7 +5,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi, type FakeThreadMessage } from "../../api/fake";
-import { queryClientOf, renderFully, renderSignedIn } from "../harness";
+import { markupOf, queryClientOf, renderFully, renderSignedIn } from "../harness";
 import AgentPage from "./AgentProfile";
 import { fillIn } from "./agentPageTest";
 
@@ -313,7 +313,7 @@ test("an agent this person may not open reads exactly as one that does not exist
     expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this agent, or you can't open it");
     expect(screen.getByRole("link", { name: "All agents" })).toHaveAttribute("href", "/agents");
     expect(screen.queryByRole("alert")).toBeNull();
-    screens.push(view.container.innerHTML);
+    screens.push(markupOf(view.container));
     view.unmount();
   }
   expect(screens[1]).toBe(screens[0]);

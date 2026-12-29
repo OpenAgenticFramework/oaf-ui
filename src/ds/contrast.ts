@@ -126,6 +126,11 @@ export const NON_TEXT_PAIRS: Pair[] = [
   [c("blocked"), c("bg-disabled")],
   // A field's invalid border and error icon.
   ...on("field-error-border", [...BASE_SURFACES]),
+  // Illustrations (src/ds/illustration): each drawing's tint (white-grey, electric blue, Needs you teal) on its
+  // own solid panel. Decorative, but drawn to the non-text minimum anyway; full ink with increased contrast.
+  ...on("illustration-line", ["illustration-panel"]),
+  ...on("illustration-blue", ["illustration-panel"]),
+  ...on("illustration-teal", ["illustration-panel"]),
   // Agent avatars (AgentRobotAvatar): each robot against its own tile and, where a row is hovered or
   // chosen, against the surfaces around it.
   ...Array.from({ length: AVATAR_HUES }, (_, n) =>

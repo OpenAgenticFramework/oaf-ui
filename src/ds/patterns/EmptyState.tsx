@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { ExternalLink, Inbox, SearchX, Sparkles, X, type LucideIcon } from "lucide-react";
+import { ExternalLink, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { cn } from "../cn";
-import { drawIconRef } from "./Banner";
+import { Illustration, type IllustrationName } from "../illustration";
 import "./notices.css";
 
 /**
@@ -28,9 +28,10 @@ const EMPTY_BODY = "max-w-prose text-pretty text-ui text-fg-muted";
  * the two things somebody can do from a screen with nothing on it, and the only one that works
  * before the assistant exists.
  *
- * `icon` is the mark above the title (decoration: the words carry the meaning), on a round teal tile
- * (feedback states, empty A); without one it is an inbox. Its strokes draw once as it arrives
- * (`fb-draw`, `duration-illustrate` 640 ms); under reduced motion it is simply drawn.
+ * `illustration` is the drawing above the title (`Illustration`, TOKENS.md "Illustrations"): decoration, the
+ * words carry the meaning. An area names its own (`runs`, `agents`, `workflows`, `connections`, `templates`,
+ * `needsYou`); without one it is `empty`, a list with no rows yet. It draws in once, left to right
+ * (`duration-illustrate` 640 ms); under reduced motion it is simply drawn.
  *
  * `action` is the third: the one thing that would actually fill this screen, when the screen knows
  * what that is. An empty state that names the missing step is better than one that can only send
@@ -42,7 +43,7 @@ const EMPTY_BODY = "max-w-prose text-pretty text-ui text-fg-muted";
 export function EmptyState(props: {
   titleKey: string;
   bodyKey: string;
-  icon?: LucideIcon;
+  illustration?: IllustrationName;
   offerAssistant?: boolean;
   onAskAssistant?: () => void;
   helpHref?: string;
@@ -51,7 +52,7 @@ export function EmptyState(props: {
   const t = useT();
   return (
     <section className={EMPTY_BOX}>
-      <FeedbackTile icon={props.icon ?? Inbox} />
+      <Illustration name={props.illustration ?? "empty"} />
       <h2 className="text-title font-semibold">{t(props.titleKey)}</h2>
       <p className={EMPTY_BODY}>{t(props.bodyKey)}</p>
       {props.action}
@@ -81,21 +82,21 @@ export function EmptyState(props: {
 /**
  * A list or search that matches nothing: what happened, and (in `action`) one way out. The same box as
  * `EmptyState`, for text that is already translated; never the page's title (its heading is an `h2`).
- * Its mark is a crossed-out search on the teal tile unless `icon` says otherwise. `onClearSearch` adds
+ * Its drawing is `noMatch` (a list and a search that found nothing) unless `illustration` says otherwise. `onClearSearch` adds
  * "Clear search" (feedback states, empty: no results). The sentence a screen reader hears comes from
  * `NoMatchStatus`, which the list keeps mounted beside its search box.
  */
 export function NoMatch({
   title,
   body,
-  icon,
+  illustration = "noMatch",
   action,
   onClearSearch,
   ...rest
 }: {
   title: string;
   body: string;
-  icon?: LucideIcon;
+  illustration?: IllustrationName;
   action?: ReactNode;
   onClearSearch?: () => void;
   "data-testid"?: string;
@@ -103,7 +104,7 @@ export function NoMatch({
   const t = useT();
   return (
     <section className={EMPTY_BOX} {...rest}>
-      <FeedbackTile icon={icon ?? SearchX} />
+      <Illustration name={illustration} draw={false} />
       <h2 className="text-title font-semibold text-fg">{title}</h2>
       <p className={EMPTY_BODY}>{body}</p>
       {(action || onClearSearch) && (
@@ -142,18 +143,6 @@ export function NoMatchStatus({ query, matches, sentence, className }: { query: 
     <p role="status" data-testid="no-match-status" className={cn("sr-only", className)}>
       {text}
     </p>
-  );
-}
-
-/**
- * The round teal mark of an empty or no-match box (`--oaf-feedback-tile`, the empty tone); its icon's
- * strokes draw once over `duration-illustrate`.
- */
-function FeedbackTile({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span aria-hidden className="oaf-feedback-tile" data-feedback-tile>
-      <Icon aria-hidden ref={drawIconRef} className="fb-draw fb-draw-illustrate" />
-    </span>
   );
 }
 

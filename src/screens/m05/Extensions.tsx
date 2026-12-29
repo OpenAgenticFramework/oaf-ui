@@ -32,7 +32,7 @@ export default function Extensions() {
       <SectionHead title={t("connections.section.extensions")} intro={t("connections.extensions.body")} />
       {packages.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
+          <EmptyState illustration="connections" titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.extensions")}>

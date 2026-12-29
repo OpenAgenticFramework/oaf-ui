@@ -105,7 +105,7 @@ export default function McpServers() {
       {error && <ApiErrorMessage error={error} />}
       {servers.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant action={add} />
+          <EmptyState illustration="connections" titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant action={add} />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.mcp")}>
