@@ -18,6 +18,8 @@ COPY security-headers.conf /etc/nginx/oaf/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY scripts/runtime-config.sh /usr/local/bin/oaf-runtime-config
 COPY docker-entrypoint.sh /docker-entrypoint.sh
+# The licence and notices travel with the image, outside the nginx root: kept, never served.
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md src/ds/fonts/IBMPlexSans-LICENSE.txt /usr/share/licenses/oaf-ui/
 RUN chmod +x /docker-entrypoint.sh /usr/local/bin/oaf-runtime-config \
   && printf 'set $oaf_api_origin "";\n' > /etc/nginx/oaf/api-origin.conf
 ENV OAF_API_BASE_URL=http://localhost:8000
