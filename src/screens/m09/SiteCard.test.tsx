@@ -10,7 +10,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { FakeApi, errorResponse } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { LiveRunCard } from "./LiveRun";
 import PendingActions, { PendingActionPage } from "./PendingActions";
@@ -161,4 +161,25 @@ test("the waiting card is in the Needs you look, and the pressed answer is busy 
   release();
   await waitFor(() => expect(approves(fake, actionId)).toEqual([{ comment: null, host_scope: "once" }]));
   expect(rejects(fake, actionId)).toEqual([]);
+});
+
+test("an agent the person may not read is never named by its id: the words once refused, no id while read", async () => {
+  const fake = new FakeApi();
+  const { actionId } = fake.plantSiteCard({ agentId: "agt_hidden", host: "example.com" });
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("GET", "/v1/agents/agt_hidden", async () => {
+    await held;
+    return errorResponse(404, "agent.not_found");
+  });
+  await renderSignedIn(fake, () => <PendingActionPage actionId={actionId} />);
+
+  // While the agent is read: the generic subject, with no id.
+  expect(await screen.findByRole("heading", { level: 1, name: "An agent wants to open example.com" })).toBeVisible();
+  expect(document.body).not.toHaveTextContent("agt_hidden");
+
+  // Once the read is refused: the words for an agent the person cannot see.
+  release();
+  expect(await screen.findByRole("heading", { level: 1, name: "An agent you can't see wants to open example.com" })).toBeVisible();
+  expect(document.body).not.toHaveTextContent("agt_hidden");
 });

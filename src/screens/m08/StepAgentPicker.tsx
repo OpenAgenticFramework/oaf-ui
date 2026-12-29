@@ -8,7 +8,8 @@
  * is kept and shown as not found, like `StepToolPicker.tsx` keeps a tool it does not list.
  *
  * When the list cannot be read, or the saved value is not an id at all, the field stays the text box it
- * was (`fallback`), so nothing is out of reach.
+ * was (`fallback`), so nothing is out of reach. A failed re-read keeps the list already read: the
+ * fallback is for a list never read, not for a copy that is still good (review 314b P3-1).
  */
 import type { ReactNode } from "react";
 import { useApi } from "../../api/react";
@@ -20,7 +21,7 @@ export function StepAgentPicker({ value, editable, onCommit, fallback }: { value
   const t = useT();
   // Read again whenever the step's panel shows it: publishing, a new agent or a deletion changes the choices (review 314 P2-1).
   const directory = useAgentDirectory(useApi(), true, true);
-  if (directory.isError || (value !== undefined && typeof value !== "string")) return <>{fallback}</>;
+  if ((directory.isError && !directory.data) || (value !== undefined && typeof value !== "string")) return <>{fallback}</>;
   const agents: AgentChoice[] | undefined = directory.data
     ? [...directory.data].map(([id, entry]) => ({ id, name: entry.name, pictureFileId: entry.pictureFileId, published: entry.published, version: entry.version }))
     : undefined;

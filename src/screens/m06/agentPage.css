@@ -327,14 +327,22 @@
     margin-inline-end: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-lg));
   }
   /* Open, the panel lies over the stage: the row ends at its leading edge and wraps (its Legend is in the panel's More
-     then, AgentCanvasPage), so what shows of it is pressable (review 313b P1-1). Below about 760 px the panel covers
-     the stage, the row with it, as it covers the diagram. */
+     then, AgentCanvasPage), so what shows of it is pressable (review 313b P1-1). */
   .oaf-agent-page:has(.oaf-rpanel[data-state="open"]) .oaf-ad__tools {
     margin-inline-end: calc(min(var(--oaf-canvas-drawer-width), 100vw - var(--oaf-size-target-min)) - var(--oaf-space-inline-lg));
   }
   .oaf-agent-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-ad__tools {
     margin-inline-end: calc(min(var(--oaf-canvas-drawer-width-wide), 100vw - var(--oaf-size-target-min)) - var(--oaf-space-inline-lg));
   }
+  /* When what is left there cannot hold the row's controls (`data-panel-covers`, measured by AgentCanvasPage: 600 to
+     639 px, and up to about 768 px at 200 % text), the panel covers the stage up to the Menu ribbon's room, as the
+     sheet does on a phone, and the stage is hidden: nothing is drawn, focusable or pressable under the panel
+     (review 313c P2-1). The row keeps its box (visibility, not display), so the measure does not flip back. */
+  .oaf-agent-page[data-panel-covers]:has(.oaf-rpanel[data-state="open"]) .oaf-rpanel {
+    width: calc(100% - var(--oaf-shell-ribbon-room));
+    max-width: none;
+  }
+  .oaf-agent-page[data-panel-covers]:has(.oaf-rpanel[data-state="open"]) .oaf-agent-page__stage { visibility: hidden; }
 }
 /*
  * On a phone the picker never shrinks below its words (flex-shrink 0): when the row cannot hold it beside Diagram | List,
