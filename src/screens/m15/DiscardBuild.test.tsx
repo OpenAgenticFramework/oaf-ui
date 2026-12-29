@@ -50,6 +50,27 @@ async function agentBuild() {
 
 const discardPath = (id: string) => `/v1/assistant/conversations/${id}/discard`;
 
+/**
+ * A workflow build started the way a person does, in New workflow's "With the assistant", once the assistant
+ * has made its draft workflow. The builder is not rendered yet.
+ */
+async function workflowBuild(user: ReturnType<typeof userEvent.setup>) {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.onboardingProfile().completed = true;
+  fake.enableWorkflowAssistant();
+  const started = await renderSignedIn(fake, () => <NewWorkflowDialog onClose={() => {}} initialWay="assistant" />);
+  const start = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(start).getByRole("radio", { name: "With the assistant" })).toBeChecked());
+  await user.type(within(start).getByRole("textbox", { name: /^Describe the workflow in one sentence/ }), "Answer open support tickets.");
+  await user.click(within(start).getByRole("button", { name: "Start with the assistant" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/asc_/));
+  started.unmount();
+  const id = decodeURIComponent(window.location.pathname.split("/").at(-1)!);
+  await waitFor(() => expect(fake.workflows.rows.length).toBe(1), { timeout: 5_000 });
+  return { fake, id, workflow: fake.workflows.rows[0] };
+}
+
 async function openDiscard(user: ReturnType<typeof userEvent.setup>, item: string) {
   await user.click(await screen.findByRole("button", { name: "More actions" }, { timeout: 5_000 }));
   await user.click(await screen.findByRole("menuitem", { name: item }));
@@ -143,25 +164,10 @@ test("in Spanish the dialog says Descartar, and what is lost", async () => {
 });
 
 test("the workflow builder discards its draft workflow and ends the conversation", async () => {
-  const fake = new FakeApi();
-  fake.makeAssistantReady();
-  fake.onboardingProfile().completed = true;
-  fake.enableWorkflowAssistant();
   const user = userEvent.setup();
-  // Started the way a person does, in New workflow's "With the assistant".
-  const started = await renderSignedIn(fake, () => <NewWorkflowDialog onClose={() => {}} initialWay="assistant" />);
-  const start = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(start).getByRole("radio", { name: "With the assistant" })).toBeChecked());
-  await user.type(within(start).getByRole("textbox", { name: /^Describe the workflow in one sentence/ }), "Answer open support tickets.");
-  await user.click(within(start).getByRole("button", { name: "Start with the assistant" }));
-  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/asc_/));
-  started.unmount();
-  const id = decodeURIComponent(window.location.pathname.split("/").at(-1)!);
-
+  const { fake, id, workflow } = await workflowBuild(user);
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
   // The assistant has made the workflow: its name heads the page.
-  await waitFor(() => expect(fake.workflows.rows.length).toBe(1), { timeout: 5_000 });
-  const workflow = fake.workflows.rows[0];
   await screen.findByRole("heading", { level: 1, name: workflow.name }, { timeout: 5_000 });
   const dialog = await openDiscard(user, "Discard draft");
   expect(dialog).toHaveTextContent(`You lose the workflow ${workflow.name} and everything set in it so far. The conversation that builds it ends.`);
@@ -169,6 +175,63 @@ test("the workflow builder discards its draft workflow and ends the conversation
   await waitFor(() => expect(window.location.pathname).toBe("/"));
   expect(fake.requestsTo(`/v1/workflows/${workflow.id}`, "DELETE")).toHaveLength(1);
   expect(fake.requestsTo(discardPath(id), "POST")).toHaveLength(1);
+});
+
+test("the workflow builder: the draft deleted but the close refused, the builder no longer shows the workflow, and trying again ends the conversation", async () => {
+  const user = userEvent.setup();
+  const { fake, id, workflow } = await workflowBuild(user);
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await screen.findByRole("heading", { level: 1, name: workflow.name }, { timeout: 5_000 });
+  fake.failNext("POST", discardPath(id), 503, "platform.unavailable");
+  let dialog = await openDiscard(user, "Discard draft");
+  await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+  expect(await within(dialog).findByRole("alert")).toBeVisible();
+  expect(fake.workflows.rows.some((w) => w.id === workflow.id)).toBe(false);
+  // Read again at once: the not-found wins over the copy read before, so only the conversation is left to end.
+  await waitFor(() => expect(dialog).toHaveTextContent("Its draft has been removed already."));
+  expect(dialog).not.toHaveTextContent(`You lose the workflow ${workflow.name}`);
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("heading", { level: 1, name: workflow.name })).toBeNull();
+  expect(screen.queryByTestId("builder-publish")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Discard build"]);
+  await user.keyboard("{Escape}");
+  dialog = await openDiscard(user, "Discard build");
+  await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  expect(fake.requestsTo(`/v1/workflows/${workflow.id}`, "DELETE")).toHaveLength(1);
+  expect(fake.requestsTo(discardPath(id), "POST")).toHaveLength(2);
+});
+
+test("the workflow builder: a draft already gone offers Discard build, which only ends the conversation", async () => {
+  const user = userEvent.setup();
+  const { fake, id, workflow } = await workflowBuild(user);
+  fake.workflows.rows.splice(fake.workflows.rows.indexOf(workflow), 1);
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  const dialog = await openDiscard(user, "Discard build");
+  expect(dialog).toHaveTextContent("Its draft has been removed already.");
+  expect(screen.queryByRole("heading", { level: 1, name: workflow.name })).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  expect(fake.requests.filter((r) => r.method === "DELETE")).toEqual([]);
+  expect(fake.requestsTo(discardPath(id), "POST")).toHaveLength(1);
+});
+
+test("the workflow builder: a draft that fails to load is not taken for gone, and nothing is discarded", async () => {
+  const user = userEvent.setup();
+  const { fake, id, workflow } = await workflowBuild(user);
+  fake.on("GET", `/v1/workflows/${workflow.id}`, () => new Response(JSON.stringify({ error: { code: "platform.unavailable", message: "down" } }), { status: 503, headers: { "content-type": "application/json" } }), Infinity);
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  const dialog = await openDiscard(user, "Discard build");
+  expect(within(dialog).getByRole("heading", { name: "Can't discard yet" })).toBeVisible();
+  expect(dialog).not.toHaveTextContent("Its draft has been removed already.");
+  expect(within(dialog).queryByRole("button", { name: "Discard" })).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Try again" })).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fake.requests.filter((r) => r.method === "DELETE")).toEqual([]);
+  expect(fake.requestsTo(discardPath(id), "POST")).toEqual([]);
 });
 
 // ---- what is offered (review of #299: P1-1, P1-2, P2-3) --------------------------------------------------
@@ -222,21 +285,8 @@ test("a stopped agent, which was published, is not offered Discard draft in the 
 });
 
 test("a stopped workflow, which was published, is not offered Discard draft in the builder", async () => {
-  const fake = new FakeApi();
-  fake.makeAssistantReady();
-  fake.onboardingProfile().completed = true;
-  fake.enableWorkflowAssistant();
   const user = userEvent.setup();
-  const started = await renderSignedIn(fake, () => <NewWorkflowDialog onClose={() => {}} initialWay="assistant" />);
-  const start = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(start).getByRole("radio", { name: "With the assistant" })).toBeChecked());
-  await user.type(within(start).getByRole("textbox", { name: /^Describe the workflow in one sentence/ }), "Answer open support tickets.");
-  await user.click(within(start).getByRole("button", { name: "Start with the assistant" }));
-  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/asc_/));
-  started.unmount();
-  const id = decodeURIComponent(window.location.pathname.split("/").at(-1)!);
-  await waitFor(() => expect(fake.workflows.rows.length).toBe(1), { timeout: 5_000 });
-  const workflow = fake.workflows.rows[0];
+  const { fake, id, workflow } = await workflowBuild(user);
   Object.assign(workflow, { state: "draft", first_published_at: "2026-12-01T00:00:00Z", last_live_version: 1 });
 
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
