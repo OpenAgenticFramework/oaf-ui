@@ -2,11 +2,12 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The blocked look** (feedback states, d-state blocked B, approved 2026-12-20): a page that cannot show
- * what was asked for. A 56 px amber tile (the blocked tone, shared with warning: approved 6) with a tone
- * stripe settles 8 px into place; a lock's shackle then closes. Under it a word in the tone with its icon
- * ("Can't open"), the page's `h1`, a muted hint and the ways out. Under reduced motion it is simply
- * there: the tile, the closed lock and the word carry it.
+ * **The blocked look** (feedback states, d-state blocked B, approved 2026-12-20; its tile is a drawing since
+ * the illustrations, TOKENS.md "Illustrations"): a page that cannot show what was asked for. A line drawing
+ * (`blocked`: the steps reach a lock; `notFound`: the edge breaks off) draws in once, then a word in the
+ * blocked tone with its icon ("Can't open"), the page's `h1`, a muted hint and the ways out. The drawing is
+ * decoration in the neutral tint: the state is the word, its icon and its tone. Under reduced motion it is
+ * simply there.
  *
  * It is a page, not an interruption: no live region and no alert; the `h1` is the message.
  *
@@ -16,6 +17,7 @@
 import { ArrowLeft, Check, Copy, House, Lock, MapPinOff, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../ds/components/button";
+import { Illustration } from "../ds/illustration";
 import { drawIconRef } from "../ds/patterns/Banner";
 import { useCopy } from "../ds/patterns/copy";
 import { Page, PageHeader } from "../ds/patterns/Page";
@@ -36,7 +38,7 @@ export function BlockedState({
   className,
   ...rest
 }: {
-  /** The tile's mark: a lock (can't open, the default), a crossed-out pin (not found). */
+  /** The word's mark: a lock (can't open, the default; drawing `blocked`), a crossed-out pin (not found; drawing `notFound`). */
   icon?: LucideIcon;
   /** The short word beside the tone's icon, above the title ("Can't open"). */
   word: string;
@@ -49,9 +51,7 @@ export function BlockedState({
 }) {
   return (
     <div data-blocked="" className={cn("grid justify-items-start gap-stack-md", className)} {...rest}>
-      <span aria-hidden className="oaf-blocked-tile fb-settle" data-shackle={Icon === Lock ? "" : undefined}>
-        <Icon aria-hidden />
-      </span>
+      <Illustration name={Icon === MapPinOff ? "notFound" : "blocked"} />
       <span className="inline-flex items-center gap-inline-xs text-caption font-medium text-blocked">
         <Icon aria-hidden className="size-icon-sm shrink-0" />
         {word}

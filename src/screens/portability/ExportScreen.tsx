@@ -24,7 +24,7 @@
  * one arrives ticked, and the rest of the lists are still there to add to it.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CircleCheck, Download, FileStack, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, Download, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -146,7 +146,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       {agents.isError && <Refusal error={asErrorBody(agents.error)} />}
       {workflows.isError && <Refusal error={asErrorBody(workflows.error)} />}
       {reading && !agents.isError && !workflows.isError && <Loading />}
-      {!reading && empty && <EmptyState icon={FileStack} titleKey="portability.nothing_to_export" bodyKey="portability.nothing_to_export_body" />}
+      {!reading && empty && <EmptyState titleKey="portability.nothing_to_export" bodyKey="portability.nothing_to_export_body" />}
       {!reading && !empty && (
         // The filter, the lists, the count and the button are one form: stack-md apart, the page gap above.
         <div className="grid gap-stack-md">

@@ -11,7 +11,7 @@
  * it reaches past the first page. More rows load on request.
  */
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Building2, Search, Users } from "lucide-react";
+import { Search } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -125,7 +125,7 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
         {search ? (
           <NoMatch title={t("directory.no_match")} body={t("ds.no_match.sentence", { query: search })} onClearSearch={onClearSearch} />
         ) : (
-          <EmptyState icon={Building2} titleKey="directory.workspaces.empty" bodyKey="directory.workspaces.empty_body" />
+          <EmptyState titleKey="directory.workspaces.empty" bodyKey="directory.workspaces.empty_body" />
         )}
       </>
     );
@@ -202,7 +202,7 @@ function UserList({ search, onClearSearch }: { search: string; onClearSearch(): 
         {search ? (
           <NoMatch title={t("directory.no_match")} body={t("ds.no_match.sentence", { query: search })} onClearSearch={onClearSearch} />
         ) : (
-          <EmptyState icon={Users} titleKey="directory.users.empty" bodyKey="directory.users.empty_body" />
+          <EmptyState titleKey="directory.users.empty" bodyKey="directory.users.empty_body" />
         )}
       </>
     );

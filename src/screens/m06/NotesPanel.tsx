@@ -18,7 +18,7 @@
  * `MemoryTab` puts this and `ThreadsPanel` on one tab.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { NotebookPen, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -157,7 +157,7 @@ export function NotesPanel({
       )}
       {notes.isError && <ApiErrorMessage error={asErrorBody(notes.error)} />}
       {notes.isPending && <Loading thing={t("agents.notes.list").toLowerCase()} onRetry={() => void notes.refetch()} />}
-      {notes.isSuccess && items.length === 0 && !notes.hasNextPage && <EmptyState titleKey="agents.notes.empty" bodyKey="agent_feedback.notes_empty_body" icon={NotebookPen} />}
+      {notes.isSuccess && items.length === 0 && !notes.hasNextPage && <EmptyState titleKey="agents.notes.empty" bodyKey="agent_feedback.notes_empty_body" />}
       {notes.isSuccess && items.length === 0 && notes.hasNextPage && <NothingHereYet />}
       {items.length > 0 && (
         <ul className="grid gap-2" aria-label={t("agents.notes.list")}>

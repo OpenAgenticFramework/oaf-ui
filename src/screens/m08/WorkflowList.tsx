@@ -33,7 +33,7 @@
  * published workflow whose stored trio still holds unclassified (old data) shows the generic symbol.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
+import { CheckCircle2, FilePen, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -154,7 +154,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
         <CardGridEmpty>
           <EmptyState
-            icon={Workflow}
+            illustration="workflows"
             titleKey="pages.workflows.title"
             bodyKey="pages.workflows.body"
             offerAssistant

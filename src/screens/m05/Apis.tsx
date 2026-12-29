@@ -77,7 +77,7 @@ export default function Apis() {
       <ResultLine text={notice} />
       {imports.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
+          <EmptyState illustration="connections" titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("apis.imported_title")}>

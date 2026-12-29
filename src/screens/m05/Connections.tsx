@@ -133,7 +133,7 @@ function Services() {
       <ResultLine tone={notice.tone} text={notice.text} />
       {connections.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
+          <EmptyState illustration="connections" titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.services")}>

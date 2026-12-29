@@ -6,7 +6,7 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { Bot, CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
 import { Canvas, CanvasLegend, NODE_ROLES, NodeShape, SHAPE_PADDING, ShapeGlyph, type NodeRole, type NodeShapeProps, type WorkflowGraph } from "../ds/canvas";
@@ -55,6 +55,7 @@ import {
   useToast,
 } from "../ds/components";
 import { AgentPicker, type AgentChoice } from "../ds/patterns/AgentPicker";
+import { Illustration, ILLUSTRATION_NAMES } from "../ds/illustration";
 import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, ErrorSummary, LockLine, Markdown, NoMatch, SectionLinks, StatusBadge } from "../ds/patterns";
 import { BlockedState, CopyLinkButton } from "../shell/Blocked";
 
@@ -542,6 +543,16 @@ export function Gallery() {
         </div>
       </Section>
       <FeedbackNotices />
+      <Section title="Illustrations (decorative LED line drawings, one tint each)">
+        <ul data-testid="gallery-illustrations" className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+          {ILLUSTRATION_NAMES.map((name) => (
+            <li key={name} className="grid justify-items-center gap-stack-xs rounded-lg border border-border bg-surface p-3">
+              <Illustration name={name} />
+              <span className="font-mono text-caption text-fg-muted">{name}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
       <Section title="Patterns">
         <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />
         <DetailOnDemand summary={<span>Run run_1 finished.</span>} raw={{ id: "run_1", state: "done" }} />
@@ -619,7 +630,7 @@ function FeedbackNotices() {
         </Form>
       </div>
       <div className="grid gap-2" data-shot="empty">
-        <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" icon={Bot} />
+        <EmptyState illustration="agents" titleKey="pages.agents.title" bodyKey="pages.agents.body" />
         <NoMatch title='No agent matches "zzqx"' body="Try another word, or clear the search." onClearSearch={() => {}} />
       </div>
       <div data-shot="blocked">
