@@ -112,6 +112,26 @@ const HEAD_CORNER = [
 ] as const;
 /** How big the corner pieces are around their corner. */
 const PIECE_SCALE = 1.25;
+/**
+ * Where an antenna would touch the corner pieces, keyed `head-antenna`: the corner moves `dx` outward and `dy`
+ * down and the pieces take `scale`, just enough to keep about 1 unit of air (`robot.test.ts` measures every
+ * head x antenna x corners). The other pairs keep the corner and PIECE_SCALE.
+ */
+const CORNER_CLEARANCE: Readonly<Record<string, { dx: number; dy: number; scale: number }>> = {
+  "0-2": { dx: 1, dy: 1, scale: 0.95 }, // square, two antennas
+  "0-4": { dx: 0.5, dy: 0, scale: 1.15 }, // square, cap
+  "1-2": { dx: 1, dy: 0.5, scale: 0.95 }, // round, two antennas
+  "1-4": { dx: 0.5, dy: 0, scale: 1.15 }, // round, cap
+  "2-2": { dx: 1, dy: 1, scale: 0.85 }, // tv, two antennas
+  "2-4": { dx: 0.5, dy: 0.5, scale: 1.15 }, // tv, cap
+  "3-2": { dx: 1, dy: 0.5, scale: 1.05 }, // dome, two antennas
+  "3-4": { dx: 0.5, dy: 0.5, scale: 1.15 }, // dome, cap
+  "4-2": { dx: 1, dy: 3, scale: 0.85 }, // tall, two antennas
+  "4-3": { dx: 1, dy: 0, scale: 1.25 }, // tall, spike
+  "4-4": { dx: 1, dy: 2, scale: 0.95 }, // tall, cap
+  "5-2": { dx: 0.5, dy: 0.5, scale: 0.95 }, // chamfer, two antennas
+  "5-4": { dx: 0, dy: 0, scale: 1.05 }, // chamfer, cap
+};
 
 /** The robot's features: the whole contract between an id and its picture. */
 export function robotFeatures(id: string): RobotFeatures {
@@ -198,8 +218,7 @@ function antenna(kind: number, top: number): RobotShape[] {
  * outward 60 degrees from the horizontal, so they rise more than they spread and stay on the tile at every
  * size (`robot.test.ts` checks it).
  */
-function cornerPiece(kind: number, ax: number, ay: number, s: 1 | -1): RobotShape[] {
-  const k = PIECE_SCALE;
+function cornerPiece(kind: number, ax: number, ay: number, s: 1 | -1, k: number): RobotShape[] {
   const out = [s * 0.5, -0.866];
   const across = [0.866, s * 0.5];
   const at = (u: number, v: number): [number, number] => [ax + k * (out[0] * u + across[0] * v), ay + k * (out[1] * u + across[1] * v)];
@@ -226,23 +245,26 @@ function cornerPiece(kind: number, ax: number, ay: number, s: 1 | -1): RobotShap
   }
 }
 
-/** The corner pieces for a head, drawn first (under the robot): they only change its outline. */
-export function cornerPieces(kind: number, head: number): RobotShape[] {
-  const [ax, ay] = HEAD_CORNER[head];
+/** The corner pieces for a head and its antenna, drawn first (under the robot): they only change its outline. */
+export function cornerPieces(kind: number, head: number, antenna: number): RobotShape[] {
+  const fit = CORNER_CLEARANCE[`${head}-${antenna}`] ?? { dx: 0, dy: 0, scale: PIECE_SCALE };
+  const ax = HEAD_CORNER[head][0] - fit.dx;
+  const ay = HEAD_CORNER[head][1] + fit.dy;
   const bx = 32 - ax;
+  const k = fit.scale;
   switch (kind) {
     case 0:
       return [];
     case 7:
-      return cornerPiece(6, bx, ay, 1); // one bolt, right
+      return cornerPiece(6, bx, ay, 1, k); // one bolt, right
     case 8:
-      return cornerPiece(1, ax, ay, -1); // one round ear, left
+      return cornerPiece(1, ax, ay, -1, k); // one round ear, left
     case 9:
-      return cornerPiece(2, bx, ay, 1); // one pointed ear, right
+      return cornerPiece(2, bx, ay, 1, k); // one pointed ear, right
     case 11:
-      return cornerPiece(3, ax, ay, -1); // one long ear, left
+      return cornerPiece(3, ax, ay, -1, k); // one long ear, left
     default:
-      return [...cornerPiece(kind, ax, ay, -1), ...cornerPiece(kind, bx, ay, 1)];
+      return [...cornerPiece(kind, ax, ay, -1, k), ...cornerPiece(kind, bx, ay, 1, k)];
   }
 }
 
@@ -253,7 +275,7 @@ export function robot(id: string, size: number): Robot {
   const features = robotFeatures(id);
   const small = size < ROBOT_FULL_FROM;
   const shapes = [
-    ...cornerPieces(features.corners, features.head),
+    ...cornerPieces(features.corners, features.head, features.antenna),
     ...(small ? [] : ears(features.ears)),
     ...antenna(features.antenna, HEAD_TOP[features.head]),
     path("ink", HEADS[features.head]),

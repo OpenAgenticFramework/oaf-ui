@@ -22,7 +22,7 @@ test("known ids keep their robots (the approved mockups, .ux-redesign/avatars)",
   expect(robotFeatures("agt_0190f6a1b2c3d4e5f60718293a4b5c6d")).toEqual({ hue: 7, head: 5, eyes: 2, mouth: 1, antenna: 3, ears: 1, corners: 9 });
   // The snapshot is the approved drawing; the corner pieces come in front of it.
   const drawn = robot("agt_0190f6a1b2c3d4e5f60718293a4b5c6d", 32);
-  const lead = cornerPieces(drawn.features.corners, drawn.features.head).length;
+  const lead = cornerPieces(drawn.features.corners, drawn.features.head, drawn.features.antenna).length;
   expect(drawn.shapes.slice(lead)).toMatchSnapshot();
 });
 
@@ -88,7 +88,7 @@ test("corners spread evenly over their 12 options, and add combinations at small
 test("corner pieces are drawn below 24 px too, first and in ink, so they never cover the face", () => {
   for (const id of sampleIds(300)) {
     const f = robotFeatures(id);
-    const pieces = cornerPieces(f.corners, f.head);
+    const pieces = cornerPieces(f.corners, f.head, f.antenna);
     for (const size of [16, 20, ROBOT_FULL_FROM, 32]) {
       const drawn = robot(id, size);
       expect(drawn.shapes.slice(0, pieces.length)).toEqual(pieces);
@@ -122,7 +122,7 @@ test("every corner piece stays on the tile, on every head, full and small (the t
   const small = (v: number, c: number) => c + (v - c) * ROBOT_SMALL_SCALE;
   for (let kind = 0; kind < CORNERS; kind += 1) {
     for (let head = 0; head < 6; head += 1) {
-      for (const s of cornerPieces(kind, head)) {
+      for (const s of Array.from({ length: 5 }, (_, antenna) => cornerPieces(kind, head, antenna)).flat()) {
         for (const [px, py] of outline(s)) {
           for (const [x, y] of [[px, py], [small(px, 16), small(py, 17)]]) {
             expect(x).toBeGreaterThanOrEqual(0.4);
@@ -231,7 +231,7 @@ function antennaShapes(): { head: number; antenna: number; shapes: RobotShape[] 
     const f = robotFeatures(id);
     const key = `${f.head}-${f.antenna}`;
     if (out.has(key)) continue;
-    const shapes = robot(id, 32).shapes.slice(cornerPieces(f.corners, f.head).length + (f.ears ? 2 : 0));
+    const shapes = robot(id, 32).shapes.slice(cornerPieces(f.corners, f.head, f.antenna).length + (f.ears ? 2 : 0));
     const ink: RobotShape[] = [];
     for (const s of shapes) {
       if (s.tone === "cut") break;
@@ -243,17 +243,26 @@ function antennaShapes(): { head: number; antenna: number; shapes: RobotShape[] 
 }
 
 // Review of #331 (P1-1): the corner pieces must leave the antenna readable, about 1 unit (half a pixel at 16 px)
-// away from it, on every head x antenna x corners. Today 70 of the 330 cases are closer (37 overlap), the approved
-// mockup included; the geometry fix waits for the user's decision, so this is `test.fails` until then: it passes
-// while the collision is there and turns red the moment the fix lands, which is when `.fails` is removed.
-test.fails("corner pieces keep about 1 unit from the antenna on every head, antenna and corners option", () => {
+// away from it, on every head x antenna x corners. Before the fix 70 of the 330 cases were closer (37 overlapped).
+test("corner pieces keep about 1 unit from the antenna on every head, antenna and corners option", () => {
   const close: string[] = [];
   for (const { head, antenna, shapes } of antennaShapes()) {
     if (!shapes.length) continue;
     for (let kind = 1; kind < CORNERS; kind += 1) {
-      const g = shapeGap(cornerPieces(kind, head), shapes);
+      const g = shapeGap(cornerPieces(kind, head, antenna), shapes);
       if (g < 0.95) close.push(`head ${head} antenna ${antenna} corners ${kind}: ${g.toFixed(2)}`);
     }
   }
   expect(close).toEqual([]);
+});
+
+test("only the 13 head x antenna pairs that touched move their corner pieces; the rest keep the approved ones", () => {
+  const moved: string[] = [];
+  for (let head = 0; head < 6; head += 1) {
+    for (let antenna = 1; antenna < 5; antenna += 1) {
+      if (JSON.stringify(cornerPieces(1, head, antenna)) !== JSON.stringify(cornerPieces(1, head, 0))) moved.push(`${head}-${antenna}`);
+      for (let kind = 0; kind < CORNERS; kind += 1) expect(cornerPieces(kind, head, antenna).length).toBe(cornerPieces(kind, head, 0).length);
+    }
+  }
+  expect(moved.sort()).toEqual(["0-2", "0-4", "1-2", "1-4", "2-2", "2-4", "3-2", "3-4", "4-2", "4-3", "4-4", "5-2", "5-4"]);
 });
