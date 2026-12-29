@@ -660,17 +660,19 @@
   /* the panel's hairline: decorative (the drawing is aria-hidden), so it holds its shape on any ground */
   --oaf-illustration-border: var(--oaf-color-border);
 
-  /* The page ground (TOKENS.md "Page ground"): the diagram canvas's dot grid behind every page, one full-colour
-     1 px dot every 24 px, as the canvas draws it (React Flow's Background, gap 24, size 1). Drawn on the root's
-     background (index.css), so it scrolls with the document; texture only. Loose text sits on a plate of the page
-     colour (`.oaf-plate`), spread around it by `plate-spread` without moving the layout. */
+  /* The page ground (TOKENS.md "Page ground"): the agent diagram's dot grid behind every page, the same dot drawn the
+     same way as the agent page's canvas (agentPage.css): a full-colour core `page-dot-size` across (2 px) with a half
+     pixel soft edge, every 24 px. A 1 px dot drew a quarter of the canvas dot's ink and all but vanished on a dark
+     2x display (measurements/page-ground.md). Drawn on the root's background (index.css), so it scrolls with the
+     document; texture only. Loose text sits on a plate of the page colour (`.oaf-plate`), spread around it by
+     `plate-spread` without moving the layout. */
   --oaf-page-dot-color: var(--oaf-diagram-dot-color);
   --oaf-page-dot-gap: 24px;
-  --oaf-page-dot-size: 1px;
+  --oaf-page-dot-size: 2px;
   --oaf-page-ground-image: radial-gradient(
-    circle at calc(var(--oaf-page-dot-gap) / 2 + var(--oaf-page-dot-size) / 2) calc(var(--oaf-page-dot-gap) / 2 + var(--oaf-page-dot-size) / 2),
+    circle,
     var(--oaf-page-dot-color) calc(var(--oaf-page-dot-size) / 2),
-    transparent calc(var(--oaf-page-dot-size) / 2)
+    transparent calc(var(--oaf-page-dot-size) / 2 + 0.5px)
   );
   --oaf-plate-spread: 8px;
 
