@@ -8,7 +8,9 @@
 .oaf-agent-page {
   position: relative;
   height: 100dvh;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box still scrolls when focus moves to something past its edge (the panel's ribbon as
+     the panel closes, at large text), and the whole page slid sideways under the Menu ribbon (review 313b P2-1). */
+  overflow: clip;
   background-color: var(--oaf-color-bg-canvas);
   background-image: radial-gradient(circle, var(--oaf-diagram-dot-color) 1px, transparent 1.5px);
   background-size: var(--oaf-canvas-dot-gap) var(--oaf-canvas-dot-gap);
@@ -323,6 +325,15 @@
 @media (min-width: 600px) and (max-width: 959px) {
   .oaf-agent-page:has(.oaf-rpanel[data-state="closed"]) .oaf-ad__tools {
     margin-inline-end: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-lg));
+  }
+  /* Open, the panel lies over the stage: the row ends at its leading edge and wraps (its Legend is in the panel's More
+     then, AgentCanvasPage), so what shows of it is pressable (review 313b P1-1). Below about 760 px the panel covers
+     the stage, the row with it, as it covers the diagram. */
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"]) .oaf-ad__tools {
+    margin-inline-end: calc(min(var(--oaf-canvas-drawer-width), 100vw - var(--oaf-size-target-min)) - var(--oaf-space-inline-lg));
+  }
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-ad__tools {
+    margin-inline-end: calc(min(var(--oaf-canvas-drawer-width-wide), 100vw - var(--oaf-size-target-min)) - var(--oaf-space-inline-lg));
   }
 }
 /*

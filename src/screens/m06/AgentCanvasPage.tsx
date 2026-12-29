@@ -39,7 +39,7 @@
  */
 import { Activity, Brain, CircleCheck, Code, Cpu, History, List, MessageSquare, Pencil, Settings, Workflow, type LucideIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
+import { MOBILE_QUERY, OVERLAY_PANEL_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Segmented } from "../../ds/components/segmented";
@@ -228,6 +228,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
   // Heard as the width changes: on a phone the Legend is in the More menu.
   const phoneNow = useMediaQuery(MOBILE_QUERY);
+  // Below 960 px the open panel lies over the stage, the tools row's end under it (review 313b P1-1).
+  const overlayNow = useMediaQuery(OVERLAY_PANEL_QUERY);
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
   // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
@@ -244,17 +246,36 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const [details, setDetails] = useState<OpenNode | null>(null);
   // The diagram first at every width (the connectors show the order on a phone too).
   const [listView, setListView] = useState(false);
-  // The Legend opened from the More menu (phone), and the button focus goes back to when it closes.
+  // The Legend opened from the More menu, and the button focus goes back to when it closes.
   const [legendOpen, setLegendOpen] = useState(false);
+  // Opened from More and still showing: the row keeps no Legend button until it closes (the panel closed meanwhile).
+  const [legendFromMenu, setLegendFromMenu] = useState(false);
   const legendFrom = useRef<HTMLElement | null>(null);
-  const legendReturnFocus = useCallback(() => legendFrom.current, []);
+  const toolsRoot = useRef<HTMLDivElement | null>(null);
+  const legendReturnFocus = useCallback(() => {
+    const from = legendFrom.current;
+    // ⋯ in a panel that closed to show the Legend (below 960 px) cannot take focus: the row's Legend button, once
+    // drawn again, takes it instead.
+    if (from && !from.closest('.oaf-rpanel[data-state="closed"]')) return from;
+    requestAnimationFrame(() => toolsRoot.current?.querySelector<HTMLElement>(".oaf-ad__tools .oaf-legend__toggle")?.focus());
+    return null;
+  }, []);
+  const onLegendOpenChange = useCallback((next: boolean) => {
+    setLegendOpen(next);
+    if (!next) setLegendFromMenu(false);
+  }, []);
   const openLegend = useCallback((from: HTMLElement | null) => {
     legendFrom.current = from;
-    // The sheet folds to its peek first: the Legend opens under the tools row, which an open sheet covers (review 313 P1-2).
+    setLegendFromMenu(true);
+    // The sheet folds to its peek (the panel closes below 960 px) first: the Legend opens under the tools row, which
+    // an open sheet or panel covers (review 313 P1-2, 313b P1-1).
     setOpen(false);
     // After the menu has closed and put focus back on ⋯, so the legend's own focus move comes last.
     requestAnimationFrame(() => setLegendOpen(true));
   }, []);
+  // The Legend lives in More on a phone, and below 960 px while the panel lies open over the row (or its Legend,
+  // opened from there, still shows).
+  const legendInMenu = phoneNow || (overlayNow && (open || legendFromMenu));
   const [peek, setPeek] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ target: NodeTarget; at: number } | null>(null);
   // The run picked for the diagram: `undefined` follows the default, `null` is "No run" chosen. A picked
@@ -540,10 +561,10 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   };
 
   return (
-    <div className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
+    <div ref={toolsRoot} className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
           Publish and ⋯ before the diagram. */}
-      <AgentMenuLegendContext.Provider value={phoneNow ? openLegend : null}>
+      <AgentMenuLegendContext.Provider value={legendInMenu ? openLegend : null}>
         <RightPanel
           id={panelId}
           label={t("agent_page.panel")}
@@ -571,9 +592,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
             selected={selected}
             listView={listView}
             onOpen={onOpenNode}
-            legendInMenu={phoneNow}
+            legendInMenu={legendInMenu}
             legendOpen={legendOpen}
-            onLegendOpenChange={setLegendOpen}
+            onLegendOpenChange={onLegendOpenChange}
             legendReturnFocus={legendReturnFocus}
             toolbar={
               <>

@@ -128,7 +128,9 @@
   min-width: 0;
   padding: var(--oaf-shell-ribbon-top) var(--oaf-space-inline-sm) var(--oaf-space-stack-sm) var(--oaf-space-inset-md);
 }
-.oaf-panel-head__row { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
+/* The row wraps when the heading's floor and the actions do not fit (large text): the actions go to a second line, at
+   its end, and stay on screen rather than past the panel's edge (review 313 P1-3, 313b P2-1). */
+.oaf-panel-head__row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
 .oaf-panel-head__heading {
   flex: 1 0 var(--oaf-canvas-name-min);
   min-width: var(--oaf-canvas-name-min);
@@ -176,7 +178,7 @@
   justify-content: center;
 }
 /* `hit-gap-md` between its 36 px icon buttons: their 44 px regions touch, never overlap (TOKENS.md "Sizes"). */
-.oaf-panel-head__actions { flex: none; display: flex; align-items: center; gap: var(--oaf-space-hit-gap-md); min-height: var(--oaf-size-control-md); }
+.oaf-panel-head__actions { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--oaf-space-hit-gap-md); min-height: var(--oaf-size-control-md); }
 .oaf-panel-head__below {
   display: flex;
   align-items: center;
@@ -325,10 +327,6 @@
   .oaf-bsheet__grabber-bar { background: CanvasText; }
 }
 .oaf-bsheet__peek .oaf-panel-head { padding-block-start: 0; padding-inline-end: 0; }
-/* At large text the peek's head row wraps: its actions (More) go to a second line, at its end, rather than off the
-   screen; HIG typography.md, a layout keeps its functions at the largest text sizes (review 313 P1-3). */
-.oaf-bsheet__peek .oaf-panel-head__row { flex-wrap: wrap; }
-.oaf-bsheet__peek .oaf-panel-head__actions { margin-inline-start: auto; }
 .oaf-bsheet__toggle {
   flex: none;
   display: flex;

@@ -333,6 +333,8 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
 
 `PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
 `below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
+When the name's floor and the actions do not fit on one line (large text), the actions wrap to a second line at its
+end, never past the panel's edge; the agent's avatar shrinks to 20 px before it would leave.
 
 - **Widths:** 440 (narrow) / 640 (`wide`) / one 336 between 960 and 1279 px (no wide toggle there; tabs and the ribbon go
   icon-only with a tooltip, the label stays the accessible name). It lies over the host; the host's main component
@@ -703,7 +705,10 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   390 px) the row goes below the Menu button, across the stage, instead of beside it (a rem container query, so it
   follows the text size). Only with the Legend in the More menu does its
   panel leave the row's flow (`data-legend-in-menu`); elsewhere (the builder) the Legend button stays in the row.
-  Opening the Legend from More folds the sheet to its peek first, so the panel is never behind it. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
+  Opening the Legend from More folds the sheet to its peek first, so the panel is never behind it. Between 600 and
+  959 px, while the panel lies open over the stage, the row ends at the panel's leading edge and the Legend is in the
+  panel's More too (opening it closes the panel; on close, focus goes to the row's Legend button); closed, the Legend
+  button is back in the row. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
   functions".
 - **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
   page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,

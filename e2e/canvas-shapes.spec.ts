@@ -222,6 +222,51 @@ for (const width of [600, 768, 834]) {
   });
 }
 
+for (const width of [768, 900]) {
+  test(`at ${width} px with the panel open the tools row is clear of it, and its Legend opens from More over the diagram (review 313b P1-1)`, async ({ page }) => {
+    await openAgentAt(page, width);
+    await expect(page.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "open");
+    const tools = page.getByRole("group", { name: "Diagram tools" });
+    // The segments' labels are what is pressed (each radio sits under its label, segmented.css).
+    for (const control of [tools.getByTestId("run-picker-trigger"), tools.locator(".oaf-segmented__item").first(), tools.locator(".oaf-segmented__item").last()]) {
+      await expect.poll(() => pressable(control)).toBe(true);
+    }
+    // No Legend button under the panel: it is the first item of the panel's More.
+    await expect(tools.getByRole("button", { name: "Legend" })).toHaveCount(0);
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Legend" }).click();
+    const legend = page.getByRole("group", { name: "What the diagram shows" });
+    await expect(legend).toBeFocused();
+    // The panel closed to show it: nothing is over it.
+    await expect(page.getByRole("region", { name: "Agent panel", includeHidden: true })).toHaveAttribute("data-state", "closed");
+    await expect.poll(() => pressable(legend.getByRole("button", { name: "Close the legend" }))).toBe(true);
+    // Closed, focus goes to the row's Legend button (More went with the panel).
+    await legend.getByRole("button", { name: "Close the legend" }).click();
+    await expect(tools.getByRole("button", { name: "Legend" })).toBeFocused();
+  });
+}
+
+test("in the builder at 768 px with its panel open, the Legend button stays in its row, clear of the panel (review 313b P1-1)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 844 });
+  await visitNewAgent(page);
+  await startAgentBuild(page, "Answer questions about our refund policy.");
+  const tools = page.getByRole("group", { name: "Diagram tools" });
+  await expect.poll(() => pressable(tools.getByRole("button", { name: "Legend" }))).toBe(true);
+});
+
+test("at 768 px and 150 % text, closing the panel leaves the page where it is: the run picker is clear of Menu (review 313b P2-1)", async ({ page }) => {
+  await openAgentAt(page, 768, 150);
+  await page.getByRole("button", { name: "Close panel" }).click();
+  const region = page.getByRole("region", { name: "Agent panel", includeHidden: true });
+  await expect(region).toHaveAttribute("data-state", "closed");
+  await expect(region).toBeHidden();
+  expect(await page.locator(".oaf-agent-page").evaluate((el) => el.scrollLeft)).toBe(0);
+  const menu = (await page.getByRole("button", { name: "Menu", exact: true }).boundingBox())!;
+  const picker = page.getByRole("group", { name: "Diagram tools" }).getByTestId("run-picker-trigger");
+  expect((await picker.boundingBox())!.x).toBeGreaterThanOrEqual(menu.x + menu.width);
+  await expect.poll(() => pressable(picker)).toBe(true);
+});
+
 for (const scale of [150, 200]) {
   test(`on a phone at ${scale} % text the tools row wraps and keeps every control on screen, More too (review 313 P1-3)`, async ({ page }) => {
     await openAgentAt(page, 390, scale);
