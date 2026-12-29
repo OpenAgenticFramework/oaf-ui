@@ -361,11 +361,15 @@ test("test_a_read_that_never_settles_is_bounded_by_its_own_deadline", async () =
   // A failure bound bounds nothing if a request never answers: nothing throws, no next tick is
   // scheduled, and the view sits for ever on a run it will never hear about again.
   const inner = fake.fetch;
+  // Held as a real fetch holds its request: a Request nothing refers to may be collected while it waits, and its
+  // signal then never aborts.
+  const pending: Request[] = [];
   Object.defineProperty(fake, "fetch", {
     configurable: true,
     value: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const request = input instanceof Request ? input : new Request(input, init);
       if (new URL(request.url).pathname.endsWith("/events")) {
+        pending.push(request);
         // Never resolves on its own; only the deadline's abort ends it.
         return new Promise<Response>((_resolve, reject) => {
           request.signal.addEventListener("abort", () => reject(request.signal.reason));

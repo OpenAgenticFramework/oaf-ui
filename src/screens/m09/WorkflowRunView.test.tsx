@@ -160,8 +160,10 @@ test("test_past_run_opens_read_only_identically", { timeout: 30_000 }, async () 
   expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
   expect(document.querySelector("[data-testid=run-canvas] .oaf-canvas")).toHaveAttribute("data-mode", "run");
   const pastPanel = (await openStep(user, "triage")).textContent;
-  // The same panel, apart from the clock times the two runs happened at and how long the planted steps took.
-  const strip = (s: string | null) => (s ?? "").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "").replace(/Done · [\d.]+ s/, "Done");
+  // The same panel, apart from the clock times the two runs happened at, how long the planted steps took, and the
+  // timeline's span, which runs to now and so changes when a minute ends between the two reads.
+  const strip = (s: string | null) => (s ?? "").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "").replace(/Done · [\d.]+ s/, "Done").replace(/Timeline, 0 to .*?(?=intake)/g, "Timeline");
+  expect(livePanel).toMatch(/Timeline, 0 to .*?intake/);
   expect(strip(pastPanel).split("Attempt")).toEqual(strip(livePanel).split("Attempt"));
   expect(fake.requests.slice(before).filter((r) => r.method !== "GET" && !r.path.startsWith("/v1/auth/"))).toEqual([]);
 });
