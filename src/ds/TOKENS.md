@@ -285,8 +285,9 @@ one by hand.
   at 24 px) from the eyes and from the head's top edge, and are left out where there is no such room (50 of the
   192 head, eyes and brows combinations, most on the low tv head and the dome). Expression: none, tilted (the
   same mouth, turned 10 degrees), surprise (a small "o") and triangle; it changes the mouth's shape, and a robot
-  without a mouth has none (its `expression` is 0). Both are mostly none (6 in 10 without brows, 7 in 10 keep
-  their mouth), so 45 % of the existing robots look different at 24 px and up and none at 16 and 20 px. Only
+  without a mouth has none (its `expression` is 0). Both are mostly none (about 7 in 10 draw no brows: 6 in 10
+  are dealt none, and 1 in 10 more are dealt brows with no room, which their `brows` feature reports as 0; 7 in
+  10 keep their mouth), so 45 % of the existing robots look different at 24 px and up and none at 16 and 20 px. Only
   calm faces: no frowning or sad brows, no alarm; a surprised mouth never gets arched brows. The face never
   stands for a run's status, which keeps its own icon and words (HIG `feedback.md`: "display status information
   in a passive way"). Every mouth keeps about 1 unit from the eyes and the head's edge (`robot.test.ts`).
@@ -525,7 +526,7 @@ HIG (apple-design skill, `references/hig/`):
   pixel soft edge, every 24 px), so the two read as one: the same ink per dot, measured in Chromium and WebKit at 1x
   and 2x (`measurements/page-ground.md` "Dot strength"; `e2e/page-ground.spec.ts` fails below 0.8 of the canvas). The
   first grid (1 px, after React Flow's `Background` size 1) drew a fifth to a quarter of that ink and all but
-  vanished on a dark 2x display (bug of 2026-12-29). Dot core on page: 1.17:1 light, 1.31:1 dark (measured): texture,
+  vanished on a dark 2x display (bug of 2026-12-29). Dot core on page: 1.21:1 light, 1.31:1 dark (measured): texture,
   not information.
 - Where it is drawn: the root's background (`index.css`), which covers the whole document and **scrolls with it**.
   Never a fixed layer (on phone WebKit it cost 2.2 to 2.8 times the median frame time) and never a React Flow
