@@ -212,7 +212,7 @@ export function StepWithAdd(props: CanvasNodeContentProps) {
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-full border border-dashed border-border-strong px-inline-xs text-xs text-fg-muted hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-full border border-dashed border-border-strong px-inline-xs text-xs text-fg-muted hover:border-border-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   aria-label={t("workflowCanvas.add.after", {
                     step: node.id,
                     port: portText(t, port),

@@ -316,7 +316,7 @@ function KindCard({ kind, checked, onPick }: { kind: ProviderKind; checked: bool
     <label
       className={cn(
         "flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface p-3 text-sm hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
-        checked && "border-accent bg-accent-subtle",
+        checked && "border-border-strong bg-accent-subtle",
       )}
     >
       <input

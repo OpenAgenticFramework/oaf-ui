@@ -20,15 +20,15 @@ export type BannerTone = "info" | "success" | "warning" | "danger" | "activity" 
 type Cue = "ring" | "draw" | "tilt" | "pop" | "spin" | "settle";
 
 const TONES: Record<BannerTone, { box: string; icon: string; Icon: LucideIcon; cue: Cue }> = {
-  info: { box: "border-info-border bg-info-bg", icon: "text-info", Icon: Info, cue: "ring" },
-  success: { box: "border-success-border bg-success-bg", icon: "text-success", Icon: CircleCheck, cue: "draw" },
-  warning: { box: "border-warning-border bg-warning-bg", icon: "text-warning", Icon: TriangleAlert, cue: "tilt" },
-  danger: { box: "border-danger-border bg-danger-bg", icon: "text-danger", Icon: CircleX, cue: "pop" },
-  activity: { box: "border-activity-border bg-activity-bg", icon: "text-activity", Icon: LoaderCircle, cue: "spin" },
-  offline: { box: "border-offline-border bg-offline-bg", icon: "text-offline", Icon: WifiOff, cue: "tilt" },
-  online: { box: "border-success-border bg-success-bg", icon: "text-success", Icon: CircleCheck, cue: "draw" },
-  blocked: { box: "border-blocked-border bg-blocked-bg", icon: "text-blocked", Icon: Lock, cue: "settle" },
-  empty: { box: "border-info-border bg-info-bg", icon: "text-info", Icon: Inbox, cue: "draw" },
+  info: { box: "border-transparent bg-info-bg", icon: "text-info", Icon: Info, cue: "ring" },
+  success: { box: "border-transparent bg-success-bg", icon: "text-success", Icon: CircleCheck, cue: "draw" },
+  warning: { box: "border-transparent bg-warning-bg", icon: "text-warning", Icon: TriangleAlert, cue: "tilt" },
+  danger: { box: "border-transparent bg-danger-bg", icon: "text-danger", Icon: CircleX, cue: "pop" },
+  activity: { box: "border-transparent bg-activity-bg", icon: "text-activity", Icon: LoaderCircle, cue: "spin" },
+  offline: { box: "border-transparent bg-offline-bg", icon: "text-offline", Icon: WifiOff, cue: "tilt" },
+  online: { box: "border-transparent bg-success-bg", icon: "text-success", Icon: CircleCheck, cue: "draw" },
+  blocked: { box: "border-transparent bg-blocked-bg", icon: "text-blocked", Icon: Lock, cue: "settle" },
+  empty: { box: "border-transparent bg-info-bg", icon: "text-info", Icon: Inbox, cue: "draw" },
 };
 
 const CUE_CLASS: Record<Cue, string> = {

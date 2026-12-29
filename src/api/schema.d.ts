@@ -65,6 +65,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/robot-seeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Agent Robots
+         * @description Seeds for robots no live agent of the workspace uses now, each a different robot: what
+         *     the New agent dialog and "Another robot" offer. With `differ_from`, each has another hue
+         *     and another head than that seed's robot. Nothing is reserved: if another agent takes one
+         *     before it is saved, `createAgent`, `copyAgent` and `updateAgentDraft` store a free one
+         *     instead and answer it. Fewer than `count` only in a nearly full workspace (20,928 live
+         *     agents draw every robot there is).
+         */
+        post: operations["suggestAgentRobots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/robots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lookup Agent Robots
+         * @description The robot (`avatar_seed`) of each agent named, up to 100, so a screen draws every agent
+         *     with its own robot: a run, an approval or a diagram may name an agent the caller cannot
+         *     read, or one deleted since. Answers the id and the seed and nothing else, for every agent
+         *     of the caller's workspace named, readable or not, deleted ones included; an id naming no
+         *     agent of the workspace is left out. A read: nothing is written. Any member of the
+         *     workspace may ask, as for `listAgents`.
+         */
+        post: operations["lookupAgentRobots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -5220,6 +5270,8 @@ export interface components {
             allowed_hosts: string[];
             /** Avatar File Id */
             avatar_file_id?: string | null;
+            /** Avatar Seed */
+            avatar_seed: string;
             /** Background Knowledge */
             background_knowledge?: string | null;
             /**
@@ -5388,6 +5440,11 @@ export interface components {
             allowed_hosts?: string[] | null;
             /** Avatar File Id */
             avatar_file_id?: string | null;
+            /**
+             * Avatar Seed
+             * @description Another robot for the agent (Another robot, or back to the previous one). Not draft content: no new version is needed and `unpublished_changes` does not change. `null` is refused. If that robot is already used by another live agent of the workspace, the API stores a free one instead and answers it: compare the answer's `avatar_seed` with the one sent.
+             */
+            avatar_seed?: string;
             /** Background Knowledge */
             background_knowledge?: string | null;
             /** Child Agents */
@@ -5582,6 +5639,35 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * AgentRobot
+         * @description One agent's robot: its id and seed, and nothing else.
+         */
+        AgentRobot: {
+            /** Avatar Seed */
+            avatar_seed: string;
+            /** Id */
+            id: string;
+        };
+        /**
+         * AgentRobotSeeds
+         * @description ``suggestAgentRobots``' answer: seeds whose robots no live agent of the workspace uses now,
+         *     each a different robot. Not reserved. Fewer than asked only in a nearly full workspace.
+         */
+        AgentRobotSeeds: {
+            /** Seeds */
+            seeds: string[];
+        };
+        /**
+         * AgentRobots
+         * @description ``lookupAgentRobots``' answer: the robot of each agent named that is the caller's
+         *     workspace's, deleted ones included, in the order named. An id naming no agent of the
+         *     workspace is left out.
+         */
+        AgentRobots: {
+            /** Items */
+            items: components["schemas"]["AgentRobot"][];
+        };
+        /**
          * AgentSummary
          * @description One row of ``listAgents``.
          *
@@ -5592,6 +5678,8 @@ export interface components {
         AgentSummary: {
             /** Avatar File Id */
             avatar_file_id?: string | null;
+            /** Avatar Seed */
+            avatar_seed: string;
             /** Created By */
             created_by: string;
             /** Current Version */
@@ -7368,9 +7456,15 @@ export interface components {
         };
         /**
          * CopyAgentRequest
-         * @description ``copyAgent``'s body: the copy's name, or the original's with " (copy)".
+         * @description ``copyAgent``'s body: the copy's name, or the original's with " (copy)", and optionally the
+         *     copy's robot. The copy never keeps the original's robot.
          */
         CopyAgentRequest: {
+            /**
+             * Avatar Seed
+             * @description The copy's robot, as `suggestAgentRobots` offered it. Left out, or the original's own, the API picks a free one. If that robot is already used by another live agent of the workspace, the API stores a free one instead and answers it: compare the answer's `avatar_seed` with the one sent.
+             */
+            avatar_seed?: string;
             /** Name */
             name?: string | null;
         };
@@ -7405,6 +7499,11 @@ export interface components {
          *     the right answer for an id this installation does not have.
          */
         CreateAgentRequest: {
+            /**
+             * Avatar Seed
+             * @description The new agent's robot, as `suggestAgentRobots` offered it. Left out, the API picks a free one. If that robot is already used by another live agent of the workspace, the API stores a free one instead and answers it: compare the answer's `avatar_seed` with the one sent.
+             */
+            avatar_seed?: string;
             /** Name */
             name: string;
             /**
@@ -8970,6 +9069,14 @@ export interface components {
              * Format: date-time
              */
             renewed_at: string;
+        };
+        /**
+         * LookupAgentRobotsRequest
+         * @description ``lookupAgentRobots``' body: the agents whose robots a screen draws.
+         */
+        LookupAgentRobotsRequest: {
+            /** Ids */
+            ids: string[];
         };
         /** MaintenanceRecord */
         MaintenanceRecord: {
@@ -12099,6 +12206,19 @@ export interface components {
              */
             cancel_running: boolean;
         };
+        /**
+         * SuggestAgentRobotsRequest
+         * @description ``suggestAgentRobots``' body.
+         */
+        SuggestAgentRobotsRequest: {
+            /** Count */
+            count: number;
+            /**
+             * Differ From
+             * @description A seed (the agent's current one): every suggestion then has another hue and another head than its robot.
+             */
+            differ_from?: string;
+        };
         /** SupportGrant */
         SupportGrant: {
             /** Actions */
@@ -12959,6 +13079,11 @@ export interface components {
          * @description The filled form: each field's value by the field's ``name``.
          */
         UseStarterRequest: {
+            /**
+             * Avatar Seed
+             * @description The robot of the agent this starter makes, as `suggestAgentRobots` offered it, for a starter that makes exactly one agent (ignored otherwise). Left out, the API picks a free one. If that robot is already used by another live agent of the workspace, a free one is stored instead: `agents[].avatar_seed` says which.
+             */
+            avatar_seed?: string;
             /** Values */
             values: {
                 [key: string]: unknown;
@@ -12970,6 +13095,8 @@ export interface components {
          *     had it already, the same as the one the starter would have made.
          */
         UsedAgent: {
+            /** Avatar Seed */
+            avatar_seed: string;
             /** Id */
             id: string;
             /** Name */
@@ -13904,6 +14031,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    suggestAgentRobots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestAgentRobotsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRobotSeeds"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    lookupAgentRobots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupAgentRobotsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRobots"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

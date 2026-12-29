@@ -17,7 +17,7 @@ describe("Badge", () => {
     );
     const badge = screen.getByText("Paused");
     expect(badge).toHaveAttribute("data-tone", "warning");
-    expect(badge).toHaveClass("border-run-timed-out", "bg-run-timed-out-bg", "text-run-timed-out-fg");
+    expect(badge).toHaveClass("border-transparent", "bg-run-timed-out-bg", "text-run-timed-out-fg");
     expect(badge.querySelector("[data-icon]")).not.toBeNull();
   });
 

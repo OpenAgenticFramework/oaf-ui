@@ -146,8 +146,8 @@ test("the waiting card is in the Needs you look, and the pressed answer is busy 
   const user = userEvent.setup();
 
   const card = await screen.findByTestId("pending-inline");
-  // Needs you's edge and its solid pill, as every open card.
-  expect(card).toHaveClass("border-needs-you");
+  // The strong neutral edge and the solid Needs you pill, as every open card.
+  expect(card).toHaveClass("border-border-strong");
   expect(within(card).getByText("Needs you").closest("[data-state]")).toHaveAttribute("data-state", "waiting_for_person");
 
   const once = within(card).getByRole("button", { name: "Allow once" });

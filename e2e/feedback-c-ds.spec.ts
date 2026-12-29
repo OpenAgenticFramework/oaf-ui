@@ -8,7 +8,7 @@
  *   person with the Needs you ring and "Needs you" on one line, the live edge in the activity tone;
  * - the same under reduced motion: nothing runs, the ring is a still dotted track, every edge keeps its
  *   still dashes with a chevron at its middle pointing the way;
- * - the toast's anatomy (3 px stripe on the start edge);
+ * - the toast's anatomy (no stripe on its start edge: TOKENS.md "No coloured borders");
  * - the loading label's spinner and its still twin of another shape;
  * - axe on each, in both themes, after the theme's colour transitions have finished (`finishTransitions`).
  *
@@ -87,7 +87,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page)).toEqual([]);
   });
 
-  test(`toast: the 3 px stripe on its start edge; axe with it open (${theme})`, async ({ page }) => {
+  test(`toast: no stripe on its start edge; axe with it open (${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/ds-gallery.html?theme=${theme}`);
     await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible();
@@ -96,8 +96,8 @@ for (const theme of ["light", "dark"] as const) {
     const toast = page.locator(".oaf-toast").filter({ hasText: "Saved" });
     await expect(toast).toBeVisible();
     await expect(toast).toHaveAttribute("data-tone", "neutral");
-    const stripe = await toast.evaluate((el) => getComputedStyle(el, "::before").width);
-    expect(stripe).toBe("3px");
+    const stripe = await toast.evaluate((el) => getComputedStyle(el, "::before").content);
+    expect(stripe).toBe("none");
     await settled(page);
     if (SHOTS) await toast.screenshot({ path: `${SHOTS}/c-ds-toast-${theme}.png` });
     expect(await axe(page)).toEqual([]);

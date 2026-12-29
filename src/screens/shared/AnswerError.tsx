@@ -44,7 +44,7 @@ function CannotAnswer() {
       tabIndex={-1}
       data-testid="answer-forbidden"
       data-tone="danger"
-      className="fb-enter flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="fb-enter flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {/* Arrives once and its icon pops, as every inline error does (d-outcome error B); still under reduced motion. */}
       <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />

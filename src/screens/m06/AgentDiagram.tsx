@@ -58,6 +58,7 @@ import {
   Webhook,
   Wrench,
   Cpu,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
@@ -496,7 +497,7 @@ function AgentDiagramView({
         {shapeOf(node.id, node.role, node.status)}
         {node.agent ? (
           // A sub-agent is named by its own avatar, the agent node's 28 px tile, never the generic agent glyph.
-          <AgentRobotAvatar agentId={node.agent.id} pictureFileId={node.agent.pictureFileId} size={28} />
+          <AgentRobotAvatar agentId={node.agent.id} robotSeed={node.agent.robotSeed} pictureFileId={node.agent.pictureFileId} size={28} />
         ) : (
           <span className="oaf-ad__icon" aria-hidden>
             <Icon />
@@ -517,6 +518,7 @@ function AgentDiagramView({
             {node.kind}
             {node.notes.map((note) => (
               <span key={note} className="oaf-ad__note" data-tone={node.status === "problem" ? "danger" : undefined}>
+                {node.status === "problem" && <TriangleAlert aria-hidden className="oaf-ad__note-icon" />}
                 {note}
               </span>
             ))}
@@ -546,7 +548,7 @@ function AgentDiagramView({
       {shapeOf("agent", "agent", undefined)}
       <div className="oaf-ad__head">
         {/* The agent's own avatar where the other nodes have their kind's icon: the same 28 px tile. */}
-        <AgentRobotAvatar agentId={data.agent.agentId} pictureFileId={data.agent.pictureFileId} size={28} />
+        <AgentRobotAvatar agentId={data.agent.agentId} robotSeed={data.agent.robotSeed} pictureFileId={data.agent.pictureFileId} size={28} />
         <div className="oaf-ad__body">
           <button
             type="button"
@@ -566,7 +568,9 @@ function AgentDiagramView({
       </div>
       <ul className="oaf-ad__facets">
         {data.agent.facets.map((facet) => {
-          const Icon = ICONS[facet.icon];
+          // A problem facet trades its kind's icon for the warning one and says so in its value: never a red edge.
+          const problem = facet.status === "problem";
+          const Icon = problem ? TriangleAlert : ICONS[facet.icon];
           const id = `facet-${facet.id}`;
           return (
             <li key={facet.id}>
@@ -575,6 +579,7 @@ function AgentDiagramView({
                 id={nodeDomId(idPrefix, id)}
                 className="oaf-ad__facet"
                 data-status={selected === id ? "selected" : facet.status}
+                data-problem={problem ? "" : undefined}
                 aria-current={selected === id ? "true" : undefined}
                 onClick={() => onOpen({ id, facet })}
                 {...pointer(id)}

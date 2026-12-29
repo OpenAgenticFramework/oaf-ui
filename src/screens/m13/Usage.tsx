@@ -338,10 +338,10 @@ function AgentName({ usageKey }: { usageKey: string | null }) {
   const version = /^\d+$/.test(ref.version) ? t("settings.usage.version", { version: ref.version }) : t("settings.usage.test_snapshot", { snapshot: ref.version });
   // The agent's avatar leads its name (TOKENS.md "Agent avatars"). An agent that cannot be read (deleted since,
   // or `agent.not_found`) keeps its row, since the usage is still real and still this workspace's: the robot
-  // drawn from its id and "An agent you can't see", never the raw id, and no link to a page that would refuse.
+  // from its seed (the robot lookup) and "An agent you can't see", never the raw id, and no link to a page that would refuse.
   return (
     <span className="flex items-start gap-inline-sm">
-      <AgentRobotAvatar agentId={ref.agentId} pictureFileId={agent.data?.avatar_file_id} size={20} />
+      <AgentRobotAvatar agentId={ref.agentId} robotSeed={agent.data?.avatar_seed} pictureFileId={agent.data?.avatar_file_id} pending={agent.isPending} size={20} />
       <span className="grid min-w-0">
         {agent.data ? (
           <Link href={`/agents/${encodeURIComponent(ref.agentId)}`} className="w-fit text-accent underline-offset-4 hover:underline">

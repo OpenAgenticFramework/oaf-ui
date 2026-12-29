@@ -27,6 +27,10 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 7. **No font names in views.** A family is `font-sans`, `font-display` or `font-mono` (the only three: `index.css`
    resets Tailwind's others, so `font-serif` draws nothing); font names live only in `tokens.css` and `fonts/fonts.css`
    (`oaf/no-raw-font-family`, `pnpm check:font-family`; "Display face").
+8. **No coloured borders.** No border, outline, ring or side stripe in a colour, anywhere in the product: a line is
+   neutral (`border`, `border-strong`, the ink, a ground) or it is not drawn. A state is an icon and a word, on a tint
+   when it needs one. Focus rings stay. `oaf/no-colour-borders` (class names) and `pnpm check:border-colour`
+   (stylesheets) fail on one ("No coloured borders" below).
 
 ## Themes
 
@@ -75,8 +79,8 @@ tokens change (standard → increased, light / dark):
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
 | `accent` (`--oaf-brand-accent`, `--oaf-brand-accent-dark`) | One step further from the ground: darker in light, so accent text holds 4.5:1 on the 30% selected fill; lighter in dark | `blue-600` → `blue-700` (5.54 → 4.78:1 on selected) | `blue-300` → `blue-200` (#5fa7ff → #7db8ff; 4.88 → 5.60:1 on the 20% selected fill, 6.45 → 7.76:1 on the quiet fill) |
 | `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
-| `success-border` … `info-border`, `needs-you-border`, `activity-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
-| `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
+| `activity-ring-track` | The working ring's neutral track | `border` → `border-strong` | same |
+| `activity-sheen` | The working ring's head is a gap of the ground on the `border-strong` track | `fg-muted` → `bg-surface` | same |
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
@@ -88,7 +92,7 @@ Status colours keep their values; the light accent takes one darker step (#0050d
 lighter step (#5fa7ff → #7db8ff, `--oaf-ref-blue-200`). They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
 pair below in both themes of both variants, and with increased contrast also the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
 the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
-flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
+flatter than the standard theme's 1.05:1). Tinted panels have no edge in a tone in any theme ("No coloured borders"). To check a brand override with it, run `pnpm check:contrast its-brand.css`
 as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
 increased-contrast accent inside its own `@media (prefers-contrast: more)` block; the check reads that too. To look at
 it in a browser: Chromium DevTools > Rendering > "Emulate CSS media feature prefers-contrast", or Playwright
@@ -148,7 +152,8 @@ Text and icon classes (`text-*`, also `fill-*`/`stroke-*`):
 | `text-blocked` `text-offline` `text-online` `text-empty` | Aliases: blocked and offline = warning, back online = success, empty = info. Use the alias that names the state, so a later change of tone is one token | Other meanings of that tone |
 
 Lines: `border-border` is decorative (card edges, dividers). `border-border-strong` marks a control a person must find
-(input, select, checkbox, composer; ≥ 3:1). `border-success-border` etc. edge a tinted banner. Focus:
+(input, select, checkbox, composer; ≥ 3:1), and a selected or open item beside its tint. No line takes a tone or the
+accent ("No coloured borders"). Focus:
 `outline-focus` / `ring-focus`, but the global `:focus-visible` rule already draws the ring (`focus-ring` utility for a
 wrapper).
 A canvas step's outline is a non-text part of the interface (WCAG 2.2 SC 1.4.11, 3:1), so it is `border-strong`, never `border`:
@@ -162,8 +167,8 @@ Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one
 
 | On | Text | Icons, control edges (≥ 3:1) |
 |---|---|---|
-| `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info`, `activity`, `needs-you`, the aliases (not on canvas) | `border-strong`, `accent`, `focus`, status colours, `activity`, `needs-you`, every tone stripe |
-| `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected` and `surface-hover`: a card's title link or button while the card is hovered or focused) | `border-strong` (not on `selected`), `focus` |
+| `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info`, `activity`, `needs-you`, the aliases (not on canvas) | `border-strong`, `accent`, `focus`, status colours, `activity`, `needs-you`, every tone icon |
+| `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected` and `surface-hover`: a card's title link or button while the card is hovered or focused) | `border-strong`, `fg`, `focus` |
 | `surface-active` | `fg`, plus `fg-muted` and `accent` on a pressed card that is one control (template card) | `focus` |
 | `accent`, `accent-hover` | `fg-on-accent` | — |
 | `danger`, `danger-hover` | `fg-on-danger` | — |
@@ -239,18 +244,33 @@ QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpo
 
 ### Agent avatars
 
-Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), else a robot drawn from its id
-(`src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from `src/ds/avatar`; never draw
-one by hand.
+Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), else a robot drawn from its stored
+seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from
+`src/ds/avatar` with `robotSeed`; never draw one by hand.
 
+- **The seed is stored, and robots are unique in a workspace.** Every agent keeps `avatar_seed` (glue M06 amendment,
+  OpenAgenticFramework#240). Agents made before seeds existed have their own id as seed, so their robots did not
+  change; the API hands out seeds for new ones. No two live agents of a workspace have the same robot at 16 and 20 px:
+  the API compares `robotKey(seed)`, hue, head, eyes, antenna and corners, the traits the small drawing has
+  (`(((hue * 6 + head) * 8 + eyes) * 5 + antenna) * 12 + corners`, 20,928 robots). The key is shared with oaf-api and
+  pinned by `robot_keys.json` (`robot.key.test.ts`); a trait that one day draws below 24 px would change it, and so
+  needs the API and a migration too. Distinct keys mean never identical, not never alike.
+- **Where the seed comes from.** A place that holds the agent passes its `avatar_seed`; a place that knows only the
+  id gets it from the agent directory with the picture (`AgentAvatarById`, `AgentStepAvatar`, `readable.ts`). For an
+  id its lists do not have (an agent the person may not read, or a deleted one), `AgentRobotAvatar` asks
+  `lookupAgentRobots` (`agentRobots.ts`: the ids of one moment in one request, each answer kept like the directory's).
+- **Never the wrong robot first.** While the seed is not known yet (the place passes `pending` while its own read is
+  out; then the lookup, for an id that read did not have), the avatar is its empty tile at the same size (`--oaf-avatar-pending-tint`, no drawing, `aria-hidden` like the
+  robot), so no robot shows and then changes. An id neither knows, or a lookup that fails, draws the robot of the id,
+  which is the seed of every agent made before seeds were stored.
 - **Wherever an agent is named, its avatar comes first; never a generic glyph or a raw id.** The same agent shows
   the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
   connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
-  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the picture
-  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`. Names and
-  pictures come from the agent directory (every agent the person may read, published or not), so one agent never
-  shows two faces on one page.
-- **An agent the person may not read** keeps its place with its robot (drawn from its id) and the words "An agent
+  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the seed and the
+  picture from the agent directory, the empty tile until then); a workflow step uses `AgentStepAvatar`. Names,
+  seeds and pictures come from the agent directory (every agent the person may read, published or not), so one
+  agent never shows two faces on one page.
+- **An agent the person may not read** keeps its place with its robot (its seed from the lookup) and the words "An agent
   you can't see" (`runs.trace.agent_unnamed`), never its id and never generic words such as "Agent run", and with
   no link to a page that would refuse. While its name is being read, nothing stands in the name's place.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
@@ -264,10 +284,10 @@ one by hand.
   the surfaces (`bg-page`, `bg-surface`, `bg-subtle`, `bg-hover`, `bg-selected`, `bg-canvas`), ≥ 3:1 (measured ≥ 5.3:1).
 - **Agent templates** have a robot too, drawn from the template's slug (`templateRobotId`, `screens/starters`): the
   same robot on its card (32), in New agent's template choices (24) and on its form's head (32). A workflow template
-  has none. The agent made from a template gets its own robot from the id the service gives it, which exists only
-  once the agent is made: the form says so first, and the made screen shows the new robot (48, once, `fb-pop`) and
+  has none. The agent made from a template gets its own robot, a seed the service stores for it (template robots
+  are not agents and do not count for uniqueness), and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
-- **Traits.** Nine, each one word of the id's stream in this order: hue (8), head (6), eyes (8), mouth (4),
+- **Traits.** Nine, each one word of the seed's stream in this order: hue (8), head (6), eyes (8), mouth (4),
   antenna (5), ears (2), corners (12), brows (5), expression (4): 1,481,696 combinations at 24 px and up. Below
   24 px the mouth, ears, brows and expression are left out, so 20,928 combinations at 16 and 20 px
   (combinations, not a promise that each one can be told apart at a glance).
@@ -584,8 +604,8 @@ HIG (apple-design skill, `references/hig/`):
     than without it, so WebKit (Safari, every browser on iOS) draws the solid fallback until a real iPhone shows
     otherwise (`@supports (-webkit-backdrop-filter: …)`: only WebKit still answers to the prefixed property). Keep
     material regions few and small; one material never sits on another.
-- Borders: 1 px (`border`); 2 px (`border-2`) only for a selected-tab indicator or current-step marker, and canvas
-  nodes.
+- Borders: 1 px (`border`); 2 px (`border-2`) only for a selected-tab indicator (in the ink, `border-fg`), an invalid
+  field's edge (the ink) and canvas nodes. Always neutral ("No coloured borders").
 - z-index, never a number: `z-raised` (10, inside a component), `z-sticky` (100), `z-header` (200), `z-dropdown` (300,
   in-page, not portalled), `z-overlay` (400, scrim), `z-dialog` (410), `z-popover` (420: menus, selects, popovers; they
   are portalled and may open from a dialog), `z-toast` (500), `z-tooltip` (600).
@@ -694,13 +714,13 @@ Only to show a change of state or where something comes from or goes. Animate `t
 ### Feedback classes
 
 [`feedback.css`](./feedback.css), imported by `index.css`: plain classes any component may put on an element. They read
-only tokens. Rings draw on the host's `::after` in `--fb-tone` (default the host's `currentColor`); `fb-sweep-ring` uses
+only tokens. Rings draw on the host's `::after` in `--oaf-attention-ring-color` (neutral, "No coloured borders"); `fb-sweep-ring` uses
 `::before` and `fb-bar-indeterminate` and `fb-sheen` use `::after`: leave that pseudo-element to the class.
 
 | Class | What it does | Speed | Under reduced motion |
 |---|---|---|---|
 | `fb-spin` / `fb-spin-slow` | Turns an icon (spinner; the queued hourglass, a reconnecting icon) | loop / loop-slow | still |
-| `fb-sweep-ring` | 2 px activity ring with a bright head sweeping round a card or node; its children sit on the surface | loop-slow | 2 px dashed activity ring |
+| `fb-sweep-ring` | 2 px neutral ring with a darker head sweeping round a card or node; its children sit on the surface | loop-slow | 2 px dashed `border-strong` ring |
 | `fb-dots` | Dots after a gerund ("Thinking"): a span with three children, lighting in turn | loop | still dots |
 | `fb-bar-indeterminate` | One element: the track and a travelling activity segment, `--oaf-activity-bar-height` high | loop-slow | static stripes along the bar |
 | `fb-sheen` | A neutral sheen across a skeleton block (`bg-skeleton`) | loop-slow | faint static stripes |
@@ -716,11 +736,65 @@ only tokens. Rings draw on the host's `::after` in `--fb-tone` (default the host
 
 Component tokens these and the feedback patterns read: `--oaf-activity-ring-width` 2, `-spinner-size` 20, `-bar-height` 3,
 `-dot-size` 6, `-track`, `-skeleton`, `-skeleton-sheen`, `-sheen`; `--oaf-attention-ring-width` 2, `-width-static` 3,
-`-offset` 2, `-scale-to` 1.45, `-scale-to-large` 1.12; `--oaf-feedback-stripe-width` 3 (the tone stripe of a banner
-and a toast), `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (the empty
-canvas's tile; empty states and the blocked page draw an `Illustration`); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color`, `-border`,
-`-icon-size` 16; `--oaf-canvas-node-ring-needs-you` (a canvas node's Needs you ring; the running node's sweep reads
+`-offset` 2, `-scale-to` 1.45, `-scale-to-large` 1.12; `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (the empty
+canvas's tile; empty states and the blocked page draw an `Illustration`); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color` (danger), `-border` (the ink: the
+invalid edge is 2 px, never red), `-icon-size` 16; `--oaf-attention-ring-color` (every attention and outcome ring, `border-strong`), `--oaf-activity-ring-track` (the working ring's track), `--oaf-canvas-node-ring-needs-you` (a canvas node's Needs you ring, the same `border-strong`; the running node's sweep reads
 `--oaf-activity-ring-width` and `--oaf-activity-sheen`).
+
+## No coloured borders
+
+Decided by the user on 2026-12-29: coloured borders read as decoration and are banned across the product. Apple's
+Human Interface Guidelines carry status with symbols and words, not with tinted outlines (`color.md` › Inclusive color,
+"Avoid relying solely on color to differentiate between objects, indicate interactivity, or communicate essential
+information"), and they separate content with neutral separators or space.
+
+- **A line is neutral or absent.** `border-border` (decorative edge, divider), `border-border-strong` (a control a
+  person must find; a selected or open item beside its tint), `border-fg` (the selected tab's indicator, the invalid
+  field's 2 px edge), a ground colour (a gap), `transparent`. Never a status tone, an alias tone, a run status colour or
+  the accent. Not a line: an expression's wavy underline under the characters with a problem (`decoration-danger`)
+  marks text, like a spelling squiggle, and stays.
+- **No side stripes.** No `border-s-*`/`border-l-*` bar in a colour, no inset `box-shadow` bar, no `::before` stripe.
+  Banners, toasts, the failed-run alert and the chosen step have none.
+- **Status is an icon and a word**, plus a tint behind them only when the block needs to stand apart: a banner is its
+  tone's `-bg` tint with the tone icon and the text (`border-transparent`, so forced colours still draws an edge); a
+  badge is its tint, icon and word; a card that needs you is the neutral card with the solid Needs you pill in it.
+- **Selection** is the selected tint (`bg-selected`) with `border-border-strong`, plus the control's own mark (radio,
+  check, `aria-current`). Where the resting edge is already `border-strong` (a secondary button pressed, the current
+  input or result link), the selected one takes a 2 px edge in the ink (`border-fg` and a 1 px inset line in `fg`); a
+  side list's open section is semibold. The tint is never the only cue. Hover strengthens the neutral line
+  (`hover:border-border-strong`) or tints the fill.
+- **An invalid field** keeps the red message and icon under it; its edge turns 2 px in the ink (an expression with a
+  problem too).
+- **One mark, several meanings (accepted).** The 2 px ink edge marks an invalid field, a pressed or current item, the
+  open tab and the selected node. Each sits beside its own words or control mark (the error message, `aria-pressed`,
+  `aria-current`, the tab's label), so the edge is never read alone; the trade is taken over a colour per meaning.
+- **Focus rings stay.** The global `:focus-visible` outline in `--oaf-color-focus` (the accent), 2 px with a 2 px offset
+  (3 px with increased contrast); a custom listbox's active option takes the same ring inside its edge. In classes: a
+  focus variant (`focus-visible:outline-accent`, `has-focus-visible:outline-accent`). Forced colours: system colours
+  (`Highlight`, `CanvasText`, `LinkText`).
+- **Guards.** `oaf/no-colour-borders` fails a `border-*`, `outline-*`, `ring-*`, `ring-offset-*`, `inset-ring-*`,
+  `divide-*` or `shadow-*` class in a colour that is not neutral (every side, logical ones included; outside a
+  `focus-visible` variant), a tone edge class (`*-border`), Tailwind 4's `border-(--x)` and `[border-color:…]` forms, a
+  colour written out (`border-[red]`), a pseudo-element's bar or line in a colour, a line class built from an
+  expression (`` `border-${tone}` ``), and a style object or `style.*` property that draws a line in a colour.
+  `pnpm check:border-colour` (CI, and its unit test) fails a stylesheet's `border*`, `border-image`, `outline*`,
+  `box-shadow` or `column-rule` (with or without `-webkit-`) whose colour does not resolve, in every mode, to a
+  neutral token (`currentColor` counts as a tone), a thin pseudo-element stripe or bar in a colour or gradient however
+  its edges are written, and a diagram node shape's `stroke` and `color` (`.oaf-shape`). The focus token may draw an
+  outline, shadow or shape stroke anywhere; the accent only in a selector that is focused itself (`:focus-visible`,
+  `:has(… :focus-visible)`, never under `:not()` or before `~`/`+`). Diagram edges are not checked: an edge is not a
+  border.
+- **Status rings and diagram nodes are neutral too** (the user, 2026-12-29). The working ring (`fb-sweep-ring`, and a
+  node's sweep) is a `--oaf-activity-ring-track` track (`border`) with a darker head (`--oaf-activity-sheen`,
+  `fg-muted`). The track is faint on purpose (about 1.25:1 at rest, light and dark): the moving head carries the
+  state (about 6:1), and with reduced motion the ring is a dashed `border-strong` ring, so it never rests on the
+  track alone; the attention and outcome rings (`fb-ring-attention`, `fb-ring-once`, `fb-ring-static`, a node's Needs
+  you and outcome rings) draw in `--oaf-attention-ring-color` (`border-strong`, a canvas node's Needs you ring
+  too). Every node shape tone draws the `border-strong` outline: a running or failed step a 2 px stroke, a problem its
+  warning icon and its note or value in words (a facet: the warning icon in place of its own, the value semibold),
+  each state its badge's icon and word. A selected node is the selected surface plus a ring in
+  the ink outside the outline; keyboard focus draws the focus ring outside that. Diagram edges keep their colours and
+  their flow animation: an edge is not a border.
 
 ## Focus
 

@@ -258,7 +258,7 @@ export function RunAgent({
       {/* No page to take it: the run shows here, live. */}
       {started && !open && (
         <div data-testid="run-started" className="order-last basis-full">
-          <LiveRunCard runId={started} answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />} />
+          <LiveRunCard runId={started} answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />} />
         </div>
       )}
       {!open && error && (

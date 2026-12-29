@@ -211,10 +211,10 @@ test("a_working_run_card_wears_the_sweeping_ring_and_the_20px_spinner_then_its_d
   expect(working).toHaveTextContent("Queued");
   expect(working.querySelector("svg")).toHaveClass("size-icon-md", "fb-spin-slow");
   fake.holdRuns = false;
-  // Done while the card watched: the success border, and the badge draws its check in with one ring.
+  // Done while the card watched: the plain card's neutral border, and the badge draws its check in with one ring.
   await waitFor(() => expect(card).toHaveAttribute("data-look", "done"), { timeout: 8000 });
   expect(card).not.toHaveClass("fb-sweep-ring");
-  expect(card).toHaveClass("border-success-border");
+  expect(card).toHaveClass("border-border");
   const badge = card.querySelector('[data-state="done"]');
   expect(badge).toHaveAttribute("data-arrived");
   expect(badge).toHaveClass("fb-ring-once");
@@ -243,7 +243,7 @@ test("a_timed_out_run_is_a_warning_that_names_its_limit_and_offers_try_again_onl
   const { unmount } = await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} onTryAgain={onTryAgain} />);
   const card = await screen.findByTestId("live-run");
   await waitFor(() => expect(card).toHaveAttribute("data-look", "timed_out"), { timeout: 8000 });
-  expect(card).toHaveClass("border-warning-border");
+  expect(card).toHaveClass("border-border");
   const warning = within(card).getByTestId("run-timed-out");
   expect(warning).toHaveAttribute("data-tone", "warning");
   // A note in the card: the card's one status line says the limit, the warning does not say it again.
@@ -275,7 +275,7 @@ test("a_run_that_comes_to_need_a_person_says_so_in_words", async () => {
   await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
   const card = await screen.findByTestId("live-run");
   await waitFor(() => expect(card).toHaveAttribute("data-look", "needs_you"));
-  expect(card).toHaveClass("border-needs-you-border");
+  expect(card).toHaveClass("border-border");
   await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Needs you: this run is waiting for your answer."));
 });
 

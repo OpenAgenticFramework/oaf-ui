@@ -316,7 +316,7 @@ the UI in the glue `release.yaml` (ADR 0011 points 1–2). A screen is built aga
 | Id | One line |
 |---|---|
 | [ADR 0007](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0007-ui-component-base.md) | Tailwind 4 + owned Radix components; CSS-variable tokens; light, dark, system; i18next with `en` and `es`; `lucide-react`; accessibility checks per phase |
-| [ADR 0008](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0008-canvas-library.md) | React Flow with our own node and edge components; one canvas, edit and run modes; edit-lock updates by polling; dagre layout; attribution kept |
+| [ADR 0008](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0008-canvas-library.md) | React Flow with our own node and edge components; one canvas, edit and run modes; edit-lock updates by polling; dagre layout; React Flow's corner link hidden (`proOptions.hideAttribution`), its licence in THIRD_PARTY_NOTICES.md |
 | [ADR 0009](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0009-session-mechanism.md) | Opaque bearer in memory, rotating refresh cookie; Web Locks and `BroadcastChannel`; fetch-based SSE |
 | [ADR 0011](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0011-generated-api-client.md) | `openapi-typescript` + `openapi-fetch` from the pinned document; TanStack Query; no SDK dependency |
 | [ADR 0015](https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/architecture/adr/0015-queue-and-event-transport.md) | The run-event stream with resume by `Last-Event-ID` |

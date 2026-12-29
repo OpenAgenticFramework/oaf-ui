@@ -35,21 +35,21 @@ const LOOK_ICONS: Record<StatusLook, LucideIcon> = {
 
 // Full class names, so Tailwind sees each one.
 const STYLES: Record<RunNodeState, string> = {
-  waiting: "border-status-waiting bg-status-waiting-bg text-status-waiting-fg",
-  running: "border-status-running bg-status-running-bg text-status-running-fg",
-  done: "border-status-done bg-status-done-bg text-status-done-fg",
-  failed: "border-status-failed bg-status-failed-bg text-status-failed-fg",
+  waiting: "border-transparent bg-status-waiting-bg text-status-waiting-fg",
+  running: "border-transparent bg-status-running-bg text-status-running-fg",
+  done: "border-transparent bg-status-done-bg text-status-done-fg",
+  failed: "border-transparent bg-status-failed-bg text-status-failed-fg",
   // Skipped is dimmed in its fill; its border keeps the full state colour.
-  skipped: "border-status-skipped bg-status-skipped-bg text-status-skipped-fg",
+  skipped: "border-transparent bg-status-skipped-bg text-status-skipped-fg",
   // Needs you is the one solid status: the shape tells it apart where colour does not. The ring it sends
   // out is the tone, not the white text on it.
-  waiting_for_person: "border-transparent bg-needs-you text-fg-on-needs-you [--fb-tone:var(--oaf-color-needs-you)]",
+  waiting_for_person: "border-transparent bg-needs-you text-fg-on-needs-you",
 };
 
 const LOOK_STYLES: Record<StatusLook, string> = {
-  starting: "border-run-starting bg-run-starting-bg text-run-starting-fg",
-  queued: "border-run-queued bg-run-queued-bg text-run-queued-fg",
-  timed_out: "border-run-timed-out bg-run-timed-out-bg text-run-timed-out-fg",
+  starting: "border-transparent bg-run-starting-bg text-run-starting-fg",
+  queued: "border-transparent bg-run-queued-bg text-run-queued-fg",
+  timed_out: "border-transparent bg-run-timed-out-bg text-run-timed-out-fg",
 };
 
 /** How long what just arrived keeps its mark (the static ring under reduced motion), in ms. */

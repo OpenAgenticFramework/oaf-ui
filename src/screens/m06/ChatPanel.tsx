@@ -546,7 +546,7 @@ export function RunChat({
                     onTryAgain={() => send(turn.question, turn.files)}
                     // The steps under the running turn, to the draft and to a published version alike (F-006).
                     steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
-                    answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />}
+                    answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />}
                     actions={draft && saveTest && turn.status === "succeeded" ? <SaveRunAsTest agentId={agent.id} runId={turn.runId} ensureLock={saveTest.ensureLock} /> : undefined}
                   />
                 ) : turn.error ? (

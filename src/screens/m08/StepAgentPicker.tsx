@@ -23,7 +23,7 @@ export function StepAgentPicker({ value, editable, onCommit, fallback }: { value
   const directory = useAgentDirectory(useApi(), true, true);
   if ((directory.isError && !directory.data) || (value !== undefined && typeof value !== "string")) return <>{fallback}</>;
   const agents: AgentChoice[] | undefined = directory.data
-    ? [...directory.data].map(([id, entry]) => ({ id, name: entry.name, pictureFileId: entry.pictureFileId, published: entry.published, version: entry.version }))
+    ? [...directory.data].map(([id, entry]) => ({ id, name: entry.name, robotSeed: entry.robotSeed, pictureFileId: entry.pictureFileId, published: entry.published, version: entry.version }))
     : undefined;
   return <AgentPicker label={t("workflows.setting.agent_id")} value={value} agents={agents} disabled={!editable} onChange={onCommit} />;
 }
