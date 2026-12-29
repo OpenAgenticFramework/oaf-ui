@@ -12,7 +12,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { allSaved, AUTOSAVE, fillIn, menuActions } from "./agentPageTest";
+import { allSaved, AUTOSAVE, fillIn, menuActions, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -53,6 +53,7 @@ test("the answer outlives a save, whose own answer carries no list", async () =>
   const draft = fake.draftAgent("Open draft");
   fake.agentAllowedActions.set(draft.id, ["edit", "draft", "copy"]);
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...CALM} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   expect(await menuActions(user)).not.toContain("Delete");

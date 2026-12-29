@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
+import { useState } from "react";
 import { describe, expect, test } from "vitest";
 import { createI18n } from "../../i18n";
 import { Canvas } from "./Canvas";
@@ -34,6 +35,33 @@ describe("CanvasLegend", () => {
     expect(states.querySelectorAll("[data-state]")).toHaveLength(2);
     const edges = screen.getByRole("list", { name: "Connections" });
     expect(within(edges).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Passed", "Working now"]);
+  });
+
+  test("opened_from_elsewhere_it_has_no_button_takes_focus_and_its_close_returns_focus_to_the_opener", async () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" id="opener" onClick={() => setOpen(true)}>
+            More
+          </button>
+          <CanvasLegend roles={["tool"]} toggle={false} open={open} onOpenChange={setOpen} returnFocus={() => document.getElementById("opener")} />
+        </>
+      );
+    }
+    inEnglish(<Host />);
+    expect(screen.queryByRole("button", { name: "Legend" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const panel = screen.getByRole("group", { name: "What the diagram shows" });
+    expect(panel).toHaveFocus();
+    await userEvent.click(within(panel).getByRole("button", { name: "Close the legend" }));
+    expect(screen.queryByRole("group", { name: "What the diagram shows" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+    // Esc closes it the same way.
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "What the diagram shows" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
   });
 
   test("a_disclosure_not_a_dialog_and_esc_closes_it_back_on_the_button", async () => {

@@ -221,7 +221,8 @@ Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), e
 one by hand.
 
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
-  `alt=""`. It never replaces the name, a status or an action.
+  `alt=""`. It never replaces the name, a status or an action. It is never hidden where its agent is named (the
+  user's rule, 2026-12-28): a panel head too narrow for it at 32 px shows it at 20 px.
 - **Sizes** (`size`): 16 or 20 inline (a meta line, a chat label), 24 in rows and canvas steps, 28 in the agent's
   diagram tile, 32 in cards and headers; 48 and 64 exist for an empty state or a large head.
 - **Colours** are component tokens, read only by `avatar/avatar.css`: `--oaf-avatar-<0..7>-ink` (the robot) and
@@ -387,7 +388,8 @@ and a fallback face for each.
 - Material: the floating functional layer, and nothing else, wears a translucent material (Apple HIG
   `materials.md › Liquid Glass`: "Don't use Liquid Glass in the content layer", "Limit these effects to the most
   important functional elements"). It goes on four things: the floating Menu button (`shell.css`), the ribbons
-  (`components/layout.css`), the canvas tools island (`.oaf-ad__tools`, `.oaf-wf-page__tools` while it floats) and
+  (`components/layout.css`), the workflow canvas's tools island (`.oaf-wf-page__tools` while it floats; the agent
+  diagram's tools are a row in the page's flow and stay flat) and
   the bottom sheet's peek. Page surfaces, cards, panels, the raised sheet, dialogs, menus, selects and popovers stay
   flat. Plain CSS reads `--oaf-material-bg` (and `-bg-hover`), `--oaf-material-filter` (as `backdrop-filter` and
   `-webkit-backdrop-filter`), `--oaf-material-border` and `--oaf-material-shadow`; there is no Tailwind class on

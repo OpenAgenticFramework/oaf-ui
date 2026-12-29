@@ -9,7 +9,7 @@
  * defaulting to `SemClone`, and one ended run of it that answered with structured data.
  */
 import { expect, test, type Page } from "./fixtures";
-import { AXE_SWEEP_BUDGET_MS, axe, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, settled, openSection } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -26,6 +26,7 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
   test.setTimeout(AXE_SWEEP_BUDGET_MS);
   await openAgent(page, "Star checker");
   // A draft opens on Edit: the first change takes the lock, and each pause saves.
+  await openSection(page, "Configuration");
 
   const input = page.getByTestId("agent-input");
   await input.getByRole("radio", { name: /Input fields/ }).check();

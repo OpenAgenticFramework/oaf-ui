@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { Hand, MessageSquare, Pencil, PlayCircle } from "lucide-react";
@@ -277,6 +277,48 @@ describe("BottomSheet", () => {
     await user.click(screen.getByRole("button", { name: "Open Chat" }));
     await user.click(screen.getByRole("button", { name: "Close panel" }));
     expect(region).toHaveAttribute("data-state", "peek");
+    expect(screen.getByRole("button", { name: "Open Chat" })).toHaveFocus();
+  });
+
+  test("test_the_grabber_raises_on_a_drag_up_folds_on_a_drag_down_and_switches_on_a_tap", () => {
+    render(
+      <BottomSheet label="Agent panel" peek={<h2>Agent</h2>} labels={{ expand: "Open Chat", collapse: "Close panel" }}>
+        <p>Body</p>
+      </BottomSheet>,
+    );
+    const region = screen.getByRole("region", { name: "Agent panel" });
+    const grabber = screen.getByTestId("sheet-grabber");
+    // A pointer shortcut only: hidden from assistive technology, the buttons stay the controls.
+    expect(grabber).toHaveAttribute("aria-hidden", "true");
+    const drag = (from: number, to: number) => {
+      fireEvent.pointerDown(grabber, { clientY: from, pointerId: 1 });
+      fireEvent.pointerUp(grabber, { clientY: to, pointerId: 1 });
+    };
+    drag(700, 690); // 10 px: neither a tap nor a drag
+    expect(region).toHaveAttribute("data-state", "peek");
+    drag(700, 640);
+    expect(region).toHaveAttribute("data-state", "expanded");
+    drag(100, 80); // up while raised: stays
+    expect(region).toHaveAttribute("data-state", "expanded");
+    drag(100, 200);
+    expect(region).toHaveAttribute("data-state", "peek");
+    drag(700, 702); // a tap switches
+    expect(region).toHaveAttribute("data-state", "expanded");
+    drag(100, 101);
+    expect(region).toHaveAttribute("data-state", "peek");
+  });
+
+  test("a drag that folds the sheet while focus is in its body moves focus to the expand button, never to the page", () => {
+    render(
+      <BottomSheet label="Agent panel" peek={<h2>Agent</h2>} labels={{ expand: "Open Chat", collapse: "Close panel" }} defaultExpanded>
+        <textarea aria-label="Message" />
+      </BottomSheet>,
+    );
+    const grabber = screen.getByTestId("sheet-grabber");
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    fireEvent.pointerDown(grabber, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(grabber, { clientY: 200, pointerId: 1 });
+    expect(screen.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "peek");
     expect(screen.getByRole("button", { name: "Open Chat" })).toHaveFocus();
   });
 

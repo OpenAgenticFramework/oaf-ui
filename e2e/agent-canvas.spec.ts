@@ -80,20 +80,22 @@ test("agent_canvas_fills_the_view_without_a_horizontal_scroll", async ({ page })
 async function layout(page: Page) {
   return page.evaluate(() => {
     const stage = document.querySelector<HTMLElement>(".oaf-agent-page__stage")!;
+    // The diagram scrolls below the tools row (agent-detail-2), inside the stage.
+    const scroller = stage.querySelector<HTMLElement>(".oaf-ad__scroll")!;
     const panelEl = document.querySelector(".oaf-rpanel")!;
     const css = getComputedStyle(document.documentElement);
     const px = (name: string) => parseFloat(css.getPropertyValue(name));
     const boxes = () => [...stage.querySelectorAll(".oaf-ad__node")].map((n) => n.getBoundingClientRect());
-    stage.scrollLeft = 0;
+    scroller.scrollLeft = 0;
     const atStart = boxes();
-    stage.scrollLeft = stage.scrollWidth;
+    scroller.scrollLeft = scroller.scrollWidth;
     const atEnd = boxes();
-    stage.scrollLeft = 0;
+    scroller.scrollLeft = 0;
     return {
       open: panelEl.getAttribute("data-state") === "open",
       panelLeft: panelEl.getBoundingClientRect().left,
       stageRight: stage.getBoundingClientRect().right,
-      scrolls: stage.scrollWidth > stage.clientWidth,
+      scrolls: scroller.scrollWidth > scroller.clientWidth,
       menuRoom: px("--oaf-shell-ribbon-room"),
       panelRibbonRoom: px("--oaf-canvas-ribbon-room"),
       width: window.innerWidth,
@@ -158,7 +160,7 @@ test("agent_canvas_scrolls_inside_the_stage_when_the_diagram_does_not_fit, and t
   await expect(reply).toBeFocused();
   const box = (await reply.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(before.panelLeft);
-  expect(await page.locator(".oaf-agent-page__stage").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.locator(".oaf-ad__scroll").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   // And the words stay whole: no column narrower than its longest word, so nothing overflows its node.
   const spills = await page.evaluate(() =>
     [...document.querySelectorAll(".oaf-ad__node")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
@@ -198,11 +200,14 @@ test("agent_canvas_viewer_gets_chat_and_runs_and_read_only_details", async ({ pa
   await expect(details.getByRole("heading", { name: "About this part" })).toBeFocused();
 });
 
-test("agent_canvas_on_a_phone_is_a_list_with_the_sheet_folded_to_its_peek", async ({ page }) => {
+test("agent_canvas_on_a_phone_opens_on_the_diagram_with_the_sheet_folded_to_its_peek", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAgent(page, "Triage bot");
-  // The list first, its switch beside the Menu ribbon.
-  await expect(page.getByRole("switch", { name: "View as list" })).toBeChecked();
+  // The diagram first (agent-detail-1), its stages joined by connectors; Diagram | List beside the Menu ribbon.
+  await expect(page.getByRole("radio", { name: "Diagram" })).toBeChecked();
+  await expect(page.locator("[data-stacked] .oaf-ad__line")).toHaveCount(3);
+  // The radio sits under its label (the label is what is seen and pressed, segmented.css).
+  await page.getByRole("radio", { name: "View as list" }).check({ force: true });
   await expect(page.getByText(/The flow goes in this order/)).toBeVisible();
   // The sheet's peek holds the page header; expanding it shows the tabs.
   const expand = page.getByRole("button", { name: "Open Chat" });

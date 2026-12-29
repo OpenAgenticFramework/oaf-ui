@@ -22,9 +22,11 @@ const FAST = { pollMs: 5, knowledgePollMs: 10, lockRenewMs: 40, lockPollMs: 25, 
 
 /**
  * Opening a draft takes no lock (oaf-ui#112), and there is no Edit to choose (slice C3b): the section
- * is open to change while the lock is free, and adding or removing a source takes it first.
+ * is open to change while the lock is free, and adding or removing a source takes it first. Knowledge is in
+ * Configuration, which the list of Edit sections pushes (agent-detail-4).
  */
 async function startEditing() {
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByTestId("knowledge-section");
 }
 
@@ -43,6 +45,7 @@ test("knowledge_shows_mode_and_text_only_reason", async () => {
   const agent = fake.draftAgent("Handbook bot");
   fake.plantKnowledge(agent.id, { name: "Leave policy", tokens: 1200 });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
 
   expect(await screen.findByTestId("knowledge-mode")).toHaveTextContent("Goes into the prompt: the agent reads all of it on every run.");
   const search = screen.getByTestId("knowledge-search");
@@ -56,6 +59,7 @@ test("an_embedded_large_set_is_searched_when_needed_with_vectors", async () => {
   const agent = fake.draftAgent("Handbook bot");
   fake.plantKnowledge(agent.id, { name: "Manual", tokens: 48_000 });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
 
   expect(await screen.findByTestId("knowledge-mode")).toHaveTextContent("Searched when needed: the agent looks up the parts it needs.");
   expect(screen.getByTestId("knowledge-search")).toHaveTextContent("Word search, plus meaning-based search when the question can be embedded. Vectors from embed-small");
@@ -67,6 +71,7 @@ test("a_set_built_without_the_workspace_model_says_so", async () => {
   const agent = fake.draftAgent("Handbook bot");
   fake.plantKnowledge(agent.id, { name: "Manual", tokens: 300, embedded: false });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
   expect(await screen.findByTestId("knowledge-search")).toHaveTextContent(
     "Word search only. This knowledge was built without the embedding model, so searches match words, not meaning.",
   );
@@ -87,6 +92,7 @@ test("each_source_shows_its_status_and_token_count", async () => {
   fake.plantKnowledge(agent.id, { name: "Leave policy", tokens: 1200 });
   fake.plantKnowledge(agent.id, { name: "Intranet", kind: "url", tokens: 3400 });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
 
   const rows = await screen.findAllByTestId("knowledge-source");
   expect(rows).toHaveLength(2);
@@ -101,6 +107,7 @@ test("each_source_names_its_pages_with_no_readable_text", async () => {
   for (const [name, pagesWithoutText] of [["One", [3]], ["Some", [2, 5, 6, 7]], ["Many", everyOther], ["None", []], ["Not sent", undefined]] as const)
     fake.plantKnowledge(agent.id, { name, kind: "file", tokens: 10, pagesWithoutText: pagesWithoutText && [...pagesWithoutText] });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
 
   const [one, some, many, none, notSent] = await screen.findAllByTestId("knowledge-source");
   expect(one).toHaveTextContent("Page 3 has no readable text, so the agent cannot use it. If it is not blank, add a copy of the PDF whose text you can select.");
@@ -249,6 +256,7 @@ test("removing_a_source_rebuilds_and_rereads_the_draft", async () => {
   fake.plantKnowledge(agent.id, { name: "Old policy", tokens: 100 });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
+  await startEditing();
   const reads = () => fake.requestsTo(`/v1/agents/${agent.id}`, "GET").length;
   const before = reads();
 
@@ -269,6 +277,7 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   fake.plantKnowledge(locked.id, { name: "Invoices", tokens: 50 });
   fake.plantLock(locked.id, "usr_2");
   const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={locked.id} {...FAST} />);
+  await startEditing();
   await screen.findByText(/Bruno Díaz is editing/);
   await screen.findByTestId("knowledge-section");
   expect(await section().findByText("Invoices")).toBeVisible();
@@ -336,6 +345,7 @@ test("a_failed_set_says_so_in_plain_words", async () => {
   fake.knowledgeFailure = "ingestion_not_started";
   fake.plantKnowledge(agent.id, { name: "Leave policy", tokens: 10 });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
   expect(await screen.findByTestId("knowledge-failed")).toHaveTextContent("Processing could not start. Change a source to try again.");
 });
 

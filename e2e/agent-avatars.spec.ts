@@ -57,12 +57,15 @@ test("the agent page's head and its diagram's agent node show the agent's avatar
   await expectAvatars(page.locator('[data-node-id="agent"]'), 28, 1);
 });
 
-test("a narrow panel head keeps the name's room: the avatar steps aside and the close button stays inside", async ({ page }) => {
+test("a narrow panel head keeps its avatar, smaller, and the close button stays inside", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(`/ds-gallery.html?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent&lang=es`);
   const panel = page.getByRole("region", { name: "Panel del agente" });
   await expect(panel).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(panel.locator(".oaf-panel-head").getByTestId("agent-avatar")).toBeHidden();
+  // Never lost (the user's rule, 2026-12-28): at 20 px where the head is narrow.
+  const avatar = panel.locator(".oaf-panel-head").getByTestId("agent-avatar");
+  await expect(avatar).toBeVisible();
+  expect(Math.round((await avatar.boundingBox())!.width)).toBe(20);
   const box = (await panel.boundingBox())!;
   const close = (await panel.getByRole("button", { name: "Cerrar panel" }).boundingBox())!;
   expect(close.x + close.width).toBeLessThanOrEqual(box.x + box.width + 1);
@@ -196,4 +199,56 @@ for (const theme of ["light", "dark"] as const) {
     await settled(page);
     expect(await axe(page), `runs, ${theme}`).toEqual([]);
   });
+}
+
+/** What makes an avatar this agent's: its robot's hue and drawing, or its uploaded picture. */
+async function identity(avatar: Locator) {
+  return avatar.evaluate((el) => {
+    const picture = el.querySelector<HTMLImageElement>('[data-testid="agent-avatar-picture"]');
+    if (picture) return { picture: picture.dataset.loaded === "true" };
+    const shapes = [...el.querySelectorAll('[data-testid="agent-avatar-robot"] :is(path, rect, circle)')].map((s) =>
+      [...s.attributes].filter((a) => a.name !== "class").map((a) => `${a.name}=${a.value}`).join(" "),
+    );
+    return { hue: el.getAttribute("data-hue"), shapes: shapes.join("|") };
+  });
+}
+
+/*
+ * One agent, one avatar, on every surface of its page and at every width (the user's rule of 2026-12-28):
+ * the card's robot (or uploaded picture) is the one on the panel head (the sheet's peek on a phone), on the
+ * diagram's agent node and beside each answer in Chat. Never a generic glyph, an initial or an empty square.
+ */
+for (const seed of ["chat_agent", "chat_agent&agent_picture"]) {
+  for (const width of [390, 1440]) {
+    test(`the agent page shows the card's avatar on its head, its diagram and its chat at ${width} px (${seed})`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await gallery(page, seed, "/agents");
+      const card = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Support bot", exact: true }) });
+      const cardAvatar = card.getByTestId("agent-avatar");
+      await expect(cardAvatar).toBeVisible({ timeout: FIRST_PAINT_MS });
+      if (seed.includes("agent_picture")) await expect(cardAvatar.getByTestId("agent-avatar-picture")).toHaveAttribute("data-loaded", "true", { timeout: FIRST_PAINT_MS });
+      const mine = await identity(cardAvatar);
+      const same = async (avatar: Locator, where: string) => {
+        await expect(avatar, where).toBeVisible({ timeout: FIRST_PAINT_MS });
+        if ("picture" in mine) await expect(avatar.getByTestId("agent-avatar-picture"), where).toHaveAttribute("data-loaded", "true", { timeout: FIRST_PAINT_MS });
+        const theirs = await identity(avatar);
+        // The drawing is scaled per size; its hue and, at the card's size, its shapes are the agent's.
+        if ("hue" in mine && "hue" in theirs) expect(theirs.hue, where).toBe(mine.hue);
+        else expect(theirs, where).toEqual(mine);
+      };
+      await card.getByRole("link", { name: "Support bot", exact: true }).click();
+      const head = page.locator(".oaf-panel-head").getByTestId("agent-avatar");
+      await same(head, "panel head");
+      expect(await identity(head), "panel head, same size as the card").toEqual(mine);
+      await same(page.locator('[data-node-id="agent"]').getByTestId("agent-avatar"), "diagram agent node");
+      // Chat: on a phone the sheet opens first.
+      if (width === 390) await page.getByRole("button", { name: /^Open (Chat|Edit|Runs|Versions)$/ }).click();
+      await page.getByRole("tab", { name: "Chat" }).click();
+      const form = page.getByRole("form", { name: "Message Support bot" });
+      await form.getByLabel("Your message").fill("Hello");
+      await form.getByRole("button", { name: "Send" }).click();
+      await same(page.locator('li[data-role="assistant"]').first().getByTestId("agent-avatar"), "chat answer");
+    });
+  }
 }

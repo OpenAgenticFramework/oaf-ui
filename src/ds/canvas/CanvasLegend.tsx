@@ -13,10 +13,16 @@
  *
  * Run states are shown with the badges the diagram uses (working in the activity tone, Needs you as the
  * solid pill, Timed out as its own warning), as still samples.
+ *
+ * **Opened from somewhere else** (the agent page on a phone, where the Legend is an item of the More menu):
+ * control it with `open` / `onOpenChange` and pass `toggle={false}`. The panel then has its own Close button,
+ * takes focus when it opens, and `returnFocus` says where focus goes when it closes.
  */
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { X } from "lucide-react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
+import { useControllable } from "../components/layoutShared";
 import { StatusBadge, type RunNodeState, type StatusLook } from "../patterns/StatusBadge";
 import { ShapeGlyph } from "./NodeShape";
 import { NODE_ROLES, type NodeRole } from "./shapes";
@@ -49,14 +55,35 @@ export interface CanvasLegendProps {
   align?: "start" | "end";
   /** Where the panel opens: `up` over the content, `down` over it, `inline` in the page's flow. */
   placement?: "up" | "down" | "inline";
+  /** Controlled open state; uncontrolled (closed at first) when left out. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** `false`: no Legend button; something else opens it (`open`), and the panel shows a Close button. */
+  toggle?: boolean;
+  /** With `toggle={false}`: where focus goes when the panel closes (the control that opened it). */
+  returnFocus?: () => HTMLElement | null | undefined;
   className?: string;
 }
 
-export function CanvasLegend({ roles, states, edges, stateLabels, looks, align = "end", placement = "up", className }: CanvasLegendProps) {
+export function CanvasLegend({
+  roles,
+  states,
+  edges,
+  stateLabels,
+  looks,
+  align = "end",
+  placement = "up",
+  open: openProp,
+  onOpenChange,
+  toggle = true,
+  returnFocus,
+  className,
+}: CanvasLegendProps) {
   const t = useT();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useControllable(openProp, false, onOpenChange);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const present = new Set(roles);
   const shown = NODE_ROLES.filter((r) => present.has(r));
   const stateSet = new Set(states ?? []);
@@ -68,30 +95,40 @@ export function CanvasLegend({ roles, states, edges, stateLabels, looks, align =
   const panelId = `${id}-panel`;
   const headingId = `${id}-heading`;
 
+  // Opened from elsewhere (no button of its own): the panel takes focus, so it is read next.
+  useEffect(() => {
+    if (open && !toggle) panel.current?.focus();
+  }, [open, toggle]);
+
+  const close = () => {
+    setOpen(false);
+    (toggle ? button.current : returnFocus?.())?.focus();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !open) return;
     // The legend's own Esc: the page's (a panel, the canvas's selection) does not hear it.
     e.stopPropagation();
-    setOpen(false);
-    button.current?.focus();
+    close();
   };
 
   return (
     <div className={cn("oaf-legend", className)} data-align={align} data-placement={placement} data-open={open || undefined} onKeyDown={onKeyDown}>
-      <button
-        ref={button}
-        type="button"
-        className="oaf-legend__toggle hit-target"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {t("canvas.legend.button")}
-      </button>
-      <div id={panelId} className="oaf-legend__panel" hidden={!open} role="group" aria-labelledby={headingId} tabIndex={-1}>
-        <p id={headingId} className="oaf-legend__title">
-          {t("canvas.legend.title")}
-        </p>
+      {toggle && (
+        <button ref={button} type="button" className="oaf-legend__toggle hit-target" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+          {t("canvas.legend.button")}
+        </button>
+      )}
+      <div ref={panel} id={panelId} className="oaf-legend__panel" hidden={!open} role="group" aria-labelledby={headingId} tabIndex={-1}>
+        <div className="oaf-legend__head">
+          <p id={headingId} className="oaf-legend__title">
+            {t("canvas.legend.title")}
+          </p>
+          {!toggle && (
+            <button type="button" className="oaf-legend__close hit-target" aria-label={t("canvas.legend.close")} onClick={close}>
+              <X aria-hidden />
+            </button>
+          )}
+        </div>
         {shown.length > 0 && (
           <ul className="oaf-legend__list" aria-label={t("canvas.legend.shapes")} data-testid="legend-shapes">
             {shown.map((role) => (
