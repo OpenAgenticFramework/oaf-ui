@@ -39,7 +39,8 @@
   --oaf-ref-gray-925: #13171c;
   --oaf-ref-gray-950: #0d1116;
   --oaf-ref-gray-1000: #000000;
-  /* blue: the accent (decision B). 300 dark, 600 light, 700 light with increased contrast */
+  /* blue: the accent (decision B). 300 dark, 600 light, 200 dark and 700 light with increased contrast */
+  --oaf-ref-blue-200: #7db8ff;
   --oaf-ref-blue-300: #5fa7ff;
   --oaf-ref-blue-600: #0050d7;
   --oaf-ref-blue-700: #0044be;
@@ -403,13 +404,15 @@
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
 }
 
-/* The light accent with increased contrast: one step darker, so accent text holds 4.5:1 on the 30% selected fill.
-   It sets the brand token on `:root` inside the media block, so an installation's `:root` override, read after this
-   file, wins here too: its own accent is kept with increased contrast unless its stylesheet brings its own
-   `@media (prefers-contrast: more)` value. Dark keeps its accent (`--oaf-brand-accent-dark`). */
+/* The accent with increased contrast: one step darker in light (accent text holds 4.5:1 on the 30% selected fill) and
+   one step lighter in dark (HIG color.md: an increased contrast option for each light and dark variant). It sets the
+   brand tokens on `:root` inside the media block, so an installation's `:root` override, read after this file, wins
+   here too: its own accent is kept with increased contrast unless its stylesheet brings its own
+   `@media (prefers-contrast: more)` value. */
 @media (prefers-contrast: more) {
   :root {
     --oaf-brand-accent: var(--oaf-ref-blue-700);
+    --oaf-brand-accent-dark: var(--oaf-ref-blue-200);
   }
 }
 

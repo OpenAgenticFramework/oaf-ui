@@ -168,11 +168,20 @@ describe("accent B, the brighter blue (user, 2026-12-28)", () => {
   const css = readFileSync("src/ds/tokens.css", "utf8");
   const more = parseTokens(css, "more");
 
-  test("the accent is #0050d7 light, #5fa7ff dark, and #0044be light with increased contrast", () => {
+  test("the accent is #0050d7 light, #5fa7ff dark, #0044be light and #7db8ff dark with increased contrast", () => {
     expect(tokens.light["color-accent"]).toBe("#0050d7");
     expect(tokens.dark["color-accent"]).toBe("#5fa7ff");
     expect(more.light["color-accent"]).toBe("#0044be");
-    expect(more.dark["color-accent"]).toBe("#5fa7ff");
+    expect(more.dark["color-accent"]).toBe("#7db8ff");
+  });
+
+  test("the dark accent with increased contrast is lighter, passes every pair and keeps its hue distances", () => {
+    // HIG color.md: an increased contrast option for each light and dark variant.
+    expect(contrastRatio(more.dark["color-accent"], "#000000")).toBeGreaterThan(contrastRatio(tokens.dark["color-accent"], "#000000"));
+    for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-bg-selected", "color-bg-active"])
+      expect(contrastRatio(more.dark["color-accent"], more.dark[bg]), bg).toBeGreaterThan(contrastRatio(tokens.dark["color-accent"], more.dark[bg]));
+    expect(contrastRatio(more.dark["color-fg-on-accent"], more.dark["color-accent"])).toBeGreaterThanOrEqual(4.5);
+    expect(checkDistinctness(more, "more").filter((h) => h.theme === "dark" && !h.ok)).toEqual([]);
   });
 
   test("every accent pair passes in both themes of both variants", () => {
@@ -201,6 +210,13 @@ describe("accent B, the brighter blue (user, 2026-12-28)", () => {
     // The reference's dark blue sits 32 degrees from the dark teal (Needs you, info): an override with it fails.
     const reference = parseTokens(`${css}\n:root { --oaf-brand-accent-dark: #4bb2f6; }`);
     expect(checkDistinctness(reference).filter((h) => !h.ok).map((h) => `${h.theme} ${h.token}`)).toEqual(["dark color-needs-you", "dark color-info"]);
+  });
+
+  test("the focus ring is checked on the pressed fill (bg-active)", () => {
+    expect(NON_TEXT_PAIRS).toContainEqual(["color-focus", "color-bg-active"]);
+    for (const [set, variant] of [[tokens, "standard"], [more, "more"]] as const)
+      for (const theme of ["light", "dark"] as const)
+        expect(contrastRatio(set[theme]["color-focus"], set[theme]["color-bg-active"]), `${variant} ${theme}`).toBeGreaterThanOrEqual(3);
   });
 
   test("an installation's accent is not replaced by the increased-contrast blue", () => {

@@ -72,7 +72,7 @@ tokens change (standard → increased, light / dark):
 | `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-1000`, `gray-900` |
 | `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
-| `accent` (`--oaf-brand-accent`) | One darker step, so accent text holds 4.5:1 on the 30% selected fill | `blue-600` → `blue-700` (5.54 → 4.78:1 on selected) | `blue-300`, unchanged |
+| `accent` (`--oaf-brand-accent`, `--oaf-brand-accent-dark`) | One step further from the ground: darker in light, so accent text holds 4.5:1 on the 30% selected fill; lighter in dark | `blue-600` → `blue-700` (5.54 → 4.78:1 on selected) | `blue-300` → `blue-200` (#5fa7ff → #7db8ff; 4.88 → 5.60:1 on the 20% selected fill, 6.45 → 7.76:1 on the quiet fill) |
 | `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
 | `success-border` … `info-border`, `needs-you-border`, `activity-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
 | `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
@@ -80,8 +80,8 @@ tokens change (standard → increased, light / dark):
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
 Status colours keep their values; the light accent takes one darker step (#0050d7 → #0044be, `--oaf-ref-blue-700`,
-"Accent decision B" under Colour), so accent text holds 4.5:1 on the 30% selected fill; the dark accent keeps its
-value. They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
+"Accent decision B" under Colour), so accent text holds 4.5:1 on the 30% selected fill; the dark accent takes one
+lighter step (#5fa7ff → #7db8ff, `--oaf-ref-blue-200`). They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
 pair below in both themes of both variants, and with increased contrast also the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
 the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
 flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
@@ -160,7 +160,7 @@ Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one
 |---|---|---|
 | `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info`, `activity`, `needs-you`, the aliases (not on canvas) | `border-strong`, `accent`, `focus`, status colours, `activity`, `needs-you`, every tone stripe |
 | `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected`) | `border-strong` (not on `selected`), `focus` |
-| `surface-active` | `fg` only | — |
+| `surface-active` | `fg` only | `focus` |
 | `accent`, `accent-hover` | `fg-on-accent` | — |
 | `danger`, `danger-hover` | `fg-on-danger` | — |
 | `success-bg` … `info-bg`, `activity-bg`, `needs-you-bg`, the alias tints | `fg`, `fg-muted`, the matching tone | the matching tone |
@@ -185,8 +185,11 @@ its own accent until the user decides otherwise. Installations can still overrid
 `--oaf-brand-accent-dark` (rule 6); `pnpm check:contrast` checks the override. The increased-contrast blue is set on
 `--oaf-brand-accent` inside `@media (prefers-contrast: more)` on `:root` in `tokens.css`, so an installation's `:root`
 override, read after `tokens.css`, wins there too: its accent stays the same with increased contrast unless its
-stylesheet brings its own `@media (prefers-contrast: more)` value (see "Increased contrast"). Dark keeps #5fa7ff with
-increased contrast (4.88 on the 20% selected fill).
+stylesheet brings its own `@media (prefers-contrast: more)` value (see "Increased contrast"). With increased contrast
+dark takes #7db8ff (`--oaf-ref-blue-200`, set on `--oaf-brand-accent-dark` the same way), an addition to R3 that
+follows HIG `color.md` › Best practices ("an increased contrast option for each variant"): 7.76:1 on the quiet fill,
+5.60 on the 20% selected fill, 10.17 on the black page, `fg-on-accent` on it 9.17; hue distance 45 from the dark teal
+and 87 from activity. The standard values above are unchanged.
 
 **Neutrals N1 (user, 2026-12-28).** The `--oaf-ref-gray-*` ramp is not a pure grey: it carries a very slight true-blue
 cast (OKLCH hue 248 to 258, chroma 0.015 at most; the two lightest steps, `gray-25` and `gray-50`, read hue 264.5 at
