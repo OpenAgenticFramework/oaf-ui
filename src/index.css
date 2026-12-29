@@ -319,6 +319,11 @@
   h2 {
     font-family: var(--oaf-font-family-display);
   }
+  /* A heading drawn at label size reads as a label: it keeps the system face (TOKENS.md "Display face", HIG
+     branding.md › Best practices). The class names the size, so this follows the view's own choice. */
+  :is(h1, h2):is(.text-xs, .text-caption, .text-sm, .text-ui) {
+    font-family: var(--oaf-font-family-sans);
+  }
   ::selection {
     background-color: var(--oaf-color-selection);
     color: var(--oaf-color-fg);

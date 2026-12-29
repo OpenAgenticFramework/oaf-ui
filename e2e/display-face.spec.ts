@@ -38,6 +38,20 @@ test("h1 and h2 draw IBM Plex Sans SemiBold from the app's origin; the body stay
   expect(families.body).toMatch(/^ui-sans-serif,/);
   expect(families.body).not.toContain("Plex");
 
+  // An h2 drawn at label size keeps the system face; at title size it takes the display face.
+  const bySize = await page.evaluate(() =>
+    ["text-sm", "text-ui", "text-caption", "text-title"].map((size) => {
+      const h = document.createElement("h2");
+      h.className = `${size} font-semibold`;
+      h.textContent = "Probe";
+      document.body.append(h);
+      const family = getComputedStyle(h).fontFamily;
+      h.remove();
+      return [size, /^"?IBM Plex Sans"?,/.test(family)];
+    }),
+  );
+  expect(bySize).toEqual([["text-sm", false], ["text-ui", false], ["text-caption", false], ["text-title", true]]);
+
   // Every font comes from this origin: no CDN, nothing the CSP (`font-src 'self' data:`) would have to allow.
   expect(fonts.length).toBeGreaterThan(0);
   const origin = new URL(baseURL!).origin;

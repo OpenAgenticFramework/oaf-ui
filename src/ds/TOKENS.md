@@ -308,8 +308,12 @@ and captions, because the system fonts are designed for optimal legibility at sm
   through `--oaf-font-family-display`: the base layer's h1 and h2 (`index.css`), the `font-display` class and the panel
   title (`components/layout.css`). Changing the face = this line, the files and `@font-face` rules in
   `fonts/fonts.css`, and the fallback numbers.
-- **Where it applies.** Only h1, h2 and `font-display`. Never body text, labels, buttons, fields or tables. The files
-  carry weight 600 only, so every h1 and h2 draws semibold; a heading that asks for `font-medium` draws 600 too.
+- **Where it applies.** Only h1, h2, the panel title (`.oaf-panel-head__title`, an h1 or h2) and `font-display`.
+  Never body text, labels, buttons, fields or tables. An h1 or h2 drawn at label size (`text-caption`, `text-ui` and
+  their aliases `text-xs`, `text-sm`) reads as a label and keeps the system face: the base layer says so, so no view
+  has to (HIG `branding.md › Best practices`, "system fonts for body copy and captions"). A heading that should carry
+  the display face uses `text-title` or larger. The files carry weight 600 only, so every display-face heading draws
+  semibold.
 - **The files.** [`fonts/`](./fonts/) holds IBM's own split webfonts from `@ibm/plex-sans` 2.0.0
   (https://github.com/ibm/plex, `fonts/split/woff2` of the npm tarball), **unmodified**, and the package's licence:
 
@@ -344,9 +348,12 @@ and captions, because the system fonts are designed for optimal legibility at sm
   - `ascent-override` = Plex `hhea.ascent` / `unitsPerEm` / size-adjust = 1025 / 1000 / 0.97 = 105.7 %.
   - `descent-override` = -`hhea.descent` / `unitsPerEm` / size-adjust = 275 / 1000 / 0.97 = 28.4 %.
   - `line-gap-override` = `hhea.lineGap` / `unitsPerEm` / size-adjust = 0 %.
+  - Where none of the `local()` faces exists (Android, most Linux without Liberation), the fallback is skipped and
+    the title draws the body stack at 600 until the file arrives, without metric matching: a small shift on swap.
 - **Accessibility.** Titles are `rem`, so the browser's text size scales them like everything else (HIG `typography.md
   › Using custom fonts`: "If you use a custom font, make sure it implements the same behaviors"). The web has no Bold
-  Text signal; the titles are already semibold. Known limit.
+  Text signal; the titles are already semibold. Known limit: with Bold Text on, iOS may thicken the system-face body
+  while titles stay at 600; to check on a device.
 - **An installation's own face.** Rule 6: override `--oaf-brand-font-display`. A web font then needs its own
   `@font-face`, served from the same origin (the CSP allows no other font source).
 - **The guard.** `oaf/no-raw-font-family` fails the lint on a `fontFamily` or `font-family` value in TypeScript other
