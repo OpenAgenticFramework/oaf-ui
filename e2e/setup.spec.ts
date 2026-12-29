@@ -465,9 +465,10 @@ test("the setup link survives the reload that recovers a wizard file that failed
   const reloads: string[] = [];
   await page.route(/\/setup$/, async (route) => {
     reloads.push(route.request().url());
-    // A page that moves on, not a 302: WebKit cannot be handed a redirect.
+    // A page that moves on, not a 302: WebKit cannot be handed a redirect. It keeps the address's fragment, as a
+    // redirect does, so a token the app left there is still seen below.
     const harness = `${HARNESS}?setup=1&chunk_reload&at=${encodeURIComponent("/setup")}`;
-    await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(harness)})</script>` });
+    await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(harness)} + location.hash)</script>` });
   });
 
   await page.goto(`${HARNESS}?setup=1&chunk_reload&at=${encodeURIComponent(`/setup#${LINK}`)}`);
