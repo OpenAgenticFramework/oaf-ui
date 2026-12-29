@@ -420,7 +420,7 @@ function gateProblems(file: string, text: string): string[] {
 
   const changes = blocks["changes"];
   const body = changes.filter((l) => !l.trimStart().startsWith("#")).join("\n");
-  if ((key4(changes, "runs-on") ?? "").includes("self-hosted")) {
+  if (key4(changes, "runs-on") !== "ubuntu-latest") {
     problems.push(`${file}: \`changes\` runs on the heavy host it is deciding for`);
   }
   if (!body.includes(FROM_BASE) || !body.includes(RUN_COPY)) {

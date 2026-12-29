@@ -17,8 +17,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 # is the quiet one -- the probe passing against the base we no longer ship.
 IMAGE=$(sed -n 's/^FROM \(nginx:[^ ]*\).*/\1/p' "$HERE/Dockerfile" | head -n1)
 [ -n "$IMAGE" ] || { echo "no nginx FROM line in Dockerfile: cannot tell which base to probe" >&2; exit 2; }
-# On a CI runner that is itself a container, docker mounts a path from its own host: only the job's
-# temp folder is the same folder on both sides, /tmp is not.
+# On a CI runner that is itself a container, docker mounts a path from its own host: the job's work
+# folders are the same on both sides, /tmp is not.
 ROOT=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/oaf-nginx.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT INT TERM
 
@@ -36,7 +36,9 @@ docker run -d --name "$NAME" -p 127.0.0.1::80 \
   -v "$ROOT:/usr/share/nginx/html:ro" "$IMAGE" >/dev/null
 # Armed only now: had the name been taken, `docker run` failed above and the container is not ours.
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$ROOT"; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 PORT=$(docker port "$NAME" 80/tcp | head -n1 | sed 's/.*://')
 IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")
 # The published port answers where docker runs on this machine; a runner inside Docker Desktop's VM
@@ -45,7 +47,7 @@ BASE=
 
 i=0
 while :; do
-  for base in "http://127.0.0.1:$PORT" "http://$IP"; do
+  for base in ${PORT:+"http://127.0.0.1:$PORT"} ${IP:+"http://$IP"}; do
     curl -fsS --max-time 2 -o /dev/null "$base/index.html" 2>/dev/null && { BASE=$base; break 2; }
   done
   i=$((i + 1)); [ "$i" -ge 50 ] && { echo "nginx did not answer"; docker logs "$NAME"; exit 1; }
