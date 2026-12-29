@@ -222,7 +222,12 @@ one by hand.
   the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
   connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
   kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the picture
-  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`.
+  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`. Names and
+  pictures come from the agent directory (every agent the person may read, published or not), so one agent never
+  shows two faces on one page.
+- **An agent the person may not read** keeps its place with its robot (drawn from its id) and the words "An agent
+  you can't see" (`runs.trace.agent_unnamed`), never its id and never generic words such as "Agent run", and with
+  no link to a page that would refuse. While its name is being read, nothing stands in the name's place.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
   `alt=""`. It never replaces the name, a status or an action.
 - **Sizes** (`size`): 16 or 20 inline (a meta line, a chat label), 24 in rows and canvas steps, 28 in the agent's

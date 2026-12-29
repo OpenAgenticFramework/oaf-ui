@@ -101,10 +101,12 @@ function useWorkflowNameOf(workflowId: string | null): string | undefined {
 }
 
 /**
- * What a run ran, by name, and where it lives (the agent's or the workflow's page); while the name is
- * unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of the
- * agent or workflow itself succeeded: the person may open it (a refused read says they may not).
- * `agent` is set for an agent's run: its id and uploaded picture, for its avatar before the name.
+ * What a run ran, by name, and where it lives (the agent's or the workflow's page); while a workflow's
+ * name is unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of
+ * the agent or workflow itself succeeded: the person may open it (a refused read says they may not).
+ * `agent` is set for an agent's run: its id and uploaded picture, for its avatar before the name. An
+ * agent's name is empty while it is read, and "An agent you can't see" once the read is refused, with no
+ * page to link to (TOKENS.md "Agent avatars": never the id, never generic words).
  */
 export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean; agent?: { id: string; pictureFileId: string | null } } | null {
   const t = useT();
@@ -115,8 +117,8 @@ export function useWhatRan(run: Run | undefined): { name: string; href: string |
   if (!run || !id) return null;
   if (kind === "agent")
     return {
-      name: agent.data?.name ?? t("runs.list.untitled.agent"),
-      href: `/agents/${encodeURIComponent(id)}`,
+      name: agent.data?.name ?? (agent.isPending ? "" : t("runs.trace.agent_unnamed")),
+      href: agent.data ? `/agents/${encodeURIComponent(id)}` : null,
       readable: agent.data !== undefined,
       agent: { id, pictureFileId: agent.data?.avatar_file_id ?? null },
     };
@@ -189,7 +191,7 @@ function RequestRow({ action }: { action: PendingAction }) {
             <p className="w-0 min-w-full text-sm">
               <Link href={link.href} data-testid="pending-open-run" className="text-accent underline underline-offset-4">
                 {t(link.canvas ? "runs.pending.open_run_canvas" : "runs.pending.open_run")}
-                <span className="sr-only">: {what?.name ?? subject}</span>
+                <span className="sr-only">: {what?.name || subject}</span>
               </Link>
             </p>
           )}

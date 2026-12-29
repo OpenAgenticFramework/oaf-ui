@@ -49,6 +49,7 @@ import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useLiveRun } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
+import { useAgentDirectory } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
@@ -67,9 +68,9 @@ import builderWords from "../../i18n/lazy/builderWords.json";
 import waitingWords from "../../i18n/lazy/waitingForYou.json";
 import { Link, navigate } from "../../shell/router";
 import { AgentDiagram, nodeDomId, type OpenNode } from "../m06/AgentDiagram";
-import { agentDiagram } from "../m06/agentDiagramModel";
+import { agentDiagram, directoryNames } from "../m06/agentDiagramModel";
 import { AgentStateBadge } from "../m06/AgentsList";
-import { usePublishedAgents, useTools } from "../m06/catalogue";
+import { useTools } from "../m06/catalogue";
 import { draftValues } from "../m06/draft";
 import { triggersKey, useAgentTriggers, useEntryPermissions } from "../m06/entryPoints";
 import { AGENT_DELETE, AGENT_EDIT, profileKey } from "../m06/profile";
@@ -201,7 +202,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   // What the diagram reads besides the agent, as the agent page does: each tool's effect, the sub-agents'
   // names and the triggers.
   const tools = useTools(built !== null && built.tools.length > 0);
-  const childAgents = usePublishedAgents(built !== null && built.child_agents.length > 0);
+  const directory = useAgentDirectory(client, built !== null).data;
   const entry = useEntryPermissions();
   const triggers = useAgentTriggers(agentId ?? "", entry.read && built !== null);
   const diagram = built
@@ -211,7 +212,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           values: draftValues(built),
           triggers: triggers.data,
           tools: tools.data,
-          agentNames: new Map((childAgents.data ?? []).map((a) => [a.id, a.name])),
+          ...directoryNames(directory),
         },
         t,
       )

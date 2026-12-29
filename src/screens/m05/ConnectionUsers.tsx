@@ -15,7 +15,9 @@
  * - An **unrestricted** connection (every other kind, and every connection from before) needs no
  *   assignment, and the block says that instead of offering one.
  *
- * Names come from the agents and workflows lists; a target the viewer cannot list is shown by its id.
+ * Names come from the agents and workflows lists. An agent the viewer cannot list keeps its robot and
+ * "An agent you can't see", never its id (TOKENS.md "Agent avatars"); a workflow the viewer cannot list is
+ * shown by its id. While the lists are read, such a name is left empty.
  * No secret value is read or shown here.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,7 +121,13 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
   const may = connection.may_assign === true;
 
   const kindWord = (kind: TargetKind) => t(`connection_users.kind_${kind}`);
-  const nameOf = (target: TargetRef) => names.data?.get(`${target.target_kind}:${target.target_id}`)?.name ?? t("connection_users.unknown_target", { kind: kindWord(target.target_kind), id: target.target_id });
+  const nameOf = (target: TargetRef) => {
+    const listed = names.data?.get(`${target.target_kind}:${target.target_id}`)?.name;
+    if (listed !== undefined) return listed;
+    if (names.isPending) return "";
+    if (target.target_kind === "agent") return t("runs.trace.agent_unnamed");
+    return t("connection_users.unknown_target", { kind: kindWord(target.target_kind), id: target.target_id });
+  };
   const assigned = new Set((assignments.data ?? []).map((a) => `${a.target_kind}:${a.target_id}`));
   const offered = [...(names.data?.values() ?? [])].filter((n) => !assigned.has(`${n.kind}:${n.id}`));
 

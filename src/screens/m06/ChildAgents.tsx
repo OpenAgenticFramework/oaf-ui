@@ -11,8 +11,10 @@
  *
  * A chosen agent the picker cannot name is still listed: what the agent is set to is exactly what
  * somebody reviewing it needs to see, and an id with no row could not be removed. Its name and picture
- * come from the agent directory (every agent the person may read, published or not); only an agent
- * the person may not read is left at its id. Every row and option starts with the agent's avatar.
+ * come from the agent directory (every agent the person may read, published or not). An agent the
+ * person may not read keeps its row with its robot and "An agent you can't see", never its id, and no
+ * link to a page that would refuse; while the directory is read, its name is left empty. Every row and
+ * option starts with the agent's avatar.
  */
 import { Trash2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -47,12 +49,14 @@ export function ChildAgents({
   // Only read while the draft is on screen: a published version carries its own pinned list.
   const agents = usePublishedAgents(frozen === undefined);
   const [adding, setAdding] = useState("");
-  const directory = useAgentDirectory(useApi()).data;
+  const directoryRead = useAgentDirectory(useApi());
+  const directory = directoryRead.data;
   const known = new Map((agents.data ?? []).map((agent) => [agent.id, { name: agent.name, pictureFileId: agent.avatar_file_id ?? null }]));
   const available = (agents.data ?? []).filter((agent) => agent.id !== agentId && !chosen.includes(agent.id));
   const row = (id: string, version: number | null) => {
     const entry = known.get(id) ?? directory?.get(id);
-    return { id, name: entry?.name ?? id, pictureFileId: entry?.pictureFileId ?? null, version };
+    const name = entry?.name ?? (directoryRead.isPending ? "" : t("runs.trace.agent_unnamed"));
+    return { id, name, readable: entry !== undefined, pictureFileId: entry?.pictureFileId ?? null, version };
   };
   const rows = frozen ? frozen.map((child) => row(child.agent_id, child.version)) : chosen.map((childId) => row(childId, null));
 
@@ -70,9 +74,15 @@ export function ChildAgents({
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3" data-testid="child-agent">
               <AgentRobotAvatar agentId={row.id} pictureFileId={row.pictureFileId} size={20} />
-              <Link href={`/agents/${encodeURIComponent(row.id)}`} className="text-accent underline-offset-4 hover:underline">
-                {row.name}
-              </Link>
+              {row.readable ? (
+                <Link href={`/agents/${encodeURIComponent(row.id)}`} className="text-accent underline-offset-4 hover:underline">
+                  {row.name}
+                </Link>
+              ) : (
+                <span className="text-fg-muted" data-testid="child-agent-unnamed">
+                  {row.name}
+                </span>
+              )}
               {row.version !== null && <span className="text-fg-muted">{t("agents.profile.pinned_version", { version: row.version })}</span>}
               {editable && !frozen && (
                 <Button

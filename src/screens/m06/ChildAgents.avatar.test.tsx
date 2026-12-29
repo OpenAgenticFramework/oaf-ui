@@ -45,3 +45,16 @@ test("a chosen agent's row and each agent offered to add start with the agent's 
   expect(within(option).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(offered.id));
   expect(option.querySelector("svg.lucide-bot")).toBeNull();
 }, 20_000);
+
+test("a pinned agent the person may not read shows its robot and words, never its id, and no link", async () => {
+  const fake = new FakeApi();
+  const parent = fake.publishAgent({ name: "Coordinator" });
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  await renderSignedIn(fake, () => <ChildAgents agentId={parent.id} chosen={[]} frozen={[{ agent_id: hidden, version: 2 }]} editable={false} onChange={() => undefined} />);
+  const words = await screen.findByText("An agent you can't see", undefined, { timeout: 8_000 });
+  const row = words.closest("[data-testid=child-agent]") as HTMLElement;
+  expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(hidden));
+  expect(within(row).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  expect(row).not.toHaveTextContent(hidden);
+  expect(within(row).queryByRole("link")).toBeNull();
+}, 20_000);

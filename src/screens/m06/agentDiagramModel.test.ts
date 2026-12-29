@@ -148,3 +148,14 @@ test("a sub-agent's node carries the agent's id and picture, so it draws the age
   // Every other node keeps its kind's icon.
   expect(data.capabilities.filter((n) => n.icon !== "child").every((n) => n.agent === undefined)).toBe(true);
 });
+
+test("a sub-agent the person may not read is named in words, never by its id; while names are read, its name is empty", () => {
+  const agent = new FakeApi().publishAgent({ name: "Coordinator" }) as unknown as Agent;
+  const values = { ...draftValues(agent), childAgents: ["agt_child", "agt_hidden"] };
+  const titles = (agentNames?: ReadonlyMap<string, string>) =>
+    agentDiagram({ agent, values, agentNames }, t)
+      .capabilities.filter((n) => n.icon === "child")
+      .map((n) => n.title);
+  expect(titles(new Map([["agt_child", "Research a topic"]]))).toEqual(["Research a topic", "An agent you can't see"]);
+  expect(titles(undefined)).toEqual(["", ""]);
+});
