@@ -111,7 +111,7 @@ export function MadeStarter({ made, starter, name, sentSeed }: { made: UsedStart
         tabIndex={-1}
         role="status"
         data-tone="success"
-        className="oaf-notice flex items-center gap-2 rounded-lg border border-success-border bg-success-bg p-inset-md text-sm text-fg outline-none"
+        className="oaf-notice flex items-center gap-2 rounded-lg border border-transparent bg-success-bg p-inset-md text-sm text-fg outline-none"
       >
         <span className={cn("inline-flex shrink-0 rounded-pill text-success", ring && "fb-ring-once")}>
           <DrawIcon icon={CircleCheck} className="size-4" />

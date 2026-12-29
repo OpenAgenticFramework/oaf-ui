@@ -27,6 +27,8 @@ export default tseslint.config(
       "oaf/no-raw-colours": "error",
       // Font names live only in src/ds/tokens.css and src/ds/fonts/fonts.css (TOKENS.md "Display face").
       "oaf/no-raw-font-family": "error",
+      // No border, outline, ring or side stripe in a colour; focus rings stay (TOKENS.md "No coloured borders").
+      "oaf/no-colour-borders": "error",
       // A lazy screen loads through `lazyRoute`, which reloads once when an upgrade removed its chunk
       // (oaf-ui#126). A bare `React.lazy` would crash an open tab on its next visit after an upgrade.
       // Every canvas renders through the design system's `Canvas`, which carries the shared React Flow options.
@@ -66,7 +68,7 @@ export default tseslint.config(
   {
     // Tests and the development-only gallery show sample text; the token parser reads colour values.
     files: ["src/**/*.test.{ts,tsx}", "src/dev/**", "src/test-setup.ts"],
-    rules: { "oaf/no-literal-strings": "off", "oaf/no-raw-colours": "off", "oaf/no-raw-fetch": "off" },
+    rules: { "oaf/no-literal-strings": "off", "oaf/no-raw-colours": "off", "oaf/no-raw-fetch": "off", "oaf/no-colour-borders": "off" },
   },
   {
     // The canvas demo is how the editor will host the canvas; its strings go through the catalogues.

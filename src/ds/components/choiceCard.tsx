@@ -79,7 +79,7 @@ export function ChoiceCard(props: ChoiceCardProps) {
       data-checked={checked ? "" : undefined}
       className={cn(
         "flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-sm transition-colors duration-fast ease-out has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
-        checked && "border-accent bg-selected",
+        checked && "border-border-strong bg-selected",
         disabled ? "cursor-not-allowed bg-disabled" : "cursor-pointer hover:border-border-strong",
         className,
       )}

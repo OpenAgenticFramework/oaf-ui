@@ -135,24 +135,15 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
 
 /**
  * How a run card looks (feedback states, d-activity working A and d-outcome B), on its outer box:
- * - `working` (starting, queued, running, waiting on a step): the 2 px activity ring with a head sweeping
- *   round it every 2.4 s (`fb-sweep-ring`); under reduced motion a dashed activity ring, a shape no other
- *   state has.
- * - `needs_you`: the needs-you border (the solid pill and its slow ring are the badge's).
- * - `done`, `failed`, `timed_out`: the tone's border; the badge draws its check or X in once.
- * - `idle`: the plain card (cancelled, a run not read yet).
+ * - `working` (starting, queued, running, waiting on a step): the 2 px neutral ring with a darker head sweeping
+ *   round it every 2.4 s (`fb-sweep-ring`); under reduced motion a dashed ring, a shape no other state has.
+ * - `needs_you`, `done`, `failed`, `timed_out`, `idle`: the plain card with its neutral border. The state is the
+ *   badge's icon and word (the solid Needs you pill and its slow ring; the check or X drawn in once), never a
+ *   coloured border (TOKENS.md "No coloured borders").
  * The outer box keeps the card's test id and attributes; the inner one holds the content on the surface, so
  * nothing under it remounts when the look changes.
  */
 export type RunCardLook = "working" | "needs_you" | "done" | "failed" | "timed_out" | "idle";
-
-const CARD_BORDER: Record<Exclude<RunCardLook, "working">, string> = {
-  needs_you: "border-needs-you-border",
-  done: "border-success-border",
-  failed: "border-danger-border",
-  timed_out: "border-warning-border",
-  idle: "border-border",
-};
 
 function RunCardFrame({
   look,
@@ -162,7 +153,7 @@ function RunCardFrame({
   ...rest
 }: { look: RunCardLook; inner?: string; children: ReactNode; className?: string } & Omit<ComponentProps<"div">, "children">) {
   return (
-    <div {...rest} data-look={look} className={cn(look === "working" ? "fb-sweep-ring" : cn("rounded-lg border bg-surface", CARD_BORDER[look]), className)}>
+    <div {...rest} data-look={look} className={cn(look === "working" ? "fb-sweep-ring" : "rounded-lg border border-border bg-surface", className)}>
       <div className={cn("grid gap-2 p-3", inner)}>{children}</div>
     </div>
   );

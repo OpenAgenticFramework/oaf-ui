@@ -218,7 +218,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
     <li
       aria-labelledby={hid}
       aria-current={props.current === node.id ? "true" : undefined}
-      className="grid gap-2 rounded-lg border border-border bg-surface p-3 aria-[current=true]:border-accent aria-[current=true]:bg-selected aria-[current=true]:shadow-[inset_3px_0_0_var(--oaf-color-accent)] forced-colors:aria-[current=true]:border-[Highlight]"
+      className="grid gap-2 rounded-lg border border-border bg-surface p-3 aria-[current=true]:border-border-strong aria-[current=true]:bg-selected forced-colors:aria-[current=true]:border-[Highlight]"
       data-node={node.id}
       data-duplicate={duplicate || undefined}
       data-status={unused ? "unused" : undefined}

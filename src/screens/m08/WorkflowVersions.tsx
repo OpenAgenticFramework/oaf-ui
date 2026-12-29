@@ -148,7 +148,8 @@ export function WorkflowVersions({
           variant="secondary"
           aria-label={t("versions.view_label", { version })}
           aria-pressed={viewing === version}
-          className={cn(viewing === version && "border-accent bg-accent-subtle hover:bg-accent-subtle")}
+          // Pressed is a 2 px edge in the ink on the tint, never the tint alone (TOKENS.md "No coloured borders").
+          className={cn(viewing === version && "border-fg bg-accent-subtle shadow-[inset_0_0_0_1px_var(--oaf-color-fg)] hover:bg-accent-subtle")}
           onClick={() => onView(viewing === version ? null : version)}
           data-testid={`version-view-${version}`}
         >

@@ -21,6 +21,7 @@ import { Button } from "../../ds/components/button";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading } from "../../ds/patterns/Loading";
 import { Markdown } from "../../ds/patterns/Markdown";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { AnswerError } from "../shared/AnswerError";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -68,11 +69,15 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
   };
 
   return (
-    <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
+    <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border border-border-strong bg-surface p-3">
       <h3 id={`connection-${action.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
         <Plug aria-hidden className="size-4" />
         {t("connection_form.title")}
       </h3>
+      {/* The wait in the Needs you look, as on the approval card: the solid pill, never a coloured edge. */}
+      <p data-testid="connection-waiting" className="inline-flex flex-wrap items-center gap-inline-sm text-xs text-fg-muted">
+        <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} />
+      </p>
       <p className="text-sm text-fg-muted">{t("connection_form.body")}</p>
       {action.description && <Markdown source={action.description} compact headingFrom={4} testId="connection-description" />}
       <Suspense fallback={<Loading />}>

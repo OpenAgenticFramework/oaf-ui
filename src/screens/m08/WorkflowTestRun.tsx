@@ -99,7 +99,7 @@ export function WorkflowTestRun({ workflow, sync }: { workflow: Workflow; sync: 
         </Form>
       )}
       {failedReason !== undefined ? (
-        <p role="alert" className="flex items-start gap-inline-xs rounded-md border border-danger bg-surface px-3 py-2 text-sm text-fg" data-testid="test-run-sample-failed">
+        <p role="alert" className="flex items-start gap-inline-xs rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg" data-testid="test-run-sample-failed">
           <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />
           {t("workflows.test_run.sample_failed", { reason: i18n.exists(`errors.${String(failedReason)}`) ? t(`errors.${String(failedReason)}`) : String(failedReason) })}
         </p>
