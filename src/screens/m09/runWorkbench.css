@@ -21,8 +21,9 @@
   grid-template-areas: "main side";
 }
 /* The workbench fills what the window leaves under the header, less its own gutter: the page under it ends there, so
-   the main area's usual bottom padding would only add a scroll of empty space (review 312 P2-2). */
-.oaf-shell-main:has(.oaf-bench[style*="--oaf-bench-h"]) { padding-block-end: var(--oaf-space-stack-lg); }
+   the main area's usual bottom padding would only add a scroll of empty space (review 312 P2-2). Asked of an
+   attribute, not of `style`: WebKit does not look at `:has()` again when an inline style changes. */
+.oaf-shell-main:has(.oaf-bench[data-sized]) { padding-block-end: var(--oaf-space-stack-lg); }
 /* An agent run's trace (run-9): the main pane is as tall as what it holds, never taller than the workbench. */
 .oaf-bench[data-fit] > [data-pane="main"] { align-self: start; max-height: 100%; }
 
@@ -80,10 +81,14 @@
   background: var(--oaf-color-border-strong);
   opacity: 0.7;
 }
-.oaf-bench-handle:hover::after,
+/* hover strengthens the grip in the ink; keyboard focus draws it in the focus colour (no accent line at rest or on hover) */
+.oaf-bench-handle:hover::after {
+  opacity: 1;
+  background: var(--oaf-color-fg);
+}
 .oaf-bench-handle:focus-visible::after {
   opacity: 1;
-  background: var(--oaf-color-accent);
+  background: var(--oaf-color-focus);
 }
 .oaf-bench-handle[aria-orientation="vertical"] {
   inset-block: 0;
@@ -113,10 +118,10 @@
   }
 }
 
-/* The chosen step, wherever it is shown (timeline row, log link, trace row): a tint and a bar at its start. */
+/* The chosen step, wherever it is shown (timeline row, log link, trace row): the selection tint, no bar at its start
+   (TOKENS.md "No coloured borders"). */
 .oaf-current[aria-current="true"] {
   background: var(--oaf-color-bg-selected);
-  box-shadow: inset 3px 0 0 var(--oaf-color-accent);
 }
 @media (forced-colors: active) {
   .oaf-current[aria-current="true"] { outline: 2px solid Highlight; }

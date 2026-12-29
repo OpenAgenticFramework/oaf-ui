@@ -189,7 +189,7 @@ function AgentStepPanel({
         <fieldset className="grid gap-1">
           <legend className="sr-only">{t("run_page.step.calls")}</legend>
           {calls.map((c, n) => (
-            <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-inset-sm has-checked:border-accent">
+            <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-inset-sm has-checked:border-border-strong has-checked:bg-selected">
               {calls.length > 1 && <input type="radio" name={`${headingId}-call`} checked={call === c} onChange={() => setPicked(n)} className="mt-1" />}
               <ToolCallRow call={c} toolName={toolName(c.toolId)} showData={false} />
             </label>

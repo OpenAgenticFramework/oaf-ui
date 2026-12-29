@@ -204,6 +204,10 @@
 .oaf-ad__kind { display: flex; flex-direction: column; overflow-wrap: break-word; gap: var(--oaf-space-stack-xs); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 .oaf-ad__note { font-style: italic; }
 .oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-danger); font-style: normal; }
+/* a problem is the warning icon and the danger words, never a red edge (TOKENS.md "No coloured borders") */
+.oaf-ad__note[data-tone="danger"] { display: inline-flex; align-items: center; gap: var(--oaf-space-inline-xs); font-weight: var(--oaf-font-weight-medium); }
+.oaf-ad__node[data-status="selected"] .oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-fg); }
+.oaf-ad__note-icon { flex: none; color: var(--oaf-color-danger); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
 .oaf-ad__badge {
   position: relative;
   display: inline-flex;
@@ -246,6 +250,8 @@
 .oaf-ad__facet:hover { background: var(--oaf-color-bg-hover); }
 .oaf-ad__facet-icon { margin-top: var(--oaf-space-stack-xs); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); color: var(--oaf-color-fg-muted); }
 .oaf-ad__facet-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; }
+.oaf-ad__facet[data-problem] .oaf-ad__facet-icon { color: var(--oaf-color-danger); }
+.oaf-ad__facet[data-problem] .oaf-ad__facet-value { color: var(--oaf-color-fg); font-weight: var(--oaf-font-weight-semibold); }
 .oaf-ad__facet-label { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 
 .oaf-ad__placeholder {
@@ -260,8 +266,9 @@
 /* states: the colour is never alone, every state also writes its words */
 .oaf-ad [data-status="off"] { border-style: dashed; background: var(--oaf-color-bg-page); }
 .oaf-ad [data-status="off"] .oaf-ad__open { color: var(--oaf-color-fg-muted); font-weight: var(--oaf-font-weight-regular); }
-.oaf-ad [data-status="problem"] { border-color: var(--oaf-color-danger); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-danger); }
-.oaf-ad [data-status="selected"] { border-color: var(--oaf-color-accent); background: var(--oaf-color-bg-selected); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-accent); }
+/* a problem says so in its note (danger words), never a red edge; selected is the selected surface and a 2 px edge in
+   the ink (TOKENS.md "No coloured borders") */
+.oaf-ad [data-status="selected"] { border-color: var(--oaf-color-fg); background: var(--oaf-color-bg-selected); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-fg); }
 
 /*
  * Nodes in their role's shape (src/ds/canvas/NodeShape.tsx, shape.css; LAYOUT.md "Canvas: node shapes and
@@ -278,10 +285,9 @@
   outline: none;
 }
 .oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) > .oaf-shape { --_fill: var(--oaf-color-bg-hover); }
-/* Hover and selection tint the shape's fill, never the node's rectangle. Selection's accent outline only on a
-   node with nothing to say: a problem or a run state keeps its own colour, and the selected ring is drawn around it. */
+/* Hover and selection tint the shape's fill, never the node's rectangle. Selected: the selected surface and the
+   shape's ring in the ink outside the outline (NodeShape), never an accent outline. */
 .oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape { --_fill: var(--oaf-color-bg-selected); }
-.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape:is([data-tone="idle"], [data-tone="unused"]) { color: var(--oaf-color-accent); }
 .oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible,
 .oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible::after { outline: none; }
 /* A run's marks: the state's badge and timing; a node the run did not use says so, quietly. */
@@ -384,10 +390,10 @@
  * A draft run in Chat on the diagram (slice C3c; PATTERNS.md "A run moves along the diagram"): the edges it took
  * stay highlighted, with the still calm dashes every line has at rest; the edge it is on now is a solid
  * highlighted line with faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
- * node it works in has an activity ring outside its border (feedback states, working A: the activity tone, never
- * the accent, which stays the selected mark's), a failed one a danger ring. Reduced motion: no flow anywhere, the
- * live edge keeps still dashes in its 2 px stroke, with the mid-line chevron, and the working ring is dashed (the
- * static twin no other state uses).
+ * node it works in has the neutral sweep in its shape and its badge says Working; a failed one a 2 px neutral stroke
+ * and its badge says Failed (no coloured ring: TOKENS.md "No coloured borders"). Reduced motion: no flow anywhere,
+ * the live edge keeps still dashes in its 2 px stroke, with the mid-line chevron, and the working ring is dashed
+ * (the static twin no other state uses).
  */
 .oaf-ad__line[data-run="run"] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); stroke-dasharray: none; animation: none; }
@@ -408,8 +414,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .oaf-ad__flow { animation: oaf-ad-edge-flow var(--oaf-diagram-edge-flow-duration) linear infinite; }
 }
-.oaf-ad__node[data-run="live"] { outline: var(--oaf-activity-ring-width) solid var(--oaf-color-activity); outline-offset: var(--oaf-focus-ring-offset); }
-.oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
 /* A called node's pair (call out, result back): the one that is the run's moment carries the flow above; a result
    that came back failed is red and, while it is the moment, its flow is red too. The other edge of the pair, and
    every pair that is not the moment, is dim with its still calm dashes (`data-dim`, above). */
@@ -417,7 +421,6 @@
 .oaf-ad__flow[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); }
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__flow { display: none; }
-  .oaf-ad__node[data-run="live"] { outline-style: dashed; }
   .oaf-ad__line[data-run="failed"][data-moment] { stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap); }
   .oaf-ad__line[data-run="live"] {
     stroke-width: var(--oaf-diagram-edge-width-active);

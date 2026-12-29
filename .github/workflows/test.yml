@@ -145,6 +145,9 @@ jobs:
       # Font names live only in src/ds/tokens.css and src/ds/fonts/fonts.css (TOKENS.md "Display face").
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         run: pnpm check:font-family
+      # No border, outline, ring or side stripe in a colour in a stylesheet (TOKENS.md "No coloured borders").
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:border-colour
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         run: pnpm build
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}

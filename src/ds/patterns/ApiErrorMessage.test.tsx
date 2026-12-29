@@ -97,7 +97,7 @@ describe("SecretOnce", () => {
     const box = screen.getByRole("alert");
     expect(box).toHaveAttribute("data-tone", "warning");
     expect(box.className).toContain("bg-warning-bg");
-    expect(box.className).toContain("border-warning-border");
+    expect(box.className).toContain("border-transparent");
     expect(box.querySelector("svg")).toHaveClass("text-warning");
     expect(box.className).not.toContain("info");
     expect(box.className).not.toContain("waiting_for_person");

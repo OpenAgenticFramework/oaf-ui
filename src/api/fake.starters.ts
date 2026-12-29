@@ -11,7 +11,8 @@ export interface StartersHost {
   json(body: unknown, status?: number): Response;
   error(status: number, code: string, details?: Record<string, unknown>): Response;
   draftWorkflow(name: string): string;
-  draftAgent(name: string): { id: string; name: string; state: string };
+  /** Makes the starter's agent with a free robot: `seed` when free (`UseStarterRequest.avatar_seed`). */
+  draftAgent(name: string, seed?: string): { id: string; name: string; state: string; avatar_seed: string };
 }
 
 const both = (en: string, es: string) => ({ en, es });
@@ -74,11 +75,13 @@ export const FAKE_LEADS: Schemas["Starter"] = {
 
 export class FakeStarters {
   items: Schemas["Starter"][] = [FAKE_NEWSLETTER, FAKE_DOCUMENTS, FAKE_LEADS];
+  /** The robot seed the last `useStarter` proposed, or `null` for none. */
+  lastSeed: string | null = null;
   /** The next `useStarter` is refused with these details. */
   refuseNext: { field: string; reason: string } | null = null;
 
   /** The agent the next `useStarter` finds already made, instead of making one. */
-  existing: { id: string; name: string; state: string } | null = null;
+  existing: { id: string; name: string; state: string; avatar_seed?: string } | null = null;
 
   constructor(private readonly host: StartersHost) {}
 
@@ -95,10 +98,12 @@ export class FakeStarters {
       this.refuseNext = null;
       return h.error(422, "request.validation", details);
     }
-    const { values } = req.body as Schemas["UseStarterRequest"];
+    const { values, avatar_seed } = req.body as Schemas["UseStarterRequest"];
+    this.lastSeed = avatar_seed ?? null;
     const workflow_id = starter.kind === "workflow" ? h.draftWorkflow(String(values.name)) : null;
-    const agent = starter.slug === FAKE_LEADS.slug ? null : (this.existing ?? h.draftAgent(`${String(values.name)}: feed reader`));
-    const agents = agent ? [{ id: agent.id, name: agent.name, state: agent.state, reused: agent === this.existing }] : [];
+    // The proposed robot is for a starter that makes one agent only (ignored otherwise, as the service does).
+    const agent = starter.slug === FAKE_LEADS.slug ? null : (this.existing ?? h.draftAgent(`${String(values.name)}: feed reader`, starter.kind === "agent" ? avatar_seed : undefined));
+    const agents = agent ? [{ id: agent.id, name: agent.name, state: agent.state, reused: agent === this.existing, avatar_seed: agent.avatar_seed ?? agent.id }] : [];
     return h.json({ workflow_id, agent_ids: agents.map((a) => a.id), agents }, 201);
   }
 }

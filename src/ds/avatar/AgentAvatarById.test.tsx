@@ -42,7 +42,8 @@ test("an agent the person may not read keeps its robot, with no read by id", asy
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <AgentAvatarById agentId="agt_hidden" size={16} />);
   await waitFor(() => expect(fake.requests.some((r) => r.method === "GET" && r.path === "/v1/agents")).toBe(true));
-  expect(screen.getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  // Its seed comes from the robot lookup (an id it does not know draws the id's robot), never from a read of the agent.
+  await waitFor(() => expect(screen.getByTestId("agent-avatar-robot")).toBeInTheDocument(), { timeout: 8_000 });
   expect(screen.queryByTestId("agent-avatar-picture")).toBeNull();
   expect(fake.requests.filter((r) => r.method === "GET" && r.path.startsWith("/v1/agents/"))).toHaveLength(0);
 });

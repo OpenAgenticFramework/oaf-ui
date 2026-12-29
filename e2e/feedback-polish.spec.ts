@@ -5,7 +5,7 @@
  * Feedback states, the last polish, in a real browser (gallery over FakeApi):
  *
  * - a toast in each tone (info, success, warning, danger, activity): its tone, its icon tile and its 3 px
- *   stripe; axe with them open, in both themes;
+ *   no stripe; axe with them open, in both themes;
  * - a menu item that cannot be used says why (`MenuItem disabledReason`): aria-disabled, the reason as its
  *   description, choosing it does nothing and leaves the menu open; axe on the open menu;
  * - an activity list with a step that needs a person (the hand in the Needs you tone) and one a limit
@@ -61,7 +61,7 @@ async function supportBotChat(page: Page, theme: "light" | "dark", query: string
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`a toast in each tone: its tone, icon tile and stripe; axe with them open (${theme})`, async ({ page }) => {
+  test(`a toast in each tone: its tone and icon tile, no stripe; axe with them open (${theme})`, async ({ page }) => {
     await gallery(page, theme);
     const tones = page.getByTestId("toast-tones");
     // At most three toasts stand at once: two rounds.
@@ -70,9 +70,9 @@ for (const theme of ["light", "dark"] as const) {
       for (const tone of round) {
         const toast = page.locator(`.oaf-toast[data-tone="${tone}"]`);
         await expect(toast).toBeVisible();
-        // The tone's icon in its tinted tile, never colour alone; the 3 px stripe on the start edge.
+        // The tone's icon in its tinted tile, never colour alone; no stripe on the start edge (TOKENS.md "No coloured borders").
         await expect(toast.locator("svg").first()).toBeVisible();
-        expect(await toast.evaluate((el) => getComputedStyle(el, "::before").width)).toBe("3px");
+        expect(await toast.evaluate((el) => getComputedStyle(el, "::before").content)).toBe("none");
       }
       await settled(page);
       if (SHOTS) await page.locator("ol").filter({ has: page.locator(".oaf-toast") }).last().screenshot({ path: `${SHOTS}/polish-toasts-${round[0]}-${theme}.png` });

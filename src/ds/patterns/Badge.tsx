@@ -24,12 +24,12 @@ import { cn } from "../cn";
 export type BadgeTone = "neutral" | "ok" | "warning" | "danger" | "activity" | "needs-you";
 
 const STYLES: Record<BadgeTone, string> = {
-  neutral: "border-status-waiting bg-status-waiting-bg text-status-waiting-fg",
-  ok: "border-status-done bg-status-done-bg text-status-done-fg",
+  neutral: "border-transparent bg-status-waiting-bg text-status-waiting-fg",
+  ok: "border-transparent bg-status-done-bg text-status-done-fg",
   // Timed out's triple: the one warning tone of the run states (paused, waits for something, unpublished).
-  warning: "border-run-timed-out bg-run-timed-out-bg text-run-timed-out-fg",
-  danger: "border-status-failed bg-status-failed-bg text-status-failed-fg",
-  activity: "border-activity-border bg-activity-bg text-activity",
+  warning: "border-transparent bg-run-timed-out-bg text-run-timed-out-fg",
+  danger: "border-transparent bg-status-failed-bg text-status-failed-fg",
+  activity: "border-transparent bg-activity-bg text-activity",
   "needs-you": "border-transparent bg-needs-you text-fg-on-needs-you",
 };
 

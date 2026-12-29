@@ -26,31 +26,46 @@ export const SETTLE_MS = 2000;
 /** How far (px) a scroll may take the row from the middle of the screen before it counts as the person's. */
 const DRIFT_PX = 4;
 
+/** Whether all of `el` is on screen: inside the window, and inside each pane around it that scrolls. */
+function inView(el: HTMLElement): boolean {
+  const { top, bottom } = el.getBoundingClientRect();
+  if (bottom < 0 || top > window.innerHeight) return false;
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(node).overflowY)) continue;
+    const pane = node.getBoundingClientRect();
+    if (top < pane.top - 1 || bottom > pane.bottom + 1) return false;
+  }
+  return true;
+}
+
 /**
  * Keeps the row in view while the page above it loads (a canvas, a list): when something around it changes
- * size and the row has left the screen, scrolls to it again. Stops at the first sign the person is moving
+ * size and the row has left the screen or its pane, scrolls to it again. Stops at the first sign the person is moving
  * the page themselves, or after `SETTLE_MS`. The signs: a wheel, a touch, a key, a pointer press, or a
  * scroll that takes the row away from the middle of the screen (dragging the scrollbar sends no pointer
  * event to the page; the page's own scrolls only bring the row nearer). Returns what undoes it.
  */
 export function keepInView(el: HTMLElement): () => void {
   if (typeof ResizeObserver === "undefined") return () => undefined;
-  const offCentre = () => {
+  // How far the row's middle is from the screen's, were the page scrolled `by` px less far.
+  const offCentre = (by = 0) => {
     const { top, bottom } = el.getBoundingClientRect();
-    return Math.abs((top + bottom) / 2 - window.innerHeight / 2);
+    return Math.abs((top + bottom) / 2 + by - window.innerHeight / 2);
   };
-  let nearest = offCentre();
+  // Where the page stood with the row nearest. Only the page's own travel from there counts as a scroll away: a panel
+  // that grows, or a pane that goes back to its top, moves the row too, and is not the person's doing.
+  let stood = window.scrollY;
   const observer = new ResizeObserver(() => {
-    const { top, bottom } = el.getBoundingClientRect();
-    if (bottom < 0 || top > window.innerHeight) el.scrollIntoView({ block: "center", behavior: "auto" });
-    nearest = offCentre();
+    if (!inView(el)) el.scrollIntoView({ block: "center", behavior: "auto" });
+    stood = window.scrollY;
   });
   for (let node: HTMLElement | null = el.parentElement; node; node = node.parentElement) observer.observe(node);
   const moves = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
   const scrolled = () => {
     const now = offCentre();
-    if (now > nearest + DRIFT_PX) stop();
-    else nearest = Math.min(nearest, now);
+    const before = offCentre(window.scrollY - stood);
+    if (now > before + DRIFT_PX) stop();
+    else if (now < before) stood = window.scrollY;
   };
   const stop = () => {
     observer.disconnect();
@@ -93,7 +108,7 @@ export function StepRow({ event, reveal, target, children }: { event: Pick<RunEv
       className={cn(
         "flex flex-wrap items-baseline gap-x-3 gap-y-stack-xs border-b border-border pb-2 wrap-anywhere last:border-0 last:pb-0",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        marked && "border-s-2 border-s-accent bg-accent-subtle ps-2",
+        marked && "bg-accent-subtle ps-2",
       )}
     >
       {children}

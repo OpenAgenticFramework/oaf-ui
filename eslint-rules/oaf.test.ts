@@ -53,7 +53,7 @@ describe("test_no_raw_fetch_outside_api_module", () => {
 describe("no raw colours", () => {
     tester.run("no-raw-colours", oaf.rules["no-raw-colours"], {
       valid: [
-        "const c = 'bg-surface text-fg border-status-failed';",
+        "const c = 'bg-surface text-fg border-border';",
         "const c = 'text-sm bg-accent hover:bg-accent-hover';",
       ],
       invalid: [
@@ -147,6 +147,65 @@ describe("no raw font family", () => {
         { code: "const c = 'font-[Inter] text-sm';", errors: [{ messageId: "arbitrary" }] },
         { code: "const c = `md:font-['IBM_Plex_Sans'] p-2`;", errors: [{ messageId: "arbitrary" }] },
         { code: "const c = 'p-2 !font-[var(--x)]';", errors: [{ messageId: "arbitrary" }] },
+      ],
+    });
+  });
+
+describe("no coloured borders", () => {
+    tester.run("no-colour-borders", oaf.rules["no-colour-borders"], {
+      valid: [
+        "const c = 'rounded-md border border-border bg-surface';",
+        "const c = 'border-b-2 border-transparent data-[state=active]:border-fg';",
+        "const c = 'border border-border-strong bg-selected border-dashed border-s-2 divide-y divide-border';",
+        "const c = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';",
+        "const c = 'has-focus-visible:outline-accent group-focus-visible:ring-focus';",
+        "const c = 'border-s-(length:--oaf-border-width-strong) border-(--oaf-color-border) shadow-[inset_0_0_0_1px_var(--oaf-color-fg)]';",
+        "const a = <div style={{ borderInlineStart: '1px solid var(--oaf-color-border)', outline: 'none', boxShadow: 'var(--oaf-shadow-popover)' }} />;",
+        "el.style.borderColor = 'transparent';",
+        "const c = `gap-${n} p-2`;",
+        "const c = 'border-[var(--oaf-field-error-border)]';",
+        "const c = 'forced-colors:aria-[current=true]:border-[Highlight] forced-colors:border-[LinkText]';",
+        "const c = 'border-[var(--oaf-color-border-strong)] border-[3px] shadow-[var(--oaf-shadow-popover)]';",
+        // A test id or a class of another kind that only looks like a line utility.
+        "const a = <div data-testid='outline-meta' className='oaf-ad__outline-stage fb-ring-once' />;",
+        "const c = 'bg-danger-bg text-danger';",
+        "const c = 'after:h-0.5 after:bg-transparent aria-[current=page]:after:bg-fg';",
+      ],
+      invalid: [
+        // The banner of a failed run: a tone edge on its tint.
+        { code: "const c = 'border border-danger-border bg-danger-bg';", errors: [{ messageId: "line" }] },
+        // The marked step's bar at its start edge.
+        { code: "const c = cn(marked && 'border-s-2 border-s-accent bg-accent-subtle');", errors: [{ messageId: "line" }] },
+        { code: "const c = 'hover:border-accent aria-[current=true]:border-accent';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'border-2 border-status-waiting_for_person';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'rounded-full border border-run-timed-out bg-run-timed-out-bg';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'border-needs-you/40';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'ring-2 ring-danger outline-activity divide-warning';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        // Outside a focus variant the accent is not a focus ring.
+        { code: "const c = 'outline-accent';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'border-[var(--oaf-color-danger)]';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'aria-[current=true]:shadow-[inset_3px_0_0_var(--oaf-color-accent)]';", errors: [{ messageId: "shadow" }] },
+        { code: "const c = `p-2 ${x} border-l-4 border-l-info`;", errors: [{ messageId: "line" }] },
+        // The open section link's accent bar at its start edge.
+        { code: "const c = cn(open && 'text-fg after:bg-accent', 'desktop:after:w-0.5');", errors: [{ messageId: "bar" }] },
+        // A ring on a mouse click is not a keyboard focus ring.
+        { code: "const c = 'focus:ring-focus';", errors: [{ messageId: "line" }] },
+        // Tailwind 4 syntax: a variable in parentheses, a typed value, an arbitrary property, a fallback colour.
+        { code: "const c = 'border-(--oaf-color-danger) border-l-(color:--oaf-color-info)';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = '[border-color:var(--oaf-color-accent)] [border-left:3px_solid_red]';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'border-[red] border-[var(--x,red)] outline-[--oaf-color-activity] border-[#d00]';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'ring-offset-danger inset-ring-accent border-bs-warning border-ie-success';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'shadow-accent inset-shadow-[0_1px_var(--oaf-color-danger)] drop-shadow-[0_0_2px_red]';", errors: [{ messageId: "shadow" }, { messageId: "shadow" }, { messageId: "shadow" }] },
+        // A pseudo-element's own line, and a bar read from a variable.
+        { code: "const c = 'before:border-l-danger after:ring-accent after:bg-(--oaf-color-accent)';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "bar" }] },
+        // A line class whose colour comes from an expression cannot be checked.
+        { code: "const c = `rounded border-${tone}`;", errors: [{ messageId: "dynamic" }] },
+        { code: "const c = `hover:ring-${look}/40`;", errors: [{ messageId: "dynamic" }] },
+        // Style objects, style properties and setProperty.
+        { code: "const a = <div style={{ borderLeft: '3px solid var(--oaf-color-danger)' }} />;", errors: [{ messageId: "style" }] },
+        { code: "const s = { borderColor: 'red', boxShadow: 'inset 3px 0 0 var(--oaf-color-accent)', outline: `2px solid ${c} #00f` };", errors: [{ messageId: "style" }, { messageId: "style" }, { messageId: "style" }] },
+        { code: "el.style.borderLeftColor = 'var(--oaf-color-warning)';", errors: [{ messageId: "style" }] },
+        { code: "el.style.setProperty('border-color', 'rgb(200 0 0)');", errors: [{ messageId: "style" }] },
       ],
     });
   });

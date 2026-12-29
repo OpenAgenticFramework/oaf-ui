@@ -30,7 +30,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
-import { readableName, readablePicture, useReadable, mayOpen, type Readable } from "../m09/readable";
+import { readableName, readablePicture, readableSeed, useReadable, mayOpen, type Readable } from "../m09/readable";
 import { runsSincePath, sinceLinkWords } from "../m09/runsSince";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
@@ -102,9 +102,9 @@ export interface HomeRow {
   action: { label: string; srLabel: string; href: string };
   /**
    * The agent the row names, for its avatar before the words (TOKENS.md "Agent avatars"). `pictureFileId`
-   * absent: not known here, so the avatar finds it in the agent directory.
+   * absent: not known here, so the avatar finds it and the robot's seed in the agent directory.
    */
-  agent?: { id: string; pictureFileId?: string | null };
+  agent?: { id: string; robotSeed?: string | null; pictureFileId?: string | null; pending?: boolean };
 }
 
 /** A row before the cap: a Needs you item (named by its own reads) or a drawn row. */
@@ -292,7 +292,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
 function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnType<typeof useT>, when: (at: string | null) => string, kindWord: (kind: string) => string): HomeRow {
   const name = readableName(readable, g) ?? t(`runs.list.untitled.${g.kind}`);
   const page = `/${g.kind === "agent" ? "agents" : "workflows"}/${encodeURIComponent(g.id)}?tab=runs`;
-  const agent = g.kind === "agent" ? { id: g.id, pictureFileId: readablePicture(readable, g.id) ?? null } : undefined;
+  const agent = g.kind === "agent" ? { id: g.id, robotSeed: readableSeed(readable, g.id) ?? null, pictureFileId: readablePicture(readable, g.id) ?? null, pending: readable === undefined } : undefined;
   if (g.failed > 0) {
     const text = g.total === 1 ? t("home.since.run.failed_one", { name }) : g.failed === g.total ? t("home.since.run.failed_all", { name, total: g.total }) : t("home.since.run.failed_some", { name, failed: g.failed, total: g.total });
     const one = g.failed === 1 && g.lastFailed;
@@ -355,7 +355,7 @@ export function draftRowsOf(builds: readonly Build[], agentDrafts: readonly Agen
         key: `agent:${agent.id}`,
         group: "drafts",
         kind: "draft",
-        agent: { id: agent.id, pictureFileId: agent.avatar_file_id ?? null },
+        agent: { id: agent.id, robotSeed: agent.avatar_seed ?? null, pictureFileId: agent.avatar_file_id ?? null },
         text: t("home.since.draft.row", { name: agent.name }),
         meta: t("home.since.draft.edited", { kind: kindWord("agent"), when: when(agent.updated_at) }),
         action: { label: t("home.since.action.continue"), srLabel: t("home.since.action.continue_sr", { name: agent.name }), href: `/agents/${encodeURIComponent(agent.id)}?tab=edit` },
@@ -378,7 +378,7 @@ function Row({ row }: { row: HomeRow }) {
             (row.agent.pictureFileId === undefined ? (
               <AgentAvatarById agentId={row.agent.id} size={20} className="mr-inline-sm" />
             ) : (
-              <AgentRobotAvatar agentId={row.agent.id} pictureFileId={row.agent.pictureFileId} size={20} className="mr-inline-sm" />
+              <AgentRobotAvatar agentId={row.agent.id} robotSeed={row.agent.robotSeed} pictureFileId={row.agent.pictureFileId} pending={row.agent.pending} size={20} className="mr-inline-sm" />
             ))}
           {row.text}
         </p>
@@ -425,7 +425,10 @@ function NeedsRow({ action, readable, kindWord }: { action: PendingAction; reada
         key: action.id,
         group: "needs",
         kind: "needs-you",
-        agent: definition?.kind === "agent" ? { id: definition.id, pictureFileId: readablePicture(readable, definition.id) ?? null } : undefined,
+        agent:
+          definition?.kind === "agent"
+            ? { id: definition.id, robotSeed: readableSeed(readable, definition.id) ?? null, pictureFileId: readablePicture(readable, definition.id) ?? null, pending: readable === undefined }
+            : undefined,
         text: name ? t("home.since.needs.row", { name, subject }) : subject,
         meta,
         action: { label: t("home.since.action.open"), srLabel: t("home.since.action.open_sr", { name: name ?? subject }), href: `/runs/pending/${encodeURIComponent(action.id)}` },

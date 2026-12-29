@@ -54,7 +54,7 @@ export function BusyPanel({ state, children }: { state: BusyState; children: Rea
         <div className="pointer-events-none absolute inset-0 flex items-start justify-center pt-6">
           {/* Working: the assistant-at-work look on the activity tint. Approval: the solid Needs you look. */}
           {state === "working" ? (
-            <AssistantWorking data-testid="busy-status" className="fb-enter rounded-md border border-activity-border bg-activity-bg px-3 py-2 shadow-md">
+            <AssistantWorking data-testid="busy-status" className="fb-enter rounded-md border border-transparent bg-activity-bg px-3 py-2 shadow-md">
               {t("builder_busy.working")}
             </AssistantWorking>
           ) : (

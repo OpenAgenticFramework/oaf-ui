@@ -281,7 +281,7 @@ export function WorkflowStepPanel(props: {
               const its = byAttempt.get(key);
               const ms = its ? stepRowsMs([its], 0, false) : null;
               return (
-                <li key={key} data-testid="node-attempt" className={cn("grid gap-1 rounded-md border border-border p-2", on && "border-accent")}>
+                <li key={key} data-testid="node-attempt" className={cn("grid gap-1 rounded-md border border-border p-2", on && "border-border-strong bg-selected")}>
                   <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <input type="radio" name={`${headingId}-attempt`} checked={on} onChange={() => setPicked(key)} className="accent-[var(--oaf-color-accent)]" />
                     <span className="font-medium text-fg">{a.itemIndex === null ? t("runs.workflow.panel.all_items") : t("runs.workflow.panel.item", { index: a.itemIndex + 1 })}</span>

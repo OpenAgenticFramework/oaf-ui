@@ -494,7 +494,7 @@ function TemplateChoice({
               disabled={disabled}
               title={local(s.title, i18n.language)}
               description={local(s.summary, i18n.language)}
-              lead={<AgentRobotAvatar agentId={templateRobotId(s)} size={24} />}
+              lead={<AgentRobotAvatar agentId={templateRobotId(s)} robotSeed={templateRobotId(s)} size={24} />}
               onChange={() => onChoose(s)}
             />
           ))}

@@ -36,7 +36,7 @@ export function ErrorSummary({ id, open = true, errors, className }: { id?: stri
       role="alert"
       tabIndex={-1}
       data-testid="error-summary"
-      className={cn("fb-enter flex items-start gap-inline-sm rounded-lg border border-danger-border bg-danger-bg p-inset-md text-ui text-fg", className)}
+      className={cn("fb-enter flex items-start gap-inline-sm rounded-lg border border-transparent bg-danger-bg p-inset-md text-ui text-fg", className)}
     >
       <CircleAlert aria-hidden className="fb-pop mt-0.5 size-icon-sm shrink-0 text-danger" />
       <div className="grid min-w-0 gap-stack-xs">

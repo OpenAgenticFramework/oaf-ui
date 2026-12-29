@@ -54,7 +54,7 @@ export function UseStarter({ slug }: { slug: string }) {
         <PageHeader
           title={starter ? local(starter.title, i18n.language) : t("nav.templates")}
           // An agent template's own robot, the one its card shows; it stays after the agent is made, beside the agent's own.
-          leading={starter?.kind === "agent" ? <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} /> : undefined}
+          leading={starter?.kind === "agent" ? <AgentRobotAvatar agentId={templateRobotId(starter)} robotSeed={templateRobotId(starter)} size={32} /> : undefined}
         >
           {starter && (
             // The robot says "agent" already: the agent template's badge carries the template icon, not a generic bot.
@@ -185,7 +185,7 @@ function ReadOnly() {
 function NoModel() {
   const t = useT();
   return (
-    <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+    <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger">
       <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
       <p>
         {t("starters.no_model")}{" "}

@@ -33,6 +33,7 @@ import "./agentPicker.css";
 export interface AgentChoice {
   id: string;
   name: string;
+  robotSeed?: string | null;
   pictureFileId?: string | null;
   published: boolean;
   /** The version that runs; `null` for a draft. */
@@ -127,10 +128,10 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
           }}
         >
           {state === "chosen" || state === "draft" ? (
-            <AgentRobotAvatar agentId={chosen!.id} pictureFileId={chosen!.pictureFileId} size={32} />
+            <AgentRobotAvatar agentId={chosen!.id} robotSeed={chosen!.robotSeed} pictureFileId={chosen!.pictureFileId} size={32} />
           ) : state === "loading" || state === "missing" ? (
-            // Not in the list (or not read yet): the robot its id draws, as the step's canvas tile shows it.
-            <AgentRobotAvatar agentId={chosenId!} size={32} />
+            // Not read yet: the empty tile. Not in the list: its robot from the lookup, as the step's canvas tile shows it.
+            <AgentRobotAvatar agentId={chosenId!} pending={state === "loading"} size={32} />
           ) : (
             // No agent yet: an empty dashed slot, never a stand-in glyph where an agent's avatar goes.
             <span aria-hidden className="oaf-agent-picker__blank" />
@@ -262,7 +263,7 @@ function AgentList({
         onMouseMove={choosable ? () => setActive(index) : undefined}
         onClick={choosable ? () => onPick(agent.id) : undefined}
       >
-        <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.pictureFileId} size={28} />
+        <AgentRobotAvatar agentId={agent.id} robotSeed={agent.robotSeed} pictureFileId={agent.pictureFileId} size={28} />
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-sm">{agent.name}</span>{" "}
           <span className="truncate text-caption text-fg-muted">
