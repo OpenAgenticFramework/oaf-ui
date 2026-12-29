@@ -5,7 +5,8 @@
  * **Templates** (oaf-ui#136, mockup `templates.html`) in a real browser against `FakeApi` through the
  * development harness: the list and its filter, an agent template opening New agent with it chosen,
  * a workflow template opening its own form, New workflow's "From a template" landing on that same
- * form, and axe in both themes.
+ * form, the whole card as one control (pointer, Enter and Space, one stop of the keyboard, no colored border), and axe
+ * in both themes.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
@@ -34,7 +35,7 @@ test("the list shows every template with its kind, and filters by kind", async (
 
 test("an agent template opens New agent with it chosen, and makes the agent from there", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
-  await card(page, "Answers from my documents").getByRole("button", { name: "Use Answers from my documents" }).click();
+  await card(page, "Answers from my documents").getByRole("button", { name: "Answers from my documents" }).click();
   const dialog = page.getByRole("dialog", { name: "New agent" });
   await expect(dialog.getByRole("radio", { name: "From a template" })).toBeChecked();
   await expect(dialog.getByRole("group", { name: "Template" }).getByRole("radio", { name: /Answers from my documents/ })).toBeChecked();
@@ -47,7 +48,7 @@ test("an agent template opens New agent with it chosen, and makes the agent from
 
 test("a workflow template opens its own form, and Cancel goes back to the list", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
-  await card(page, "Newsletter").getByRole("link", { name: "Use Newsletter" }).click();
+  await card(page, "Newsletter").getByRole("link", { name: "Newsletter" }).click();
   await expect(page).toHaveURL(/\/templates\/newsletter$/);
   await expect(page.getByRole("heading", { level: 1, name: "Newsletter" })).toBeVisible();
   await expect(main(page).getByText("Workflow template")).toBeVisible();
@@ -120,7 +121,7 @@ test("the header moves while its card is hovered, and stops when the pointer lea
 test("the header moves while its card holds the keyboard focus", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   await page.mouse.move(0, 0);
-  const use = card(page, "Lead finder").getByRole("link", { name: "Use Lead finder" });
+  const use = card(page, "Lead finder").getByRole("link", { name: "Lead finder" });
   await use.focus();
   await expect(use).toBeFocused();
   await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
@@ -132,7 +133,7 @@ test("under reduced motion nothing moves on hover or focus, and the arrows stay"
   await visit(page, "/templates", "&theme=light");
   const newsletter = card(page, "Newsletter");
   await newsletter.hover();
-  await newsletter.getByRole("link", { name: "Use Newsletter" }).focus();
+  await newsletter.getByRole("link", { name: "Newsletter" }).focus();
   await page.waitForTimeout(300);
   expect(await moving(page, "Newsletter")).toBe(0);
   for (const arrow of await newsletter.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
@@ -160,34 +161,32 @@ for (const theme of ["light", "dark"] as const) {
 test("a template that can send without asking shows 'Can ask for approval' on hover and on keyboard focus", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   const header = card(page, "Newsletter").getByRole("img");
-  // The middle of the header is the process symbol: its name, with the note.
-  await header.hover();
+  // The middle of the header is the process symbol: its name, with the note. The card's control lies over the header,
+  // so the pointer goes to the spot (an element hover would wait for the header to be the topmost target).
+  const middle = (await header.boundingBox())!;
+  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 4 });
   await expect(page.getByRole("tooltip", { name: "Human approval. Can ask for approval." })).toBeVisible();
   // Away from the header and not toward the tooltip above it.
   const box = (await header.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200, { steps: 4 });
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await header.focus();
-  await expect(header).toBeFocused();
+  // The keyboard reaches it through the card's one control, whose focus shows the whole sentence with the note.
+  await card(page, "Newsletter").getByRole("link", { name: "Newsletter" }).focus();
   await expect(page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
-  // A template that always asks has no note and no extra stop of the keyboard.
+  // The header itself is no stop of the keyboard, with a note or without.
+  await expect(header).not.toHaveAttribute("tabindex");
   await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
 });
 
-test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ newContext }) => {
+test("on a touch screen 'can ask for approval' is in the card's text, and a tap on the header opens the card", async ({ newContext }) => {
   const context = await newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await visit(page, "/templates", "&theme=light");
-  const header = card(page, "Newsletter").getByRole("img");
-  const note = page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." });
-  await header.tap();
-  await expect(note).toBeVisible();
-  await header.tap();
-  await expect(note).toHaveCount(0);
-  await header.tap();
-  await expect(note).toBeVisible();
-  await card(page, "Lead finder").getByRole("heading").tap();
-  await expect(note).toHaveCount(0);
+  await expect(card(page, "Newsletter").getByText("Workflow · can ask for approval")).toBeVisible();
+  // The card's control lies over the header: a tap on the spot.
+  const header = (await card(page, "Newsletter").getByRole("img").boundingBox())!;
+  await page.touchscreen.tap(header.x + header.width / 2, header.y + header.height / 2);
+  await expect(page).toHaveURL(/\/templates\/newsletter$/);
   await context.close();
 });
 
@@ -213,7 +212,7 @@ test("an agent template shows the same robot on its card, in New agent and on it
   await expect(docs.locator("svg.lucide-bot")).toHaveCount(0);
   for (const name of ["Newsletter", "Lead finder"]) await expect(card(page, name).getByTestId("agent-avatar")).toHaveCount(0);
 
-  await docs.getByRole("button", { name: "Use Answers from my documents" }).click();
+  await docs.getByRole("button", { name: "Answers from my documents" }).click();
   const group = page.getByRole("dialog", { name: "New agent" }).getByRole("group", { name: "Template" });
   const choice = group.locator("label", { has: page.getByRole("radio", { name: /Answers from my documents/ }) });
   expect(await faces(choice)).toEqual([robot]);
@@ -278,10 +277,10 @@ test("symbols only: no word in a header, arrows hidden, the name in one sentence
   await expect(main(page).getByRole("img", { name: "Inicio manual, luego Agente, luego Documento." })).toBeVisible();
 });
 
-test("the focus of a card's Use button names its steps in a tooltip, with no stop added", async ({ page }) => {
+test("the focus of a card's control names its steps in a tooltip, with no stop added", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   await page.mouse.move(0, 0);
-  const use = card(page, "Lead finder").getByRole("link", { name: "Use Lead finder" });
+  const use = card(page, "Lead finder").getByRole("link", { name: "Lead finder" });
   await use.focus();
   await expect(page.getByRole("tooltip", { name: "Manual start, then Agent, then Document." })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -321,3 +320,113 @@ for (const viewport of [
     await expect(main(page).locator("[data-flow-space]")).toHaveCount(0);
   });
 }
+
+/** The card's links and buttons, and anything else that takes the focus. */
+const interactive = (scope: ReturnType<Page["locator"]>) => scope.locator("a, button, input, select, textarea, [tabindex]");
+
+test("the whole card is one control: no Use button, one stop of the keyboard, named by the template", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  await expect(main(page).getByRole("button", { name: /^Use/ })).toHaveCount(0);
+  await expect(main(page).getByRole("link", { name: /^Use/ })).toHaveCount(0);
+  for (const [name, role] of [
+    ["Newsletter", "link"],
+    ["Lead finder", "link"],
+    ["Answers from my documents", "button"],
+  ] as const) {
+    const control = interactive(card(page, name));
+    await expect(control, name).toHaveCount(1);
+    await expect(card(page, name).getByRole(role, { name, exact: true })).toBeVisible();
+    // Its target is the card (more than 44 by 44, HIG): the control's box covers it, so the topmost element at each
+    // corner of the card (4 px in) is the control itself (its stretched ::after hits as the control).
+    const box = (await card(page, name).boundingBox())!;
+    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    const corners = [
+      [box.x + 4, box.y + 4],
+      [box.x + box.width - 4, box.y + 4],
+      [box.x + 4, box.y + box.height - 4],
+      [box.x + box.width - 4, box.y + box.height - 4],
+    ];
+    const hits = await page.evaluate(
+      (points) => points.map(([x, y]) => document.elementFromPoint(x, y)?.hasAttribute("data-card-action") ?? false),
+      corners,
+    );
+    expect(hits, name).toEqual([true, true, true, true]);
+  }
+  await expect(card(page, "Answers from my documents").getByRole("button")).toHaveAttribute("aria-haspopup", "dialog");
+  // The pointer says it is a control, on the button as on the link.
+  await expect(card(page, "Answers from my documents").getByRole("button")).toHaveCSS("cursor", "pointer");
+  // Tab goes card to card, one stop each, in the grid's order.
+  const titles = await main(page).getByRole("article").locator("h3").allTextContents();
+  const order: string[] = [];
+  await card(page, titles[0]).locator("a, button").focus();
+  for (let i = 0; i < titles.length; i++) {
+    order.push(await page.evaluate(() => document.activeElement?.closest("article")?.querySelector("h3")?.textContent ?? ""));
+    await page.keyboard.press("Tab");
+  }
+  expect(order).toEqual(titles);
+  expect(titles).toHaveLength(3);
+});
+
+test("a click anywhere on a card uses the template, not on its title only", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  // The card's last line, far from the title (on the spot: the control lies over the text).
+  const last = (await card(page, "Lead finder").getByText(/^Workflow/).boundingBox())!;
+  await page.mouse.click(last.x + 4, last.y + last.height / 2);
+  await expect(page).toHaveURL(/\/templates\/lead-finder$/);
+  await visit(page, "/templates", "&theme=light");
+  const docs = card(page, "Answers from my documents");
+  const box = (await docs.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 12, box.y + box.height - 12);
+  await expect(page.getByRole("dialog", { name: "New agent" })).toBeVisible();
+});
+
+test("Enter opens either kind; Space opens an agent template (a button), as the platform does", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  await card(page, "Newsletter").getByRole("link").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/templates\/newsletter$/);
+  for (const key of ["Enter", " "]) {
+    await visit(page, "/templates", "&theme=light");
+    await card(page, "Answers from my documents").getByRole("button").focus();
+    await page.keyboard.press(key);
+    const dialog = page.getByRole("dialog", { name: "New agent" });
+    await expect(dialog, key).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`hover answers with the card's surface, never a colored border; the focus ring goes around the card (${theme})`, async ({ page }) => {
+    await visit(page, "/templates", `&theme=${theme}`);
+    await inTheme(page, theme);
+    await page.mouse.move(0, 0);
+    const docs = card(page, "Answers from my documents");
+    const style = () => docs.evaluate((el) => ({ ground: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor, outline: getComputedStyle(el).outlineStyle }));
+    const rest = await style();
+    await docs.hover();
+    await expect.poll(async () => (await style()).ground).not.toBe(rest.ground);
+    expect((await style()).border).toBe(rest.border);
+    await page.mouse.move(0, 0);
+    await docs.getByRole("button").focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => (await style()).outline).toBe("solid");
+  });
+}
+
+test("somebody who may not use templates sees text-only cards: nothing to click, only a note keeps its stop", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light&role=viewer");
+  for (const name of ["Answers from my documents", "Lead finder"]) await expect(interactive(card(page, name)), name).toHaveCount(0);
+  // No link or button anywhere; the strip with a note stays a stop (its note's only way in by keyboard for a viewer).
+  await expect(card(page, "Newsletter").locator("a, button")).toHaveCount(0);
+  await expect(interactive(card(page, "Newsletter"))).toHaveCount(1);
+  await expect(card(page, "Newsletter").getByRole("img")).toHaveAttribute("tabindex", "0");
+});
+
+test("in forced colours both kinds of card title read as links (LinkText)", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await visit(page, "/templates", "&theme=light");
+  const colour = (name: string) => card(page, name).locator("[data-card-action]").evaluate((el) => getComputedStyle(el).color);
+  expect(await colour("Answers from my documents")).toBe(await colour("Newsletter"));
+});

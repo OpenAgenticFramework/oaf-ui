@@ -168,6 +168,24 @@ test("the header adds no stop of the keyboard to a card (without a note)", () =>
   expect(screen.getByRole("img", { name: "Manual start, then Agent, then Document." })).not.toHaveAttribute("tabindex");
 });
 
+test("stop={false}: a header with a note adds no stop either, and the card's focus still says the note", async () => {
+  const user = userEvent.setup();
+  render(
+    <TooltipProvider>
+      <div className={FLOW_HOST}>
+        <FlowTrio trio={{ input: "manual", process: "agent", output: "document" }} note="Can ask for approval" stop={false} />
+        <a href="/templates/lead-finder">Lead finder</a>
+      </div>
+    </TooltipProvider>,
+  );
+  const header = screen.getByRole("img", { name: "Manual start, then Agent, then Document. Can ask for approval." });
+  expect(header).not.toHaveAttribute("tabindex");
+  expect(header).not.toHaveClass("cursor-help");
+  await user.tab();
+  expect(screen.getByRole("link", { name: "Lead finder" })).toHaveFocus();
+  expect(await screen.findByRole("tooltip", { name: "Manual start, then Agent, then Document. Can ask for approval." })).toBeInTheDocument();
+});
+
 test("the card's keyboard focus shows the whole sentence as a tooltip, and leaving the card or Escape hides it", async () => {
   const user = userEvent.setup();
   render(<Card />);

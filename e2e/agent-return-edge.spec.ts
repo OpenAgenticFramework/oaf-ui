@@ -10,7 +10,7 @@
  * edge is still, dashed, with its chevron; axe in both themes.
  */
 import { expect, test, type Page } from "./fixtures";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, dashTravel, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const FIRST_PAINT_MS = 30_000;
@@ -51,19 +51,18 @@ test("the_result_back_is_the_live_edge_flowing_to_the_agent_and_the_call_is_dim"
   await expect(line(page, CALL)).toHaveAttribute("data-dim", "true");
   await expect(page.getByTestId("edge-flow")).toHaveCount(1);
   // The flow runs along the result's own path, which ends at the agent: its dashes travel toward its end.
-  const travel = await flowOn(page, RESULT).evaluate((path) => {
-    const frames = ((path.getAnimations()[0] as CSSAnimation).effect as KeyframeEffect).getKeyframes();
-    return [parseFloat(String(frames[0].strokeDashoffset)), parseFloat(String(frames[frames.length - 1].strokeDashoffset))];
-  });
-  expect(travel[0]).toBeGreaterThan(travel[1]);
-  const ends = await line(page, RESULT).evaluate((path) => {
-    const p = path as SVGPathElement;
-    const end = p.getPointAtLength(p.getTotalLength());
-    const agent = document.querySelector('[data-node-id="agent"]')!.getBoundingClientRect();
-    const svg = p.ownerSVGElement!.getBoundingClientRect();
-    return { endX: end.x + svg.left, agentRight: agent.right };
-  });
-  expect(Math.abs(ends.endX - ends.agentRight)).toBeLessThanOrEqual(2);
+  const [travel] = await dashTravel(flowOn(page, RESULT));
+  expect(travel.from).toBeGreaterThan(travel.to ?? Infinity);
+  // Asked until it holds: the lines are drawn again once the stages have their final widths.
+  const gap = () =>
+    line(page, RESULT).evaluate((path) => {
+      const p = path as SVGPathElement;
+      const end = p.getPointAtLength(p.getTotalLength());
+      const agent = document.querySelector('[data-node-id="agent"]')!.getBoundingClientRect();
+      const svg = p.ownerSVGElement!.getBoundingClientRect();
+      return Math.abs(end.x + svg.left - agent.right);
+    });
+  await expect.poll(gap).toBeLessThanOrEqual(2);
 });
 
 test("after_the_agents_next_step_both_edges_are_dim_and_the_edge_in_is_live", async ({ page }) => {
