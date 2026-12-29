@@ -14,7 +14,7 @@ measure. This file repeats that measurement on the shipped code, grid on against
 in turns (off: a style override removes the root's background image; each row records whether the grid was drawn).
 Phone: 390 x 844, device scale 3, mobile, touch. Desktop: 1440 x 900, scale 1.
 
-Run on 2026-12-29 with Playwright's Linux WebKit (`mcr.microsoft.com/playwright:v1.64.1-noble`, rootless podman) on a
+Run on 2026-12-29 (after accent B merged) with Playwright's Linux WebKit (`mcr.microsoft.com/playwright:v1.64.1-noble`, rootless podman) on a
 desktop host with no GPU: emulation, not an iPhone.
 
     pnpm exec playwright test --config measurements/page-ground.config.ts --project=webkit
@@ -25,21 +25,21 @@ desktop host with no GPU: emulation, not an iPhone.
 
 | Size | Theme | Grid | p50 ms | p90 ms | p99 ms | Long frames per run | Frames per run |
 |---|---|---|---|---|---|---|---|
-| phone | light | off | 16 | 17 | 18 | 0, 0, 0, 0, 0 | 305 |
-| phone | light | **on** | 16 | 17 | 20 | 0, 0, 0, 0, 0 | 305 |
+| phone | light | off | 16 | 17 | 19 | 0, 0, 0, 0, 0 | 306 |
+| phone | light | **on** | 16 | 17 | 20 | 0, 0, 0, 0, 0 | 306 |
 | phone | dark | off | 16 | 17 | 19 | 0, 0, 0, 0, 0 | 306 |
-| phone | dark | **on** | 16 | 17 | 19 | 0, 0, 0, 0, 0 | 306 |
-| desktop | light | off | 16 | 17 | 20 | 0, 0, 0, 0, 0 | 306 |
-| desktop | light | **on** | 16 | 18 | 22 | 0, 0, 0, 0, 0 | 303 |
+| phone | dark | **on** | 16 | 17 | 20 | 0, 0, 0, 0, 0 | 305 |
+| desktop | light | off | 16 | 17 | 21 | 0, 0, 0, 0, 0 | 304 |
+| desktop | light | **on** | 16 | 18 | 22 | 0, 0, 0, 0, 0 | 302 |
 
-The page moved in every frame of every run (at least 306 frames with movement per run). Raw rows:
+The page moved in every frame of every run (at least 305 frames with movement per run). Raw rows:
 [`page-ground-perf.webkit.json`](page-ground-perf.webkit.json).
 
 ## Reading
 
-- Phone, both themes: p50 and p90 equal with and without the grid, no long frame, the same number of frames. p99
-  within 2 ms, inside the run-to-run spread of either variant (18 to 21 ms light).
-- Desktop WebKit: p90 +1 ms and p99 +2 ms with the grid, 3 frames fewer per run (1 %); no long frame. The design
+- Phone, both themes: p50 and p90 equal with and without the grid, no long frame, the same number of frames (within
+  one). p99 +1 ms, inside the run-to-run spread of either variant (18 to 21 ms light).
+- Desktop WebKit: p90 +1 ms and p99 +1 ms with the grid, 2 frames fewer per run (under 1 %); no long frame. The design
   review saw p50 +3 ms and about 10 % fewer frames there on the live runs list; this harness page and a quieter host
   show less. Chromium and a real Safari or iPhone were not measured.
 - The design review's numbers (live instance, runs list and Home) were slower in every variant, grid or not (p50 18
