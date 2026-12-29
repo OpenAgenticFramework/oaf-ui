@@ -3,6 +3,7 @@
 
 // Agent avatars: the uploaded picture or the agent's robot. Tokens and rules: ../TOKENS.md, "Agent avatars".
 
+export { AgentAvatarById, type AgentAvatarByIdProps } from "./AgentAvatarById";
 export { AgentRobotAvatar, RobotSvg, type AgentAvatarSize, type AgentRobotAvatarProps } from "./AgentRobotAvatar";
 export { agentPictureKey, readAgentPicture, useAgentPicture } from "./agentPicture";
 export { AGENT_DIRECTORY_KEY, readAgentDirectory, useAgentDirectory, useAgentEntry, useAgentName, type DirectoryEntry } from "./directory";

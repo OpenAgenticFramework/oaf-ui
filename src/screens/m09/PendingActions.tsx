@@ -32,6 +32,7 @@ import { asErrorBody } from "../../api/errors";
 import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMe, type Me } from "../../api/react";
 import type { Run } from "../../api/runs";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
@@ -100,18 +101,27 @@ function useWorkflowNameOf(workflowId: string | null): string | undefined {
 }
 
 /**
- * What a run ran, by name, and where it lives (the agent's or the workflow's page); while the name is
- * unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of the
- * agent or workflow itself succeeded: the person may open it (a refused read says they may not).
+ * What a run ran, by name, and where it lives (the agent's or the workflow's page); while a workflow's
+ * name is unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of
+ * the agent or workflow itself succeeded: the person may open it (a refused read says they may not).
+ * `agent` is set for an agent's run: its id and uploaded picture, for its avatar before the name. An
+ * agent's name is empty while it is read, and "An agent you can't see" once the read is refused, with no
+ * page to link to (TOKENS.md "Agent avatars": never the id, never generic words).
  */
-export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean } | null {
+export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean; agent?: { id: string; pictureFileId: string | null } } | null {
   const t = useT();
   const kind = run?.definition.kind;
   const id = run?.definition.id ?? null;
   const agent = useAgent(kind === "agent" ? id : null);
   const workflow = useWorkflowNameOf(kind === "workflow" ? id : null);
   if (!run || !id) return null;
-  if (kind === "agent") return { name: agent.data?.name ?? t("runs.list.untitled.agent"), href: `/agents/${encodeURIComponent(id)}`, readable: agent.data !== undefined };
+  if (kind === "agent")
+    return {
+      name: agent.data?.name ?? (agent.isPending ? "" : t("runs.trace.agent_unnamed")),
+      href: agent.data ? `/agents/${encodeURIComponent(id)}` : null,
+      readable: agent.data !== undefined,
+      agent: { id, pictureFileId: agent.data?.avatar_file_id ?? null },
+    };
   if (kind === "workflow") return { name: workflow ?? t("runs.list.untitled.workflow"), href: `/workflows/${encodeURIComponent(id)}`, readable: workflow !== undefined };
   return { name: t(`runs.details.kind.${kind}`), href: null, readable: false };
 }
@@ -164,6 +174,7 @@ function RequestRow({ action }: { action: PendingAction }) {
             {what && (
               <>
                 {" · "}
+                {what.agent && <AgentRobotAvatar agentId={what.agent.id} pictureFileId={what.agent.pictureFileId} size={20} className="mr-inline-xs" />}
                 <span data-testid="pending-what">{what.name}</span>
                 {action.kind === "tool_approval" && action.tool_id && (
                   <>
@@ -180,7 +191,7 @@ function RequestRow({ action }: { action: PendingAction }) {
             <p className="w-0 min-w-full text-sm">
               <Link href={link.href} data-testid="pending-open-run" className="text-accent underline underline-offset-4">
                 {t(link.canvas ? "runs.pending.open_run_canvas" : "runs.pending.open_run")}
-                <span className="sr-only">: {what?.name ?? subject}</span>
+                <span className="sr-only">: {what?.name || subject}</span>
               </Link>
             </p>
           )}

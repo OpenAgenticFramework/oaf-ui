@@ -21,6 +21,7 @@ import { Bot, Check, ChevronDown, Workflow } from "lucide-react";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
@@ -31,9 +32,10 @@ import { useSettled } from "../shared/useSettled";
 /** One page of agents or workflows (`listAgents` and `listWorkflows` allow 1..200). */
 export const WHAT_RAN_PAGE = 25;
 
-export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string };
+/** `pictureFileId`: an agent's uploaded picture, as its list answered it (`avatar_file_id`). */
+export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string; pictureFileId?: string | null };
 
-type Named = { id: string; name: string };
+type Named = { id: string; name: string; avatar_file_id?: string | null };
 type NamedPage = { items: Named[]; next_cursor?: string | null };
 
 function useDefinitions(kind: "agent" | "workflow", q: string) {
@@ -52,9 +54,13 @@ function useDefinitions(kind: "agent" | "workflow", q: string) {
   });
 }
 
-/** The icon of what ran: an agent or a workflow. */
-export function WhatRanIcon({ kind }: { kind: WhatRan["kind"] | null }) {
-  return kind === "workflow" ? <Workflow aria-hidden /> : <Bot aria-hidden />;
+/**
+ * The icon of what ran: a chosen agent's own avatar (TOKENS.md "Agent avatars": where an agent is named,
+ * its avatar comes first), a workflow's icon, or, for "All agents and workflows", the generic agent glyph.
+ */
+export function WhatRanIcon({ what }: { what: Pick<WhatRan, "kind" | "id" | "pictureFileId"> | null }) {
+  if (what?.kind === "agent") return <AgentRobotAvatar agentId={what.id} pictureFileId={what.pictureFileId} size={16} />;
+  return what?.kind === "workflow" ? <Workflow aria-hidden /> : <Bot aria-hidden />;
 }
 
 /**
@@ -73,7 +79,7 @@ export function WhatRanPicker({ value, onChange, className }: { value: WhatRan |
           data-testid="what-ran"
           aria-label={t("runs.list_v1.what_ran_label", { value: value?.name ?? t("runs.list_v1.what_ran_all") })}
         >
-          <WhatRanIcon kind={value?.kind ?? null} />
+          <WhatRanIcon what={value} />
           <span className="truncate">{value?.name ?? t("runs.list_v1.what_ran_all")}</span>
           <ChevronDown aria-hidden />
         </Button>
@@ -110,7 +116,7 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
   const workflowItems = workflows.data?.pages.flatMap((page) => page.items) ?? [];
   const options: Option[] = [
     { key: "all", pick: null, label: t("runs.list_v1.what_ran_all"), group: "all" },
-    ...agentItems.map((a): Option => ({ key: `agent:${a.id}`, pick: { kind: "agent", id: a.id, name: a.name }, label: a.name, group: "agent" })),
+    ...agentItems.map((a): Option => ({ key: `agent:${a.id}`, pick: { kind: "agent", id: a.id, name: a.name, pictureFileId: a.avatar_file_id ?? null }, label: a.name, group: "agent" })),
     ...workflowItems.map((w): Option => ({ key: `workflow:${w.id}`, pick: { kind: "workflow", id: w.id, name: w.name }, label: w.name, group: "workflow" })),
   ];
   const selectedKey = value ? `${value.kind}:${value.id}` : "all";
@@ -146,7 +152,7 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
         onClick={() => onPick(option.pick)}
         className="flex min-h-target cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm data-[active]:bg-surface-hover [&_svg]:size-4 [&_svg]:shrink-0"
       >
-        {option.group !== "all" && <WhatRanIcon kind={option.group} />}
+        {option.pick && <WhatRanIcon what={option.pick} />}
         <span className="min-w-0 flex-1 truncate">{option.label}</span>
         {selected && <Check aria-hidden className="text-accent" />}
       </div>

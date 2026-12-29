@@ -18,6 +18,7 @@ import { Rocket, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -26,7 +27,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { agentKey } from "../m06/agents";
 import { AGENT_PUBLISH } from "../m06/VersionsPanel";
-import { READABLE_KEY, useReadable } from "../m09/readable";
+import { READABLE_KEY, readablePicture, useReadable } from "../m09/readable";
 
 /** The agent ids a graph's steps call, in step order, each once. */
 export function agentIdsOf(graph: WorkflowGraph): string[] {
@@ -85,7 +86,17 @@ export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
       tone="warning"
       icon={TriangleAlert}
       data-testid="run-agent-unpublished"
-      title={drafts.length === 1 ? t("workflowCanvas.run.agent_unpublished_one", { name }) : t("workflowCanvas.run.agent_unpublished_many", { count: drafts.length })}
+      title={
+        drafts.length === 1 ? (
+          // One agent named: its avatar before the words (TOKENS.md "Agent avatars").
+          <>
+            <AgentRobotAvatar agentId={drafts[0]} pictureFileId={readablePicture(readable, drafts[0])} size={20} className="mr-inline-sm" />
+            {t("workflowCanvas.run.agent_unpublished_one", { name })}
+          </>
+        ) : (
+          t("workflowCanvas.run.agent_unpublished_many", { count: drafts.length })
+        )
+      }
       actions={
         mayPublish ? (
           <Button size="sm" variant="secondary" onClick={() => void publish()} busy={busy} busyLabel={t("ds.busy.publishing")}>

@@ -10,11 +10,16 @@
  * - `used_by` is `null` when the service could not read them: that is said as such, never as "nothing
  *   uses it", so a removal is not taken lightly on a read that failed.
  *
+ * Each agent is named after its own avatar (TOKENS.md "Agent avatars"). `used_by` carries only the id
+ * and the name, so the uploaded picture comes from the agent directory (`AgentAvatarById`); the robot
+ * from the id is already the agent's face while that list is read or when it has no picture.
+ *
  * The page shows it as its own block; the removal's confirm says the same in one short list
  * (`UsedByImpact`), with names and no links (a confirm leads nowhere else, decision 20).
  */
-import { Bot, LoaderCircle, TriangleAlert, Workflow } from "lucide-react";
+import { LoaderCircle, TriangleAlert, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
+import { AgentAvatarById } from "../../ds/avatar";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import type { Connection } from "./data";
@@ -36,9 +41,10 @@ export function UsedByList({ usage }: { usage: Connection["used_by"] }) {
   return (
     <div className="grid gap-3 text-sm" data-testid="connection-used-by">
       {usage.agents.length > 0 && (
-        <Group label={t("connection_page.used_by_agents")} icon={<Bot aria-hidden className="size-4 shrink-0 text-fg-muted" />}>
+        <Group label={t("connection_page.used_by_agents")}>
           {usage.agents.map((agent) => (
-            <li key={agent.id}>
+            <li key={agent.id} className="flex items-center gap-inline-sm">
+              <AgentAvatarById agentId={agent.id} size={20} />
               <Link href={`/agents/${encodeURIComponent(agent.id)}`} className={LINK}>
                 {agent.name}
               </Link>
@@ -62,14 +68,18 @@ export function UsedByList({ usage }: { usage: Connection["used_by"] }) {
   );
 }
 
-function Group({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+/**
+ * One list under its heading. The workflows' heading has their icon and the names are indented under it;
+ * the agents' heading has none, since each agent's own avatar leads its row (never the generic agent glyph).
+ */
+function Group({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid gap-1">
       <h3 className="flex items-center gap-inline-sm text-xs font-medium text-fg-muted">
         {icon}
         {label}
       </h3>
-      <ul aria-label={label} className="grid gap-1 pl-6">
+      <ul aria-label={label} className={icon ? "grid gap-1 pl-6" : "grid gap-1"}>
         {children}
       </ul>
     </div>

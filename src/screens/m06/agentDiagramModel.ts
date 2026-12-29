@@ -11,6 +11,7 @@
  * where there is one, the label of its field. The diagram is the same anatomy as the form, never a
  * model of its own.
  */
+import type { DirectoryEntry } from "../../ds/avatar";
 import type { NodeRole } from "../../ds/canvas/shapes";
 import type { Translate as TFunction } from "../../i18n";
 import type { Agent } from "./agents";
@@ -72,6 +73,8 @@ export interface DiagramNode {
   badge?: string;
   status?: NodeStatus;
   target: NodeTarget;
+  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; pictureFileId: string | null };
 }
 
 export interface AgentFacet {
@@ -81,6 +84,8 @@ export interface AgentFacet {
   value: string;
   status?: NodeStatus;
   target: NodeTarget;
+  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; pictureFileId: string | null };
 }
 
 export interface AgentDiagramData {
@@ -106,8 +111,24 @@ export interface DiagramInput {
   triggers?: readonly Trigger[];
   tools?: readonly ToolSummary[];
   knowledge?: AgentKnowledge;
-  /** Published agents by id, for the names of the sub-agents. */
+  /**
+   * Every agent the person may read, by id (the agent directory), for the names of the sub-agents;
+   * `undefined` while it is being read. A sub-agent missing from a read list is one the person may not
+   * read: it is named "An agent you can't see", never by its id; while the list is read, its name is empty.
+   */
   agentNames?: ReadonlyMap<string, string>;
+  /** The same agents' uploaded pictures (`avatar_file_id`) by id; an agent with none is absent. */
+  agentPictures?: ReadonlyMap<string, string>;
+}
+
+/** The diagram's sub-agent names and pictures from the agent directory; both `undefined` while it is read. */
+export function directoryNames(directory: ReadonlyMap<string, DirectoryEntry> | undefined): Pick<DiagramInput, "agentNames" | "agentPictures"> {
+  if (!directory) return {};
+  const entries = [...directory];
+  return {
+    agentNames: new Map(entries.map(([id, entry]) => [id, entry.name])),
+    agentPictures: new Map(entries.flatMap(([id, entry]) => (entry.pictureFileId ? [[id, entry.pictureFileId] as const] : []))),
+  };
 }
 
 const firstLine = (text: string, max = 80): string => {
@@ -226,10 +247,11 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       id: `cap-child-${child}`,
       icon: "child",
       role: "agent",
-      title: input.agentNames?.get(child) ?? child,
+      title: input.agentNames ? (input.agentNames.get(child) ?? t("runs.trace.agent_unnamed")) : "",
       kind: t("agent_page.node.child_kind"),
       notes: [],
       target: { section: "ai_tools", find: t("agents.profile.child_agents") },
+      agent: { id: child, pictureFileId: input.agentPictures?.get(child) ?? null },
     });
   }
   if (values.allowedHosts.length > 0) {

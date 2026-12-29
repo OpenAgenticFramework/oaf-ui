@@ -9,12 +9,18 @@
  * agent can be chosen (`usePublishedAgents`) and why a published version shows the version it
  * pinned. The newer-versions notice beside this section is how a pin that has fallen behind is seen.
  *
- * A chosen agent the picker cannot name is still listed, by its id: what the agent is set to is
- * exactly what somebody reviewing it needs to see, and an id with no row could not be removed.
+ * A chosen agent the picker cannot name is still listed: what the agent is set to is exactly what
+ * somebody reviewing it needs to see, and an id with no row could not be removed. Its name and picture
+ * come from the agent directory (every agent the person may read, published or not). An agent the
+ * person may not read keeps its row with its robot and "An agent you can't see", never its id, and no
+ * link to a page that would refuse; while the directory is read, its name is left empty. Every row and
+ * option starts with the agent's avatar.
  */
 import { Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { asErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
+import { AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -43,11 +49,16 @@ export function ChildAgents({
   // Only read while the draft is on screen: a published version carries its own pinned list.
   const agents = usePublishedAgents(frozen === undefined);
   const [adding, setAdding] = useState("");
-  const names = new Map((agents.data ?? []).map((agent) => [agent.id, agent.name]));
+  const directoryRead = useAgentDirectory(useApi());
+  const directory = directoryRead.data;
+  const known = new Map((agents.data ?? []).map((agent) => [agent.id, { name: agent.name, pictureFileId: agent.avatar_file_id ?? null }]));
   const available = (agents.data ?? []).filter((agent) => agent.id !== agentId && !chosen.includes(agent.id));
-  const rows: { id: string; name: string; version: number | null }[] = frozen
-    ? frozen.map((child) => ({ id: child.agent_id, name: child.agent_id, version: child.version }))
-    : chosen.map((childId) => ({ id: childId, name: names.get(childId) ?? childId, version: null }));
+  const row = (id: string, version: number | null) => {
+    const entry = known.get(id) ?? directory?.get(id);
+    const name = entry?.name ?? (directoryRead.isPending ? "" : t("runs.trace.agent_unnamed"));
+    return { id, name, readable: entry !== undefined, pictureFileId: entry?.pictureFileId ?? null, version };
+  };
+  const rows = frozen ? frozen.map((child) => row(child.agent_id, child.version)) : chosen.map((childId) => row(childId, null));
 
   return (
     <section aria-labelledby={`${id}-children`} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
@@ -62,9 +73,16 @@ export function ChildAgents({
         <ul className="grid gap-2 text-sm" aria-label={t("agents.profile.child_agents")}>
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3" data-testid="child-agent">
-              <Link href={`/agents/${encodeURIComponent(row.id)}`} className="text-accent underline-offset-4 hover:underline">
-                {row.name}
-              </Link>
+              <AgentRobotAvatar agentId={row.id} pictureFileId={row.pictureFileId} size={20} />
+              {row.readable ? (
+                <Link href={`/agents/${encodeURIComponent(row.id)}`} className="text-accent underline-offset-4 hover:underline">
+                  {row.name}
+                </Link>
+              ) : (
+                <span className="text-fg-muted" data-testid="child-agent-unnamed">
+                  {row.name}
+                </span>
+              )}
               {row.version !== null && <span className="text-fg-muted">{t("agents.profile.pinned_version", { version: row.version })}</span>}
               {editable && !frozen && (
                 <Button
@@ -102,8 +120,11 @@ export function ChildAgents({
               </SelectTrigger>
               <SelectContent>
                 {available.map((agent) => (
-                  <SelectItem key={agent.id} value={agent.id}>
-                    {agent.name}
+                  <SelectItem key={agent.id} value={agent.id} textValue={agent.name}>
+                    <span className="flex items-center gap-2">
+                      <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
+                      {agent.name}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -15,7 +15,9 @@
  * - An **unrestricted** connection (every other kind, and every connection from before) needs no
  *   assignment, and the block says that instead of offering one.
  *
- * Names come from the agents and workflows lists; a target the viewer cannot list is shown by its id.
+ * Names come from the agents and workflows lists. An agent the viewer cannot list keeps its robot and
+ * "An agent you can't see", never its id (TOKENS.md "Agent avatars"); a workflow the viewer cannot list is
+ * shown by its id. While the lists are read, such a name is left empty.
  * No secret value is read or shown here.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +25,7 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { LOADING_DELAY_MS, Loading } from "../../ds/patterns/Loading";
@@ -49,7 +52,7 @@ export function madeWithKey(connection: Pick<Connection, "created_by">): boolean
   return connection.created_by.startsWith("key_");
 }
 
-/** Every agent and workflow the viewer can list, by `kind:id`, for names and the Add choice. */
+/** Every agent and workflow the viewer can list, by `kind:id`, for names, agents' pictures and the Add choice. */
 function useTargetNames() {
   const client = useApi();
   return useQuery({
@@ -59,8 +62,8 @@ function useTargetNames() {
         readAll((cursor) => client.GET("/v1/agents", { params: { query: { limit: PAGE, cursor } } })),
         readAll((cursor) => client.GET("/v1/workflows", { params: { query: { limit: PAGE, cursor } } })),
       ]);
-      const names = new Map<string, { kind: TargetKind; id: string; name: string }>();
-      for (const a of agents) names.set(`agent:${a.id}`, { kind: "agent", id: a.id, name: a.name });
+      const names = new Map<string, { kind: TargetKind; id: string; name: string; pictureFileId?: string | null }>();
+      for (const a of agents) names.set(`agent:${a.id}`, { kind: "agent", id: a.id, name: a.name, pictureFileId: a.avatar_file_id ?? null });
       for (const w of workflows) names.set(`workflow:${w.id}`, { kind: "workflow", id: w.id, name: w.name });
       return names;
     },
@@ -118,7 +121,13 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
   const may = connection.may_assign === true;
 
   const kindWord = (kind: TargetKind) => t(`connection_users.kind_${kind}`);
-  const nameOf = (target: TargetRef) => names.data?.get(`${target.target_kind}:${target.target_id}`)?.name ?? t("connection_users.unknown_target", { kind: kindWord(target.target_kind), id: target.target_id });
+  const nameOf = (target: TargetRef) => {
+    const listed = names.data?.get(`${target.target_kind}:${target.target_id}`)?.name;
+    if (listed !== undefined) return listed;
+    if (names.isPending) return "";
+    if (target.target_kind === "agent") return t("runs.trace.agent_unnamed");
+    return t("connection_users.unknown_target", { kind: kindWord(target.target_kind), id: target.target_id });
+  };
   const assigned = new Set((assignments.data ?? []).map((a) => `${a.target_kind}:${a.target_id}`));
   const offered = [...(names.data?.values() ?? [])].filter((n) => !assigned.has(`${n.kind}:${n.id}`));
 
@@ -167,8 +176,12 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
           {assignments.data.map((a) => {
             const name = nameOf(a);
             return (
-              <li key={`${a.target_kind}:${a.target_id}`} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-sm">
-                <div className="grid">
+              <li key={`${a.target_kind}:${a.target_id}`} className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm">
+                {/* An agent is named after its own avatar (TOKENS.md "Agent avatars"); the robot from the id while its picture is unknown. */}
+                {a.target_kind === "agent" && (
+                  <AgentRobotAvatar agentId={a.target_id} pictureFileId={names.data?.get(`agent:${a.target_id}`)?.pictureFileId} size={20} />
+                )}
+                <div className="mr-auto grid">
                   <span className="text-fg">
                     <span className="text-fg-muted">{kindWord(a.target_kind)} · </span>
                     {name}
@@ -214,8 +227,11 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
                 </SelectTrigger>
                 <SelectContent>
                   {offered.map((n) => (
-                    <SelectItem key={`${n.kind}:${n.id}`} value={`${n.kind}:${n.id}`}>
-                      {t("connection_users.add_option", { kind: kindWord(n.kind), name: n.name })}
+                    <SelectItem key={`${n.kind}:${n.id}`} value={`${n.kind}:${n.id}`} textValue={t("connection_users.add_option", { kind: kindWord(n.kind), name: n.name })}>
+                      <span className="flex items-center gap-2">
+                        {n.kind === "agent" && <AgentRobotAvatar agentId={n.id} pictureFileId={n.pictureFileId} size={20} />}
+                        {t("connection_users.add_option", { kind: kindWord(n.kind), name: n.name })}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>

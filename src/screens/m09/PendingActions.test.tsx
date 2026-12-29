@@ -8,7 +8,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { errorResponse, FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
@@ -400,4 +400,23 @@ test("while the first page is read the inbox shows the loading bar, label and sk
   expect(screen.queryByTestId("pending-loading")).toBeNull();
   // The open request's word is the solid Needs you pill.
   expect(document.querySelector("[data-pending-status] [data-state]")).toHaveClass("bg-needs-you");
+});
+
+test("a request held by an agent the person may not read names it in words with its robot, never generic words or its id, and links nowhere", async () => {
+  const { fake, actionId } = seeded();
+  const agentId = fake.agents[0].id;
+  fake.on("GET", `/v1/agents/${agentId}`, () => errorResponse(404, "agent.not_found"), 20);
+  const { unmount } = await renderSignedIn(fake, () => <PendingActions />);
+  const row = within(await screen.findByRole("table", { name: "Requests" })).getAllByRole("row")[1];
+  await waitFor(() => expect(within(row).getByTestId("pending-what")).toHaveTextContent("An agent you can't see"));
+  expect(within(row).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  expect(row).not.toHaveTextContent("Agent run");
+  expect(row).not.toHaveTextContent(agentId);
+  unmount();
+
+  await renderSignedIn(fake, () => <PendingActionPage actionId={actionId} />);
+  await screen.findByRole("heading", { level: 1, name: "Send the weekly report" });
+  await waitFor(() => expect(screen.getByTestId("pending-what")).toHaveTextContent("An agent you can't see"));
+  expect(screen.getByTestId("pending-what").tagName).not.toBe("A");
+  expect(screen.getByTestId("pending-run-title")).not.toHaveTextContent("Agent run");
 });
