@@ -97,8 +97,9 @@ export function IoBox({
       data-testid="io-box"
       className="flex min-h-60 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-inset"
     >
-      <div className="flex flex-none items-center gap-2 border-b border-border bg-surface p-1.5">
-        <TabsPrimitive.List aria-label={t("run_page.io.label")} className="inline-flex gap-0.5 rounded-md border border-border-strong bg-surface p-0.5">
+      {/* Wraps at large text: Copy drops under the switch, and the switch's two tabs stack, inside the box (review 312b P2-2). */}
+      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-surface p-1.5">
+        <TabsPrimitive.List aria-label={t("run_page.io.label")} className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-border-strong bg-surface p-0.5">
           {(["input", "output"] as const).map((which) => (
             <TabsPrimitive.Trigger
               key={which}
