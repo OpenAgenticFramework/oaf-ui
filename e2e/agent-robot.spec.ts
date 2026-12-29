@@ -15,6 +15,16 @@ const FIRST_PAINT_MS = 15_000;
 const gallery = (page: Page, path: string, theme: "light" | "dark" = "light") =>
   page.goto(`/ds-gallery.html?screens&chat_agent&theme=${theme}&at=${encodeURIComponent(path)}`);
 
+/** Whether the points 20 px above and below the control's centre still reach it (its 44 px hit region). */
+const reaches = (control: Locator) =>
+  control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const at = (dy: number) => el.contains(document.elementFromPoint(x, y + dy));
+    return { up: at(-20), down: at(20) };
+  });
+
 const shownSeed = (page: Page) => page.getByTestId("robot-row-robot").getAttribute("data-seed");
 
 /** What a robot is drawn from: its colour and every path (the same at 32 and 48 px, both full drawings). */
@@ -32,14 +42,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByTestId("robot-row-robot")).not.toHaveAttribute("data-seed", "");
     const first = await shownSeed(page);
     const another = row.getByRole("button", { name: "Another robot" });
-    // A 44 px hit region at least, whatever its drawn size.
-    const box = (await another.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(36);
+    // A 44 px hit region, whatever its drawn size: 20 px above and below its centre still reach it.
+    expect(await reaches(another)).toEqual({ up: true, down: true });
     await another.click();
     await expect(another).toBeFocused();
     const second = await shownSeed(page);
     expect(second).not.toBe(first);
     await expect(row.getByText("Before:")).toBeVisible();
+    expect(await reaches(row.getByRole("button", { name: "Back to the previous one" }))).toEqual({ up: true, down: true });
     await settled(page);
     expect(await axe(page), `new agent ${theme}`).toEqual([]);
     await row.getByRole("button", { name: "Back to the previous one" }).click();
