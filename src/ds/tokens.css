@@ -148,7 +148,7 @@
   --oaf-brand-accent-dark: var(--oaf-ref-blue-300);
   --oaf-brand-radius-scale: 1;
   --oaf-brand-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --oaf-brand-font-display: var(--oaf-brand-font-sans);
+  --oaf-brand-font-display: "IBM Plex Sans", "IBM Plex Sans Fallback", var(--oaf-brand-font-sans);
 
   /* space */
   --oaf-space-inline-xs: var(--oaf-ref-space-1);

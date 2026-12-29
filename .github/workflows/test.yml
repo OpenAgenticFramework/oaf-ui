@@ -140,6 +140,9 @@ jobs:
       # failing locally. It runs here so a colliding pair can never reach main (oaf-ui#177).
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         run: pnpm check:module-case
+      # Font names live only in src/ds/tokens.css and src/ds/fonts/fonts.css (TOKENS.md "Display face").
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:font-family
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         run: pnpm build
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}

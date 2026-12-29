@@ -1,0 +1,20 @@
+{
+  "assets": [
+    {
+      "name": "IBM Plex Sans SemiBold",
+      "package": "@ibm/plex-sans",
+      "version": "2.0.0",
+      "source": "https://github.com/ibm/plex",
+      "from": "npm registry tarball, fonts/split/woff2, unmodified",
+      "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+      "licence": "OFL-1.1",
+      "licenceFile": "IBMPlexSans-LICENSE.txt",
+      "files": [
+        { "file": "IBMPlexSans-SemiBold-Latin1.woff2", "sha256": "8251b7fc61b580c2f52550fa69b3c49fb94fc333815ad301ca6b1f6d15420f85" },
+        { "file": "IBMPlexSans-SemiBold-Latin2.woff2", "sha256": "d32864469edfe58b5f5b5b4d8a31a80779a93a26fddb545b60a0774291a98df5" },
+        { "file": "IBMPlexSans-SemiBold-Latin3.woff2", "sha256": "747963ba7905ecafa3b7d232e04b089d016a99ca9f3fcfa1ab1bdf96ce6f4238" },
+        { "file": "IBMPlexSans-LICENSE.txt", "sha256": "91c25c350d3cac39da2736d74f7ba37ef648f5237a4e330a240615bc8d8c4360" }
+      ]
+    }
+  ]
+}
