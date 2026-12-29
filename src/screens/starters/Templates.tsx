@@ -63,7 +63,7 @@ function TemplateList() {
     <Page width="grid">
       <div className="grid gap-1">
         <PageHeader title={t("nav.templates")} />
-        <p className="flex flex-wrap gap-x-2 text-sm text-fg-muted">
+        <p className="oaf-plate flex w-fit flex-wrap gap-x-2 text-sm text-fg-muted">
           <span>{t("starters.meta_what")}</span>
           <span aria-hidden>·</span>
           {mayUse ? (
@@ -103,7 +103,7 @@ function TemplateList() {
           {/* The flow trio's symbols, once for every card that draws one (outside the list: a list holds items only). */}
           {shown.some((starter) => trioOf(starter.slug)) && <FlowSprite />}
           {shown.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t(show === "agent" ? "starters.none_agents" : "starters.none_workflows")}</p>
+            <p className="oaf-plate w-fit text-sm text-fg-muted">{t(show === "agent" ? "starters.none_agents" : "starters.none_workflows")}</p>
           ) : (
             // The shared grid's columns (auto-fill at the least card width), so a wide screen shows more
             // templates side by side. Each card keeps its own "Use" button, so it is not a `LinkCard`.

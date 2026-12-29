@@ -64,7 +64,7 @@ function AssistantFrame({ children }: { children: ReactNode }) {
     <Page width="content">
       <PageHeader title={t("nav.home")} />
       <ActWithoutAskingBanner />
-      <section aria-label={t("assistant.label")} className="grid">
+      <section aria-label={t("assistant.label")} className="oaf-plate grid">
         {children}
       </section>
     </Page>

@@ -140,7 +140,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const mode = immersive ? "immersive" : docked ? (rail ? "rail" : "expanded") : "overlay";
 
   return (
-    <div className="oaf-shell relative flex min-h-dvh bg-page text-fg" data-shell={mode}>
+    <div className="oaf-shell relative flex min-h-dvh text-fg" data-shell={mode}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:inline-flex focus:min-h-target focus:items-center focus:top-stack-sm focus:left-inline-sm focus:z-50 focus:rounded-md focus:bg-surface focus:px-inline-md focus:py-inset-sm">
         {t("shell.skip_to_content")}
       </a>

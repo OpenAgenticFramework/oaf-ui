@@ -105,12 +105,12 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
     <section aria-labelledby={headingId} className="home-start">
       {level === 1 && <HomeTitle />}
       <div className="home-intro">
-        <Heading id={headingId} className="text-display font-semibold text-fg">
+        <Heading id={headingId} className="oaf-plate w-fit text-display font-semibold text-fg">
           {mayAny ? t("home.start.title") : t("home.start.welcome")}
         </Heading>
-        {mayAny && <p className="max-w-prose text-body text-fg-muted">{t("home.start.lead")}</p>}
+        {mayAny && <p className="oaf-plate w-fit max-w-prose text-body text-fg-muted">{t("home.start.lead")}</p>}
         {lock && (
-          <div className="flex items-center py-stack-xs">
+          <div className="oaf-plate flex w-fit items-center py-stack-xs">
             <LockLine message={t(lock)} />
           </div>
         )}
@@ -142,7 +142,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
       )}
       {examples.length > 0 && (
         <div className="home-examples">
-          <h2 id={`${headingId}-examples`} className="text-ui font-semibold text-fg">
+          <h2 id={`${headingId}-examples`} className="oaf-plate w-fit text-ui font-semibold text-fg">
             {t("home.start.examples_title")}
           </h2>
           <ul aria-labelledby={`${headingId}-examples`} className="home-examples__list">
@@ -263,7 +263,7 @@ function SuggestionCard({
   };
 
   return (
-    <section aria-labelledby="suggestion-title" data-testid="onboarding-suggestion" className="grid gap-stack-sm rounded-lg border border-border p-inset-md">
+    <section aria-labelledby="suggestion-title" data-testid="onboarding-suggestion" className="grid gap-stack-sm rounded-lg border border-border bg-page p-inset-md">
       <div className="grid gap-stack-xs">
         <h2 id="suggestion-title" className="text-title font-semibold">
           {t("assistant.onboarding.suggestion_title")}

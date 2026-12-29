@@ -79,7 +79,8 @@ export function SectionLinks<Id extends string>({
         data-overflow={overflow}
         data-layout={layout}
         className={cn(
-          "flex",
+          // On a plate (TOKENS.md "Page ground"): section links sit on the page, never over a dot of its grid.
+          "oaf-plate flex",
           scroll ? "overflow-x-auto overscroll-x-contain [scrollbar-width:thin]" : "flex-wrap",
           side && "desktop:flex-col desktop:flex-nowrap desktop:overflow-visible desktop:border-s desktop:border-border",
         )}
