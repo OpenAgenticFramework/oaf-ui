@@ -207,3 +207,24 @@ for (const viewport of [
     expect(new Set(heights).size, heights.join(", ")).toBe(1);
   });
 }
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`a mixed row: an agent template's title lines up with the workflow templates' (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await visit(page, "/templates", "&theme=light");
+    const offsets = await main(page)
+      .getByRole("article")
+      .evaluateAll((all) => all.map((c) => Math.round(c.querySelector("h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top)));
+    expect(offsets.length).toBe(3);
+    expect(new Set(offsets).size, offsets.join(", ")).toBe(1);
+    const space = card(page, "Answers from my documents").locator("[data-flow-space]");
+    await expect(space).toHaveAttribute("aria-hidden", "true");
+    // Agents only: no strip on the page, so no space is held.
+    await main(page).getByRole("radiogroup", { name: "Show" }).getByText("Agents").click();
+    await expect(main(page).getByRole("article")).toHaveCount(1);
+    await expect(main(page).locator("[data-flow-space]")).toHaveCount(0);
+  });
+}

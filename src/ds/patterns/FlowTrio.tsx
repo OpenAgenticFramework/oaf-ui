@@ -167,6 +167,15 @@ function SpriteUse({ id, className }: { id: string; className: string }) {
   );
 }
 
+/**
+ * **The strip's space, empty** (user, 2026-12-29): what a card with no strip shows at the top while other cards on the
+ * same page show one, so every title in a grid row starts at the same height. Nothing in sight (no box, no line) and
+ * nothing for assistive technology: an empty `aria-hidden` block of `--oaf-flow-trio-height`.
+ */
+export function FlowTrioSpace() {
+  return <div aria-hidden="true" data-flow-space="" className="oaf-flow-space" />;
+}
+
 /** How long the pointer rests on a symbol before its name shows (a tooltip, not a flicker across a grid). */
 export const NAME_DELAY_MS = 400;
 

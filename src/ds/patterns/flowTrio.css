@@ -28,6 +28,12 @@
   border-radius: var(--oaf-flow-trio-radius);
 }
 
+/* A card with no strip on a page where others have one: the same space, empty (FlowTrioSpace). */
+.oaf-flow-space {
+  flex: none;
+  height: var(--oaf-flow-trio-height);
+}
+
 .oaf-flow-step {
   display: flex;
   flex: 1 1 0;

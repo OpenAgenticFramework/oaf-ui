@@ -338,7 +338,12 @@ test("a workflow template's card shows what it takes, does and gives; an agent t
   // Only a header with a note is a stop of the keyboard.
   expect(within(leads).getByRole("img")).not.toHaveAttribute("tabindex");
   // Agent templates wait for a decision (morph plan Q5): their card is as it was.
-  expect(within(screen.getByRole("article", { name: "Answers from my documents" })).queryByRole("img")).toBeNull();
+  const agent = screen.getByRole("article", { name: "Answers from my documents" });
+  expect(within(agent).queryByRole("img")).toBeNull();
+  // It keeps the strip's space, empty and hidden from assistive technology, so its title lines up with the others.
+  expect(agent.firstElementChild).toHaveAttribute("data-flow-space");
+  expect(agent.firstElementChild).toHaveAttribute("aria-hidden", "true");
+  expect(agent.firstElementChild).toBeEmptyDOMElement();
   // The card's own heading stays its name; the header moves while the card is hovered or holds the focus.
   expect(newsletter).toHaveClass(FLOW_HOST);
   expect(screen.getByRole("article", { name: "Answers from my documents" })).not.toHaveClass(FLOW_HOST);

@@ -249,3 +249,31 @@ for (const viewport of [
     for (const titles of rows.values()) expect(new Set(titles).size, JSON.stringify(boxes)).toBe(1);
   });
 }
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`a mixed row: cards with and without a strip start their titles at the same height (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await visit(page);
+    // "Blank hooks" and "Old service" have no trio; the others do.
+    const cards = await list(page)
+      .getByRole("listitem")
+      .evaluateAll((all) =>
+        all.map((c) => ({
+          strip: !!c.querySelector(".oaf-flow-trio"),
+          top: Math.round(c.getBoundingClientRect().top),
+          offset: Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top),
+        })),
+      );
+    expect(cards.some((c) => c.strip) && cards.some((c) => !c.strip)).toBe(true);
+    // The title sits at the same distance from each card's top, strip or not, so a row lines up.
+    expect(new Set(cards.map((c) => c.offset)).size, JSON.stringify(cards)).toBe(1);
+    // The space has nothing in sight: no line, no fill.
+    const space = list(page).locator("[data-flow-space]").first();
+    await expect(space).toHaveAttribute("aria-hidden", "true");
+    const look = await space.evaluate((el) => ({ border: getComputedStyle(el).borderTopStyle, fill: getComputedStyle(el).backgroundColor, text: el.textContent }));
+    expect(look).toEqual({ border: "none", fill: "rgba(0, 0, 0, 0)", text: "" });
+  });
+}

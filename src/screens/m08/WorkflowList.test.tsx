@@ -213,6 +213,26 @@ test("no trio, a null trio or a slug this build does not know: no header, and th
   expect(document.querySelector(".oaf-flow-sprite")).toBeNull();
 });
 
+test("beside a card with a strip, a card without one keeps the strip's space, empty and out of the accessibility tree", async () => {
+  const fake = new FakeApi();
+  fake.workflows.plantTrio(fake.workflows.draft("Lead finder").id, { input: "manual", process: "agent", output: "document" });
+  fake.workflows.draft("Old service");
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const plain = cardOf(list, "Old service");
+  const space = plain.firstElementChild!;
+  expect(space).toHaveAttribute("data-flow-space");
+  expect(space).toHaveClass("oaf-flow-space");
+  expect(space).toHaveAttribute("aria-hidden", "true");
+  expect(space).toBeEmptyDOMElement();
+  // Nothing to read, nothing to reach: still no image and one link, its title.
+  expect(within(plain).queryByRole("img")).toBeNull();
+  expect(within(plain).getAllByRole("link")).toHaveLength(1);
+  expect(plain).not.toHaveClass(FLOW_HOST);
+  // The card with a strip has the strip, not the space.
+  expect(cardOf(list, "Lead finder").querySelector("[data-flow-space]")).toBeNull();
+});
+
 test("the trio comes with the list: no read per card beyond its last run", async () => {
   const fake = new FakeApi();
   const names = ["One", "Two", "Three"];
