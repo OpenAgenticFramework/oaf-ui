@@ -24,7 +24,7 @@ const HARNESS = "/ds-gallery.html";
 async function openAgent(page: Page, name: string, query = "") {
   await page.goto(`${HARNESS}?screens&providers&run&at=${encodeURIComponent("/agents")}${query}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await page.locator("#main").getByRole("link", { name }).click();
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 

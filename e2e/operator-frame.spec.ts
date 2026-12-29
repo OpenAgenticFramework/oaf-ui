@@ -55,9 +55,9 @@ test("each section link opens its section at its own address, under the one Serv
   await visitOperator(page, "/operator/health");
   const tops = new Set<number>();
   for (const [name, path] of SECTIONS) {
-    await sections(page).getByRole("link", { name }).click();
+    await sections(page).getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(sections(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    await expect(sections(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Server");
     tops.add(Math.round((await sections(page).boundingBox())?.y ?? -1));
   }
@@ -69,7 +69,7 @@ test("at 390 every section shows all nine links and nothing wider than the scree
   await page.setViewportSize({ width: 390, height: 844 });
   await visitOperator(page, "/operator/health");
   for (const [name, path] of SECTIONS) {
-    await sections(page).getByRole("link", { name }).click();
+    await sections(page).getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await settled(page);
     for (const [other] of SECTIONS) {
@@ -89,8 +89,8 @@ test("test_every_screen_passes_axe (server frame)", async ({ page }) => {
   for (const theme of ["light", "dark"] as const) {
     await visitOperator(page, "/operator/health", `&theme=${theme}`);
     for (const [name] of SECTIONS) {
-      await sections(page).getByRole("link", { name }).click();
-      await expect(sections(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+      await sections(page).getByRole("link", { name, exact: true }).click();
+      await expect(sections(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
       await inTheme(page, theme);
       await settled(page);
       expect(await axe(page), `${theme} ${name}`).toEqual([]);

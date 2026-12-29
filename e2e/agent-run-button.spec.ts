@@ -31,7 +31,8 @@ async function openAgent(page: Page, query: string, name: string) {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-const head = (page: Page) => page.getByRole("region", { name: /^(Agent panel|Panel del agente)$/ }).getByRole("banner");
+/** The panel's head (its `<header>` inside a region is not a banner landmark in a browser). */
+const head = (page: Page) => page.locator(".oaf-panel-head");
 const publishedBox = (page: Page) => page.getByTestId("chat-published").getByRole("textbox");
 const draftBox = (page: Page) => page.getByTestId("chat-draft").getByRole("textbox");
 

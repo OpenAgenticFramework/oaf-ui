@@ -31,7 +31,7 @@ async function openWorkflow(page: Page, name: string) {
 async function openAgent(page: Page, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name }).click();
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 

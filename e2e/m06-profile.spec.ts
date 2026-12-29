@@ -25,7 +25,7 @@ async function openAgent(page: Page, name: string, query = "&theme=light", locke
   await visit(page, "/agents", query);
   // Somebody else (Bruno Díaz) holds its lock: the published version is shown read-only, as it stands.
   if (lockedBy) await page.evaluate((agent) => (window as unknown as { __oafLockAs(name: string): void }).__oafLockAs(agent), name);
-  await page.locator("#main").getByRole("link", { name }).click();
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
