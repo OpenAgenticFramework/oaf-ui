@@ -23,6 +23,7 @@ export function Tooltip(props: TooltipProps) {
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           sideOffset={4}
+          data-oaf-tooltip=""
           className={cn("z-tooltip rounded-md bg-fg px-2 py-1 text-xs text-page shadow-popover data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0", className)}
           {...rest}
         >

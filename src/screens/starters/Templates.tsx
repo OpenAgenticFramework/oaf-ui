@@ -180,7 +180,10 @@ function TemplateCard({
         {starter.kind === "agent" ? (
           <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} />
         ) : (
-          <WorkflowIcon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
+          // In a box the robot's size, so every title row is as tall and titles line up across a row.
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            <WorkflowIcon aria-hidden className="size-icon-md text-fg-muted" />
+          </span>
         )}
         <h3 id={id} className="text-base font-semibold text-fg">
           {title}

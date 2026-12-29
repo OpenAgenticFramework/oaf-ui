@@ -174,6 +174,99 @@ test("a template that can send without asking shows 'Can ask for approval' on ho
   await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
 });
 
+test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ newContext }) => {
+  const context = await newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await visit(page, "/templates", "&theme=light");
+  const header = card(page, "Newsletter").getByRole("img");
+  const note = page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." });
+  await header.tap();
+  await expect(note).toBeVisible();
+  await header.tap();
+  await expect(note).toHaveCount(0);
+  await header.tap();
+  await expect(note).toBeVisible();
+  await card(page, "Lead finder").getByRole("heading").tap();
+  await expect(note).toHaveCount(0);
+  await context.close();
+});
+
+/** The faces of the agent avatars inside `scope` (hue and drawing), once the first is drawn. */
+async function faces(scope: ReturnType<Page["locator"]>) {
+  await expect(scope.getByTestId("agent-avatar").first()).toBeVisible();
+  return scope.getByTestId("agent-avatar").evaluateAll((els) => els.map((el) => `${el.getAttribute("data-hue")} ${el.innerHTML}`));
+}
+
+/** An avatar's drawn width and height, once its entrance (if any) has settled. */
+const sizeOf = async (avatar: ReturnType<Page["locator"]>) => {
+  const box = (await avatar.boundingBox())!;
+  return [Math.round(box.width), Math.round(box.height)];
+};
+
+test("an agent template shows the same robot on its card, in New agent and on its form, and never a generic bot", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  const docs = card(page, "Answers from my documents");
+  const [robot] = await faces(docs);
+  expect(robot).toBeTruthy();
+  expect(await faces(docs)).toHaveLength(1);
+  expect(await sizeOf(docs.getByTestId("agent-avatar"))).toEqual([32, 32]);
+  await expect(docs.locator("svg.lucide-bot")).toHaveCount(0);
+  for (const name of ["Newsletter", "Lead finder"]) await expect(card(page, name).getByTestId("agent-avatar")).toHaveCount(0);
+
+  await docs.getByRole("button", { name: "Use Answers from my documents" }).click();
+  const group = page.getByRole("dialog", { name: "New agent" }).getByRole("group", { name: "Template" });
+  const choice = group.locator("label", { has: page.getByRole("radio", { name: /Answers from my documents/ }) });
+  expect(await faces(choice)).toEqual([robot]);
+  await expect(group.locator("svg.lucide-bot")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "New agent" }).getByText("Your agent gets its own robot.")).toBeVisible();
+
+  await visit(page, "/templates/answers-from-documents", "&theme=light");
+  const head = main(page).locator("[data-page-header]");
+  expect(await faces(head)).toEqual([robot]);
+  await expect(main(page).locator("svg.lucide-bot")).toHaveCount(0);
+});
+
+test("creating from an agent template shows the notice, then the new agent's own robot, the one its page shows", async ({ page }) => {
+  await visit(page, "/templates/answers-from-documents", "&theme=light");
+  const [template] = await faces(main(page).locator("[data-page-header]"));
+  await expect(main(page).getByText("Your agent gets its own robot.")).toBeVisible();
+  await main(page).getByRole("button", { name: "Create agent" }).click();
+  const presented = main(page).getByTestId("new-agent-robot");
+  await expect(presented).toBeVisible();
+  await expect(presented).toContainText("'s robot.");
+  const [robot] = await faces(presented);
+  expect(robot).not.toBe(template);
+  // It pops in once (feedback.css fb-pop), then rests at 48.
+  await expect.poll(() => sizeOf(presented.getByTestId("agent-avatar"))).toEqual([48, 48]);
+  const made = main(page).getByRole("region", { name: "What was made" });
+  expect(await faces(made.getByRole("listitem"))).toEqual([robot]);
+  await expect(made.locator("svg.lucide-bot")).toHaveCount(0);
+  await made.getByRole("button", { name: "Open the agent" }).click();
+  await expect(page).toHaveURL(/\/agents\/agt_\d+/);
+  await expect(page.getByRole("heading", { level: 1, name: /: feed reader$/ })).toBeAttached();
+  // The agent's page draws its avatar in its head (the panel's head on a wide edit layout): the same robot, and
+  // the template's nowhere.
+  const shown = main(page).locator('[data-testid="agent-avatar"]:visible');
+  await expect(shown.first()).toBeVisible();
+  const onPage = await shown.evaluateAll((els) => els.map((el) => `${el.getAttribute("data-hue")} ${el.innerHTML}`));
+  expect(onPage).toContain(robot);
+  expect(onPage).not.toContain(template);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`an agent template's form and its made screen pass axe (${theme})`, async ({ page }) => {
+    await visit(page, "/templates/answers-from-documents", `&theme=${theme}`);
+    await inTheme(page, theme);
+    await expect(main(page).getByText("Your agent gets its own robot.")).toBeVisible();
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+    await main(page).getByRole("button", { name: "Create agent" }).click();
+    await expect(main(page).getByTestId("new-agent-robot")).toBeVisible();
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
 test("symbols only: no word in a header, arrows hidden, the name in one sentence (en, es)", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   for (const name of ["Newsletter", "Lead finder"]) {

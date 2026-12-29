@@ -184,30 +184,99 @@ test("the card's keyboard focus shows the whole sentence as a tooltip, and leavi
   await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
 });
 
-test("resting the pointer on a symbol names that step after a moment, even with the card's link over it", async () => {
+/** jsdom has no layout: the strip 0 to 300 wide, each step a 60 px box at 0, 100, 200 with an arrow between. */
+function layOut(host: HTMLElement) {
+  const box = (left: number, width: number) => () => ({ left, right: left + width, top: 0, bottom: 46, width, height: 46, x: left, y: 0, toJSON: () => ({}) });
+  host.querySelector<HTMLElement>(".oaf-flow-trio")!.getBoundingClientRect = box(0, 300);
+  host.querySelectorAll<HTMLElement>("[data-flow-step]").forEach((step, i) => {
+    step.getBoundingClientRect = box(i * 100, 60);
+  });
+}
+
+const point = (host: HTMLElement, clientX: number, clientY = 20) => fireEvent.pointerMove(host, { pointerType: "mouse", clientX, clientY });
+const settle = () => act(async () => undefined);
+const wait = () => act(async () => vi.advanceTimersByTime(NAME_DELAY_MS));
+
+/** Renders a card laid out as above, with fake timers; returns its host. */
+function hoverCard(note?: string) {
   vi.useFakeTimers();
-  try {
-    render(<Card />);
-    const host = screen.getByRole("link", { name: "Lead finder" }).parentElement!;
-    const steps = [...host.querySelectorAll<HTMLElement>("[data-flow-step]")];
-    // jsdom has no layout: give each step a box, side by side.
-    steps.forEach((step, i) => {
-      step.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 60, top: 0, bottom: 46, width: 60, height: 46, x: i * 100, y: 0, toJSON: () => ({}) });
-    });
-    fireEvent.pointerMove(host, { pointerType: "mouse", clientX: 130, clientY: 20 });
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    await act(async () => vi.advanceTimersByTime(NAME_DELAY_MS));
-    expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
-    // On to the next symbol: at once.
-    fireEvent.pointerMove(host, { pointerType: "mouse", clientX: 230, clientY: 20 });
-    await act(async () => undefined);
-    expect(screen.getByRole("tooltip", { name: "Document" })).toBeInTheDocument();
-    fireEvent.pointerLeave(host, { pointerType: "mouse" });
-    await act(async () => undefined);
-    expect(screen.queryByRole("tooltip")).toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+  render(<Card note={note} />);
+  const host = screen.getByRole("link", { name: "Lead finder" }).parentElement!;
+  layOut(host);
+  return host;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("resting the pointer on a symbol names that step after a moment, even with the card's link over it", async () => {
+  const host = hoverCard();
+  point(host, 130);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
+  // On to the next symbol: at once.
+  point(host, 230);
+  await settle();
+  expect(screen.getByRole("tooltip", { name: "Document" })).toBeInTheDocument();
+  fireEvent.pointerLeave(host, { pointerType: "mouse" });
+  await settle();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
+test("crossing an arrow to the next symbol keeps the name in sight and switches at once (no second wait)", async () => {
+  const host = hoverCard();
+  point(host, 130);
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
+  // Over the arrow between Agent and Document.
+  point(host, 180);
+  await settle();
+  expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
+  point(host, 230);
+  await settle();
+  expect(screen.getByRole("tooltip", { name: "Document" })).toBeInTheDocument();
+  // Out of the strip (the card's title below it): gone.
+  point(host, 230, 80);
+  await settle();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
+test("Escape hides the name under the pointer, wherever the focus is, until the pointer leaves the strip", async () => {
+  const host = hoverCard();
+  point(host, 130);
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await settle();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  // Still on the strip: it stays hidden, on this symbol and the next.
+  point(host, 230);
+  await wait();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  // Out and back: names again.
+  point(host, 230, 80);
+  point(host, 30);
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Manual start" })).toBeInTheDocument();
+});
+
+test("the process symbol's name carries the note on hover", async () => {
+  const host = hoverCard("Can ask for approval");
+  point(host, 130);
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Agent. Can ask for approval." })).toBeInTheDocument();
+});
+
+test("with its tooltip open, the note header is named once: no description repeating its name", async () => {
+  const user = userEvent.setup();
+  render(<Card note="Can ask for approval" />);
+  const header = screen.getByRole("img", { name: "Manual start, then Agent, then Document. Can ask for approval." });
+  await user.tab();
+  expect(header).toHaveFocus();
+  expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+  expect(header).not.toHaveAttribute("aria-describedby");
 });
 
 test("the names are said in Spanish too", async () => {

@@ -24,7 +24,7 @@
  *
  * Its words load with it (`i18n/lazy/flowTrio.json`), so it costs nothing to a page that does not draw it.
  */
-import { useEffect, useRef, useState, type PointerEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Tooltip } from "../components/tooltip";
 import { cn } from "../cn";
 import { useT } from "../../i18n";
@@ -193,26 +193,42 @@ function useCardAttention(header: RefObject<HTMLDivElement | null>) {
     const host = (own.closest(`.${FLOW_HOST}`) as HTMLElement | null) ?? own;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let shown: Stage | null = null;
+    // Escape hid the name under the pointer: none shows again until the pointer leaves the strip (WCAG 1.4.13).
+    let dismissed = false;
     const show = (stage: Stage | null) => {
       clearTimeout(timer);
       if (stage === shown) return;
-      // The first name waits a moment; moving on to the next symbol switches at once.
+      // The first name waits a moment; moving on to the next symbol (across its arrow) switches at once.
       const apply = () => {
         shown = stage;
         setHovered(stage);
       };
       if (stage && !shown) timer = setTimeout(apply, NAME_DELAY_MS);
-      else apply();
+      else {
+        timer = undefined;
+        apply();
+      }
+    };
+    const inside = (element: Element, event: globalThis.PointerEvent) => {
+      const box = element.getBoundingClientRect();
+      return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
     };
     const onMove = (event: globalThis.PointerEvent) => {
       if (event.pointerType === "touch") return;
-      const over = [...own.querySelectorAll<HTMLElement>("[data-flow-step]")].find((step) => {
-        const box = step.getBoundingClientRect();
-        return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      });
-      show((over?.dataset.flowStep as Stage | undefined) ?? null);
+      if (!inside(own, event)) {
+        dismissed = false;
+        show(null);
+        return;
+      }
+      if (dismissed) return;
+      const over = [...own.querySelectorAll<HTMLElement>("[data-flow-step]")].find((step) => inside(step, event));
+      // Over an arrow, between two symbols: the name shown (or on its way) stays until the next symbol.
+      if (over) show(over.dataset.flowStep as Stage);
     };
-    const onLeave = () => show(null);
+    const onLeave = () => {
+      dismissed = false;
+      show(null);
+    };
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as Element;
       let visible = true;
@@ -226,24 +242,33 @@ function useCardAttention(header: RefObject<HTMLDivElement | null>) {
     const onFocusOut = (event: FocusEvent) => {
       if (!host.contains(event.relatedTarget as Node | null)) setFocused(false);
     };
+    // Escape, wherever the focus is: hides the name under the pointer (and the one on its way) and the sentence.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFocused(false);
+      if (event.key !== "Escape") return;
+      if (shown || timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+        dismissed = true;
+        shown = null;
+        setHovered(null);
+      }
+      setFocused(false);
     };
     host.addEventListener("pointermove", onMove);
     host.addEventListener("pointerleave", onLeave);
     host.addEventListener("focusin", onFocusIn);
     host.addEventListener("focusout", onFocusOut);
-    host.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(timer);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerleave", onLeave);
       host.removeEventListener("focusin", onFocusIn);
       host.removeEventListener("focusout", onFocusOut);
-      host.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
     };
   }, [header]);
-  return { hovered, focused, setFocused };
+  return { hovered, focused };
 }
 
 /**
@@ -261,7 +286,13 @@ function useCardAttention(header: RefObject<HTMLDivElement | null>) {
 export function FlowTrio({ trio, note, incomplete = false, className }: { trio: Trio; note?: string; incomplete?: boolean; className?: string }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
-  const { hovered, focused, setFocused } = useCardAttention(ref);
+  const { hovered, focused } = useCardAttention(ref);
+  // The tooltip says what the name already says, so the header has no description and a screen reader reads it once.
+  // Radix's trigger adds `aria-describedby` while it is open (and joins any value given to it): take it off after
+  // every render.
+  useLayoutEffect(() => {
+    ref.current?.removeAttribute("aria-describedby");
+  });
   const [tapped, setTapped] = useState(false);
   // Whether the press that ends in this click was a touch, and whether the sentence was open when it began.
   const tap = useRef({ touch: false, wasOpen: false });
@@ -303,9 +334,9 @@ export function FlowTrio({ trio, note, incomplete = false, className }: { trio: 
       content={label}
       open={whole}
       onOpenChange={(open) => {
-        if (open) return; // it opens only for the card's focus or a tap, never by itself
-        setFocused(false);
-        setTapped(false);
+        // It opens only for the card's focus or a tap, never by itself; a close (a tap elsewhere, another tooltip)
+        // ends the tap only: the focus's sentence follows the focus and Escape.
+        if (!open) setTapped(false);
       }}
       side="top"
     >

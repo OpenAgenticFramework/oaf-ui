@@ -212,6 +212,12 @@ test("resting the pointer on a symbol names its step, and a click there still op
   const output = await centre("output");
   await page.mouse.move(output.x, output.y, { steps: 3 });
   await expect(page.getByRole("tooltip", { name: "Document", exact: true })).toBeVisible();
+  // Escape hides it with the pointer still there (content on hover is dismissible).
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.mouse.move(output.x - 4, output.y, { steps: 2 });
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.mouse.click(process.x, process.y);
   await expect(page).toHaveURL(/\/workflows\/wf_/);
 });
@@ -273,7 +279,7 @@ for (const viewport of [
     // The space has nothing in sight: no line, no fill.
     const space = list(page).locator("[data-flow-space]").first();
     await expect(space).toHaveAttribute("aria-hidden", "true");
-    const look = await space.evaluate((el) => ({ border: getComputedStyle(el).borderTopStyle, fill: getComputedStyle(el).backgroundColor, text: el.textContent }));
-    expect(look).toEqual({ border: "none", fill: "rgba(0, 0, 0, 0)", text: "" });
+    const look = await space.evaluate((el) => ({ line: getComputedStyle(el).borderTopWidth, fill: getComputedStyle(el).backgroundColor, text: el.textContent }));
+    expect(look).toEqual({ line: "0px", fill: "rgba(0, 0, 0, 0)", text: "" });
   });
 }
