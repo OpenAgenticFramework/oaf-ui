@@ -532,6 +532,49 @@ Props: `message` · `takeOver?` (`label`, `onClick`, `disabled?`; leave it out f
 (`data-testid`, on the line). A fragment of two row items (the `status` line and the button, `ms-auto`), so it lays out
 with the rest of the row. On an ordinary page use the taller `EditLockBanner`.
 
+### AgentPicker
+
+Choose one published agent by name, where a setting holds an agent's id: the workflow's agent step (`agent_id`,
+workflow-2). People never type or paste `agt_…`; the id shows only in "Edit the settings as JSON" and in the not-found
+state.
+
+```tsx
+<AgentPicker label={t("workflows.setting.agent_id")} value={settings.agent_id} agents={choices}
+  disabled={!editable} onChange={(id) => setSetting("agent_id", id)} />
+```
+
+Props: `label` · `value` (the agent's id; `undefined` or `""` is none) · `agents` (`AgentChoice`: `id`, `name`,
+`pictureFileId?`, `published`, `version`; `undefined` while the list is read) · `onChange(id)` · `disabled?` ·
+`pageSize?` (8). The screen reads the list (the workflow step uses the shared agent directory,
+`ds/avatar/directory.ts`, the read that also names the step on the canvas) and decides what a failed read shows: the
+step falls back to the text box it had.
+
+- **The button** is a field (strong border, field radius, 52 px tall with its 32 px `AgentRobotAvatar`): the chosen
+  agent's avatar, name and "Published vN". Every agent shows its own avatar, the one the agent cards show (`AgentRobotAvatar` with the uploaded
+  picture, else its robot), on the button and on every row, drafts included; never a generic glyph or an initial.
+  None chosen: an empty dashed slot (there is no agent to show), "Choose an agent" and the field error
+  "Required. Choose an agent so the step can run." (`aria-invalid`). A saved id the list does not hold: "Agent not
+  found" with the robot its id draws (as the canvas tile), the id in mono and a warning note under the button; nothing changes until another agent is chosen
+  (like `StepToolPicker`). A saved agent that is a draft now: its name, "Draft" and a note to publish it or choose
+  another. Its accessible name is everything it shows (WCAG 2.5.3): the label, the agent and its second line ("Agent
+  Lead triage Published v1").
+- **The list** opens under the button: a search field ("Find an agent", narrows by name as you type), **Published**
+  (avatar, name, "Published vN", a check on the chosen one), then **Drafts: publish them to use them here**, greyed
+  (`aria-disabled`, muted text that keeps its contrast, the avatar at half opacity) and never chosen, then
+  "4 of 9 agents" and Show more. Each group is ordered by name, so the hidden rows are predictable. From 600 px it
+  floats over what follows (`z-popover`, the popover shadow); on a phone it sits in the page's flow, so it never
+  covers the panel or needs a sheet.
+- **Keys** as `WhatRanPicker`: ↓ or ↑ on the button opens it; in the search field (a `combobox` with
+  `aria-activedescendant`) ↑ ↓ Home End move over the agents that can be chosen, Enter picks; Esc closes. Picking or
+  Esc puts focus back on the button; Esc works wherever focus is inside the list (the field or Show more). Show more
+  puts focus back in the search field (the button goes with the last page). A press outside or focus leaving the
+  picker closes it; a press inside it that is not on a row (the count, the search icon) keeps it open (HIG
+  `popovers.md`: a popover closes on a press outside it or on a choice).
+- Rows and Show more keep the 44 px target. The canvas node of an agent step reads "Agent · <name>", "Agent · choose
+  one" with none, and "Agent · not found" once the list is in and the agent is not in it (both in the warning tone).
+
+Not for a short fixed list (a `select` or `Segmented`), not for choosing several agents.
+
 ### Badge tones and props
 
 `Badge` tones: `neutral` · `ok` · `warning` (paused, waits for something; the timed-out triple) · `danger`, always with

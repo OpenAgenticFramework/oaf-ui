@@ -355,6 +355,12 @@ if (params.has("workflows")) {
     graph.nodes.push({ id: "archive", kind: { slug: "output.write_file", version: 1 }, settings: {}, position: { x: 560, y: 0 }, mode: "per_item" });
     fake.workflows.saveAsHolder(locked.id, graph);
   };
+  // `?workflow_agents` (workflow-2): agents an agent step can pick from: two published and a draft.
+  if (params.has("workflow_agents")) {
+    fake.publishAgent({ name: "Lead triage" });
+    fake.publishAgent({ name: "Support replies" });
+    fake.draftAgent("Weekly report");
+  }
   // `?step_connection` (OpenAgenticFramework#671) adds "Fetch items", a draft whose tool step calls
   // `http.get` and names a connection nobody shared with this person, three tools and four connections.
   if (params.has("step_connection")) {

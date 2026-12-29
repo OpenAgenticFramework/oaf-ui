@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Agent templates show a robot (TOKENS.md "Agent avatars"): the template's own, drawn from its slug, on every
+ * template surface; the agent made from it gets its own, from the id the service gives it, shown once it exists.
+ * Workflow templates draw no robot for the workflow. No generic bot glyph where an agent template is shown.
+ */
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { AgentRobotAvatar, type AgentAvatarSize } from "../../ds/avatar";
+import { i18n } from "../../i18n";
+import NewAgentDialog from "../m06/NewAgentDialog";
+import { renderSignedIn } from "../harness";
+import { makesAgents, templateRobotId } from "./starters";
+import Templates from "./Templates";
+import { UseStarter } from "./UseStarter";
+
+const SLOW = { timeout: 5_000 };
+const DOCS = "answers-from-documents";
+
+afterEach(async () => {
+  await i18n.changeLanguage("en");
+  window.history.pushState(null, "", "/");
+});
+
+/** What an avatar shows: its hue, its size class and its drawing. */
+const face = (el: Element) => `${el.getAttribute("data-hue")} ${[...el.classList].find((c) => c.startsWith("size-"))} ${el.innerHTML}`;
+
+/** The face `AgentRobotAvatar` draws for `id` at `size`, drawn apart from the page under test. */
+function robotOf(id: string, size: AgentAvatarSize): string {
+  const { container, unmount } = render(<AgentRobotAvatar agentId={id} size={size} />, { container: document.createElement("div") });
+  const drawn = face(container.querySelector('[data-testid="agent-avatar"]')!);
+  unmount();
+  return drawn;
+}
+
+const avatarEls = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="agent-avatar"]')];
+/** Every avatar inside `el`, as faces. */
+const avatars = (el: HTMLElement) => avatarEls(el).map(face);
+const bots = (el: HTMLElement) => el.querySelectorAll("svg.lucide-bot");
+
+test("a template's robot is drawn from its slug, and only the templates that make an agent promise one", () => {
+  expect(templateRobotId({ slug: DOCS })).toBe(DOCS);
+  expect(makesAgents({ slug: DOCS, kind: "agent" })).toBe(true);
+  expect(makesAgents({ slug: "newsletter", kind: "workflow" })).toBe(true);
+  // Built with no agent (oaf-api lead_finder.py, market_research.py), and a slug nobody listed.
+  expect(makesAgents({ slug: "lead-finder", kind: "workflow" })).toBe(false);
+  expect(makesAgents({ slug: "market-research", kind: "workflow" })).toBe(false);
+  expect(makesAgents({ slug: "something-new", kind: "workflow" })).toBe(false);
+});
+
+test("an agent template's card shows its own robot at the card size; a workflow template's card shows none", async () => {
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
+  const agent = (await screen.findByRole("article", { name: "Answers from my documents" }, SLOW)) as HTMLElement;
+  expect(avatars(agent)).toEqual([robotOf(DOCS, 32)]);
+  expect(bots(agent)).toHaveLength(0);
+  for (const name of ["Newsletter", "Lead finder"]) {
+    const workflow = screen.getByRole("article", { name }) as HTMLElement;
+    expect(avatars(workflow)).toHaveLength(0);
+    expect(workflow.querySelector("svg.lucide-workflow")).not.toBeNull();
+  }
+});
+
+test("the agent template's form shows the same robot, a template badge and the notice above Create", async () => {
+  await renderSignedIn(new FakeApi(), () => <UseStarter slug={DOCS} />);
+  const create = await screen.findByRole("button", { name: "Create agent" }, SLOW);
+  const head = screen.getByRole("heading", { level: 1, name: "Answers from my documents" }).parentElement!;
+  expect(avatars(head)).toEqual([robotOf(DOCS, 32)]);
+  expect(within(head).getByText("Agent template")).toBeVisible();
+  expect(head.querySelector("svg.lucide-layout-template")).not.toBeNull();
+  expect(bots(document.body)).toHaveLength(0);
+  expect(screen.getByText("Your agent gets its own robot.")).toBeVisible();
+  expect(screen.getByText("Your agent gets its own robot.").compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("a workflow template's form draws no robot, and promises one per agent only when it makes agents", async () => {
+  await renderSignedIn(new FakeApi(), () => <UseStarter key="n" slug="newsletter" />);
+  await screen.findByRole("button", { name: "Create workflow" }, SLOW);
+  expect(avatars(document.body)).toHaveLength(0);
+  expect(screen.getByText("Each new agent in this workflow gets its own robot.")).toBeVisible();
+  expect(screen.queryByText("Your agent gets its own robot.")).toBeNull();
+});
+
+test("a workflow template that makes no agent promises no robot", async () => {
+  await renderSignedIn(new FakeApi(), () => <UseStarter slug="lead-finder" />);
+  await screen.findByRole("button", { name: "Create workflow" }, SLOW);
+  expect(screen.queryByText(/own robot/)).toBeNull();
+});
+
+test("once made, the new agent's own robot is presented, and its row and Open button show that same robot", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <UseStarter slug={DOCS} />);
+  await user.click(await screen.findByRole("button", { name: "Create agent" }, SLOW));
+  const next = (await screen.findByRole("region", { name: "What was made" })) as HTMLElement;
+  const made = fake.agents.at(-1)!;
+  const presented = screen.getByTestId("new-agent-robot");
+  expect(avatars(presented)).toHaveLength(1);
+  // The agent's robot, at 48, from its new id: not the template's.
+  expect(avatars(presented)).toEqual([robotOf(made.id, 48)]);
+  expect(avatars(presented)[0]).not.toBe(robotOf(DOCS, 48));
+  expect(within(presented).getByText(`This is ${made.name}'s robot.`)).toBeVisible();
+  expect(within(presented).getByText("You will see it on every screen it appears on: cards, chat, runs and workflows.")).toBeVisible();
+  const row = within(next).getByRole("link", { name: made.name }).closest("li")!;
+  expect(avatars(row)).toEqual([robotOf(made.id, 24)]);
+  const open = within(next).getByRole("button", { name: "Open the agent" });
+  expect(avatars(open)).toEqual([robotOf(made.id, 16)]);
+  // The template's robot stays in the page head, beside the agent's own (the user's choice).
+  const head = screen.getByRole("heading", { level: 1 }).parentElement!;
+  expect(avatars(head)).toEqual([robotOf(DOCS, 32)]);
+  expect(bots(document.body)).toHaveLength(0);
+});
+
+test("a workflow's made screen shows each new agent's robot, and an agent that was there keeps its own", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.connections.plant({ name: "News mailbox", kind: "gmail" });
+  const mine = fake.publishAgent({ name: "Old news: feed reader" });
+  fake.starters.existing = mine;
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await user.click(await screen.findByLabelText(/^RSS feeds/, {}, SLOW));
+  await user.paste("https://a.example/rss");
+  await user.click(screen.getByLabelText(/^Send to/));
+  await user.paste("ana@example.com");
+  await user.click(await screen.findByRole("combobox", { name: /^Email account/ }));
+  await user.click(await screen.findByRole("option", { name: "News mailbox" }));
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
+  const next = (await screen.findByRole("region", { name: "What was made" })) as HTMLElement;
+  const row = within(next).getByRole("link", { name: "Old news: feed reader" }).closest("li")!;
+  expect(avatars(row)).toEqual([robotOf(mine.id, 24)]);
+  expect(screen.queryByTestId("new-agent-robot")).toBeNull();
+  expect(within(next).getByText("An agent you already had keeps its own.")).toBeVisible();
+  expect(within(next).queryByText(/Each new agent has its own robot/)).toBeNull();
+  expect(bots(next)).toHaveLength(0);
+});
+
+test("a workflow that made a new agent says it has its own robot", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.connections.plant({ name: "News mailbox", kind: "gmail" });
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await user.click(await screen.findByLabelText(/^RSS feeds/, {}, SLOW));
+  await user.paste("https://a.example/rss");
+  await user.click(screen.getByLabelText(/^Send to/));
+  await user.paste("ana@example.com");
+  await user.click(await screen.findByRole("combobox", { name: /^Email account/ }));
+  await user.click(await screen.findByRole("option", { name: "News mailbox" }));
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
+  const next = (await screen.findByRole("region", { name: "What was made" })) as HTMLElement;
+  const reader = fake.agents.at(-1)!;
+  const row = within(next).getByRole("link", { name: reader.name }).closest("li")!;
+  expect(avatars(row)).toEqual([robotOf(reader.id, 24)]);
+  expect(within(next).getByText("Each new agent has its own robot.")).toBeVisible();
+  expect(within(next).queryByText(/already had keeps/)).toBeNull();
+});
+
+test("New agent's template choices show each template's robot, and a chosen one says the agent gets its own", async () => {
+  const user = userEvent.setup();
+  await renderSignedIn(new FakeApi(), () => <NewAgentDialog onClose={() => undefined} initialWay="template" />);
+  const dialog = await screen.findByRole("dialog", {}, SLOW);
+  const group = within(dialog).getByRole("group", { name: "Template" });
+  const choice = (await within(group).findByRole("radio", { name: /Answers from my documents/ }, SLOW)).closest("label")!;
+  expect(avatars(choice)).toEqual([robotOf(DOCS, 24)]);
+  expect(within(dialog).queryByText("Your agent gets its own robot.")).toBeNull();
+  await user.click(within(group).getByRole("radio", { name: /Answers from my documents/ }));
+  expect(within(dialog).getByText("Your agent gets its own robot.")).toBeVisible();
+  expect(bots(group)).toHaveLength(0);
+});
+
+test("the notices follow the language chosen here", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <UseStarter slug={DOCS} />);
+  expect(await screen.findByText("Tu agente tendrá su propio robot.", {}, SLOW)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Crear agente" }));
+  const presented = await screen.findByTestId("new-agent-robot");
+  expect(within(presented).getByText(`Este es el robot de ${fake.agents.at(-1)!.name}.`)).toBeVisible();
+  expect(within(presented).getByText("Lo verás en cada pantalla donde aparezca: tarjetas, conversación, ejecuciones y flujos.")).toBeVisible();
+});
