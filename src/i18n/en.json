@@ -1100,6 +1100,23 @@
       "fix_errors": "Fix the fields with a problem first.",
       "nothing_changed": "Nothing has changed yet.",
       "fill_required": "Fill in the required fields first."
+    },
+    "agent_picker": {
+      "choose": "Choose an agent",
+      "search": "Find an agent",
+      "published_group": "Published",
+      "drafts_group": "Drafts: publish them to use them here",
+      "published_version": "Published v{version}",
+      "draft": "Draft",
+      "count": "{shown} of {total} agents",
+      "more": "Show more",
+      "none": "No agent matches “{q}”.",
+      "no_agents": "No agents yet. Make one in Agents and publish it.",
+      "required": "Required. Published agents only.",
+      "required_empty": "Required. Choose an agent so the step can run.",
+      "missing": "Agent not found",
+      "missing_note": "That agent was deleted or you cannot see it. Choose another; the rest of the step stays as it is.",
+      "draft_note": "This agent is a draft now. Publish it, or choose another; the rest of the step stays as it is."
     }
   },
   "setup": {
@@ -2215,7 +2232,9 @@
     },
     "draft": {
       "save_failed": "The draft could not be saved. Try again."
-    }
+    },
+    "agent_step_choose": "{kind} · choose one",
+    "agent_step_missing": "{kind} · not found"
   },
   "dev": {
     "canvas": {

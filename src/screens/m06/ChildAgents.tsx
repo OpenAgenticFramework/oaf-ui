@@ -47,7 +47,7 @@ export function ChildAgents({
   // Only read while the draft is on screen: a published version carries its own pinned list.
   const agents = usePublishedAgents(frozen === undefined);
   const [adding, setAdding] = useState("");
-  const directory = useAgentDirectory(useApi());
+  const directory = useAgentDirectory(useApi()).data;
   const known = new Map((agents.data ?? []).map((agent) => [agent.id, { name: agent.name, pictureFileId: agent.avatar_file_id ?? null }]));
   const available = (agents.data ?? []).filter((agent) => agent.id !== agentId && !chosen.includes(agent.id));
   const row = (id: string, version: number | null) => {

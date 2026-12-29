@@ -67,7 +67,7 @@ import { problemsFor } from "./problems";
 import type { CanvasMode, CanvasNodeContentProps, CanvasProps } from "./types";
 import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
-import { AgentStepAvatar, AgentStepKind, agentStepId } from "../avatar/AgentStep";
+import { AGENT_STEP_KIND, AgentStepAvatar, AgentStepKind, AgentStepUnchosen, agentStepId } from "../avatar/AgentStep";
 import type { NodeKind } from "./nodeKinds";
 import type { RunNodeState, StatusLook } from "../patterns/StatusBadge";
 import { EdgeMidChevron } from "./edgeMid";
@@ -122,7 +122,15 @@ export function DefaultNodeContent({ node, kind, state, look, unused }: CanvasNo
       )}
       <div className="grid min-w-0 gap-1">
         <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
-        <span className="truncate text-xs text-fg-muted">{agentId ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}</span>
+        <span className="truncate text-xs text-fg-muted">
+          {agentId ? (
+            <AgentStepKind agentId={agentId} kindLabel={kindLabel} />
+          ) : node.kind.slug === AGENT_STEP_KIND ? (
+            <AgentStepUnchosen kindLabel={kindLabel} />
+          ) : (
+            kindLabel
+          )}
+        </span>
         {/* The node rings its own shape (NodeShape), so its badge does not ring as well; Needs you says so in two words. */}
         {state && <StatusBadge state={state} look={look} ringless label={state === "waiting_for_person" && !look ? t("ds.needs_you") : undefined} />}
       </div>

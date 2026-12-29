@@ -1100,6 +1100,23 @@
       "fix_errors": "Primero corrige los campos con un problema.",
       "nothing_changed": "Todavía no hay cambios.",
       "fill_required": "Primero completa los campos obligatorios."
+    },
+    "agent_picker": {
+      "choose": "Elige un agente",
+      "search": "Buscar un agente",
+      "published_group": "Publicados",
+      "drafts_group": "Borradores: publícalos para usarlos aquí",
+      "published_version": "Publicado v{version}",
+      "draft": "Borrador",
+      "count": "{shown} de {total} agentes",
+      "more": "Mostrar más",
+      "none": "Ningún agente coincide con “{q}”.",
+      "no_agents": "Aún no hay agentes. Crea uno en Agentes y publícalo.",
+      "required": "Obligatorio. Solo agentes publicados.",
+      "required_empty": "Obligatorio. Elige un agente para que el paso pueda ejecutarse.",
+      "missing": "Agente no encontrado",
+      "missing_note": "Ese agente se eliminó o no tienes acceso a él. Elige otro; el resto del paso se mantiene.",
+      "draft_note": "Este agente ahora es un borrador. Publícalo o elige otro; el resto del paso se mantiene."
     }
   },
   "setup": {
@@ -2215,7 +2232,9 @@
     },
     "draft": {
       "save_failed": "No se pudo guardar el borrador. Inténtalo de nuevo."
-    }
+    },
+    "agent_step_choose": "{kind} · elige uno",
+    "agent_step_missing": "{kind} · no encontrado"
   },
   "dev": {
     "canvas": {

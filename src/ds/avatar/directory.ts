@@ -20,12 +20,20 @@ const PAGES = 25;
 
 export const AGENT_DIRECTORY_KEY = ["agent-directory"] as const;
 
-type Page = { items: { id: string; name: string; avatar_file_id?: string | null }[]; next_cursor?: string | null };
+type Page = {
+  items: { id: string; name: string; avatar_file_id?: string | null; state?: "draft" | "published"; current_version?: number | null }[];
+  next_cursor?: string | null;
+};
 
-/** What the directory knows of one agent: its name and, when it has one, its uploaded picture's file id. */
+/**
+ * What the directory knows of one agent: its name, its uploaded picture's file id when it has one,
+ * whether it is published, and the version that runs (`current_version`, `null` for a draft).
+ */
 export interface DirectoryEntry {
   name: string;
   pictureFileId: string | null;
+  published: boolean;
+  version: number | null;
 }
 
 export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap<string, DirectoryEntry>> {
@@ -35,7 +43,12 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
     const { data, error } = await client.GET("/v1/agents", { params: { query: { limit: PAGE, cursor } } });
     if (!data) throw error;
     const page = data as Page;
-    for (const item of page.items) names.set(item.id, { name: item.name, pictureFileId: item.avatar_file_id || null });
+    for (const item of page.items) names.set(item.id, {
+        name: item.name,
+        pictureFileId: item.avatar_file_id || null,
+        published: item.state === "published",
+        version: item.current_version ?? null,
+      });
     // A page may come back short and still go on: only the cursor says whether there is more.
     if (!page.next_cursor) break;
     cursor = page.next_cursor;
@@ -43,21 +56,27 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
   return names;
 }
 
-/** Every agent the person may read, by id; `undefined` while reading or when the list cannot be read. */
-export function useAgentDirectory(client: ApiClient): ReadonlyMap<string, DirectoryEntry> | undefined {
-  const query = useQuery({
+/**
+ * The whole directory, read once and shared (see above); `data` is `undefined` while reading, after a failure, or
+ * while not `enabled` (no client, or a place that has no agent to name). `fresh` reads it again each time the caller
+ * mounts, for a place that acts on what is published (the workflow step's agent picker: an agent published a moment
+ * ago must not still show under Drafts); the shared copy shows meanwhile.
+ */
+export function useAgentDirectory(client: ApiClient | undefined, enabled = true, fresh = false) {
+  return useQuery({
     queryKey: AGENT_DIRECTORY_KEY,
-    queryFn: () => readAgentDirectory(client),
+    queryFn: () => readAgentDirectory(client!),
+    enabled: enabled && client !== undefined,
     staleTime: 60_000,
+    refetchOnMount: fresh ? "always" : true,
     retry: false,
     retryOnMount: false,
   });
-  return query.data;
 }
 
 /** The agent `id` when the person may read it; `undefined` while reading or otherwise. */
 export function useAgentEntry(client: ApiClient, id: string): DirectoryEntry | undefined {
-  return useAgentDirectory(client)?.get(id);
+  return useAgentDirectory(client).data?.get(id);
 }
 
 /** The name of the agent `id` when the person may read it; `undefined` while reading or otherwise. */
