@@ -14,7 +14,7 @@
  */
 import { robotFeatures } from "../src/ds/avatar/robot";
 import { expect, test, type Locator, type Page } from "./fixtures";
-import { axe, settled } from "./helpers";
+import { axe, openSection, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;
 
@@ -311,6 +311,7 @@ test("the chat's turn in flight starts with the agent's avatar, as its answer wi
 test("the picture field shows the agent's avatar at 48 px beside the choice", async ({ page }) => {
   const id = await agentIdOf(page, "chat_agent", "Draft helper");
   await gallery(page, "chat_agent", `/agents/${encodeURIComponent(id)}?tab=edit`);
+  await openSection(page, "Configuration");
   const field = page.getByTestId("agent-picture-field");
   await field.scrollIntoViewIfNeeded({ timeout: FIRST_PAINT_MS });
   await expectNamedBy(field, id);
