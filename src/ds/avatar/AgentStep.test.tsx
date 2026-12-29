@@ -50,12 +50,28 @@ test("signed in, the agent step says which agent it runs, by name", async () => 
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
 });
 
-test("an agent the person may not read keeps the bare kind", async () => {
+test("an agent the person may not read, once the list is in, reads \"Agent · not found\" in the warning tone", async () => {
   const fake = new FakeApi();
   fake.publishAgent({ name: "Someone's agent" });
   await renderSignedIn(fake, () => content(step("agent.published", { agent_id: "agt_not_listed" })));
   await screen.findByTestId("agent-avatar");
+  const missing = await screen.findByText("Agent · not found");
+  expect(missing).toHaveClass("text-warning");
+  expect(screen.queryByText(/Someone's agent/)).toBeNull();
+});
+
+test("a failed list read leaves the bare kind", async () => {
+  const fake = new FakeApi();
+  fake.failNext("GET", "/v1/agents", 500, "internal");
+  await renderSignedIn(fake, () => content(step("agent.published", { agent_id: "agt_1" })));
+  await waitFor(() => expect(fake.requests.some((r) => r.method === "GET" && r.path === "/v1/agents")).toBe(true));
   expect(screen.queryByText(/·/)).toBeNull();
+});
+
+test("an agent step with no agent yet reads \"Agent · choose one\"", () => {
+  render(content(step("agent.published", {})));
+  expect(screen.getByText("Agent · choose one")).toHaveClass("text-warning");
+  expect(screen.queryByTestId("agent-avatar")).toBeNull();
 });
 
 test("an agent with an uploaded picture shows it in its step's tile, from the same list that names it", async () => {
