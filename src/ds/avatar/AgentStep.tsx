@@ -14,7 +14,7 @@ import { useOptionalApiContext } from "../../api/react";
 import type { ApiClient } from "../../api/client";
 import { useT } from "../../i18n";
 import { AgentRobotAvatar } from "./AgentRobotAvatar";
-import { useAgentDirectory, useAgentEntry } from "./directory";
+import { useAgentDirectory } from "./directory";
 
 /** The kind whose steps run a published agent, and the setting that names it. */
 export const AGENT_STEP_KIND = "agent.published";
@@ -39,8 +39,9 @@ export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: st
 }
 
 function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 16 | 20 | 32; className?: string }) {
-  const entry = useAgentEntry(client, agentId);
-  return <AgentRobotAvatar agentId={agentId} robotSeed={entry?.robotSeed} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
+  const directory = useAgentDirectory(client);
+  const entry = directory.data?.get(agentId);
+  return <AgentRobotAvatar agentId={agentId} robotSeed={entry?.robotSeed} pictureFileId={entry?.pictureFileId} pending={directory.isPending} size={size} className={className} />;
 }
 
 /**

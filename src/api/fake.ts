@@ -1776,6 +1776,27 @@ export class FakeApi {
     return json({ seeds });
   }
 
+  /**
+   * `lookupAgentRobots`: the seed of any agent of the workspace by id, readable or not, deleted included (the
+   * agents here, then `foreignRobots`); an id it does not know is left out.
+   */
+  private lookupRobots(req: RecordedRequest): Response {
+    const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100) return errorResponse(422, "request.validation", {}, { field: "ids" });
+    this.lookupCalls.push(ids as string[]);
+    const items = (ids as string[]).flatMap((id) => {
+      const seed = this.agents.find((a) => a.id === id)?.avatar_seed ?? this.foreignRobots.get(id);
+      return seed ? [{ id, avatar_seed: seed }] : [];
+    });
+    return json({ items });
+  }
+
+  /** Seeds of agents this person may not read (or deleted ones), by id, which only `lookupAgentRobots` answers. */
+  readonly foreignRobots = new Map<string, string>();
+
+  /** Each `lookupAgentRobots` call's ids. */
+  readonly lookupCalls: string[][] = [];
+
   /** Each `suggestAgentRobots` call, as asked. */
   readonly suggestCalls: { count: number; differ_from: string | null }[] = [];
 
@@ -3261,6 +3282,7 @@ export class FakeApi {
   private routeAgent(req: RecordedRequest, path: string): Response | null {
     if (req.method === "GET" && path === "/v1/agents") return this.listAgents(req);
     if (req.method === "POST" && path === "/v1/agents/robot-seeds") return this.suggestRobots(req);
+    if (req.method === "POST" && path === "/v1/agents/robots") return this.lookupRobots(req);
     if (req.method === "POST" && path === "/v1/agents") {
       const body = req.body as { name?: string; specialisation?: string | null; avatar_seed?: string } | undefined;
       const specialisation = body?.specialisation ?? null;

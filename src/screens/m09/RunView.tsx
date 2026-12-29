@@ -189,7 +189,7 @@ function RunMeta({ run, name, fromStep }: { run: Run; name: string | undefined; 
   const picture = readablePicture(readable, run.definition.id);
   const items: ReactNode[] = [];
   // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
-  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
+  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} pending={readable === undefined} size={20} className="me-inline-xs align-bottom" /> : null;
   items.push(
     href ? (
       // eslint-disable-next-line oaf/control-target -- a name inside the meta line, read as words of that line (MetaLine)
@@ -429,7 +429,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   return (
     <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} size={20} />}
+        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} pending={readable === undefined} size={20} />}
         <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>

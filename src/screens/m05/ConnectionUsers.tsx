@@ -178,8 +178,8 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
             const agent = a.target_kind === "agent" ? names.data?.get(`agent:${a.target_id}`) : undefined;
             return (
               <li key={`${a.target_kind}:${a.target_id}`} className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm">
-                {/* An agent is named after its own avatar (TOKENS.md "Agent avatars"); the robot from the id while its seed and picture are unknown. */}
-                {a.target_kind === "agent" && <AgentRobotAvatar agentId={a.target_id} robotSeed={agent?.robotSeed} pictureFileId={agent?.pictureFileId} size={20} />}
+                {/* An agent is named after its own avatar (TOKENS.md "Agent avatars"); the empty tile while the list is read, the lookup's robot for one the viewer cannot list. */}
+                {a.target_kind === "agent" && <AgentRobotAvatar agentId={a.target_id} robotSeed={agent?.robotSeed} pictureFileId={agent?.pictureFileId} pending={names.isPending} size={20} />}
                 <div className="mr-auto grid">
                   <span className="text-fg">
                     <span className="text-fg-muted">{kindWord(a.target_kind)} · </span>

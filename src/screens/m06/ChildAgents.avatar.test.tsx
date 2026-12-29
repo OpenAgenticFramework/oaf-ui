@@ -6,7 +6,7 @@
  * a published version's pinned rows named from the agent directory rather than by their raw id, and
  * every option of the Add choice.
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -50,10 +50,14 @@ test("a pinned agent the person may not read shows its robot and words, never it
   const fake = new FakeApi();
   const parent = fake.publishAgent({ name: "Coordinator" });
   const hidden = "agt_0123456789abcdef0123456789abcdef";
+  // Made after seeds: its robot is its seed's, which only the robot lookup answers.
+  const seed = "rbt_00000000000000c3";
+  expect(hue(seed)).not.toBe(hue(hidden));
+  fake.foreignRobots.set(hidden, seed);
   await renderSignedIn(fake, () => <ChildAgents agentId={parent.id} chosen={[]} frozen={[{ agent_id: hidden, version: 2 }]} editable={false} onChange={() => undefined} />);
   const words = await screen.findByText("An agent you can't see", undefined, { timeout: 8_000 });
   const row = words.closest("[data-testid=child-agent]") as HTMLElement;
-  expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(hidden));
+  await waitFor(() => expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(seed)), { timeout: 8_000 });
   expect(within(row).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(row).not.toHaveTextContent(hidden);
   expect(within(row).queryByRole("link")).toBeNull();

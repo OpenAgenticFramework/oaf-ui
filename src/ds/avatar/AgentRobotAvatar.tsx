@@ -9,13 +9,21 @@
  * **Decorative.** It always sits beside the agent's name, which is what a screen reader reads: the
  * avatar is `aria-hidden`, its `<img>` has `alt=""`, and it is never the only way to tell an agent.
  *
- * Without an `ApiProvider` above (a gallery, a test of a design-system part) the robot is drawn and no
- * picture is asked for.
+ * **One robot everywhere.** While the place's own read of the agent is out it passes `pending`, and the avatar is its
+ * empty tile at the same size, with no robot. Without a seed once that read is in (an agent the person may not read,
+ * or a deleted one), the seed is found by id (`agentRobots.ts`, `lookupAgentRobots`), the empty tile until then: an
+ * agent that has a seed is never drawn with its id's robot first. An id nobody knows draws the robot of the id, the
+ * seed of every agent made before seeds were stored.
+ *
+ * Without an `ApiProvider` above (a gallery, a test of a design-system part) the robot is drawn from the seed, or
+ * the id, and nothing is asked for.
  */
 import { useState } from "react";
 import { useOptionalApiContext } from "../../api/react";
 import { cn } from "../cn";
+import type { ApiClient } from "../../api/client";
 import { useAgentPicture } from "./agentPicture";
+import { useAgentRobot } from "./agentRobots";
 import { robot, ROBOT_SMALL_SCALE, type RobotShape } from "./robot";
 import "./avatar.css";
 
@@ -35,18 +43,40 @@ const SIZE_CLASS: Record<AgentAvatarSize, string> = {
 export interface AgentRobotAvatarProps {
   agentId: string;
   /**
-   * The agent's robot seed (`avatar_seed`), when known. Absent, `null` or `""` draws the robot of `agentId`, which is
-   * the seed of every agent made before seeds were stored (and of one the person may not read).
+   * The agent's robot seed (`avatar_seed`), when known. Absent, `null` or `""` (and not `pending`): the seed is found
+   * by id (the empty tile meanwhile), and an id nobody knows draws the robot of `agentId`. A template's robot passes
+   * its slug as the seed.
    */
   robotSeed?: string | null;
+  /** The place's own read of the agent is still out: the empty tile, nothing asked. */
+  pending?: boolean;
   /** The agent's uploaded picture, when known; `null`, `""` or absent draws the robot. */
   pictureFileId?: string | null;
   size?: AgentAvatarSize;
   className?: string;
 }
 
-export function AgentRobotAvatar({ agentId, robotSeed, pictureFileId, size = 24, className }: AgentRobotAvatarProps) {
-  const drawn = robot(robotSeed || agentId, size);
+export function AgentRobotAvatar(props: AgentRobotAvatarProps) {
+  const api = useOptionalApiContext();
+  if (props.robotSeed || !api || props.agentId === "") return <Drawn {...props} seed={props.robotSeed || props.agentId} />;
+  if (props.pending) return <EmptyTile size={props.size ?? 24} className={props.className} />;
+  return <ById client={api.client} {...props} />;
+}
+
+/** The seed found by id; the empty tile until it is known. */
+function ById({ client, ...props }: AgentRobotAvatarProps & { client: ApiClient }) {
+  const seed = useAgentRobot(client, props.agentId);
+  if (seed === undefined) return <EmptyTile size={props.size ?? 24} className={props.className} />;
+  return <Drawn {...props} seed={seed || props.agentId} />;
+}
+
+/** The avatar's tile with nothing in it, while the agent's robot is not known yet. */
+function EmptyTile({ size, className }: { size: AgentAvatarSize; className?: string }) {
+  return <span aria-hidden="true" data-testid="agent-avatar" data-pending="true" className={cn("oaf-avatar oaf-avatar--pending", SIZE_CLASS[size], className)} />;
+}
+
+function Drawn({ seed, pictureFileId, size = 24, className }: AgentRobotAvatarProps & { seed: string }) {
+  const drawn = robot(seed, size);
   return (
     <span
       aria-hidden="true"

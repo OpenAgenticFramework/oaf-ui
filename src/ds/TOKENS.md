@@ -249,19 +249,23 @@ seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). 
   the API compares `robotKey(seed)`, hue, head, eyes, antenna and corners, the traits the small drawing has
   (`(((hue * 6 + head) * 8 + eyes) * 5 + antenna) * 12 + corners`, 20,928 robots). The key is shared with oaf-api and
   pinned by `robot_keys.json` (`robot.key.test.ts`); a trait that one day draws below 24 px would change it, and so
-  needs the API and a migration too. A seed the person picked that another agent took just before is replaced by a
-  free one, and the screen says so. Distinct keys mean never identical, not never alike.
+  needs the API and a migration too. Distinct keys mean never identical, not never alike.
 - **Where the seed comes from.** A place that holds the agent passes its `avatar_seed`; a place that knows only the
-  id gets it from the agent directory with the picture (`AgentAvatarById`, `AgentStepAvatar`, `readable.ts`). An
-  agent the person may not read, or a list not yet in, shows the robot of its id.
+  id gets it from the agent directory with the picture (`AgentAvatarById`, `AgentStepAvatar`, `readable.ts`). For an
+  id its lists do not have (an agent the person may not read, or a deleted one), `AgentRobotAvatar` asks
+  `lookupAgentRobots` (`agentRobots.ts`: the ids of one moment in one request, each answer kept like the directory's).
+- **Never the wrong robot first.** While the seed is not known yet (the place passes `pending` while its own read is
+  out; then the lookup, for an id that read did not have), the avatar is its empty tile at the same size (`--oaf-avatar-pending-tint`, no drawing, `aria-hidden` like the
+  robot), so no robot shows and then changes. An id neither knows, or a lookup that fails, draws the robot of the id,
+  which is the seed of every agent made before seeds were stored.
 - **Wherever an agent is named, its avatar comes first; never a generic glyph or a raw id.** The same agent shows
   the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
   connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
   kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the seed and the
-  picture from the agent directory, the robot of the id until then); a workflow step uses `AgentStepAvatar`. Names,
+  picture from the agent directory, the empty tile until then); a workflow step uses `AgentStepAvatar`. Names,
   seeds and pictures come from the agent directory (every agent the person may read, published or not), so one
   agent never shows two faces on one page.
-- **An agent the person may not read** keeps its place with the robot of its id and the words "An agent
+- **An agent the person may not read** keeps its place with its robot (its seed from the lookup) and the words "An agent
   you can't see" (`runs.trace.agent_unnamed`), never its id and never generic words such as "Agent run", and with
   no link to a page that would refuse. While its name is being read, nothing stands in the name's place.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has

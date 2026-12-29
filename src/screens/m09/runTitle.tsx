@@ -120,7 +120,7 @@ export function RunTitle({ run }: { run: RunSummary }) {
   return (
     <span data-testid="run-title">
       {/* An agent's run starts with the agent's avatar (decorative), so runs of different agents part at a glance. */}
-      {run.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} size={20} className="me-inline-sm align-bottom" />}
+      {run.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} pending={readable === undefined} size={20} className="me-inline-sm align-bottom" />}
       <RunName run={run} />
       {" · "}
       <span data-testid="run-source">{t(`runs.list.source.${runSourceOf(run)}`)}</span>

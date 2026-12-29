@@ -90,6 +90,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/robots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lookup Agent Robots
+         * @description The robot (`avatar_seed`) of each agent named, up to 100, so a screen draws every agent
+         *     with its own robot: a run, an approval or a diagram may name an agent the caller cannot
+         *     read, or one deleted since. Answers the id and the seed and nothing else, for every agent
+         *     of the caller's workspace named, readable or not, deleted ones included; an id naming no
+         *     agent of the workspace is left out. A read: nothing is written. Any member of the
+         *     workspace may ask, as for `listAgents`.
+         */
+        post: operations["lookupAgentRobots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -5614,6 +5639,16 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * AgentRobot
+         * @description One agent's robot: its id and seed, and nothing else.
+         */
+        AgentRobot: {
+            /** Avatar Seed */
+            avatar_seed: string;
+            /** Id */
+            id: string;
+        };
+        /**
          * AgentRobotSeeds
          * @description ``suggestAgentRobots``' answer: seeds whose robots no live agent of the workspace uses now,
          *     each a different robot. Not reserved. Fewer than asked only in a nearly full workspace.
@@ -5621,6 +5656,16 @@ export interface components {
         AgentRobotSeeds: {
             /** Seeds */
             seeds: string[];
+        };
+        /**
+         * AgentRobots
+         * @description ``lookupAgentRobots``' answer: the robot of each agent named that is the caller's
+         *     workspace's, deleted ones included, in the order named. An id naming no agent of the
+         *     workspace is left out.
+         */
+        AgentRobots: {
+            /** Items */
+            items: components["schemas"]["AgentRobot"][];
         };
         /**
          * AgentSummary
@@ -9024,6 +9069,14 @@ export interface components {
              * Format: date-time
              */
             renewed_at: string;
+        };
+        /**
+         * LookupAgentRobotsRequest
+         * @description ``lookupAgentRobots``' body: the agents whose robots a screen draws.
+         */
+        LookupAgentRobotsRequest: {
+            /** Ids */
+            ids: string[];
         };
         /** MaintenanceRecord */
         MaintenanceRecord: {
@@ -14020,6 +14073,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentRobotSeeds"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    lookupAgentRobots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupAgentRobotsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRobots"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

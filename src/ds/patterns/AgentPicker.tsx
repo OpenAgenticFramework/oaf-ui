@@ -130,8 +130,8 @@ export function AgentPicker({ label, value, agents, onChange, disabled = false, 
           {state === "chosen" || state === "draft" ? (
             <AgentRobotAvatar agentId={chosen!.id} robotSeed={chosen!.robotSeed} pictureFileId={chosen!.pictureFileId} size={32} />
           ) : state === "loading" || state === "missing" ? (
-            // Not in the list (or not read yet): the robot its id draws, as the step's canvas tile shows it.
-            <AgentRobotAvatar agentId={chosenId!} size={32} />
+            // Not read yet: the empty tile. Not in the list: its robot from the lookup, as the step's canvas tile shows it.
+            <AgentRobotAvatar agentId={chosenId!} pending={state === "loading"} size={32} />
           ) : (
             // No agent yet: an empty dashed slot, never a stand-in glyph where an agent's avatar goes.
             <span aria-hidden className="oaf-agent-picker__blank" />

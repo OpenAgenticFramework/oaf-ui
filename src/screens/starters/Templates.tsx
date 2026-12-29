@@ -194,7 +194,7 @@ function TemplateCard({
       <div className="flex items-center gap-inline-sm">
         {/* An agent template shows its own robot (32, the card size); a workflow template is no agent: its icon. */}
         {starter.kind === "agent" ? (
-          <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} />
+          <AgentRobotAvatar agentId={templateRobotId(starter)} robotSeed={templateRobotId(starter)} size={32} />
         ) : (
           // In a box the robot's size, so every title row is as tall and titles line up across a row.
           <span className="flex size-8 shrink-0 items-center justify-center">

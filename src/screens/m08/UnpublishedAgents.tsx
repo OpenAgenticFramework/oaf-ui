@@ -93,6 +93,7 @@ export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
             <AgentRobotAvatar
               agentId={drafts[0]}
               robotSeed={readableSeed(readable, drafts[0])}
+              pending={readable === undefined}
               pictureFileId={readablePicture(readable, drafts[0])}
               size={20}
               className="mr-inline-sm"

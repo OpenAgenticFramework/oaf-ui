@@ -281,7 +281,11 @@ const ears = (kind: number): RobotShape[] => (kind ? [rect("ink", 0.8, 16, 2.4, 
 
 /** How many robot keys exist (`robotKey` answers 0..23,039). */
 export const ROBOT_KEY_RANGE = ROBOT_HUES * HEADS.length * EYES * ANTENNAS * CORNERS;
-/** How many of them a robot can have: 20,928 (the square, tv and tall heads with two antennas have corners 0 only). */
+/**
+ * How many of them a robot can have: 20,928 (the square, tv and tall heads with two antennas have corners 0 only). A
+ * literal on purpose: `robot.key.test.ts` counts it by enumerating every trait, so a trait change that moves it fails
+ * there, and then oaf-api's copy of the key and its golden vectors change with it.
+ */
 export const ROBOT_KEYS = 20928;
 
 /**
