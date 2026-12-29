@@ -145,6 +145,28 @@ test("View as list shows the same parts as four lists, saying the order first", 
   expect(within(diagram).getByRole("button", { name: "Conversation" })).toBeVisible();
 });
 
+test("the diagram's sub-agents take name and picture from the agent directory; one the viewer cannot read is named in words, not by id", async () => {
+  const fake = new FakeApi();
+  const parent = fake.publishAgent({ name: "Coordinator" });
+  // Readable but never published: its name and uploaded picture are in the directory only.
+  const helper = fake.draftAgent("Draft helper");
+  fake.plantAgentPicture(helper.id);
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  parent.child_agents = [helper.id, hidden];
+  await renderSignedIn(fake, () => <AgentProfile agentId={parent.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: "Coordinator" });
+  const diagram = screen.getByRole("region", { name: "Agent diagram" });
+  const nodeOf = (id: string) => diagram.querySelector<HTMLElement>(`[data-node-id="cap-child-${id}"]`)!;
+
+  await within(diagram).findByRole("button", { name: /^Draft helper/ }, { timeout: 8_000 });
+  expect(within(nodeOf(helper.id)).getByTestId("agent-avatar-picture")).toBeInTheDocument();
+
+  const unreadable = nodeOf(hidden);
+  expect(within(unreadable).getByRole("button", { name: /^An agent you can't see/ })).toBeVisible();
+  expect(unreadable).not.toHaveTextContent(hidden);
+  expect(within(unreadable).getByTestId("agent-avatar")).toBeInTheDocument();
+}, 20_000);
+
 test("Edit's sections are one list with a summary each; a row pushes its section and Back returns to the row", async () => {
   const fake = new FakeApi();
   const draft = fake.draftAgent("Open draft");

@@ -39,7 +39,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { AGENT_DIRECTORY_KEY, AgentRobotAvatar } from "../../ds/avatar";
+import { AGENT_DIRECTORY_KEY, AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
@@ -55,9 +55,9 @@ import { AgentRunsTab } from "./AgentRunsTab";
 import { agentKey, declaredInput, type Agent } from "./agents";
 import { AgentStateBadge } from "./AgentsList";
 import { AiAndToolsTab } from "./AiAndToolsTab";
-import { useMemberNames, usePublishedAgents, useTools } from "./catalogue";
+import { useMemberNames, useTools } from "./catalogue";
 import { AgentCanvasPage, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
-import { agentDiagram } from "./agentDiagramModel";
+import { agentDiagram, directoryNames } from "./agentDiagramModel";
 import { AgentMenu } from "./AgentMenu";
 import { mayShare } from "../shared/ShareAccess";
 import { useAgentTriggers, useEntryPermissions } from "./entryPoints";
@@ -303,7 +303,9 @@ export default function AgentProfile({
   // service refuses the draft's knowledge to the rest). Not in the builder, except the catalogue, which the
   // save gate reads there too.
   const toolCatalogue = useTools((agent?.tools.length ?? 0) > 0 || (edits?.tools?.length ?? 0) > 0);
-  const childAgents = usePublishedAgents(canvas && (agent?.child_agents.length ?? 0) > 0);
+  // The sub-agents' names and pictures come from the agent directory (every agent the person may read,
+  // published or not), the same list the AI & tools section names them from: one avatar per agent.
+  const directory = useAgentDirectory(client, canvas).data;
   const entry = useEntryPermissions();
   const triggers = useAgentTriggers(agentId, canvas && entry.read && agent !== undefined);
   const knowledgeRead = useQuery<AgentKnowledge>({
@@ -748,7 +750,7 @@ export default function AgentProfile({
         triggers: triggers.data,
         tools: toolCatalogue.data,
         knowledge: knowledgeRead.data,
-        agentNames: new Map((childAgents.data ?? []).map((a) => [a.id, a.name])),
+        ...directoryNames(directory),
       },
       t,
     );

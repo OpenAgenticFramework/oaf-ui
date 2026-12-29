@@ -27,7 +27,8 @@
  * **What it takes, does and gives** (morph plan S4): a card whose summary carries a `trio` (oaf-api#164) shows it
  * as its header (`FlowTrio`, as Templates does): the published version's while the workflow is published, its
  * draft's otherwise, as the API sends it; the list asks nothing more for it. A summary with no trio, a null one, or
- * a slug this build does not know shows no header, and the card starts at its title. A draft whose trio has an
+ * a slug this build does not know shows no header; while another card on the page shows one, it keeps the header's
+ * space, empty (`FlowTrioSpace`), so every title in a grid row starts at the same height. A draft whose trio has an
  * unclassified slot shows the incomplete draft state (`isIncompleteDraft`: those slots under construction); only a
  * published workflow whose stored trio still holds unclassified (old data) shows the generic symbol.
  */
@@ -44,7 +45,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
-import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
+import { FlowSprite, FlowTrio, FlowTrioSpace } from "../../ds/patterns/FlowTrio";
 import { FLOW_HOST, isIncompleteDraft, isKnownTrio, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -195,7 +196,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
               {items.some((workflow) => trioOf(workflow)) && <FlowSprite />}
               <CardGrid label={t("workflows.list.title")}>
                 {items.map((workflow) => (
-                  <WorkflowCard key={workflow.id} workflow={workflow} date={date} />
+                  <WorkflowCard key={workflow.id} workflow={workflow} date={date} keepSpace={items.some((item) => trioOf(item))} />
                 ))}
               </CardGrid>
             </>
@@ -225,7 +226,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
 }
 
 /** One workflow's card: its trio as the header when the summary has one, its name, state, last run and last change. */
-function WorkflowCard({ workflow, date }: { workflow: WorkflowSummary; date: Intl.DateTimeFormat }) {
+function WorkflowCard({ workflow, date, keepSpace }: { workflow: WorkflowSummary; date: Intl.DateTimeFormat; keepSpace: boolean }) {
   const t = useT();
   const trio = trioOf(workflow);
   return (
@@ -233,7 +234,7 @@ function WorkflowCard({ workflow, date }: { workflow: WorkflowSummary; date: Int
       href={`/workflows/${encodeURIComponent(workflow.id)}`}
       title={workflow.name}
       className={trio ? FLOW_HOST : undefined}
-      header={trio && <FlowTrio trio={trio} incomplete={isIncompleteDraft(workflow.state, trio)} />}
+      header={trio ? <FlowTrio trio={trio} incomplete={isIncompleteDraft(workflow.state, trio)} /> : keepSpace && <FlowTrioSpace />}
       status={<WorkflowStateBadge state={workflow.state} />}
       facts={[
         { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },

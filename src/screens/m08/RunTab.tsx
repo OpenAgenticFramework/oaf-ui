@@ -30,6 +30,7 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi, useMyActions } from "../../api/react";
 import { topLevelRun, type Run, type RunEvent } from "../../api/runs";
+import { AGENT_STEP_KIND, AgentStepAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
@@ -144,8 +145,25 @@ const STATE_TONE: Record<RunNodeState, string> = {
   waiting_for_person: "text-needs-you",
 };
 
-/** The steps a run reached, in the order it reached them: the compact list inside its card. */
-function RunSteps({ events }: { events: readonly RunEvent[] }) {
+/**
+ * The agent each step of `graph` runs, by step id: the published-agent steps that name one. A live
+ * version's frozen nodes are read the same way, defensively, since their shape is only cast.
+ */
+export function stepAgents(graph: WorkflowGraph | null): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  for (const node of graph?.nodes ?? []) {
+    const slug = (node.kind as { slug?: unknown } | undefined)?.slug;
+    const agentId = (node.settings as { agent_id?: unknown } | undefined)?.agent_id;
+    if (slug === AGENT_STEP_KIND && typeof agentId === "string" && agentId !== "") out.set(node.id, agentId);
+  }
+  return out;
+}
+
+/**
+ * The steps a run reached, in the order it reached them: the compact list inside its card. An agent
+ * step names its agent by its avatar after the state icon (TOKENS.md "Agent avatars").
+ */
+function RunSteps({ events, agents }: { events: readonly RunEvent[]; agents: ReadonlyMap<string, string> }) {
   const t = useT();
   const model = workflowRunModel(events);
   const rows = [...model.nodes.values()];
@@ -156,9 +174,11 @@ function RunSteps({ events }: { events: readonly RunEvent[] }) {
       {rows.map((row) => {
         const state: RunNodeState = row.nodeId === owner ? "waiting_for_person" : row.state;
         const Icon = STATE_ICON[state];
+        const agentId = agents.get(row.nodeId);
         return (
           <li key={row.nodeId} className="flex items-center gap-2" data-state={state}>
             <Icon aria-hidden className={`size-4 shrink-0 ${STATE_TONE[state]}`} />
+            {agentId && <AgentStepAvatar agentId={agentId} size={16} />}
             <span className="text-fg">{t("workflowCanvas.run.step_line", { name: row.nodeId, state: t(`workflowCanvas.run.state.${state}`) })}</span>
           </li>
         );
@@ -451,6 +471,7 @@ export function RunTab(props: RunTabProps) {
             </div>
             <RunCard
               started={s}
+              agents={stepAgents((s.target === "published" ? liveGraph : null) ?? graph)}
               onProgress={progress}
               editable={props.editable && canEdit}
               onSaveAsTest={() => props.onSaveAsTest(s.runId)}
@@ -573,6 +594,7 @@ export function RunTab(props: RunTabProps) {
 
 function RunCard({
   started,
+  agents,
   onProgress,
   editable,
   onSaveAsTest,
@@ -580,6 +602,8 @@ function RunCard({
   busy,
 }: {
   started: Started;
+  /** The agent each step runs, by step id (`stepAgents`). */
+  agents: ReadonlyMap<string, string>;
   onProgress(runId: string, run: Run, events: readonly RunEvent[]): void;
   editable: boolean;
   onSaveAsTest(): void;
@@ -602,7 +626,7 @@ function RunCard({
     <LiveRunCard
       runId={runId}
       onProgress={heard}
-      steps={(_, events) => <RunSteps events={events} />}
+      steps={(_, events) => <RunSteps events={events} agents={agents} />}
       actions={
         over && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-2">

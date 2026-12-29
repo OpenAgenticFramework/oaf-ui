@@ -1,9 +1,10 @@
 /*
  * Flow trio (FlowTrio.tsx): a card's INPUT, PROCESS, OUTPUT header. Semantic and component tokens only (TOKENS.md
  * rule 2). A bordered box (`--oaf-flow-trio-border-color`, `--oaf-flow-trio-radius`: the card's), the same for an
- * incomplete draft. Still at rest: three symbols in a row with an arrow between each. While the card that carries
- * `oaf-flow-host` is hovered or holds the focus, each symbol lifts in turn and a dot travels each arrow, input to
- * output, one cycle of `--oaf-flow-trio-cycle`: transform and opacity only. Under reduced motion nothing moves, and the
+ * incomplete draft. Still at rest: three symbols in a row with an arrow between each, no words (their names are
+ * tooltips), at one fixed height (`--oaf-flow-trio-height`) so every card's header is the same. While the card that
+ * carries `oaf-flow-host` is hovered or holds the focus, each symbol lifts in turn and a dot travels each arrow, input
+ * to output, one cycle of `--oaf-flow-trio-cycle`: transform and opacity only. Under reduced motion nothing moves, and the
  * arrows, drawn at rest, keep the direction.
  */
 .oaf-flow-sprite {
@@ -15,24 +16,32 @@
 
 .oaf-flow-trio {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: var(--oaf-space-inline-xs);
-  padding: var(--oaf-space-inset-sm);
+  /* One height for every header: symbols only, so nothing in it wraps or grows with the words. */
+  box-sizing: border-box;
+  height: var(--oaf-flow-trio-height);
+  padding: 0 var(--oaf-space-inset-sm);
   /* The same line in every state, incomplete drafts included. */
   border: var(--oaf-border-width) solid var(--oaf-flow-trio-border-color);
   border-radius: var(--oaf-flow-trio-radius);
+}
+
+/* A card with no strip on a page where others have one: the same space, empty (FlowTrioSpace). */
+.oaf-flow-space {
+  flex: none;
+  height: var(--oaf-flow-trio-height);
 }
 
 .oaf-flow-step {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: var(--oaf-space-stack-xs);
-  text-align: center;
-  overflow-wrap: anywhere;
+  /* The whole third is the step's hover zone, the symbol in its middle. */
+  align-self: stretch;
 }
 
 .oaf-flow-symbol,

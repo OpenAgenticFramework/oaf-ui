@@ -26,7 +26,7 @@ import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
-import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
+import { FlowSprite, FlowTrio, FlowTrioSpace } from "../../ds/patterns/FlowTrio";
 import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -110,7 +110,13 @@ function TemplateList() {
             <CardGrid label={t("nav.templates")}>
               {shown.map((starter) => (
                 <li key={starter.slug} className="grid">
-                  <TemplateCard starter={starter} mayUse={mayUse} language={i18n.language} onChoose={() => setChoosing(starter)} />
+                  <TemplateCard
+                    starter={starter}
+                    mayUse={mayUse}
+                    language={i18n.language}
+                    keepSpace={shown.some((other) => trioOf(other.slug))}
+                    onChoose={() => setChoosing(starter)}
+                  />
                 </li>
               ))}
             </CardGrid>
@@ -141,7 +147,20 @@ function mayAskApproval(starter: Starter, trio: Trio): boolean {
   return trio.process === "approval" && starter.fields.some((field) => field.name === "auto_send");
 }
 
-function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starter; mayUse: boolean; language: string; onChoose(): void }) {
+/** `keepSpace`: another card shown has a strip, so a card without one keeps its space, empty (titles line up). */
+function TemplateCard({
+  starter,
+  mayUse,
+  language,
+  keepSpace,
+  onChoose,
+}: {
+  starter: Starter;
+  mayUse: boolean;
+  language: string;
+  keepSpace: boolean;
+  onChoose(): void;
+}) {
   const t = useT();
   const id = useId();
   const title = local(starter.title, language);
@@ -155,13 +174,16 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
       aria-labelledby={id}
       className={cn("flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md", trio && FLOW_HOST)}
     >
-      {trio && <FlowTrio trio={trio} note={mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined} />}
+      {trio ? <FlowTrio trio={trio} note={mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined} /> : keepSpace && <FlowTrioSpace />}
       <div className="flex items-center gap-inline-sm">
         {/* An agent template shows its own robot (32, the card size); a workflow template is no agent: its icon. */}
         {starter.kind === "agent" ? (
           <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} />
         ) : (
-          <WorkflowIcon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
+          // In a box the robot's size, so every title row is as tall and titles line up across a row.
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            <WorkflowIcon aria-hidden className="size-icon-md text-fg-muted" />
+          </span>
         )}
         <h3 id={id} className="text-base font-semibold text-fg">
           {title}

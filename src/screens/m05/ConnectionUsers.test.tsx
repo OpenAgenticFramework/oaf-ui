@@ -246,3 +246,23 @@ test("Add waits for the list it leaves out of the picker: unread, nothing can be
   expect(block.getByRole("button", { name: "Let it use this secret" })).toBeDisabled();
   expect(fake.requests.filter((r) => r.method === "PUT")).toEqual([]);
 });
+
+test("an assigned agent the viewer cannot list shows its robot and words, never its id, in the row and the notice", async () => {
+  const { fake, weather } = world();
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  // The service answers an assignment to an agent the viewer's agent list leaves out (deleted or out of
+  // reach since): the fake hides those, so this one read is answered by hand.
+  fake.on("GET", `/v1/connections/${weather.id}/assignments`, () =>
+    Response.json({ items: [{ target_kind: "agent", target_id: hidden, assigned_by: fake.me.user_id, assigned_at: "2026-11-12T09:00:00Z", first_used_at: null }], next_cursor: null }),
+  );
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
+  const block = within(await screen.findByRole("region", { name: "Who may use this" }));
+  const list = await block.findByRole("list", { name: "Agents and workflows that may use it" });
+  const row = (await within(list).findByText("An agent you can't see", { exact: false })).closest("li") as HTMLElement;
+  expect(within(row).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+  expect(row).not.toHaveTextContent(hidden);
+
+  await userEvent.setup().click(within(row).getByRole("button", { name: "Remove An agent you can't see" }));
+  expect(await block.findByText("An agent you can't see can no longer use Weather API, from its next call.")).toBeVisible();
+  expect(screen.queryByText(hidden, { exact: false })).toBeNull();
+});

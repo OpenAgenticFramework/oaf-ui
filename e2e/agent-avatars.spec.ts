@@ -5,14 +5,37 @@
  * Agent avatars (`src/ds/avatar`, TOKENS.md "Agent avatars"): every agent has its robot, drawn from its id,
  * beside its name. Decorative: hidden from assistive technology, the name always there. Checked on the
  * places it ships in, against `FakeApi` through the gallery, with axe in both themes.
+ *
+ * The rule (TOKENS.md "Agent avatars"): wherever an agent is named, its avatar comes first, the same one on
+ * every surface; never a generic glyph or a raw id. `expectNamedBy` checks it on each surface: an avatar with
+ * the hue the agent's id gives, and no lucide `Bot` glyph. The surfaces the gallery cannot reach (a
+ * connection's users, an agent's sub-agents, the diagram's sub-agent node, the Run tab's steps list) are
+ * covered by unit tests next to their code.
  */
+import { robotFeatures } from "../src/ds/avatar/robot";
 import { expect, test, type Locator, type Page } from "./fixtures";
-import { axe, settled } from "./helpers";
+import { axe, openSection, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;
 
 const gallery = (page: Page, seed: string, path: string, theme: "light" | "dark" = "light") =>
   page.goto(`/ds-gallery.html?screens&${seed}&theme=${theme}&at=${encodeURIComponent(path)}`);
+
+/** Where `scope` names the agent `agentId`: its avatar, with the hue its id gives, and no generic agent glyph. */
+async function expectNamedBy(scope: Locator, agentId: string) {
+  const hue = String(robotFeatures(agentId).hue);
+  await expect(scope.locator(`[data-testid="agent-avatar"][data-hue="${hue}"]`).first()).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(scope.locator("svg.lucide-bot")).toHaveCount(0);
+}
+
+/** An agent's id in a seed, read from its card's link on the agents list (the fake's ids are the same on every load of a seed). */
+async function agentIdOf(page: Page, seed: string, name: string): Promise<string> {
+  await gallery(page, seed, "/agents");
+  const link = page.locator("#main").getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const href = (await link.getAttribute("href"))!;
+  return decodeURIComponent(href.split("?")[0].split("/").pop()!);
+}
 
 /** Each avatar inside `scope` is hidden from assistive technology, square, `size` px, and drawn. */
 async function expectAvatars(scope: Locator, size: number, count?: number) {
@@ -33,6 +56,8 @@ test("agent cards start with the agent's avatar; the link's name is still only t
   const card = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Support bot", exact: true }) });
   await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expectAvatars(card, 32, 1);
+  const id = decodeURIComponent((await card.getByRole("link", { name: "Support bot", exact: true }).getAttribute("href"))!.split("/").pop()!);
+  await expectNamedBy(card, id);
   // The avatar sits before the title, on its first line.
   const avatar = (await card.getByTestId("agent-avatar").boundingBox())!;
   const title = (await card.getByRole("link", { name: "Support bot", exact: true }).boundingBox())!;
@@ -83,17 +108,21 @@ test("runs of an agent start with its avatar in the runs list and on the run's p
   const meta = page.getByTestId("run-meta");
   await expect(meta).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expectAvatars(meta, 20, 1);
+  const id = decodeURIComponent((await page.getByTestId("run-agent-link").getAttribute("href"))!.split("/").pop()!);
+  await expectNamedBy(meta, id);
   // The link to the agent is still named by the agent's name alone.
   await expect(page.getByTestId("run-agent-link")).toHaveAccessibleName("Support bot");
 });
 
 test("a workflow's agent step shows the agent's robot and its name", async ({ page }) => {
+  const reader = await agentIdOf(page, "unpublished_agent", "Page reader");
   await gallery(page, "unpublished_agent", "/workflows");
   await page.locator("#main").getByRole("link", { name: "Website to CSV", exact: true }).click();
   const step = page.locator('.react-flow__node[data-id="read"]');
   await expect(step).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(step).toContainText("Agent · Page reader", { timeout: FIRST_PAINT_MS });
   await expectAvatars(step, 32, 1);
+  await expectNamedBy(step, reader);
   // Other steps keep their kind's icon.
   await expect(page.locator('.react-flow__node[data-id="start"]').getByTestId("agent-avatar")).toHaveCount(0);
 });
@@ -200,6 +229,94 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `runs, ${theme}`).toEqual([]);
   });
 }
+
+test("the runs' What ran filter names each agent by its avatar, on the option and on the button once chosen", async ({ page }) => {
+  const id = await agentIdOf(page, "chat_agent", "Support bot");
+  await gallery(page, "chat_agent", "/runs");
+  const button = page.getByTestId("what-ran");
+  await expect(button).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await button.click();
+  const option = page.getByRole("option", { name: "Support bot", exact: true });
+  await expectNamedBy(option, id);
+  await expectAvatars(option, 16, 1);
+  await option.click();
+  await expectNamedBy(button, id);
+  await expect(button).toHaveAccessibleName(/Support bot/);
+});
+
+test("Home's rows lead with the avatar of the agent they name: runs, Needs you and drafts", async ({ page }) => {
+  const seed = "assistant=ready&onboarded&home_since=items";
+  const ids = new Map<string, string>();
+  for (const name of ["Ticket triage", "Meeting notes", "Daily news", "Email replies"]) ids.set(name, await agentIdOf(page, seed, name));
+  await gallery(page, seed, "/");
+  for (const [name, id] of ids) {
+    const row = page.locator(".home-row").filter({ hasText: name }).first();
+    await expect(row).toBeVisible({ timeout: FIRST_PAINT_MS });
+    await expectNamedBy(row, id);
+    await expectAvatars(row, 20, 1);
+  }
+  await settled(page);
+  expect(await axe(page), "home with avatars").toEqual([]);
+});
+
+test("approvals name the agent whose run waits by its avatar, in the list and on the request's page", async ({ page }) => {
+  const id = await agentIdOf(page, "pending", "Report bot");
+  await gallery(page, "pending", "/runs/pending");
+  const row = page.locator('[data-pending-id="pact_tool"]');
+  await expect(row.getByTestId("pending-what")).toHaveText("Report bot", { timeout: FIRST_PAINT_MS });
+  await expectNamedBy(row.getByTestId("pending-meta"), id);
+  await settled(page);
+  expect(await axe(page), "approvals with avatars").toEqual([]);
+  await row.getByRole("link", { name: "Send the weekly report by email" }).click();
+  const meta = page.getByTestId("pending-meta");
+  await expect(meta.getByTestId("pending-what")).toHaveText("Report bot", { timeout: FIRST_PAINT_MS });
+  await expectNamedBy(meta, id);
+  await expectAvatars(meta, 20, 1);
+});
+
+test("Settings > Usage names each agent version by the agent's avatar", async ({ page }) => {
+  const id = await agentIdOf(page, "usage", "Report bot");
+  await gallery(page, "usage", "/settings/usage");
+  await page.getByRole("tab", { name: "By agent" }).click();
+  const row = page.getByRole("table", { name: "Usage by agent version" }).locator("tbody tr").filter({ hasText: "Report bot" }).first();
+  await expect(row).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectNamedBy(row, id);
+  await expectAvatars(row, 20);
+});
+
+test("a workflow's Run tab names its unpublished agent by its avatar", async ({ page }) => {
+  const reader = await agentIdOf(page, "unpublished_agent", "Page reader");
+  await gallery(page, "unpublished_agent", "/workflows");
+  await page.locator("#main").getByRole("link", { name: "Website to CSV", exact: true }).click();
+  await page.getByRole("tab", { name: "Run", exact: true }).click();
+  const notice = page.getByTestId("run-agent-unpublished");
+  await expect(notice).toContainText("Page reader", { timeout: FIRST_PAINT_MS });
+  await expectNamedBy(notice, reader);
+  await expectAvatars(notice, 20, 1);
+});
+
+test("the chat's turn in flight starts with the agent's avatar, as its answer will", async ({ page }) => {
+  const id = await agentIdOf(page, "chat_agent&run_held", "Support bot");
+  await gallery(page, "chat_agent&run_held", `/agents/${encodeURIComponent(id)}?tab=chat`);
+  const box = page.getByLabel("Your message");
+  await expect(box).toBeEnabled({ timeout: FIRST_PAINT_MS });
+  await box.fill("Where is my order?");
+  await page.getByRole("button", { name: "Send" }).click();
+  const card = page.getByTestId("chat-run-card");
+  await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectNamedBy(card, id);
+  await expectAvatars(card, 20, 1);
+});
+
+test("the picture field shows the agent's avatar at 48 px beside the choice", async ({ page }) => {
+  const id = await agentIdOf(page, "chat_agent", "Draft helper");
+  await gallery(page, "chat_agent", `/agents/${encodeURIComponent(id)}?tab=edit`);
+  await openSection(page, "Configuration");
+  const field = page.getByTestId("agent-picture-field");
+  await field.scrollIntoViewIfNeeded({ timeout: FIRST_PAINT_MS });
+  await expectNamedBy(field, id);
+  await expectAvatars(field, 48, 1);
+});
 
 /** What makes an avatar this agent's: its robot's hue and drawing, or its uploaded picture. */
 async function identity(avatar: Locator) {

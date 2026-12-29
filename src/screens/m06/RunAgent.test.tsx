@@ -20,6 +20,7 @@ import { expect, test } from "vitest";
 import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
+import { robotFeatures } from "../../ds/avatar";
 import AgentProfile from "./AgentProfile";
 import { RunAgent } from "./RunAgent";
 import { fillIn } from "./agentPageTest";
@@ -62,6 +63,9 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"), { timeout: 8000 });
   expect(within(live).getByText("Done")).toBeVisible();
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
+  // Who answered: the agent's own avatar before the answer, as in Chat (TOKENS.md "Agent avatars").
+  expect(within(live).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
+  expect(live.querySelector("svg.lucide-bot")).toBeNull();
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toEqual({
     definition: { kind: "agent", id: agent.id, version: 1 },

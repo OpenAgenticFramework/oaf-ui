@@ -7,6 +7,12 @@
  * Unlayered on purpose: it must win over the utility classes that draw the same state in tokens.
  */
 @media (forced-colors: active) {
+  /* A tooltip: its fill and shadow are gone, so it gets a line of its own (it can be the only place a name shows,
+     like a step of the flow trio). */
+  [data-oaf-tooltip] {
+    border: 1px solid CanvasText;
+  }
+
   /* A menu or list option under the pointer or the arrow keys (its hover fill is gone; Radix marks it
      data-highlighted, the custom listboxes data-active), and the current page in the
      navigation and in section links (its selected fill or accent bar is gone): the system's selected pair.

@@ -135,3 +135,27 @@ test("pair_paths_run_side_by_side_the_call_out_and_the_result_back_never_crossin
 test("only_nodes_the_agent_calls_get_a_result_edge", () => {
   expect(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2", "cap-hosts", "in-api", "out-reply"].filter(returnsResult)).toEqual(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2"]);
 });
+
+test("a sub-agent's node carries the agent's id and picture, so it draws the agent's avatar", () => {
+  const agent = new FakeApi().publishAgent({ name: "Coordinator" }) as unknown as Agent;
+  const values = { ...draftValues(agent), childAgents: ["agt_child", "agt_plain"] };
+  const data = agentDiagram({ agent, values, agentNames: new Map([["agt_child", "Research a topic"]]), agentPictures: new Map([["agt_child", "fil_pic"]]) }, t);
+  const children = data.capabilities.filter((n) => n.icon === "child");
+  expect(children.map((n) => n.agent)).toEqual([
+    { id: "agt_child", pictureFileId: "fil_pic" },
+    { id: "agt_plain", pictureFileId: null },
+  ]);
+  // Every other node keeps its kind's icon.
+  expect(data.capabilities.filter((n) => n.icon !== "child").every((n) => n.agent === undefined)).toBe(true);
+});
+
+test("a sub-agent the person may not read is named in words, never by its id; while names are read, its name is empty", () => {
+  const agent = new FakeApi().publishAgent({ name: "Coordinator" }) as unknown as Agent;
+  const values = { ...draftValues(agent), childAgents: ["agt_child", "agt_hidden"] };
+  const titles = (agentNames?: ReadonlyMap<string, string>) =>
+    agentDiagram({ agent, values, agentNames }, t)
+      .capabilities.filter((n) => n.icon === "child")
+      .map((n) => n.title);
+  expect(titles(new Map([["agt_child", "Research a topic"]]))).toEqual(["Research a topic", "An agent you can't see"]);
+  expect(titles(undefined)).toEqual(["", ""]);
+});

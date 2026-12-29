@@ -26,6 +26,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useMe } from "../../api/react";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button, buttonVariants } from "../../ds/components/button";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Markdown } from "../../ds/patterns/Markdown";
@@ -197,7 +198,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
 }
 
 /** "Workflow approval · Weekly newsletter · Asked by its run": the kind, what waits on it, who asked. */
-function PendingMeta({ action, what }: { action: PendingAction; what: { name: string; href: string | null } | null }) {
+function PendingMeta({ action, what }: { action: PendingAction; what: { name: string; href: string | null; agent?: { id: string; pictureFileId: string | null } } | null }) {
   const t = useT();
   const me = useMe();
   const nameOf = usePersonName();
@@ -207,6 +208,7 @@ function PendingMeta({ action, what }: { action: PendingAction; what: { name: st
       {what && (
         <>
           {" · "}
+          {what.agent && <AgentRobotAvatar agentId={what.agent.id} pictureFileId={what.agent.pictureFileId} size={20} className="mr-inline-xs" />}
           {what.href ? (
             <Link href={what.href} className="text-fg-muted underline underline-offset-4 hover:text-fg" data-testid="pending-what">
               {what.name}

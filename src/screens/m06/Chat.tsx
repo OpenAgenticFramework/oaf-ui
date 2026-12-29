@@ -143,8 +143,11 @@ function InFlightTurn({
   onLost,
   trace,
   onLine,
+  agent,
 }: {
   runId: string;
+  /** Who is working: the agent's avatar leads the card, as it leads the answer that replaces it. */
+  agent: Pick<Agent, "id" | "avatar_file_id">;
   pollMs: number;
   checking: boolean;
   /** What the chat's one status line says about this turn now. */
@@ -188,6 +191,7 @@ function InFlightTurn({
       <div data-testid="chat-run-card" data-run-status={status} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
         <div className="grid gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
+            <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
             <span className="inline-flex">
               {needsYou && run ? (
                 <RunStatusBadge status={run.status} />
@@ -729,6 +733,7 @@ export function Chat({
                   onLost={onLost}
                   trace={trace}
                   onLine={setLine}
+                  agent={agent}
                 />
               </>
             )}

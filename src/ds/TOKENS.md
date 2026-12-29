@@ -236,6 +236,16 @@ Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), e
 (`src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from `src/ds/avatar`; never draw
 one by hand.
 
+- **Wherever an agent is named, its avatar comes first; never a generic glyph or a raw id.** The same agent shows
+  the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
+  connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
+  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the picture
+  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`. Names and
+  pictures come from the agent directory (every agent the person may read, published or not), so one agent never
+  shows two faces on one page.
+- **An agent the person may not read** keeps its place with its robot (drawn from its id) and the words "An agent
+  you can't see" (`runs.trace.agent_unnamed`), never its id and never generic words such as "Agent run", and with
+  no link to a page that would refuse. While its name is being read, nothing stands in the name's place.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
   `alt=""`. It never replaces the name, a status or an action. It is never hidden where its agent is named (the
   user's rule, 2026-12-28): a panel head too narrow for it at 32 px shows it at 20 px.
@@ -528,7 +538,9 @@ Only to show a change of state or where something comes from or goes. Animate `t
 - Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
 - The flow trio (`patterns/FlowTrio.tsx`, a card's INPUT, PROCESS, OUTPUT header) is still at rest and loops only while
   its card is hovered or holds the focus (`FLOW_HOST`): each symbol lifts in turn and a dot travels each arrow, one cycle
-  of `--oaf-flow-trio-cycle` (`duration-loop-slow`). Its sizes are `--oaf-flow-trio-*` (symbol 28, arrow 24, dot 6).
+  of `--oaf-flow-trio-cycle` (`duration-loop-slow`). Its sizes are `--oaf-flow-trio-*` (symbol 28, arrow 24, dot 6,
+  height `--oaf-flow-trio-height`: symbols only, no words, so every header is one fixed height and cards line up; each
+  step's name is a tooltip on hover, the whole sentence on the card's keyboard focus, and the header's accessible name).
   Its container has a `border-width` line in `--oaf-flow-trio-border-color` (`border-strong`, 3:1 on the card) and the
   card's radius (`--oaf-flow-trio-radius`, `radius-lg`), the same for an incomplete draft (its unclassified slots
   drawn "under construction").

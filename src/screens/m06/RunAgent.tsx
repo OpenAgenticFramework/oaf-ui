@@ -38,6 +38,7 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi } from "../../api/react";
 import { topLevelRun } from "../../api/runs";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
@@ -228,7 +229,7 @@ export function RunAgent({
       {/* No page to take it: the run shows here, live. */}
       {started && !open && (
         <div data-testid="run-started" className="order-last basis-full">
-          <LiveRunCard runId={started} />
+          <LiveRunCard runId={started} answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />} />
         </div>
       )}
       {!open && error && (

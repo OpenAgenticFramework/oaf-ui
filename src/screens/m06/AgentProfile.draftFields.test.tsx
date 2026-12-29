@@ -140,11 +140,16 @@ test("a_picture_change_marks_the_names_and_pictures_read_elsewhere_stale", async
   await open(fake, agent);
   expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(false);
   expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(false);
+  const directoryReadAt = client.getQueryState(AGENT_DIRECTORY_KEY)!.dataUpdatedAt;
 
   await user.click(screen.getByRole("button", { name: "Remove the picture" }));
   expect(await saved(fake, agent.id)).toEqual({ avatar_file_id: null });
   await waitFor(() => expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(true));
-  expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(true);
+  // The page's own diagram watches the directory, so it may already have been read again.
+  await waitFor(() => {
+    const directory = client.getQueryState(AGENT_DIRECTORY_KEY)!;
+    expect(directory.isInvalidated || directory.dataUpdatedAt > directoryReadAt).toBe(true);
+  });
 });
 
 test("a_saved_change_that_keeps_the_name_and_picture_leaves_the_reads_elsewhere_alone", async () => {

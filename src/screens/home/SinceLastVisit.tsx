@@ -24,12 +24,13 @@ import type { ApiClient } from "../../api/client";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import type { Run, RunSummary } from "../../api/runs";
 import type { components } from "../../api/schema";
+import { AgentAvatarById, AgentRobotAvatar } from "../../ds/avatar";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
-import { readableName, useReadable, mayOpen, type Readable } from "../m09/readable";
+import { readableName, readablePicture, useReadable, mayOpen, type Readable } from "../m09/readable";
 import { runsSincePath, sinceLinkWords } from "../m09/runsSince";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
@@ -99,6 +100,11 @@ export interface HomeRow {
   text: ReactNode;
   meta: string;
   action: { label: string; srLabel: string; href: string };
+  /**
+   * The agent the row names, for its avatar before the words (TOKENS.md "Agent avatars"). `pictureFileId`
+   * absent: not known here, so the avatar finds it in the agent directory.
+   */
+  agent?: { id: string; pictureFileId?: string | null };
 }
 
 /** A row before the cap: a Needs you item (named by its own reads) or a drawn row. */
@@ -286,6 +292,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
 function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnType<typeof useT>, when: (at: string | null) => string, kindWord: (kind: string) => string): HomeRow {
   const name = readableName(readable, g) ?? t(`runs.list.untitled.${g.kind}`);
   const page = `/${g.kind === "agent" ? "agents" : "workflows"}/${encodeURIComponent(g.id)}?tab=runs`;
+  const agent = g.kind === "agent" ? { id: g.id, pictureFileId: readablePicture(readable, g.id) ?? null } : undefined;
   if (g.failed > 0) {
     const text = g.total === 1 ? t("home.since.run.failed_one", { name }) : g.failed === g.total ? t("home.since.run.failed_all", { name, total: g.total }) : t("home.since.run.failed_some", { name, failed: g.failed, total: g.total });
     const one = g.failed === 1 && g.lastFailed;
@@ -293,6 +300,7 @@ function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnTyp
       key: `${g.kind}:${g.id}`,
       group: "runs",
       kind: "failed",
+      agent,
       text,
       meta: t("home.since.run.failed_at", { kind: kindWord(g.kind), when: when(g.lastFailed?.at ?? null) }),
       action: one
@@ -305,6 +313,7 @@ function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnTyp
     key: `${g.kind}:${g.id}`,
     group: "runs",
     kind: "done",
+    agent,
     text,
     meta: t("home.since.run.last_at", { kind: kindWord(g.kind), when: when(g.lastAt) }),
     action: { label: t("home.since.action.see_runs"), srLabel: t("home.since.action.runs_sr", { name }), href: page },
@@ -331,6 +340,7 @@ export function draftRowsOf(builds: readonly Build[], agentDrafts: readonly Agen
         key: `build:${conversation.id}`,
         group: "drafts",
         kind: "draft",
+        agent: draft?.kind === "agent" ? { id: draft.id } : undefined,
         text: draft ? t("home.since.draft.row", { name }) : t("home.since.draft.waiting"),
         meta: t("home.since.draft.edited", { kind: kindWord(kind), when: when(at) }),
         action: { label: t("home.since.action.continue"), srLabel: draft ? t("home.since.action.continue_sr", { name }) : "", href },
@@ -345,6 +355,7 @@ export function draftRowsOf(builds: readonly Build[], agentDrafts: readonly Agen
         key: `agent:${agent.id}`,
         group: "drafts",
         kind: "draft",
+        agent: { id: agent.id, pictureFileId: agent.avatar_file_id ?? null },
         text: t("home.since.draft.row", { name: agent.name }),
         meta: t("home.since.draft.edited", { kind: kindWord("agent"), when: when(agent.updated_at) }),
         action: { label: t("home.since.action.continue"), srLabel: t("home.since.action.continue_sr", { name: agent.name }), href: `/agents/${encodeURIComponent(agent.id)}?tab=edit` },
@@ -362,7 +373,15 @@ function Row({ row }: { row: HomeRow }) {
     <li className="home-row min-h-target" data-kind={row.kind}>
       <Icon aria-hidden className={`home-row__icon size-icon-sm ${className}`} />
       <div className="home-row__text">
-        <p className="text-ui text-fg">{row.text}</p>
+        <p className="text-ui text-fg">
+          {row.agent &&
+            (row.agent.pictureFileId === undefined ? (
+              <AgentAvatarById agentId={row.agent.id} size={20} className="mr-inline-sm" />
+            ) : (
+              <AgentRobotAvatar agentId={row.agent.id} pictureFileId={row.agent.pictureFileId} size={20} className="mr-inline-sm" />
+            ))}
+          {row.text}
+        </p>
         {row.meta && <p className="text-caption text-fg-muted">{row.meta}</p>}
       </div>
       {/* The name starts with the visible words (WCAG 2.5.3) and says which row: "Continue building Email replies". */}
@@ -406,6 +425,7 @@ function NeedsRow({ action, readable, kindWord }: { action: PendingAction; reada
         key: action.id,
         group: "needs",
         kind: "needs-you",
+        agent: definition?.kind === "agent" ? { id: definition.id, pictureFileId: readablePicture(readable, definition.id) ?? null } : undefined,
         text: name ? t("home.since.needs.row", { name, subject }) : subject,
         meta,
         action: { label: t("home.since.action.open"), srLabel: t("home.since.action.open_sr", { name: name ?? subject }), href: `/runs/pending/${encodeURIComponent(action.id)}` },
