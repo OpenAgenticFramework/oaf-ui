@@ -48,47 +48,54 @@ test("while the directory has not answered, the avatar is its empty tile at the 
 
 test("agents the person may not read get their seed from one lookup, the empty tile meanwhile", async () => {
   const fake = new FakeApi();
-  fake.foreignRobots.set("agt_hidden_1", otherSeed("agt_hidden_1"));
-  fake.foreignRobots.set("agt_hidden_2", otherSeed("agt_hidden_2"));
+  fake.foreignRobots.set("agt_11111111111111111111111111111111", otherSeed("agt_11111111111111111111111111111111"));
+  fake.foreignRobots.set("agt_22222222222222222222222222222222", otherSeed("agt_22222222222222222222222222222222"));
   await renderSignedIn(fake, () => (
     <>
       <span data-testid="one">
-        <AgentAvatarById agentId="agt_hidden_1" />
+        <AgentAvatarById agentId="agt_11111111111111111111111111111111" />
       </span>
       <span data-testid="two">
-        <AgentAvatarById agentId="agt_hidden_2" size={16} />
+        <AgentAvatarById agentId="agt_22222222222222222222222222222222" size={16} />
       </span>
       <span data-testid="again">
-        <AgentAvatarById agentId="agt_hidden_1" size={16} />
+        <AgentAvatarById agentId="agt_11111111111111111111111111111111" size={16} />
       </span>
     </>
   ));
-  for (const [box, id] of [["one", "agt_hidden_1"], ["two", "agt_hidden_2"], ["again", "agt_hidden_1"]] as const) {
+  for (const [box, id] of [["one", "agt_11111111111111111111111111111111"], ["two", "agt_22222222222222222222222222222222"], ["again", "agt_11111111111111111111111111111111"]] as const) {
     await waitFor(() => expect(within(screen.getByTestId(box)).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(fake.foreignRobots.get(id)!).hue)), { timeout: 8_000 });
   }
   // One request for both ids (asked in the same moment, once the directory said it does not have them), each once.
-  expect(fake.lookupCalls).toEqual([["agt_hidden_1", "agt_hidden_2"]]);
+  expect(fake.lookupCalls).toEqual([["agt_11111111111111111111111111111111", "agt_22222222222222222222222222222222"]]);
   expect(fake.requests.filter((r) => r.path === LOOKUP)).toHaveLength(1);
 }, 20_000);
 
 test("an id the lookup does not know, or a lookup that fails, draws the robot of the id", async () => {
   const fake = new FakeApi();
   fake.failNext("POST", LOOKUP, 503, "service.unavailable");
-  await renderSignedIn(fake, () => <AgentAvatarById agentId="agt_gone" />);
+  await renderSignedIn(fake, () => <AgentAvatarById agentId="agt_33333333333333333333333333333333" />);
   await waitFor(() => expect(screen.getByTestId("agent-avatar-robot")).toBeInTheDocument(), { timeout: 8_000 });
-  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("agt_gone").hue));
+  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("agt_33333333333333333333333333333333").hue));
 
   const other = new FakeApi();
   await renderSignedIn(other, () => (
     <span data-testid="unknown">
-      <AgentAvatarById agentId="agt_unknown" />
+      <AgentAvatarById agentId="agt_44444444444444444444444444444444" />
     </span>
   ));
   const unknown = within(screen.getByTestId("unknown"));
   await waitFor(() => expect(unknown.getByTestId("agent-avatar-robot")).toBeInTheDocument(), { timeout: 8_000 });
-  expect(unknown.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("agt_unknown").hue));
-  expect(other.lookupCalls).toEqual([["agt_unknown"]]);
+  expect(unknown.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("agt_44444444444444444444444444444444").hue));
+  expect(other.lookupCalls).toEqual([["agt_44444444444444444444444444444444"]]);
 }, 20_000);
+
+test("an id that is not a well-formed agent id is never sent to the lookup, and draws its own robot", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <AgentRobotAvatar agentId="agt_1" robotSeed={null} size={20} />);
+  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("agt_1").hue));
+  expect(fake.requests.filter((r) => r.path === LOOKUP)).toHaveLength(0);
+});
 
 test("a place that holds the seed draws it at once and asks nothing", async () => {
   const fake = new FakeApi();

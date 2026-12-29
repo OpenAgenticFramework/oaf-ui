@@ -1783,8 +1783,10 @@ export class FakeApi {
   private lookupRobots(req: RecordedRequest): Response {
     const ids = (req.body as { ids?: unknown } | undefined)?.ids;
     if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100) return errorResponse(422, "request.validation", {}, { field: "ids" });
+    // As the service: one malformed id refuses the whole request (oaf-kernel `parse_id`).
+    if (ids.some((id) => typeof id !== "string" || !/^agt_[0-9a-f]{32}$/.test(id))) return errorResponse(400, "request.bad_id", {}, { expected_prefix: "agt" });
     this.lookupCalls.push(ids as string[]);
-    const items = (ids as string[]).flatMap((id) => {
+    const items = [...new Set(ids as string[])].flatMap((id) => {
       const seed = this.agents.find((a) => a.id === id)?.avatar_seed ?? this.foreignRobots.get(id);
       return seed ? [{ id, avatar_seed: seed }] : [];
     });

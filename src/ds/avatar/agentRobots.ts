@@ -12,7 +12,8 @@
  * tick, at most `LOOKUP_MAX` a request), and each answer is kept like the directory's.
  *
  * Until the lookup answers, the avatar is its empty tile, so no robot shows and then changes. An id it does not know,
- * or a lookup that fails, draws the robot of the id: the seed of every agent made before seeds were stored.
+ * a lookup that fails, or an id that is not a well-formed agent id (never sent: the API would refuse the whole
+ * request), draws the robot of the id: the seed of every agent made before seeds were stored.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/client";
@@ -21,6 +22,14 @@ import type { ApiClient } from "../../api/client";
 export const LOOKUP_MAX = 100;
 
 export const AGENT_ROBOT_KEY = ["agent-robot"] as const;
+
+/** A well-formed agent id (oaf-kernel `parse_id`): the lookup refuses the whole request for one that is not. */
+const AGENT_ID = /^agt_[0-9a-f]{32}$/;
+
+/** Whether the lookup may be asked about `id`; any other id draws the robot of the id. */
+export function lookable(id: string): boolean {
+  return AGENT_ID.test(id);
+}
 
 
 /** The seeds of `ids`, as the lookup answered them; an id it does not know is absent. */
@@ -72,12 +81,12 @@ export function useAgentRobot(client: ApiClient, agentId: string, enabled = true
   const lookup = useQuery({
     queryKey: [...AGENT_ROBOT_KEY, agentId],
     queryFn: () => loadAgentRobot(client, agentId),
-    enabled: enabled && agentId !== "",
+    enabled: enabled && lookable(agentId),
     staleTime: 60_000,
     retry: false,
     retryOnMount: false,
   });
-  if (!enabled || agentId === "") return null;
+  if (!enabled || !lookable(agentId)) return null;
   if (lookup.isSuccess) return lookup.data;
   if (lookup.isError) return null;
   return undefined;
