@@ -31,6 +31,14 @@ decision 25's shared left edge). The cap follows what the page is:
 | `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
 | `full` | none (the work area) | A page whose main component is a diagram: the builders' split views; like the canvas pages |
 
+**The page ground** (TOKENS.md "Page ground"): every page sits on the canvas's dot grid, drawn on the root. A `form`
+or `content` page is one plate (`Page` adds `oaf-plate`): its labels, hints, details and notes sit straight on the
+page, so the whole column takes the page colour and the grid shows in the work area around it. A `list`, `wide` or
+`grid` page keeps the grid between its cards, rows and sections and plates its loose lines one by one (`PageHeader`
+and `SectionLinks` do it for themselves; a meta line or a status line under the title takes `oaf-plate w-fit`). A
+`full` page is a diagram with a ground of its own. A frame that is not a `Page` (the signed-out and setup frames, the
+health page) plates its narrow column the same way.
+
 **Why the runs pages are `wide`** (runs redesign step 1, the user's decision of 2026-12-23). Going from the runs list to
 a run made the column shrink (984 to 760 px at 1280, 1280 to 760 at 1920 for an agent run), and a workflow run opened
 at 760 and then jumped to the whole area once its kind was known. So the list, every run of any kind, a run still
@@ -112,6 +120,11 @@ reading width (`grid`, and a `list` page such as Connections) wrap it in `CardGr
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
 `action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
 that height.
+
+**`PageHeader` puts its title on a plate** (`oaf-plate`, TOKENS.md "Page ground"): the title, its `leading` part and
+the `children` beside it sit on the page colour, spread 8 px, so the page's dot grid never runs under the title; the
+`action` is a control and needs none. Paint only, the header's layout is unchanged. A page head that is not a
+`PageHeader` (the run page's) plates itself the same way.
 
 **On a phone (below 600 px) its `action` takes a row of its own** under the title (`page.css`), starting at the
 page's left edge: the first row of a page keeps room beside the menu button, and `shell.css` gives that room back to
