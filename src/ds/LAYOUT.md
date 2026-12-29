@@ -730,8 +730,11 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   present, glyph and word; in a run also the states shown (`StatusBadge`, with `stateLabels` where the diagram's
   badges use other words) and the edge marks ("Passed", "Working now", "Failed here"). `Canvas` shows it by default
   in a React Flow panel at the **top right, opening downward**, so it never meets the zoom controls, a page's
-  bottom tools island or the attribution; below 600 px it opens in the canvas's full width. `CanvasOutline` shows
-  the same toggle at the top of the list (`inline`), so the list view (first on a phone) has it too. Both take
+  bottom tools island or the attribution; below 600 px it opens in the canvas's full width. With `legendTarget`
+  (an element), `Canvas` portals the Legend into that slot instead, in a pane's head, so it never covers a step:
+  the run page does this on a phone (its Steps head, after Drawing / List). `CanvasOutline` shows the same toggle
+  at the top of the list (`inline`), so the list view has it too (the workflow page opens on the list on a phone;
+  the run page opens on the drawing at every width). Both take
   `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it at the end of its tools row
   (`.oaf-ad__tools`, `align="end"`, `down`); on a phone the row has no Legend button and the Legend is the first
   item of the page's More (⋯) menu: `toggle={false}` with `open` / `onOpenChange` drops the button, gives the panel
