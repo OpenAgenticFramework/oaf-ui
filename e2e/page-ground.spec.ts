@@ -4,7 +4,8 @@
 /**
  * The page ground (TOKENS.md "Page ground"): the diagram canvas's dot grid on the root's background of every page,
  * in both themes, scrolling with the document; loose text on a plate of the page colour; no dots under increased
- * contrast, in forced colours and on paper.
+ * contrast, in forced colours and on paper. The page dot carries as much ink as the agent canvas's dot, measured in
+ * pixels at 1x and 2x.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
@@ -59,13 +60,13 @@ async function titlePlate(page: Page) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`every page draws the dot grid on the root, in the border colour, 1 px every 24 px (${theme})`, async ({ page }) => {
+  test(`every page draws the dot grid on the root, in the border colour, 2 px every 24 px (${theme})`, async ({ page }) => {
     for (const path of ["/", "/runs", "/agents"]) {
       await open(page, path, theme);
       const g = await ground(page);
       expect(g.image, path).toContain("radial-gradient");
       expect(g.image, path).toContain(g.border);
-      expect(g.image, path).toMatch(/0\.5px/);
+      expect(g.image, path).toMatch(/1px, rgba\(0, 0, 0, 0\) 1\.5px/);
       expect(g.size, path).toBe("24px 24px");
       // On the document, not a fixed layer: it scrolls with the page.
       expect(g.attachment, path).toBe("scroll");
@@ -114,3 +115,66 @@ test("the grid does not change the layout: the title starts where it did without
   await page.addStyleTag({ content: ".oaf-plate { box-shadow: none !important; background: none !important; } html { background-image: none !important; }" });
   expect(await at()).toBe(withPlate);
 });
+
+/**
+ * The ink of one dot: the summed luminance difference from the ground over a 240 px square (ten by ten cells), per
+ * cell, in CSS pixels. Read from a screenshot after `hide` leaves only the ground painted.
+ */
+async function dotInk(page: Page, hide: string, dpr: number): Promise<number> {
+  await page.addStyleTag({ content: hide });
+  const shot = await page.screenshot({ clip: { x: 600, y: 300, width: 240, height: 240 } });
+  return page.evaluate(
+    async ({ b64, dpr }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, img.width, img.height).data;
+      const lin = (byte: number) => {
+        const v = byte / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      const lum = (i: number) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]);
+      // The ground is the commonest colour.
+      const seen = new Map<string, number>();
+      let ground = 0;
+      let best = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const key = `${d[i]},${d[i + 1]},${d[i + 2]}`;
+        const n = (seen.get(key) ?? 0) + 1;
+        seen.set(key, n);
+        if (n > best) {
+          best = n;
+          ground = i;
+        }
+      }
+      const base = lum(ground);
+      let ink = 0;
+      for (let i = 0; i < d.length; i += 4) ink += Math.abs(lum(i) - base);
+      return ink / (dpr * dpr) / 100;
+    },
+    { b64: shot.toString("base64"), dpr },
+  );
+}
+
+for (const dpr of [1, 2]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`the page dot is as strong as the agent canvas's dot (${dpr}x, ${theme})`, async ({ newContext }) => {
+      const context = await newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr });
+      const page = await context.newPage();
+      await open(page, "/", theme);
+      const home = await dotInk(page, "body { visibility: hidden !important; }", dpr);
+      await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=${theme}&chat_agent`);
+      await expect(page.locator(".oaf-agent-page")).toBeVisible();
+      const canvas = await dotInk(page, "body { visibility: hidden !important; } .oaf-agent-page { visibility: visible !important; } .oaf-agent-page * { visibility: hidden !important; }", dpr);
+      expect(canvas, "the canvas draws dots").toBeGreaterThan(0);
+      // Measured equal (ratio 1.00) in Chromium and WebKit; a 1 px dot gave 0.19 to 0.25 (measurements/page-ground.md).
+      expect(home / canvas, `page ${home.toFixed(4)} vs canvas ${canvas.toFixed(4)}`).toBeGreaterThan(0.8);
+      await context.close();
+    });
+  }
+}

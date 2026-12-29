@@ -514,14 +514,18 @@ HIG (apple-design skill, `references/hig/`):
 
 ## Page ground
 
-**Page ground (user, 2026-12-28).** Every page shows the diagram canvas's dot grid (`--oaf-page-dot-*`: 1 px every
+**Page ground (user, 2026-12-28).** Every page shows the diagram canvas's dot grid (`--oaf-page-dot-*`: 2 px every
 24 px in `border`), decided by the user on 2026-12-28. Texture only: text never sits on a dot (loose text on a plate of
 `bg-page`, the rest on surfaces). Off under increased contrast, forced colours and print.
 
 - Tokens (`tokens.css`): `--oaf-page-dot-color` = `--oaf-diagram-dot-color` (= `border`), `--oaf-page-dot-gap` 24 px,
-  `--oaf-page-dot-size` 1 px, `--oaf-page-ground-image` (the gradient built from them) and `--oaf-plate-spread` 8 px.
-  The same token, size and pitch as the canvas's own grid (React Flow's `Background`, gap 24, size 1), so at zoom 1 the
-  two read as one. Dot on page: 1.21:1 light, 1.31:1 dark (computed in the design review): texture, not information.
+  `--oaf-page-dot-size` 2 px, `--oaf-page-ground-image` (the gradient built from them) and `--oaf-plate-spread` 8 px.
+  The same colour, size, edge and pitch as the agent page's canvas (`agentPage.css`: a 2 px full-colour core, a half
+  pixel soft edge, every 24 px), so the two read as one: the same ink per dot, measured in Chromium and WebKit at 1x
+  and 2x (`measurements/page-ground.md` "Dot strength"; `e2e/page-ground.spec.ts` fails below 0.8 of the canvas). The
+  first grid (1 px, after React Flow's `Background` size 1) drew a fifth to a quarter of that ink and all but
+  vanished on a dark 2x display (bug of 2026-12-29). Dot core on page: 1.17:1 light, 1.31:1 dark (measured): texture,
+  not information.
 - Where it is drawn: the root's background (`index.css`), which covers the whole document and **scrolls with it**.
   Never a fixed layer (on phone WebKit it cost 2.2 to 2.8 times the median frame time) and never a React Flow
   `Background` outside a canvas. The body, the app shell and the page are transparent so nothing hides it; the canvas
