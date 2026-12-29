@@ -1,26 +1,30 @@
 /*
- * The run page's workbench (runs step 2, ph3; RunWorkbench.tsx, LAYOUT.md "The run page's workbench"). Tokens only.
+ * The run page's workbench (runs step 2, ph3; wave 2 C4b; RunWorkbench.tsx, LAYOUT.md "The run page's workbench").
+ * Tokens only.
  *
- * From 960 px: the main pane (the diagram, or the agent's answer and trace) with the bottom panel under it, and the
- * right panel beside both. The workbench takes what the viewport leaves under the run's header (`--oaf-bench-h`, set
- * by RunWorkbench), never less than 560 px. The right panel's width and the bottom panel's height are the person's
- * (`--oaf-bench-side`, `--oaf-bench-dock`, kept in localStorage); until they move one, the right panel is 440 px,
- * or 336 px while the workbench is under 1100 px wide (1280 with the drawer docked).
+ * From 960 px: the main pane (the diagram, or the agent's answer and trace) and the right panel beside it, which
+ * holds the summary or the chosen step, Timeline and Logs as its tabs. No bottom panel. The workbench takes what the
+ * viewport leaves under the run's header (`--oaf-bench-h`, set by RunWorkbench), never less than 560 px. The right
+ * panel's width is the person's (`--oaf-bench-side`, kept in localStorage); until they move it, it is 440 px, or
+ * 336 px while the workbench is under 1100 px wide (1280 with the drawer docked).
  *
  * Under 960 px the panes stack inside the page and grow with what they hold; a chosen step is a view pushed in place
  * of the main pane (decision 20: no modal).
  */
 .oaf-bench {
-  --oaf-bench-dock-default: clamp(176px, 28dvh, 320px);
   display: grid;
   gap: var(--oaf-space-stack-md);
   height: var(--oaf-bench-h, auto);
   min-height: 560px;
   grid-template-columns: minmax(0, 1fr) var(--oaf-bench-side, var(--oaf-canvas-drawer-width));
-  grid-template-rows: minmax(0, 1fr) var(--oaf-bench-dock, var(--oaf-bench-dock-default));
-  grid-template-areas: "main side" "dock side";
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "main side";
 }
-.oaf-bench[data-folded] { grid-template-rows: minmax(0, 1fr) auto; }
+/* The workbench fills what the window leaves under the header, less its own gutter: the page under it ends there, so
+   the main area's usual bottom padding would only add a scroll of empty space (review 312 P2-2). */
+.oaf-shell-main:has(.oaf-bench[style*="--oaf-bench-h"]) { padding-block-end: var(--oaf-space-stack-lg); }
+/* An agent run's trace (run-9): the main pane is as tall as what it holds, never taller than the workbench. */
+.oaf-bench[data-fit] > [data-pane="main"] { align-self: start; max-height: 100%; }
 
 .oaf-bench-pane {
   position: relative;
@@ -45,7 +49,6 @@
 }
 .oaf-bench-pane[data-pane="main"] { grid-area: main; }
 .oaf-bench-pane[data-pane="side"] { grid-area: side; }
-.oaf-bench-pane[data-pane="dock"] { grid-area: dock; }
 
 /* A pane's scrolling part: what is left under its head. Positioned for the same reason as the clip: what it holds
    scrolls with it. */
@@ -57,7 +60,7 @@
   overscroll-behavior: contain;
 }
 
-/* The handles: a separator in the gap beside the right panel and above the bottom panel. Its hit band is 24 px,
+/* The handle: a separator in the gap beside the right panel. Its hit band is 24 px,
    centred on the 16 px gap (4 px over each pane's edge), wider than the 4 px grip it draws (HIG pointing-devices:
    a region larger than what is drawn; LAYOUT.md "The run page's workbench"). */
 .oaf-bench-handle {
@@ -89,13 +92,6 @@
   cursor: col-resize;
 }
 .oaf-bench-handle[aria-orientation="vertical"]::after { width: 4px; height: 40px; }
-.oaf-bench-handle[aria-orientation="horizontal"] {
-  inset-inline: 0;
-  top: var(--oaf-bench-handle-start);
-  height: var(--oaf-bench-handle-band);
-  cursor: row-resize;
-}
-.oaf-bench-handle[aria-orientation="horizontal"]::after { width: 40px; height: 4px; }
 @media (forced-colors: active) {
   .oaf-bench-handle::after { background: CanvasText; }
 }

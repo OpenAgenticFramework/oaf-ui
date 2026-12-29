@@ -22,6 +22,7 @@ import { StatusBadge, type RunNodeState, type StatusLook } from "../patterns/Sta
 import { portText } from "./portText";
 import { addNode, connect, disconnect, edgeKey, moveNode, outlineEntries, readingOrder, removeNode, type EditRefusal, type NodePosition, type OutlineEntry, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
+import { AgentStepAvatar, agentStepId } from "../avatar/AgentStep";
 import { CanvasLegend } from "./CanvasLegend";
 import { ShapeGlyph } from "./NodeShape";
 import { roleOf, type NodeRole } from "./shapes";
@@ -202,6 +203,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
   const { graph, states, nodeMeta } = props;
   const { node, duplicate } = entry;
   const kind = kindOf(kinds, node);
+  const agentId = agentStepId(node);
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
   // A duplicate shows its name's problems, duplicate_node_id among them, which is what flags it.
   const problems = problemsFor(props.problems, node.id);
@@ -224,7 +226,8 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
       <div className="flex flex-wrap items-start gap-2">
         {/* The role's shape beside the icon, as on the canvas; decorative, the heading names the kind. */}
         <ShapeGlyph role={roleOf(kind)} className="mt-0.5" />
-        <NodeKindIcon kind={kind} className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+        {/* An agent step shows its agent's avatar, as on the drawn node; every other step its kind's icon. */}
+        {agentId ? <AgentStepAvatar agentId={agentId} size={20} className="shrink-0" /> : <NodeKindIcon kind={kind} className="mt-0.5 size-4 shrink-0 text-fg-muted" />}
         <h3 id={hid} tabIndex={-1} className={cn("text-sm", unused ? "font-normal text-fg-muted" : "font-semibold text-fg")}>
           {t("canvas.outline.step_heading", { n: position + 1, name: node.id, kind: kindName })}
         </h3>

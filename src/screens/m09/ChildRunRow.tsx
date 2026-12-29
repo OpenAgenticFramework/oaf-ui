@@ -15,6 +15,7 @@ import { GitBranch, Lock } from "lucide-react";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { Run } from "../../api/runs";
+import { AgentStepAvatar } from "../../ds/avatar/AgentStep";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { AgentName } from "./RunsList";
@@ -53,7 +54,13 @@ export function ChildRunRow({ child, pollMs }: { child: ChildCall; pollMs: numbe
     <div className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere" data-testid="trace-child">
       <GitBranch aria-hidden className="size-4 text-fg-muted" />
       <span className="font-medium">{t(child.awaited ? "runs.trace.child_awaited" : "runs.trace.child_detached")}</span>
-      {run.data?.definition.kind === "agent" && <AgentName agentId={run.data.definition.id} />}
+      {run.data?.definition.kind === "agent" && (
+        <span className="inline-flex items-center gap-1">
+          {/* The child agent's own avatar, as on its card: never a generic glyph in its place. */}
+          <AgentStepAvatar agentId={run.data.definition.id} size={20} />
+          <AgentName agentId={run.data.definition.id} />
+        </span>
+      )}
       {run.data && <RunStatusBadge status={run.data.status} />}
       <Link href={`/runs/${encodeURIComponent(child.childRunId)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
         {t("runs.trace.open_child", { id: child.childRunId })}

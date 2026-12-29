@@ -11,6 +11,7 @@
  */
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
+import { createPortal } from "react-dom";
 import {
   Background,
   BezierEdge,
@@ -66,7 +67,7 @@ import { problemsFor } from "./problems";
 import type { CanvasMode, CanvasNodeContentProps, CanvasProps } from "./types";
 import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
-import { AgentStepAvatar, AgentStepKind, agentStepId } from "../avatar/AgentStep";
+import { AGENT_STEP_KIND, AgentStepAvatar, AgentStepKind, AgentStepUnchosen, agentStepId } from "../avatar/AgentStep";
 import type { NodeKind } from "./nodeKinds";
 import type { RunNodeState, StatusLook } from "../patterns/StatusBadge";
 import { EdgeMidChevron } from "./edgeMid";
@@ -121,7 +122,15 @@ export function DefaultNodeContent({ node, kind, state, look, unused }: CanvasNo
       )}
       <div className="grid min-w-0 gap-1">
         <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
-        <span className="truncate text-xs text-fg-muted">{agentId ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}</span>
+        <span className="truncate text-xs text-fg-muted">
+          {agentId ? (
+            <AgentStepKind agentId={agentId} kindLabel={kindLabel} />
+          ) : node.kind.slug === AGENT_STEP_KIND ? (
+            <AgentStepUnchosen kindLabel={kindLabel} />
+          ) : (
+            kindLabel
+          )}
+        </span>
         {/* The node rings its own shape (NodeShape), so its badge does not ring as well; Needs you says so in two words. */}
         {state && <StatusBadge state={state} look={look} ringless label={state === "waiting_for_person" && !look ? t("ds.needs_you") : undefined} />}
       </div>
@@ -898,11 +907,15 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               <Controls showInteractive={false} fitViewOptions={startReadable ? FIT_VIEW : fitOptions} onZoomIn={markMoved} onZoomOut={markMoved} onFitView={markMoved}>
                 {startReadable && <ReadableStart onUse={markMoved} />}
               </Controls>
-              {showLegend && graph.nodes.length > 0 && (
-                <Panel position="top-right" className="oaf-legend-dock">
-                  <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />
-                </Panel>
-              )}
+              {showLegend &&
+                graph.nodes.length > 0 &&
+                (props.legendTarget ? (
+                  createPortal(<CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />, props.legendTarget)
+                ) : (
+                  <Panel position="top-right" className="oaf-legend-dock">
+                    <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />
+                  </Panel>
+                ))}
             </ReactFlow>
           </MetaContext.Provider>
         </ContentContext.Provider>

@@ -48,7 +48,7 @@ const edges = (g: Graph) => g.edges.map((e) => `${e.from_node}.${e.from_port}->$
 
 test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   test.setTimeout(120_000);
-  await openWorkflow(page, "Support intake");
+  await openWorkflow(page, "Support intake", "&workflow_agents");
   await expect(page.getByTestId("save-status")).toBeVisible();
   const panel = page.getByTestId("node-panel");
   // The list of steps is the keyboard way to build (oaf-ui#114: "View as list" on the canvas's toolbar).
@@ -67,7 +67,10 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
 
   await addStep("Agent", "published");
   await expect(panel.getByRole("heading", { name: "published (Agent)" })).toBeVisible();
-  await panel.getByLabel("Agent", { exact: true }).fill("agt_support");
+  // The agent is chosen by name from the published agents (workflow-2), not typed as an id.
+  await panel.getByRole("button", { name: "Agent Choose an agent" }).click();
+  await panel.getByRole("option", { name: /Support replies/ }).click();
+  await expect(panel.getByRole("button", { name: "Agent Support replies Published v1" })).toBeVisible();
 
   await addStep("If", "if");
   await panel.getByLabel("Condition").fill("item.data.urgent");
@@ -110,7 +113,7 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   ]);
   expect(edges(last)).toEqual(["webhook.main->published.main", "published.main->if.main", "if.true->approval.main", "approval.approved->respond_webhook.main"]);
   expect(last.nodes[0].settings).toEqual({ response_mode: "with_result" });
-  expect(last.nodes[1].settings).toEqual({ agent_id: "agt_support" });
+  expect(last.nodes[1].settings).toEqual({ agent_id: expect.stringMatching(/^agt_/) });
   expect(last.nodes[3].settings).toEqual({ subject: "Send the reply", deadline_outcome: "fail_run" });
   expect((last.nodes[3] as unknown as { retry: { count: number } }).retry.count).toBe(2);
 });

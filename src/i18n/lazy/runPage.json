@@ -2,7 +2,6 @@
   "en": {
     "run_page": {
       "back": "Runs",
-      "back_to": "Back to",
       "back_step": "Back to step {step} in {run}",
       "answer_also": "This answer is also",
       "answer_step_output": "the Output of step {step} in {run}",
@@ -19,7 +18,8 @@
         "try_again": "Try again",
         "try_again_same": "Try again with the same input",
         "open_canvas": "Open on the canvas",
-        "show_diagram": "Show on the diagram"
+        "show_diagram": "Show on the diagram",
+        "more": "More actions"
       },
       "answer": {
         "copy": "Copy",
@@ -78,7 +78,6 @@
       },
       "bench": {
         "resize_side": "Resize the right panel. Kept for you.",
-        "resize_dock": "Resize the {name} panel. Kept for you.",
         "size_kept": "{size} pixels, kept for you",
         "size_default": "{size} pixels, default",
         "resize_hint": "Drag to resize. Double-click to reset."
@@ -134,17 +133,6 @@
         "totals": "Totals so far",
         "totals_final": "Totals"
       },
-      "dock": {
-        "tools": "{name} tools",
-        "only": "Only the selected step",
-        "wrap": "Wrap",
-        "download": "Download",
-        "fold": "Fold {name}",
-        "unfold": "Unfold {name}",
-        "logs": "Logs",
-        "events": "Events",
-        "timeline_and_logs": "Timeline and logs"
-      },
       "timeline": {
         "title": "Timeline",
         "span": "Timeline, 0 to {time}"
@@ -176,13 +164,30 @@
         "only_lines_other": "The log shows only step {name}: {count} lines.",
         "only_events_one": "Events shows only step {name}: {count} event.",
         "only_events_other": "Events shows only step {name}: {count} events."
+      },
+      "log": {
+        "tools": "{name} tools",
+        "only": "Only the selected step",
+        "wrap": "Wrap",
+        "download": "Download",
+        "logs": "Logs",
+        "events": "Events"
+      },
+      "panel": {
+        "title": "This run",
+        "summary": "Summary",
+        "step": "Step"
+      },
+      "crumbs": "Breadcrumb",
+      "crumb_kind": {
+        "workflow": "Workflow:",
+        "agent": "Agent:"
       }
     }
   },
   "es": {
     "run_page": {
       "back": "Ejecuciones",
-      "back_to": "Volver a",
       "back_step": "Volver al paso {step} en {run}",
       "answer_also": "Esta respuesta también es",
       "answer_step_output": "la Salida del paso {step} en {run}",
@@ -199,7 +204,8 @@
         "try_again": "Reintentar",
         "try_again_same": "Reintentar con la misma entrada",
         "open_canvas": "Abrir en el lienzo",
-        "show_diagram": "Mostrar en el diagrama"
+        "show_diagram": "Mostrar en el diagrama",
+        "more": "Más acciones"
       },
       "answer": {
         "copy": "Copiar",
@@ -258,7 +264,6 @@
       },
       "bench": {
         "resize_side": "Cambiar el ancho del panel derecho. Se guarda para ti.",
-        "resize_dock": "Cambiar el alto del panel {name}. Se guarda para ti.",
         "size_kept": "{size} píxeles, guardado para ti",
         "size_default": "{size} píxeles, por defecto",
         "resize_hint": "Arrastra para cambiar el tamaño. Doble clic para volver al tamaño por defecto."
@@ -314,17 +319,6 @@
         "totals": "Totales hasta ahora",
         "totals_final": "Totales"
       },
-      "dock": {
-        "tools": "Herramientas de {name}",
-        "only": "Solo el paso seleccionado",
-        "wrap": "Ajustar líneas",
-        "download": "Descargar",
-        "fold": "Plegar {name}",
-        "unfold": "Desplegar {name}",
-        "logs": "Registro",
-        "events": "Eventos",
-        "timeline_and_logs": "Línea de tiempo y registro"
-      },
       "timeline": {
         "title": "Línea de tiempo",
         "span": "Línea de tiempo, de 0 a {time}"
@@ -356,6 +350,24 @@
         "only_lines_other": "El registro muestra solo el paso {name}: {count} líneas.",
         "only_events_one": "Eventos muestra solo el paso {name}: {count} evento.",
         "only_events_other": "Eventos muestra solo el paso {name}: {count} eventos."
+      },
+      "log": {
+        "tools": "Herramientas de {name}",
+        "only": "Solo el paso seleccionado",
+        "wrap": "Ajustar líneas",
+        "download": "Descargar",
+        "logs": "Registro",
+        "events": "Eventos"
+      },
+      "panel": {
+        "title": "Esta ejecución",
+        "summary": "Resumen",
+        "step": "Paso"
+      },
+      "crumbs": "Ruta",
+      "crumb_kind": {
+        "workflow": "Flujo de trabajo:",
+        "agent": "Agente:"
       }
     }
   }

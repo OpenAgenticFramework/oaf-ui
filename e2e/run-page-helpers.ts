@@ -2,10 +2,9 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The run page's workbench (runs step 2): the run summary in the right panel while no step is chosen, the
- * log (a workflow run) or the events (an agent run) in the bottom panel, and the steps in the main pane. A
- * spec reaches each the way a person does: the summary by closing a chosen step, the log by its tab while
- * the bottom panel is narrow, and by unfolding the panel when it is folded.
+ * The run page's workbench (runs step 2, wave 2 C4b): the right panel "This run" holds the run summary (or the chosen
+ * step), and as its tabs the timeline and the log (a workflow run) or the events (an agent run); the steps are in the
+ * main pane. A spec reaches each the way a person does: the summary by closing a chosen step, the rest by its tab.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
@@ -15,31 +14,23 @@ const SLOW = { timeout: 60_000 };
 export async function openRunDetails(page: Page): Promise<Locator> {
   const back = page.getByTestId("step-back");
   if (await back.isVisible()) await back.click();
+  await showTab(page, /^(Summary|Resumen)$/);
   const summary = page.getByTestId("run-summary");
   await expect(summary).toBeVisible(SLOW);
   return summary;
 }
 
-/** The bottom panel, unfolded. */
-async function openDock(page: Page): Promise<Locator> {
-  const dock = page.getByTestId("dock");
-  await expect(dock).toBeVisible(SLOW);
-  const fold = dock.getByTestId("dock-fold");
-  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-  return dock;
+/** Shows the right panel's tab named `label`. */
+export async function showTab(page: Page, label: RegExp): Promise<void> {
+  const tab = page.getByTestId("run-panel-tabs").getByRole("tab", { name: label });
+  await expect(tab).toBeVisible(SLOW);
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
 }
 
-/** Shows the bottom panel's part whose tab starts with `label`, when the panel is narrow enough for tabs. */
-async function showPart(dock: Locator, label: RegExp): Promise<void> {
-  const tab = dock.getByRole("tab", { name: label });
-  if ((await tab.count()) > 0 && (await tab.first().getAttribute("aria-selected")) !== "true") await tab.first().click();
-}
-
-/** The run's log (a workflow run) or its events (an agent run), in the bottom panel; resolves to the list. */
+/** The run's log (a workflow run) or its events (an agent run), in the right panel's tab; resolves to the list. */
 export async function openTimeline(page: Page): Promise<Locator> {
-  const dock = await openDock(page);
-  await showPart(dock, /^(Logs|Registro)/);
-  const list = dock.locator('[data-testid="workflow-timeline"], [data-testid="run-events"]');
+  await showTab(page, /^(Logs|Registro|Events|Eventos)/);
+  const list = page.locator('[data-testid="workflow-timeline"], [data-testid="run-events"]');
   await expect(list).toBeVisible(SLOW);
   return list;
 }
@@ -51,11 +42,10 @@ export async function openSteps(page: Page): Promise<Locator> {
   return steps;
 }
 
-/** Chooses a workflow step by its node id from the step timeline; resolves to the step's panel. */
+/** Chooses a workflow step by its node id from the Timeline tab; resolves to the step's panel. */
 export async function chooseStep(page: Page, node: string): Promise<Locator> {
-  const dock = await openDock(page);
-  await showPart(dock, /^(Timeline|Línea)/);
-  await dock.locator(`[data-testid="timeline-row"][data-node="${node}"]`).click();
+  await showTab(page, /^(Timeline|Línea)/);
+  await page.locator(`[data-testid="timeline-row"][data-node="${node}"]`).click();
   const panel = page.getByTestId("node-run-panel");
   await expect(panel).toHaveAttribute("data-node", node);
   return panel;

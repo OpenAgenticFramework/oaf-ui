@@ -177,3 +177,59 @@ describe("feedback states: tones, stripe, gestures and exit", () => {
     }
   });
 });
+
+describe("compact: one line in a page's head (the run page's failure, run-1)", () => {
+  const compact = (
+    <Banner compact tone="danger" urgent title="Failed at published:" actions={<button type="button">Explain</button>} technical={<pre>code provider.unreachable</pre>}>
+      <p>the model provider could not be reached.</p>
+    </Banner>
+  );
+
+  test("the title and the body read as one sentence, the actions and Details at the end of the line", () => {
+    render(wrap(compact));
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveAttribute("data-compact");
+    expect(banner).toHaveTextContent("Failed at published: the model provider could not be reached.");
+    expect(banner.querySelector("p.font-semibold")).toHaveTextContent("Failed at published:");
+    const details = screen.getByRole("button", { name: "Details" });
+    expect(details).toHaveAttribute("aria-expanded", "false");
+    // The technical layer is out of the line until it is asked for.
+    expect(screen.getByTestId("banner-technical")).not.toBeVisible();
+  });
+
+  test("Details opens the technical layer under the line, and closes it", async () => {
+    const user = userEvent.setup();
+    render(wrap(compact));
+    const details = screen.getByRole("button", { name: "Details" });
+    await user.click(details);
+    expect(details).toHaveAttribute("aria-expanded", "true");
+    const layer = screen.getByTestId("banner-technical");
+    expect(details).toHaveAttribute("aria-controls", layer.id);
+    expect(layer).toBeVisible();
+    expect(layer).toHaveTextContent("code provider.unreachable");
+    await user.click(details);
+    expect(layer).not.toBeVisible();
+  });
+
+  test("open by default at the technical level", () => {
+    render(wrap(compact, "technical"));
+    expect(screen.getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("banner-technical")).toBeVisible();
+  });
+
+  test("Spanish: Detalles", async () => {
+    const es = createI18n("es");
+    render(
+      <I18nextProvider i18n={es}>
+        <TechnicalLevelContext.Provider value="non-technical">{compact}</TechnicalLevelContext.Provider>
+      </I18nextProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Detalles" })).toBeInTheDocument();
+  });
+
+  test("ApiErrorBanner compact: its actions are quiet", () => {
+    render(wrap(<ApiErrorBanner compact error={{ error: { code: "provider.unreachable", message_key: "errors.provider.unreachable" } } as never} />));
+    expect(screen.getByRole("button", { name: "Copy report" })).not.toHaveClass("border");
+    expect(screen.getByRole("button", { name: "Details" })).toBeInTheDocument();
+  });
+});

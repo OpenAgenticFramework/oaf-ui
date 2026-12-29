@@ -12,24 +12,24 @@
  *    how long it took (the ds `MetaLine`: a wrapped line never starts with a "·"). Never "Run run_…": the id is in Details.
  * 2. **Actions in the header**: Continue in conversation (the primary once it is done), Try again with
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
- *    Beside "Runs" a second back link names what ran, and a secondary action opens the run where it is
- *    drawn ("Open on the canvas" for a workflow, "Show on the diagram" for an agent; `?tab=runs&run=`).
- *    Both only for what the person may open (`readable.ts`).
- * 3. **A failure once**, as the two-layer error (`ApiErrorBanner`, proposal §4.6, oaf-ui#129): the message
- *    by its code as the title; the next step and the run's own words as the body; Explain (oaf-ui#102:
- *    beside the run, never a modal; decision 20) and Copy report as its actions; the step it failed at
- *    and the cause's code under the technical details. What a waiting run waits on is answered here, in
+ *    Above the title, one way back and a path, "← Runs › what ran" (run-8), and a secondary action opens the run
+ *    where it is drawn ("Open on the canvas" for a workflow, "Show on the diagram" for an agent; `?tab=runs&run=`),
+ *    in a More (…) menu on a phone. Both only for what the person may open (`readable.ts`).
+ * 3. **A failure once**, as the two-layer error on one line (`ApiErrorBanner compact`, proposal §4.6, oaf-ui#129,
+ *    wave 2 run-1): the message by its code in bold, the next step and the run's own words after it; Explain
+ *    (oaf-ui#102: beside the run, never a modal; decision 20) and Copy report as its actions; the step it failed at
+ *    and the cause's code behind "Details". What a waiting run waits on is answered here, in
  *    place (oaf-ui#108).
  * 4. **The workbench** (runs step 2, mockup ph3, `RunWorkbench`): each component of the run in one place.
- *    A workflow run (`WorkflowRunView`): its diagram, the run summary or the chosen step, and "Timeline and logs".
- *    An agent run (`AgentRunView`): the answer once at the top, as markdown with Copy, the pull request it opened
- *    and the files it kept under it (oaf-ui#122), then the trace (`AgentTrace`); the run summary or the chosen
- *    step; and "Events". The run summary holds what no other place shows: usage, every file, the run's id.
+ *    A workflow run (`WorkflowRunView`): its diagram, and the right panel "This run" (Summary or the chosen step,
+ *    Timeline, Logs). An agent run (`AgentRunView`): the answer once at the top, as markdown with Copy, the pull
+ *    request it opened and the files it kept under it (oaf-ui#122), then the trace (`AgentTrace`); the right panel
+ *    with Summary or the chosen step, and Events. The run summary holds what no other place shows: usage, every file, the run's id.
  *
  * Live like Chat's run card: one `useLiveRun` read follows the run's event stream (ADR 0015), falling
  * back to polling from the same position when the stream is refused or stays down.
  */
-import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleSlash, Ellipsis, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,7 @@ import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { useApi } from "../../api/react";
 import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../ds/components/menu";
 import { ACTION_LINK, ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Loading, LOADING_DELAY_MS, RouteFallback, Skeleton, useElapsed } from "../../ds/patterns/Loading";
@@ -242,15 +243,50 @@ function OnDiagramLink({ run }: { run: Run }) {
   const href = useDefinitionLinks(run).diagram;
   if (href === null) return null;
   const workflow = run.definition.kind === "workflow";
-  // Never the primary.
+  // Never the primary. On a phone it is in More (…), beside the primary (`MoreActions`).
   return (
-    <Button asChild variant="secondary">
+    <Button asChild variant="secondary" className="max-sm:hidden">
       <Link href={href} data-testid="run-open-diagram">
         {workflow ? <Workflow aria-hidden /> : <Network aria-hidden />}
         {t(workflow ? "run_page.actions.open_canvas" : "run_page.actions.show_diagram")}
       </Link>
     </Button>
   );
+}
+
+/**
+ * On a phone, the header's secondary action ("Open on the canvas", "Show on the diagram") in a More (…) menu beside
+ * the primary, so the primary keeps the row (wave 2 `run.html`, phone).
+ */
+function MoreActions({ run }: { run: Run }) {
+  const t = useT();
+  const href = useDefinitionLinks(run).diagram;
+  if (href === null) return null;
+  const workflow = run.definition.kind === "workflow";
+  const words = t(workflow ? "run_page.actions.open_canvas" : "run_page.actions.show_diagram");
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="secondary" size="icon" className="sm:hidden" aria-label={`${t("run_page.actions.more")}: ${words}`} data-testid="run-more">
+          <Ellipsis aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem onSelect={() => navigate(href)} data-testid="run-more-diagram">
+          {workflow ? <Workflow aria-hidden /> : <Network aria-hidden />}
+          {words}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/**
+ * Whether More (…) would be the only action on a phone (an ended run with no Try again and no conversation): it then
+ * sits at the end of the way-back row, as a navigation bar's trailing button, rather than alone on a row of its own.
+ */
+function moreAlone(run: Run): boolean {
+  return isRunOver(run) && !canTryAgain(run) && run.definition.kind !== "agent";
 }
 
 function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeof useTryAgain> }) {
@@ -262,6 +298,7 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
       <>
         <OnDiagramLink run={run} />
         <CancelRun run={run} />
+        <MoreActions run={run} />
       </>
     );
   const done = run.status === "succeeded";
@@ -295,6 +332,7 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
       <OnDiagramLink run={run} />
       <CancelRun run={run} />
       {done ? [tryButton, continueButton] : [continueButton, tryButton]}
+      {!moreAlone(run) && <MoreActions run={run} />}
     </>
   );
 }
@@ -373,6 +411,8 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
   // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
   const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
+  // Who answered: an agent's run puts its avatar before the heading, as Chat does before each answer.
+  const picture = readablePicture(useReadable(), run?.definition.id ?? "");
   if (answer === null && pullRequest === null && structured === undefined) {
     return (
       <>
@@ -385,6 +425,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   return (
     <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
+        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} />}
         <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>
@@ -540,9 +581,12 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // Every run, of any kind and before it is read, has the runs pages' one width (LAYOUT.md "Page widths"): the
   // column keeps the list's edges, and does not move once the run's kind is known.
   return (
-    <Page width="wide" className="oaf-explain-beside">
+    // The workbench's rhythm: its rows `stack-md` apart, so the workbench starts high (run-1, LAYOUT.md "A page's rhythm").
+    <Page width="wide" rhythm="workbench" className="oaf-explain-beside">
       <RunHeaderSlotsContext.Provider value={slots}>
-        <header ref={page} className="grid gap-2">
+        {/* `data-offset-first-row`: on a phone only the way-back row sits beside the Menu button (shell.css); the
+            title and its facts start at the page's edge, as in the wave 2 mockup. */}
+        <header ref={page} data-offset-first-row="" className="grid gap-2">
           {/* Each way back is a control with the 44 px region (ActionLink); the row's gap lets the regions meet
               without overlapping (`gap-hit-sm`, TOKENS.md "Sizes"). */}
           <div className="flex flex-wrap items-center gap-hit-sm text-sm">
@@ -558,18 +602,27 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 <span className="wrap-anywhere">{t("run_page.back_step", { step: stepLink.nodeId, run: stepLink.workflowName })}</span>
               </ActionLink>
             )}
-            <ActionLink href="/runs" className="w-fit text-fg-muted hover:text-fg">
-              <ArrowLeft aria-hidden />
-              {t("run_page.back")}
-            </ActionLink>
-            {/* Back to what ran, when the person may open it; the run's list is still one link away. */}
-            {definitionPage !== null && name && (
-              <ActionLink href={definitionPage} data-testid="run-back-definition" className="min-w-0 text-fg-muted hover:text-fg">
+            {/* One way back, then a path (run-8): "← Runs › Lead triage flow", never two Back arrows. */}
+            <nav aria-label={t("run_page.crumbs")} data-testid="run-crumbs" className="flex min-w-0 flex-wrap items-center gap-x-inline-xs">
+              <ActionLink href="/runs" className="w-fit text-fg-muted hover:text-fg">
                 <ArrowLeft aria-hidden />
-                {/* The arrow says "back" to the eye; the words say it in a list of links. */}
-                <span className="sr-only">{t("run_page.back_to")}</span>{" "}
-                <span className="wrap-anywhere">{name}</span>
+                {t("run_page.back")}
               </ActionLink>
+              {/* What ran, when the person may open it. */}
+              {definitionPage !== null && name && run && (
+                <>
+                  <ChevronRight aria-hidden className="size-icon-sm flex-none text-fg-muted" />
+                  <ActionLink href={definitionPage} data-testid="run-back-definition" className="min-w-0 text-fg-muted hover:text-fg">
+                    <span className="sr-only">{t(`run_page.crumb_kind.${run.definition.kind === "workflow" ? "workflow" : "agent"}`)}</span>{" "}
+                    <span className="wrap-anywhere">{name}</span>
+                  </ActionLink>
+                </>
+              )}
+            </nav>
+            {run && moreAlone(run) && (
+              <div className="ms-auto sm:hidden">
+                <MoreActions run={run} />
+              </div>
             )}
           </div>
           {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
@@ -627,13 +680,15 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         {failure && run?.status !== "timed_out" && (
           <ApiErrorBanner
             error={failure}
+            // One line in the page's head (run-1): the cause on top, the technical detail behind "Details".
+            compact
             // A code with no words: say what is known, the step it failed at when the events name one (DS-9).
             unknownTitle={cause?.node ? t("runs.failure.failed_at", { name: cause.node }) : t("runs.failure.failed")}
             data-testid="run-failure"
             // A step that failed with a code: its catalogued words are the next thing to read, and what to
             // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
             nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t(ownWords.from === "run" ? "runs.failure.change_then_again" : "runs.failure.fix_then_again"))}
-            actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
+            actions={run?.status === "failed" && <ExplainButton quiet ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
             technical={
               <Suspense fallback={<RouteFallback />}>
                 <RunFailureCause events={events} part="where" titleCode={failure.error.code} titleKey={failure.error.message_key} />
