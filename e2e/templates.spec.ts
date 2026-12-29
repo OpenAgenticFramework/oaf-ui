@@ -336,9 +336,21 @@ test("the whole card is one control: no Use button, one stop of the keyboard, na
     const control = interactive(card(page, name));
     await expect(control, name).toHaveCount(1);
     await expect(card(page, name).getByRole(role, { name, exact: true })).toBeVisible();
-    // Its target is the card (more than 44 by 44, HIG): the control's box covers it.
+    // Its target is the card (more than 44 by 44, HIG): the control's box covers it, so the topmost element at each
+    // corner of the card (4 px in) is the control itself (its stretched ::after hits as the control).
     const box = (await card(page, name).boundingBox())!;
     expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    const corners = [
+      [box.x + 4, box.y + 4],
+      [box.x + box.width - 4, box.y + 4],
+      [box.x + 4, box.y + box.height - 4],
+      [box.x + box.width - 4, box.y + box.height - 4],
+    ];
+    const hits = await page.evaluate(
+      (points) => points.map(([x, y]) => document.elementFromPoint(x, y)?.hasAttribute("data-card-action") ?? false),
+      corners,
+    );
+    expect(hits, name).toEqual([true, true, true, true]);
   }
   await expect(card(page, "Answers from my documents").getByRole("button")).toHaveAttribute("aria-haspopup", "dialog");
   // The pointer says it is a control, on the button as on the link.
@@ -403,8 +415,18 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("somebody who may not use templates sees text-only cards: nothing to click or focus, no hover answer", async ({ page }) => {
+test("somebody who may not use templates sees text-only cards: nothing to click, only a note keeps its stop", async ({ page }) => {
   await visit(page, "/templates", "&theme=light&role=viewer");
-  await expect(card(page, "Newsletter")).toBeVisible();
   for (const name of ["Answers from my documents", "Lead finder"]) await expect(interactive(card(page, name)), name).toHaveCount(0);
+  // No link or button anywhere; the strip with a note stays a stop (its note's only way in by keyboard for a viewer).
+  await expect(card(page, "Newsletter").locator("a, button")).toHaveCount(0);
+  await expect(interactive(card(page, "Newsletter"))).toHaveCount(1);
+  await expect(card(page, "Newsletter").getByRole("img")).toHaveAttribute("tabindex", "0");
+});
+
+test("in forced colours both kinds of card title read as links (LinkText)", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await visit(page, "/templates", "&theme=light");
+  const colour = (name: string) => card(page, name).locator("[data-card-action]").evaluate((el) => getComputedStyle(el).color);
+  expect(await colour("Answers from my documents")).toBe(await colour("Newsletter"));
 });

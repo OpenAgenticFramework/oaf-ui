@@ -50,7 +50,9 @@ test("lists the templates, each with its kind, and the whole card is one way to 
   expect(within(card).queryByRole("button")).toBeNull();
   expect(card.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
   // Its note, said in the card's last line too, since a tap on the strip opens the card.
-  expect(within(card).getByText("Workflow · can ask for approval")).toBeVisible();
+  expect(within(card).getByText((_, el) => el?.tagName === "P" && el.textContent === "Workflow · can ask for approval")).toBeVisible();
+  // Seen, not read twice: the strip's name already says it.
+  expect(within(card).getByText("· can ask for approval", { exact: false, selector: "span" })).toHaveAttribute("aria-hidden", "true");
   const agent = screen.getByRole("article", { name: "Answers from my documents" });
   const choose = within(agent).getByRole("button", { name: "Answers from my documents" });
   expect(choose).toHaveAttribute("aria-haspopup", "dialog");

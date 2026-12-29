@@ -216,7 +216,11 @@ function TemplateCard({
         </h3>
       </div>
       <p className="text-sm text-fg-muted">{local(starter.summary, language)}</p>
-      <p className="text-caption text-fg-muted">{[...metaOf(starter, t), ...(note && mayUse ? [t("starters.can_ask_approval")] : [])].join(" · ")}</p>
+      <p className="text-caption text-fg-muted">
+        {metaOf(starter, t).join(" · ")}
+        {/* Seen, not read: the strip's name already says it (no second reading in browse mode). */}
+        {note && mayUse && <span aria-hidden="true">{` · ${t("starters.can_ask_approval")}`}</span>}
+      </p>
     </article>
   );
 }
