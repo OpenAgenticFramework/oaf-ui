@@ -54,13 +54,17 @@ test("words_typed_before_the_version_is_read_survive_the_swap_and_are_sent", asy
   expect(await screen.findByTestId("chat-memory")).toHaveTextContent("Doesn't remember earlier messages");
   const box = screen.getByLabelText("Your message") as HTMLTextAreaElement;
   expect(box.value).toBe("hello");
+  // The new box has the focus, caret at the end, so the next keys are not lost either.
+  expect(document.activeElement).toBe(box);
+  await userEvent.keyboard(" there");
+  expect(box.value).toBe("hello there");
 
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1));
   const sent = fake.requestsTo("/v1/runs", "POST")[0].body as Record<string, unknown>;
   expect(sent).not.toHaveProperty("thread_key");
-  expect(sent.input).toEqual({ message: "hello" });
-  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
+  expect(sent.input).toEqual({ message: "hello there" });
+  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello there");
 });
 
 test("a_message_sent_before_the_version_is_read_waits_and_goes_without_a_thread_to_one_that_does_not_remember", async () => {

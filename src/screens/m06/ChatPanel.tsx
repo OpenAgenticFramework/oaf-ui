@@ -302,7 +302,8 @@ export function ChatPanel({
  * then gets `RunChat` in its place. The words and files in the composer are kept here, above both, so
  * the swap carries them over instead of dropping them with the conversation that goes. A message sent
  * before the version is read is held, the composer showing it is sending, and goes once it is known:
- * with a thread to a version that remembers, as its own run to one that does not.
+ * with a thread to a version that remembers, as its own run to one that does not. Focus in the box moves
+ * to the box that replaces it.
  */
 function PublishedChat({
   agent,
@@ -327,19 +328,46 @@ function PublishedChat({
   const attachments = useAttachments({ kind: "agent", id: agent.id });
   const [held, setHeld] = useState(false);
   const composer = { text, onTextChange: setText, attachments, held, onHeld: setHeld };
-  return publishedMemory === false && version !== null ? (
-    <RunChat agent={agent} version={version} remembers={false} pollMs={pollMs} trace={trace} context={context} composer={composer} />
-  ) : (
-    <Chat
-      agent={agent}
-      pollMs={pollMs}
-      openThreadId={openThreadId}
-      turnsWait={turnsWait}
-      trace={trace}
-      context={context}
-      composer={composer}
-      hold={publishedMemory === undefined}
-    />
+  const runChat = publishedMemory === false && version !== null;
+  // Whether the person is in the message box: the box that replaces it takes the focus, caret at the end,
+  // so the next keys land in it. Focus moving to another element is a choice; the box going away is not.
+  const frame = useRef<HTMLDivElement>(null);
+  const inBox = useRef(false);
+  useLayoutEffect(() => {
+    if (!inBox.current) return;
+    const box = frame.current?.querySelector<HTMLTextAreaElement>('form[data-testid="composer"] textarea');
+    const active = document.activeElement;
+    if (!box || (active !== null && active !== document.body)) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [runChat]);
+  return (
+    // `contents`: no box of its own, so the composer's dock keeps the conversation as its frame.
+    <div
+      ref={frame}
+      className="contents"
+      onFocus={(e) => {
+        inBox.current = e.target instanceof HTMLTextAreaElement && e.target.closest('form[data-testid="composer"]') !== null;
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget !== null) inBox.current = false;
+      }}
+    >
+      {runChat ? (
+        <RunChat agent={agent} version={version} remembers={false} pollMs={pollMs} trace={trace} context={context} composer={composer} />
+      ) : (
+        <Chat
+          agent={agent}
+          pollMs={pollMs}
+          openThreadId={openThreadId}
+          turnsWait={turnsWait}
+          trace={trace}
+          context={context}
+          composer={composer}
+          hold={publishedMemory === undefined}
+        />
+      )}
+    </div>
   );
 }
 
