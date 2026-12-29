@@ -13,6 +13,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import words from "../../i18n/lazy/agentFields.json";
 import AgentProfile from "./AgentProfile";
+import { openSection } from "./agentPageTest";
 
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
 
@@ -33,7 +34,7 @@ function seed(tenantFallbackKind: "anthropic" | "openrouter") {
 }
 
 async function openAiTab() {
-  await userEvent.click(await screen.findByRole("tab", { name: /AI/ }));
+  await openSection(userEvent.setup(), "AI & Tools");
 }
 
 test("a workspace fallback model the engine cannot use is warned about", async () => {

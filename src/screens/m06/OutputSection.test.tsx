@@ -12,7 +12,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { AUTOSAVE, allSaved, fillIn, savedChange } from "./agentPageTest";
+import { AUTOSAVE, allSaved, fillIn, savedChange, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -40,6 +40,7 @@ test("a draft's Output saves a two-field structured output as JSON Schema", asyn
   const agent = fake.draftAgent("Stars counter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await startEditing();
   await screen.findByTestId("agent-output");
 
@@ -83,6 +84,7 @@ test("a list of items is written with fields of its own, and back to Free text c
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await startEditing();
   await screen.findByTestId("agent-output");
   expect(within(output()).getByRole("radio", { name: /Structured/ })).toBeChecked();
@@ -112,6 +114,7 @@ test("the JSON view saves a raw schema, and one the fields cannot show stays JSO
   agent.output_schema = { type: "object", properties: { level: { type: "string", enum: ["low", "high"] } } };
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await startEditing();
   await screen.findByTestId("agent-output");
   // Opened as JSON, with the reason, and no way back to fields that would drop the enum.
@@ -137,6 +140,7 @@ test("examples entered on the page are saved, and one with a side left empty is 
   const agent = fake.draftAgent("Stars counter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await startEditing();
   await screen.findByTestId("agent-output");
 
@@ -157,6 +161,7 @@ test("a structured example's output can be filled in by field, as the schema's J
   agent.examples = [{ input: "SemClone", output: "" }];
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await startEditing();
   await screen.findByTestId("agent-output");
 
@@ -181,6 +186,7 @@ test("a model without structured output or tool calling is warned about on the O
   agent.model = { provider_id: provider.id, model_name: "model-2" };
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   expect(await screen.findByTestId("output-model-warning")).toHaveTextContent("model-2 cannot give a structured answer");
 
   // A model that can call tools is not warned about.
@@ -191,6 +197,7 @@ test("a model without structured output or tool calling is warned about on the O
   fine.output_schema = agent.output_schema;
   cleanup();
   await renderSignedIn(other, () => <AgentProfile agentId={fine.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByTestId("agent-output");
   await waitFor(() => expect(other.requestsTo("/v1/models", "GET").length).toBeGreaterThan(0));
   await new Promise((r) => setTimeout(r, 20));

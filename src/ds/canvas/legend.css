@@ -75,7 +75,25 @@
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
   outline-offset: var(--oaf-focus-ring-offset);
 }
+.oaf-legend__head { display: flex; align-items: center; justify-content: space-between; gap: var(--oaf-space-inline-sm); }
 .oaf-legend__title { margin: 0; font-weight: var(--oaf-font-weight-semibold); }
+/* Close, only when the legend has no button of its own (opened from a menu): a 44 px hit region round the icon. */
+.oaf-legend__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--oaf-size-control-sm);
+  height: var(--oaf-size-control-sm);
+  margin-inline-end: calc(-1 * var(--oaf-space-inline-sm));
+  border: 0;
+  border-radius: var(--oaf-radius-md);
+  background: none;
+  color: var(--oaf-color-fg-muted);
+  cursor: pointer;
+}
+.oaf-legend__close:hover { background: var(--oaf-color-bg-hover); color: var(--oaf-color-fg); }
+.oaf-legend__close:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
+.oaf-legend__close > svg { width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
 .oaf-legend__list {
   list-style: none;
   margin: 0;

@@ -157,7 +157,8 @@ test("Edit links to the agent page's Edit, and a node of the diagram opens Edit 
 
   await user.click(screen.getByRole("tab", { name: "Assistant" }));
   const diagram = await screen.findByRole("region", { name: /diagram/i });
-  await user.click(within(diagram).getAllByRole("button")[0]);
+  // The first node (the tools row, run picker and Legend, comes before the nodes).
+  await user.click(diagram.querySelector<HTMLElement>("[data-node-id] button")!);
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
   const details = await screen.findByTestId("node-details");
   expect(within(details).getByRole("link", { name: "Change this by hand" })).toHaveAttribute("href", `/agents/${agentId}?tab=edit`);

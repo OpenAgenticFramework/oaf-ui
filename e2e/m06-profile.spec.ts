@@ -32,6 +32,7 @@ async function openAgent(page: Page, name: string, query = "&theme=light", locke
 test("second_editor_sees_ana_is_editing_and_live_updates", async ({ page }) => {
   await openAgent(page, "Invoice reader");
   await expect(page.getByText("Bruno Díaz is editing. You're seeing a read-only copy that updates as they work.")).toBeVisible();
+  await openSection(page, "Configuration");
   const instructions = page.getByLabel("Instructions");
   await expect(instructions).toHaveValue("Read each invoice and list its totals.");
   await expect(instructions).toHaveAttribute("readonly", "");
@@ -64,6 +65,7 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page
   const before = await polls();
   expect(before.sent.slice(1).every((tag) => tag === before.current)).toBe(true);
 
+  await openSection(page, "Configuration");
   await page.evaluate(() => (window as unknown as { __oafSaveAsHolder(p: string): void }).__oafSaveAsHolder("Second version."));
   await expect(page.getByLabel("Instructions")).toHaveValue("Second version.", { timeout: 10_000 });
   await expect
@@ -156,20 +158,24 @@ async function walkTabs(page: Page, label: string) {
   await expect(focused).toBeVisible();
 }
 
-/** The Edit tab's sections, by arrow keys from the first; the three the profile always had must be there. */
+/**
+ * The Edit tab's sections (agent-detail-4: one grouped list whose rows push their section): each row by the
+ * keyboard, axe on the pushed section, then Back to the list with focus on that row. The three the profile
+ * always had must be there.
+ */
 async function walkSections(page: Page, label: string) {
-  const sections = page.getByRole("tablist", { name: "Edit sections" }).getByRole("tab");
-  const names = (await sections.allTextContents()).map((n) => n.trim());
+  const list = page.getByRole("list", { name: "Edit sections" });
+  const names = (await list.locator(".oaf-pushlist__row").allTextContents()).map((n) => n.trim());
   expect(names).toEqual(expect.arrayContaining(["Configuration", "AI & Tools", "Memory"]));
-  await sections.first().focus();
-  await page.keyboard.press("Enter");
-  for (const [i, name] of names.entries()) {
-    if (i > 0) await page.keyboard.press("ArrowRight");
-    const tab = page.getByRole("tab", { name, exact: true });
-    await expect(tab).toBeFocused();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
+  for (const name of names) {
+    const row = list.getByRole("button", { name, exact: true });
+    await row.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".oaf-pushed-head").getByRole("heading", { level: 2, name, exact: true })).toBeFocused();
     await settled(page);
     expect(await axe(page), `${label} ${name}`).toEqual([]);
+    await page.getByRole("button", { name: "Sections", exact: true }).click();
+    await expect(list.getByRole("button", { name, exact: true })).toBeFocused();
   }
   // Back on the panel's own tabs, on Edit, for the walk to go on from there.
   await page.getByRole("tab", { name: "Edit", exact: true }).focus();

@@ -12,7 +12,7 @@
  * API call its run made.
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, openSection } from "./helpers";
 import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";
@@ -194,6 +194,7 @@ test("hand_edit_visible_to_assistant_next_turn: Edit by hand is the agent page, 
   await expect(page).toHaveURL(/\/agents\/agt_[^/?]+\?tab=edit$/);
   const agentPanel = page.getByRole("region", { name: "Agent panel" });
   // The agent page saves on its own (slice C3b): the change is written on leaving the field.
+  await openSection(page, "Configuration");
   await agentPanel.getByLabel("Instructions").fill("Only answer in one sentence.");
   await agentPanel.getByLabel("Instructions").blur();
   await expect(agentPanel.getByTestId("save-state")).toHaveText("All changes saved", { timeout: 10_000 });
@@ -273,7 +274,8 @@ test("keyboard walk: the card's Approve, the tabs by their shortcuts, and the pa
 test("a node of the diagram opens Edit on itself, with the way to change it by hand", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  await canvas(page).getByRole("region", { name: /diagram/i }).getByRole("button").first().click();
+  // A node's own button: the tools row above the diagram comes first in the region.
+  await canvas(page).getByRole("region", { name: /diagram/i }).locator("[data-node-id] button").first().click();
   await expect(panel(page).getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
   const details = panel(page).getByTestId("node-details");
   await expect(details).toBeVisible();
