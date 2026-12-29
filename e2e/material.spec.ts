@@ -50,7 +50,7 @@ async function closePanel(page: Page) {
 }
 
 for (const theme of ["light", "dark"] as const)
-  test(`the ribbons and the tools island wear the material, the open panel stays flat (${theme})`, async ({ page, browserName }) => {
+  test(`the ribbons wear the material; the open panel and the diagram's tools row (in the flow) stay flat (${theme})`, async ({ page, browserName }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await agentPage(page, theme);
     const panel = await look(page, ".oaf-rpanel");
@@ -58,7 +58,9 @@ for (const theme of ["light", "dark"] as const)
     expect(panel.alpha).toBe(1);
     expect(await axe(page)).toEqual([]);
     await closePanel(page);
-    for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) expectMaterial(await look(page, selector), browserName, selector);
+    expectMaterial(await look(page, ".oaf-ribbon[data-side='right']"), browserName, "panel ribbon");
+    // The tools row sits in the page's flow above the diagram (agent-detail-2): nothing floats, so no material.
+    expect((await look(page, ".oaf-ad__tools")).filter).toBe("none");
     expect(await axe(page)).toEqual([]);
   });
 
@@ -67,7 +69,7 @@ test("more contrast turns the material into the solid surface", async ({ page })
   await page.setViewportSize({ width: 1440, height: 900 });
   await agentPage(page, "light");
   await closePanel(page);
-  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
+  for (const selector of [".oaf-ribbon[data-side='right']"]) {
     const l = await look(page, selector);
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
@@ -114,7 +116,7 @@ test("more contrast turns the material into the solid surface in dark too", asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await agentPage(page, "dark");
   await closePanel(page);
-  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
+  for (const selector of [".oaf-ribbon[data-side='right']"]) {
     const l = await look(page, selector);
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
@@ -130,7 +132,7 @@ test("reduced transparency turns the material into the solid surface", async ({ 
   await agentPage(page, "light");
   expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
   await closePanel(page);
-  for (const selector of [".oaf-ribbon[data-side='right']", ".oaf-ad__tools"]) {
+  for (const selector of [".oaf-ribbon[data-side='right']"]) {
     const l = await look(page, selector);
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);

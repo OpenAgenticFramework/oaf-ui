@@ -7,7 +7,7 @@
  * the target. The dashes travel from the source to the target only while the person points at or focuses the
  * edge or one of its steps, or on a live run's edge into a working step (faster); a finished run is still. Under
  * `prefers-reduced-motion` nothing ever moves, and still dashes, the arrowhead and the mid-edge chevron keep the
- * direction.
+ * direction. At 390 px the agent diagram's stacked stages keep one directed connector between each pair (DS-8).
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
 
@@ -309,3 +309,75 @@ test("agent_diagram_lines_never_move_under_reduced_motion_and_keep_arrowheads_an
   expect(await page.getByTestId("edge-mid").count()).toBeGreaterThan(0);
   await expect(page.getByTestId("edge-mid").first()).toBeVisible();
 });
+
+/** The agent page at 390 px, as a phone opens it: the stages stacked, the sheet at its peek. */
+async function openAgentDiagramOnPhone(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
+  await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
+  await expect(page.getByRole("region", { name: "Agent diagram" })).toHaveAttribute("data-view", "diagram");
+  await page.mouse.move(0, 0);
+}
+
+const stacked = (page: Page) => page.locator("[data-stacked] .oaf-ad__line");
+
+test("agent_diagram_at_390px_draws_one_directed_connector_between_stacked_stages_still_at_rest", async ({ page }) => {
+  await openAgentDiagramOnPhone(page);
+  // Inputs -> Agent -> Capabilities -> Output: three connectors, and no line of the wide layout.
+  await expect(stacked(page)).toHaveCount(3);
+  await expect(page.locator("g[data-edge]:not([data-stacked])")).toHaveCount(0);
+  // Each runs straight down from the end of a stage to the heading of the next.
+  const ends = await stacked(page).evaluateAll((paths) =>
+    paths.map((p) => {
+      const r = p.getBoundingClientRect();
+      const d = p.getAttribute("d") ?? "";
+      const [, y1, y2] = /^M[\d.]+,([\d.]+) V([\d.]+)$/.exec(d) ?? [];
+      return { down: Number(y2) > Number(y1), top: r.top, bottom: r.bottom };
+    }),
+  );
+  for (const end of ends) expect(end.down).toBe(true);
+  const titles = await page.locator(".oaf-ad__graph .oaf-ad__stage-title").evaluateAll((hs) => hs.map((h) => h.getBoundingClientRect().top));
+  for (const [i, end] of ends.entries()) {
+    expect(end.bottom).toBeLessThanOrEqual(titles[i + 1]);
+    expect(end.top).toBeGreaterThan(titles[i]);
+  }
+  expectStill(await flows(stacked(page)));
+  await expectStandsStill(stacked(page).first());
+  // Nothing of the page runs sideways off the screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("agent_diagram_at_390px_pointing_at_the_agent_runs_its_two_connectors_downwards", async ({ page }) => {
+  await openAgentDiagramOnPhone(page);
+  await agentNode(page).hover();
+  const lit = page.locator("[data-stacked] .oaf-ad__line[data-active]");
+  await expect(lit).toHaveCount(2);
+  expectFlowing(await flows(lit));
+  await expectMovesTowardsTarget(lit.first());
+  expectStill(await flows(page.locator("[data-stacked] .oaf-ad__line:not([data-active])")));
+});
+
+test("agent_diagram_at_390px_under_reduced_motion_is_still_with_a_chevron_pointing_down", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openAgentDiagramOnPhone(page);
+  await expect(stacked(page)).toHaveCount(3);
+  expectStill(await flows(stacked(page)));
+  const chevrons = page.locator("[data-stacked] [data-testid='edge-mid']");
+  await expect(chevrons).toHaveCount(3);
+  for (const transform of await chevrons.evaluateAll((cs) => cs.map((c) => c.getAttribute("transform") ?? ""))) expect(transform).toMatch(/rotate\(90\)$/);
+  await expect(chevrons.first()).toBeVisible();
+});
+
+test("agent_diagram_at_390px_a_live_run_flows_on_its_connector_then_stands_still", async ({ page }) => {
+  await openAgentDiagramOnPhone(page);
+  await page.getByRole("button", { name: "Open Chat" }).click();
+  const form = page.getByRole("form", { name: "Message Triage bot" });
+  await form.getByLabel("Your message").fill("Where is my order?");
+  await form.getByRole("button", { name: "Send" }).click();
+  const flow = page.locator("[data-stacked] [data-testid='edge-flow']");
+  await expect(flow).toHaveCount(1, { timeout: 5000 });
+  await expect(flow).toHaveCSS("animation-name", /oaf-ad-edge-flow/);
+  await expect(flow).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(async () => (await flows(stacked(page))).every((f) => f.name === "none")).toBe(true);
+});
+

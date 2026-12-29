@@ -23,6 +23,7 @@ async function openAgent(page: Page, name: string, query = "&theme=light") {
 
 test("knowledge_shows_mode_and_text_only_reason", async ({ page }) => {
   await openAgent(page, "Handbook bot");
+  await openSection(page, "Configuration");
   const section = page.getByTestId("knowledge-section");
   await expect(section.getByTestId("knowledge-mode")).toHaveText("Goes into the prompt: the agent reads all of it on every run.");
   await expect(section.getByTestId("knowledge-search")).toContainText("Word search only.");
@@ -39,10 +40,8 @@ for (const width of [1280, 390]) {
       await page.goto(`${HARNESS}?screens&providers&knowledge=pages&at=${encodeURIComponent("/agents")}&theme=${theme}`);
       await page.locator("#main").getByRole("link", { name: "Scan bot" }).click();
       // On a phone the panel is a sheet, folded at first.
-      if (width === 390) {
-        await page.getByRole("button", { name: /^Open (Chat|Edit)$/ }).click();
-        await page.getByRole("tab", { name: "Edit", exact: true }).click();
-      }
+      if (width === 390) await page.getByRole("button", { name: /^Open (Chat|Edit)$/ }).click();
+      await openSection(page, "Configuration");
       const notes = page.getByTestId("knowledge-no-text");
       await expect(notes).toHaveCount(3);
       await expect(notes.nth(0)).toContainText("Page 3 has no readable text");
@@ -64,6 +63,7 @@ test("a_text_source_is_added_by_the_lock_holder_and_becomes_ready", async ({ pag
   await openAgent(page, "Handbook bot");
   // Opening a draft takes no lock (oaf-ui#112): adding a source takes it (slice C3b).
   await expect(page.getByTestId("autosave-hint")).toBeVisible();
+  await openSection(page, "Configuration");
   const section = page.getByTestId("knowledge-section");
   await section.getByLabel("Text to add").fill("Holidays are 20 days a year.");
   await section.getByLabel(/^Name/).fill("Holidays");
@@ -107,6 +107,7 @@ test("test_knowledge_and_memory_pass_axe_and_the_keyboard", async ({ page }) => 
   for (const theme of ["light", "dark"] as const) {
     await openAgent(page, "Handbook bot", `&theme=${theme}`);
     await inTheme(page, theme);
+    await openSection(page, "Configuration");
     await expect(page.getByTestId("knowledge-source")).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} knowledge`).toEqual([]);
@@ -131,6 +132,7 @@ test("test_knowledge_and_memory_pass_axe_and_the_keyboard", async ({ page }) => 
   await openAgent(page, "Handbook bot");
   // Opening a draft takes no lock (oaf-ui#112): adding a source takes it (slice C3b).
   await expect(page.getByTestId("autosave-hint")).toBeVisible();
+  await openSection(page, "Configuration");
   const section = page.getByTestId("knowledge-section");
   await section.getByRole("radio", { name: "Text" }).focus();
   await page.keyboard.press("ArrowRight");

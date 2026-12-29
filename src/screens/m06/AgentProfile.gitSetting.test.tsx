@@ -15,7 +15,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { AUTOSAVE } from "./agentPageTest";
+import { AUTOSAVE, openSection } from "./agentPageTest";
 
 const FAST = { pollMs: 5, ...AUTOSAVE };
 
@@ -29,6 +29,7 @@ function seed(fake: FakeApi) {
 // (slice C3b), and autosave writes it.
 async function startEditing() {
   await screen.findByRole("heading", { level: 1, name: "Invoice reader" });
+  await openSection(userEvent.setup(), "Configuration");
 }
 
 /** Autosave holding a change the screen refuses: nothing is written, and the head says so. */
@@ -86,6 +87,7 @@ test("a_known_engine_without_git_hides_the_setting_while_the_rest_of_the_profile
   const agent = fake.draftAgent("Invoice reader");
   agent.engine = { engine_id: "plain", version: "1.0.0" };
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   // **What makes this absence meaningful**: the Configuration tab's own fields are on screen, so
   // React has rendered past the engines read. Asserting absence without that could pass during the
   // first empty render even with the `supported_settings` check deleted.
@@ -104,7 +106,7 @@ for (const [source, toolId, saved] of [
     const agent = fake.draftAgent("Invoice reader");
     await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
     await startEditing();
-    await userEvent.click(await screen.findByRole("tab", { name: "AI & Tools" }));
+    await openSection(userEvent.setup(), "AI & Tools");
     await userEvent.click(await screen.findByRole("combobox", { name: "Add a tool" }));
     await userEvent.click(await screen.findByRole("option", { name: new RegExp(toolId) }));
     if (!saved) return notSaved(fake, agent.id);

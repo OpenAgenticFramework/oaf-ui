@@ -48,7 +48,7 @@ test("test_lands_in_chat_on_draft_with_the_composer_focused_and_no_dialog", asyn
   const user = await openTests(fake, agent.id);
   await editing();
 
-  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getAllByRole("region", { name: "Tests" })[0]).getByRole("button", { name: "Test" }));
   // Decision 20: testing is the panel's Chat on Draft, never a modal.
   await waitFor(() => expect(screen.getByRole("tab", { name: /^Chat/ })).toHaveAttribute("aria-selected", "true"));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -65,7 +65,7 @@ test("a_draft_run_streams_its_steps_in_the_chat_turn_and_is_saved_as_a_test", as
   const agent = fake.draftAgent("Triage bot");
   const user = await openTests(fake, agent.id);
   await editing();
-  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getAllByRole("region", { name: "Tests" })[0]).getByRole("button", { name: "Test" }));
   await waitFor(() => expect(draftComposer()).toHaveFocus());
   await user.paste("Where is my order?");
   await user.click(within(screen.getByTestId("chat-draft")).getByRole("button", { name: "Send" }));
@@ -124,7 +124,7 @@ test("save_as_test_is_not_offered_without_the_lock", async () => {
   const user = await openTests(fake, agent.id);
   await screen.findByText(/Bruno Díaz is editing/);
   expect(screen.queryByRole("button", { name: "New test" })).toBeNull();
-  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getAllByRole("region", { name: "Tests" })[0]).getByRole("button", { name: "Test" }));
   await waitFor(() => expect(draftComposer()).toHaveFocus());
   await user.paste("Hi");
   await user.keyboard("{Control>}{Enter}{/Control}");

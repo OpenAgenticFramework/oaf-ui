@@ -43,7 +43,8 @@
  * sends the first message and comes here (`App.tsx` sends the old address there).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
+import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, MessageSquare, Pencil, Rocket, Trash2, Workflow } from "lucide-react";
+import { Segmented } from "../../ds/components/segmented";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -554,10 +555,16 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
             listView={listView}
             onOpen={onOpenNode}
             toolbar={
-              <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-                <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-                {t("agent_page.view_as_list")}
-              </label>
+              <Segmented
+                iconOnly
+                label={t("agent_page.show_as")}
+                value={listView ? "list" : "diagram"}
+                onValueChange={(next) => setListView(next === "list")}
+                options={[
+                  { value: "diagram", label: t("agent_page.show_diagram"), icon: Workflow },
+                  { value: "list", label: t("agent_page.view_as_list"), icon: List },
+                ]}
+              />
             }
           />
         ) : (

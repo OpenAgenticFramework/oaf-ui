@@ -12,7 +12,9 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
+import { sectionSummary } from "./AgentCanvasPage";
+import type { AgentDiagramData } from "./agentDiagramModel";
+import { allSaved, AUTOSAVE, fillIn, savedChange, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -41,6 +43,7 @@ test("a draft opens on Edit with its save state and Publish as the head's one pr
   const fake = new FakeApi();
   const draft = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByTestId("save-state")).toHaveTextContent("Draft, not published");
@@ -75,7 +78,8 @@ test("a node opens Edit at its field, and Esc from that field closes the panel a
   const instructions = screen.getByRole("button", { name: /^Instructions/ });
   await user.click(instructions);
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: "Configuration" })).toHaveAttribute("aria-selected", "true");
+  // The node's section is pushed in the panel (the Edit sections are a list, agent-detail-4).
+  expect(screen.getByRole("region", { name: "Configuration" })).toBeVisible();
   await waitFor(() => expect(screen.getByLabelText("Instructions")).toHaveFocus());
   expect(instructions).toHaveAttribute("aria-current", "true");
 
@@ -131,9 +135,51 @@ test("View as list shows the same parts as four lists, saying the order first", 
   const agent = fake.publishAgent({ name: "Triage bot" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await screen.findByRole("heading", { level: 1, name: "Triage bot" });
-  await userEvent.setup().click(screen.getByRole("switch", { name: "View as list" }));
+  const showAs = screen.getByRole("radiogroup", { name: "Show the agent as" });
+  // The diagram first, at every width.
+  expect(within(showAs).getByRole("radio", { name: "Diagram" })).toBeChecked();
+  await userEvent.setup().click(within(showAs).getByRole("radio", { name: "View as list" }));
   const diagram = screen.getByRole("region", { name: "Agent diagram" });
   expect(within(diagram).getByText(/The flow goes in this order/)).toBeVisible();
   for (const stage of ["Inputs", "Agent", "Capabilities", "Output"]) expect(within(diagram).getByRole("region", { name: new RegExp(`^${stage}`) })).toBeVisible();
   expect(within(diagram).getByRole("button", { name: "Conversation" })).toBeVisible();
 });
+
+test("Edit's sections are one list with a summary each; a row pushes its section and Back returns to the row", async () => {
+  const fake = new FakeApi();
+  const draft = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
+  const user = userEvent.setup();
+  const list = await screen.findByRole("list", { name: "Edit sections" });
+  // No row of tabs that wraps (agent-detail-4): a list of buttons, each with its one-line summary.
+  expect(screen.queryByRole("tablist", { name: "Edit sections" })).toBeNull();
+  const config = within(list).getByRole("button", { name: "Configuration" });
+  expect(config).toHaveAccessibleDescription("Name, description, instructions");
+  expect(within(list).getByRole("button", { name: "Memory" })).toHaveAccessibleDescription(/memory/i);
+  await user.click(within(list).getByRole("button", { name: "AI & Tools" }));
+  const section = screen.getByRole("region", { name: "AI & Tools" });
+  expect(within(section).getByRole("heading", { level: 2, name: "AI & Tools" })).toHaveFocus();
+  // Pushed in the panel, never a modal.
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Sections" }));
+  expect(within(screen.getByRole("list", { name: "Edit sections" })).getByRole("button", { name: "AI & Tools" })).toHaveFocus();
+});
+
+test("each Edit section's summary is read from the diagram", () => {
+  const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
+  const node = (id: string, title: string) => ({ id, title }) as AgentDiagramData["inputs"][number];
+  const diagram = {
+    inputs: [node("in-chat", "Conversation"), node("in-api", "From code")],
+    agent: { facets: [{ id: "model", value: "lfm3:latest" }, { id: "memory", value: "No memory" }] },
+    capabilities: [node("a", "web.fetch"), node("b", "email.send"), node("c", "Handbook")],
+    outputs: [],
+  } as unknown as AgentDiagramData;
+  expect(sectionSummary("ai_tools", diagram, t)).toBe('lfm3:latest · web.fetch · email.send · agent_page.sections.more:{"count":1}');
+  expect(sectionSummary("memory", diagram, t)).toBe("No memory");
+  expect(sectionSummary("triggers_api", diagram, t)).toBe("Conversation · From code");
+  expect(sectionSummary("triggers_api", { ...diagram, inputs: [] }, t)).toBe("agent_page.sections.triggers_none");
+  expect(sectionSummary("configuration", diagram, t)).toBe("agent_page.sections.configuration");
+  expect(sectionSummary("something_else", diagram, t)).toBeUndefined();
+});
+

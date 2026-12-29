@@ -9,6 +9,8 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 
 /** The redesign's breakpoints (TOKENS.md "Sizes and widths"); media queries cannot read CSS variables. */
 export const MOBILE_QUERY = "(max-width: 599px)";
+/** Where a canvas page's right panel lies over the stage instead of beside it (below 960 px, LAYOUT.md "RightPanel"). */
+export const OVERLAY_PANEL_QUERY = "(max-width: 959px)";
 /** Where the shell docks the nav drawer (an immersive view never docks it). */
 export const DOCK_QUERY = "(min-width: 1024px)";
 

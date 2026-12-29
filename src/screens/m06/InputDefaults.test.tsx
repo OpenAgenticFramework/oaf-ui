@@ -13,7 +13,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 // Also compiles the profile's lazy sections while the file is collected, not inside the first test.
-import { AUTOSAVE, allSaved, fillIn } from "./agentPageTest";
+import { AUTOSAVE, allSaved, fillIn, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -36,6 +36,7 @@ test("the Input section saves a field with a default as input_schema", async () 
   const fill = (field: HTMLElement, text: string) => fillIn(user, field, text);
   // Autosave at test speed; no Edit button since slice C3b: the first change takes the lock.
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...AUTOSAVE} />);
+  await openSection(userEvent.setup(), "Configuration");
   const input = await screen.findByTestId("agent-input");
   expect(within(input).getByRole("radio", { name: /No input/ })).toBeChecked();
   await user.click(within(input).getByRole("radio", { name: /Input fields/ }));
@@ -64,6 +65,7 @@ test("an input schema with defaults reads back into fields, and the output edito
   agent.input_schema = STARS;
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   const input = await screen.findByTestId("agent-input");
   expect(within(input).getAllByLabelText("Default").map((e) => (e as HTMLInputElement).value)).toEqual(["SemClone", "10"]);
   expect(within(screen.getByTestId("agent-output")).queryByLabelText("Default")).toBeNull();

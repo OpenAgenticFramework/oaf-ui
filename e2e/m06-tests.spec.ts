@@ -30,7 +30,7 @@ const draftChat = (page: Page) => page.getByTestId("chat-draft");
 
 test("test_lands_in_chat_on_draft_with_the_message_ready_and_no_dialog", async ({ page }) => {
   await openTests(page);
-  await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).click();
+  await page.locator('[data-section="tests"]').getByRole("button", { name: "Test", exact: true }).click();
   await expect(page.getByRole("tab", { name: /^Chat/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(draftChat(page).getByTestId("composer-target")).toHaveText("To: Draft");
@@ -42,7 +42,7 @@ test("test_lands_in_chat_on_draft_with_the_message_ready_and_no_dialog", async (
 test("a_draft_run_streams_inline_with_steps_moves_on_the_diagram_and_saves_as_a_test", async ({ page }) => {
   test.setTimeout(60_000);
   await openTests(page, "&theme=light&run_tools&run_step_ms=900");
-  await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).click();
+  await page.locator('[data-section="tests"]').getByRole("button", { name: "Test", exact: true }).click();
   await draftChat(page).getByLabel("Your message").fill("Where is my order?");
   await page.keyboard.press("Control+Enter");
   const turn = page.getByTestId("draft-turn");
@@ -151,7 +151,7 @@ test("test_tests_panel_passes_axe_and_the_keyboard", async ({ page }) => {
     await page.getByRole("region", { name: "Edit test" }).getByRole("button", { name: "Cancel" }).click();
 
     // Testing is the panel's Chat: the run with its steps, inline.
-    await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).click();
+    await page.locator('[data-section="tests"]').getByRole("button", { name: "Test", exact: true }).click();
     await draftChat(page).getByLabel("Your message").fill("Hi");
     await page.keyboard.press("Control+Enter");
     await expect(page.getByTestId("draft-turn").getByTestId("run-answer")).toBeVisible({ timeout: 30_000 });
@@ -173,7 +173,7 @@ test("test_tests_panel_passes_axe_and_the_keyboard", async ({ page }) => {
 
   // Keyboard: Test lands in the composer, which sends without a pointer.
   await openTests(page);
-  await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).focus();
+  await page.locator('[data-section="tests"]').getByRole("button", { name: "Test", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(draftChat(page).getByLabel("Your message")).toBeFocused();
   await page.keyboard.type("Hello there");

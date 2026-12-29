@@ -53,7 +53,7 @@ test("the picker lists the agent's runs and switches between them; No run clears
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await screen.findByRole("heading", { level: 1, name: "Triage bot" }, SLOW);
   // Chat open and no run named: nothing on the diagram, as before.
-  const picker = await screen.findByRole("combobox", { name: "Run on the diagram Run: none" }, SLOW);
+  const picker = await screen.findByRole("combobox", { name: "Run on the diagram No run" }, SLOW);
   expect(lines("run")).toHaveLength(0);
 
   await user.click(picker);
@@ -104,7 +104,7 @@ for (const [what, runOf, words] of [
     const notice = await screen.findByTestId("canvas-run-refused", {}, SLOW);
     expect(notice).toHaveTextContent(words);
     if (runId === planted.other) expect(within(notice).getByRole("link", { name: "Open the run page" })).toHaveAttribute("href", `/runs/${runId}`);
-    expect(screen.getByRole("combobox", { name: "Run on the diagram Run: none" })).not.toHaveAttribute("data-run");
+    expect(screen.getByRole("combobox", { name: "Run on the diagram No run" })).not.toHaveAttribute("data-run");
     expect(document.querySelectorAll(".oaf-ad__line[data-run]")).toHaveLength(0);
     // Not offered in the list either.
     await userEvent.setup().click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
