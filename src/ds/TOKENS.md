@@ -59,13 +59,13 @@ tokens change (standard → increased, light / dark):
 
 | Token | What changes | Light | Dark |
 |---|---|---|---|
-| `border` | Decorative lines take the standard control line's value | `gray-100` → `gray-450` (1.26 → 3.95:1 on surface) | `gray-800` → `gray-450` (1.25 → 4.36:1) |
-| `border-strong` | Control lines get stronger | `gray-450` → `gray-600` (3.95 → 7.46:1) | `gray-450` → `gray-300` (4.54 → 7.50:1) |
+| `border` | Decorative lines take the standard control line's value | `gray-100` → `gray-450` (1.26 → 3.99:1 on surface) | `gray-800` → `gray-450` (1.24 → 4.34:1) |
+| `border-strong` | Control lines get stronger | `gray-450` → `gray-600` (3.99 → 7.54:1) | `gray-450` → `gray-300` (4.51 → 7.50:1) |
 | `fg`, `fg-muted` | Text steps further from the ground | `gray-900`, `gray-600` → `gray-950`, `gray-700` | `gray-75`, `gray-300` → `gray-25`, `gray-200` |
-| `fg-subtle` | Takes the standard `fg-muted` value | `gray-500` → `gray-600` (5.33 → 7.46:1) | `gray-400` → `gray-300` (5.54 → 7.50:1) |
+| `fg-subtle` | Takes the standard `fg-muted` value | `gray-500` → `gray-600` (5.39 → 7.54:1) | `gray-400` → `gray-300` (5.52 → 7.50:1) |
 | `fg-disabled` | Still exempt, easier to see | `gray-300` → `gray-400` | `gray-600` → `gray-500` |
-| `bg-page` against `bg-surface` | A card or panel stands out without its edge | `gray-25` → `gray-75` (1.04 → 1.16:1) | `gray-950` / `gray-925` → `gray-1000` / `gray-900` (1.05 → 1.22:1) |
-| `bg-subtle` | One step off the page (lighter in light, so status words keep 4.5:1), so a borderless quiet fill (a chat bubble) keeps its shape | `gray-50` (1.05:1 on the `gray-75` page) | `gray-900` → `gray-850` |
+| `bg-page` against `bg-surface` | A card or panel stands out without its edge | `gray-25` → `gray-75` (1.04 → 1.16:1) | `gray-950` / `gray-925` → `gray-1000` / `gray-900` (1.05 → 1.21:1) |
+| `bg-subtle` | One step off the page (lighter in light, so status words keep 4.5:1), so a borderless quiet fill (a chat bubble) keeps its shape | `gray-50` (1.06:1 on the `gray-75` page) | `gray-900` → `gray-850` |
 | `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-1000`, `gray-900` |
 | `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
@@ -109,7 +109,7 @@ Background classes (`bg-*`), and where they go:
 | `bg-surface-hover` | `hover:` of ghost/secondary controls, rows, menu items | At rest |
 | `bg-surface-active` | `active:` (pressed) of neutral controls | Selection |
 | `bg-inset` | Recessed: code blocks, raw technical detail | Whole sections |
-| `bg-selected` | The current item: nav item, tab, option, row. The current nav item also draws its label and icon in `text-accent`: its fill alone sits 1.05 to 1.09:1 from a hovered row's | Decoration or status |
+| `bg-selected` | The current item: nav item, tab, option, row. The current nav item also draws its label and icon in `text-accent`: its fill alone sits 1.04 to 1.10:1 from a hovered row's | Decoration or status |
 | `bg-disabled` | Disabled controls (with `text-fg-disabled`) | Read-only content |
 | `bg-overlay` | Scrim behind modal dialogs and sheets | Behind popovers and menus |
 | `bg-canvas` | The diagram / edit canvas ground | Anything else |
@@ -169,6 +169,14 @@ and `info` each sit at least 40 degrees of OKLCH hue from `accent`, in both them
 and info 52 / 58, success 115 / 112, danger 123 / 119, warning 161 / 171). An installation checks its brand override
 with `pnpm check:contrast its-brand.css` (both themes, standard and increased contrast); if a status fails, change the
 accent, not the status.
+
+**Neutrals N1 (user, 2026-12-28).** The `--oaf-ref-gray-*` ramp is not a pure grey: it carries a very slight true-blue
+cast (OKLCH hue 248 to 258, chroma 0.015 at most; the two lightest steps, `gray-25` and `gray-50`, read hue 264.5 at
+chroma 0.003 after 8-bit rounding), never violet. Each step keeps about the relative luminance of the pure grey it
+replaced, so every contrast pair holds (the closest pairs moved by 0.03 or less). `gray-0` and `gray-1000` stay white
+and black. The semantic tokens map to the same steps as before, in both themes and with increased contrast.
+`check:contrast` fails if a grey step has chroma above 0.015, or chroma 0.01 or more at a hue from 265 to 345 degrees
+(lilac to magenta; `NEUTRAL_MAX_CHROMA`, `NEUTRAL_TINT_CHROMA`, `VIOLET_HUES` in `contrast.ts`).
 
 ### Run and node status
 
@@ -378,9 +386,9 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
-- Run page workbench: `--oaf-bench-side` (the right panel's width), `--oaf-bench-dock` (the bottom panel's height) and
-  `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
-  by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
+- Run page workbench: `--oaf-bench-side` (the right panel's width, the person's kept size) and `--oaf-bench-h` (the
+  grid's height) are set at run time by `RunWorkbench.tsx`, read only by `screens/m09/runWorkbench.css` (see LAYOUT.md
+  "The run page's workbench"; wave 2 C4b removed the bottom panel and its `--oaf-bench-dock`).
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
   `--oaf-shell-avatar-size` (28 at the default text size, `1.75rem`, the account button's initials disc; not a control,
   so it does not grow to 44 on touch), `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),

@@ -38,6 +38,13 @@ import "./page.css";
  * at `stack-xs` to `stack-md` (LAYOUT.md, "A page's rhythm").
  */
 export const PAGE_CLASS = "grid grid-cols-1 gap-stack-lg tablet:gap-stack-xl";
+/**
+ * The workbench's rhythm (the run page): its head, its one-line failure and the workbench `stack-md` apart at every
+ * width, so the workbench starts high and the page fits the window (wave 2 run-1; LAYOUT.md "A page's rhythm").
+ */
+export const PAGE_WORKBENCH_CLASS = "grid grid-cols-1 gap-stack-md";
+
+export type PageRhythm = "sections" | "workbench";
 
 export type PageWidth = "form" | "content" | "list" | "wide" | "grid" | "full";
 
@@ -55,9 +62,9 @@ export const PAGE_WIDTH: Record<PageWidth, string> = {
  * `width` defaults to `content`, the mockups' default column; every page names its own all the same,
  * so the choice is visible where the page is written.
  */
-export function Page({ width = "content", children, className }: { width?: PageWidth; children: ReactNode; className?: string }) {
+export function Page({ width = "content", rhythm = "sections", children, className }: { width?: PageWidth; rhythm?: PageRhythm; children: ReactNode; className?: string }) {
   return (
-    <div data-page="" data-width={width} className={cn(PAGE_CLASS, className)}>
+    <div data-page="" data-width={width} data-rhythm={rhythm === "workbench" ? "workbench" : undefined} className={cn(rhythm === "workbench" ? PAGE_WORKBENCH_CLASS : PAGE_CLASS, className)}>
       {children}
     </div>
   );

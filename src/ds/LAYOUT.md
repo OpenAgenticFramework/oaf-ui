@@ -90,7 +90,10 @@ section.
 
 **A page's rhythm.** A `Page` spaces its children `stack-xl` (32) apart, `stack-lg` (24) below 600 px, as the
 mockups' `.oaf-page`; a page never sets its own gap (no `className="gap-*"` on a `Page`). So each child is one
-section, and what belongs together is grouped in one child with a smaller step:
+section, and what belongs together is grouped in one child with a smaller step. One other rhythm exists, named on the
+`Page`: `rhythm="workbench"` (the run page) spaces its head, its one-line failure and the workbench `stack-md` (16)
+apart at every width, so the workbench starts high and the page fits the window (wave 2 run-1; HIG `layout.md ›
+Visual hierarchy`: "place the most important items near the top"):
 
 | Group | Inside it | Example |
 |---|---|---|
@@ -372,31 +375,61 @@ turns solid (`bg-surface`) and every pairing on the surface holds inside it.
 ## The run page's workbench
 
 A run page (`/runs/:id`, `src/screens/m09/RunWorkbench.tsx`, `runWorkbench.css`) is not an immersive view and has
-no `RightPanel`: under its header it lays out three panes in a grid. **Each part of the page has one place**; a second
-copy of anything is a bug.
+no `RightPanel`: under its header it lays out **two panes** in a grid, the main pane and the right panel. **Each part
+of the page has one place**; a second copy of anything is a bug. There is no bottom panel (wave 2 C4b: HIG
+`layout.md › Desktop (macOS)`, "Avoid placing controls or critical information at the bottom of a window").
 
 | Pane | Workflow run | Agent run |
 |---|---|---|
-| Main | The diagram (Drawing / List), its h2 "Steps" | The answer, once, at the top; then the trace, each step a button |
-| Right (`run-side`) | The run summary, or the chosen step (`WorkflowStepPanel`) | The run summary, or the chosen trace step (`AgentRunView`'s step panel) |
-| Bottom (`run-dock`) | "Timeline and logs": side by side from 1000 px of panel, tabs below; Only the selected step, Wrap, Download, fold | Events only, with the same tools |
+| Main | The diagram (Drawing / List), its h2 "Steps" | The answer, once, at the top; then the trace, each step a button. The pane is as tall as what it holds, up to the workbench's height (`fit`, run-9) |
+| Right (`run-side`, `RunSidePanel`) | "This run": tabs **Summary** (**Step** while a step is chosen), **Timeline**, **Logs** | "This run": tabs **Summary** (**Step**), **Events** |
 
+- **The page's head, first screen** (wave 2 run-1): one way back and a path, "← Runs › Lead triage flow" (a
+  `nav` "Breadcrumb"; run-8: never two Back arrows; the link's name says what it is, "Workflow: Lead triage flow").
+  Then the h1 and its status, the Input and Result rows, the meta line, and the actions. A failure is **one line**
+  (`ApiErrorBanner compact`, `role="alert"`): its icon, the words in bold, the cause, then Explain, Copy report and a
+  "Details" disclosure that holds the technical layer. At 1440 x 900 the workbench starts near y = 208 and the
+  diagram shows every step of a four-step run; the page's rows sit `stack-md` apart (not the usual `lg` / `xl`), so
+  the whole page fits the window with nothing to scroll (`Page rhythm="workbench"`, "A page's rhythm"). On a phone the secondary action ("Open on the canvas", "Show
+  on the diagram") moves into a More (…) menu beside the primary; with no primary (an ended run with no Try again) More
+  sits at the end of the way-back row instead, as a navigation bar's trailing button, never alone on a row. Only that
+  first row sits beside the floating Menu button (`data-offset-first-row`, shell.css); the title, its facts and the
+  failure start at the page's edge, and Input and Result keep their label beside the value. The failure's actions and
+  Details keep one row under its sentence. A phone at 390 x 844 shows the failed step of a four-step run in the first
+  screen (the mockup's measure; `e2e/run-first-screen.spec.ts`).
+- **The right panel's tabs** are a segmented control (`SegmentedTabsList`, "Segmented" below), under a head: the
+  panel's title "This run" (its h2 and F6 stop), or, while a step is chosen, the step's head (`StepPanelHead`:
+  "‹ Summary" to go back, Previous / Next, the step's name as the h2, its kind, "Step N of M" with its state and
+  time). The first tab is **Summary** while nothing is chosen and **Step** while a step is (decision 20: in the panel,
+  never a modal). Choosing a step opens its Step tab; Back, Escape and browser Back return to the tab it was chosen
+  from, and focus to what chose it. "Show in timeline" (a failure) and "Show only these" (a step) open Logs (Events).
+  Every tab stays mounted while hidden, so the log keeps its place. After a failure the panel opens on Summary (the
+  user's answer, 2026-12-28).
+- **The log's tools head the tab they act on**: Timeline has "Only the selected step" and Download; Logs (Events)
+  has "Only the selected step", Wrap and Download. "Only the selected step" is off while no step is chosen.
+- **The Summary tab**: an instruction in `text-ui` `text-fg-muted` (run-6: 14 px on a desktop, 17 on a phone, never a
+  caption), then only what no other place shows: totals, files, the run's details.
 - **One selection**, the address's `?step=` (`runSelection.ts`): the diagram's node (drawing and list), the
   timeline's row, the log's step links and the trace's step all read and set it, and carry `aria-current`. Choosing
-  from nothing pushes a history entry, moving between steps replaces it; Back to Run summary, Escape and browser Back
-  clear it, and focus returns to what opened it. A step id from an older link maps to its node.
-- **The chosen step's panel**: a head (Back to Run summary, Previous / Next, "Step N of M" with its state badge and
-  time), compact facts, then ONE Input | Output box (`IoBox`, ARIA tabs with roving focus and a filled active tab).
-  The box opens on Output, on Input while the step runs with no output yet, and keeps the person's choice across
-  steps (`?io=`).
-- **Sizes**: the right panel's width (336 to 640, default 440, 336 when the page is under 1100 px) and the bottom
-  panel's height (from 120) are dragged on their separators (`role="separator"`, arrows, Home / End to the least
-  and most, double click to the default) and kept in `localStorage` (`oaf.runs.workbench`), with the bottom panel's
-  fold. Each separator draws a 4 px grip and takes a 24 px hit band centred on the 16 px gap, so 4 px over each
-  pane's edge, where it is above what the pane draws there. The grid reads them as `--oaf-bench-side`, `--oaf-bench-dock` and `--oaf-bench-h` (set at run time).
-- **F6 / Shift+F6** move between the header and each pane (`[data-pane-stop]`).
-- **Below 960 px** the panes stack (main, right, bottom) and the separators go; a chosen step is a pushed view that
-  replaces the main pane, never a modal (decision 20). The diagram opens on its List below 600 px.
+  from nothing pushes a history entry, moving between steps replaces it; Back to the summary, Escape and browser Back
+  clear it, and focus returns to what opened it. A step id from an older link maps to its node. An agent run's
+  Events name the step only on the first event of each step (run-9), not on every row.
+- **The chosen step's Step tab**: compact facts, then ONE Input | Output box (`IoBox`, ARIA tabs with roving focus and
+  a filled active tab). The box opens on Output, on Input while the step runs with no output yet, and keeps the
+  person's choice across steps (`?io=`).
+- **Size**: the right panel's width (336 to 640, default 440, 336 when the page is under 1100 px) is dragged on its
+  separator (`role="separator"`, arrows, Home / End to the least and most, double click to the default) and kept in
+  `localStorage` (`oaf.runs.workbench`, `{ side }`; an older record's bottom panel height and fold are dropped). The
+  separator draws a 4 px grip and takes a 24 px hit band centred on the 16 px gap, so 4 px over each pane's edge,
+  where it is above what the pane draws there. The grid reads `--oaf-bench-side` and `--oaf-bench-h` (set at run time).
+- **F6 / Shift+F6** move between the header, the main pane ("Steps", or the agent's answer and trace) and the right
+  panel (its heading) (`[data-pane-stop]`).
+- **Below 960 px** the panes stack (main, then the right panel with the same tabs) and the separator goes; a chosen
+  step is a pushed view that replaces the main pane, never a modal (decision 20). **Every width opens on the
+  drawing** (wave 2 M2, the user's answer of 2026-12-28; it opened on the List below 600 px): a phone draws it in
+  bands one step wide, so the steps stack top to bottom with a connector between each, and the List is one press
+  away. On a phone the diagram's Legend sits in the Steps head, after Drawing / List (`Canvas legendTarget`), so it
+  never covers a step.
 - **The clock** that words a working step's time lives in `RunStepsProvider` (`runStepWords.tsx`): only what reads a
   step's words redraws each second.
 - **The header's Input and Result rows** (`RunIoRows.tsx`, runs step 2b): a labelled row for each, a line of the
@@ -405,7 +438,8 @@ copy of anything is a bug.
   note "Appears when ... ends" and no link before that). Agent run: Input links to the step that received it (its
   Input tab), Result to the answer's heading (`#run-answer-heading`, focus moves there), never the answer's words. A
   plain click chooses the step in place (on the tab named) and marks the link `aria-current`; a new-tab click keeps
-  its `?step=&io=` address. Two rows below 1600 px of viewport, one line from 1600 px; each link has a 44 px hit
+  its `?step=&io=` address. Two rows below 960 px of viewport, **one line from 960 px** (wave 2 M1, the user's answer
+  of 2026-12-28; it was 1600 px); each link has a 44 px hit
   region at every pointer (TOKENS.md "Sizes", HIG first: this replaces the 24 px links for a fine pointer of the user's
   decisions of 2026-12-24); with a fine pointer it may stay drawn compact and take the region from `hit-target`.
 - **The header's slots** (`RunHeaderSlotsContext`, `InHeader`): the header draws the places, under the title for the
@@ -438,6 +472,17 @@ prop (`data-testid`, `className`). A `radiogroup` of native radios: arrows move 
 checked segment has the surface fill, a strong edge, semibold and an accent icon (never colour alone); full width below
 600 px. Controlled only: the caller owns and remembers the choice. Not for actions, not for more than three, not for
 views with their own address (those are links, `aria-current`).
+
+**Tabs drawn as a segmented control** (`SegmentedTabsList`, `SegmentedTabsTrigger` from `tabs.tsx`, with Radix `Tabs`
+and `TabsContent`): two or three views that swap a panel's content in place, such as the run page's right panel
+(Summary, Timeline, Logs). ARIA tabs, not radios: each tab controls its panel, arrows move between them. The same
+look as `Segmented` (the active tab has the surface fill and the strong edge, semibold), as wide as its panel, each
+segment a 44 px region. HIG `segmented-controls.md › Best practices`: "Use a segmented control to provide closely
+related choices that affect an object, state, or view." A count goes after the label in `text-caption` ("Logs 17").
+The segments share the width but never shrink below their words: at large text (200 %) they wrap onto a second row, and
+a label wider than the control wraps inside its segment (`accessibility.md › Vision`). When the shown tab changes by
+code (a step chosen from a Timeline or Logs row shows Step), the tab list is drawn anew so its one Tab stop is the
+selected tab (WCAG 2.4.3); a tab the person picks keeps the list and its focus.
 
 ### LockLine
 
@@ -815,8 +860,17 @@ by default at the technical level ("Technical details").
 `children` (the body: the next step) · `actions` (small buttons) · `technical?` (the operator's layer; leave it out for
 someone who has nothing to do with it) · `urgent` (`role="alert"` when work is blocked or lost; else `role="status"`)
 · `note` (`role="note"`: a standing notice that is not news, such as "You're offline" while it lasts, so it does not
-collide with the page's own `status`; `urgent` wins) · `page` (full bleed under a page header) · `icon?` · any `div`
-prop. Icon and title per tone, never colour alone; one banner per surface at a time.
+collide with the page's own `status`; `urgent` wins) · `page` (full bleed under a page header) · `icon?` · `compact`
+(below) · any `div` prop. Icon and title per tone, never colour alone; one banner per surface at a time.
+
+**`compact`: one line in a page's head** (wave 2, run-1; the run page's failure). The title and the body run on as one
+sentence ("**Failed at published:** the model provider could not be reached. Fix that step, then run it again."), the
+actions sit quiet (ghost) at the end of the same line, and the technical layer is behind a "Details" / "Detalles"
+button (`aria-expanded`, `aria-controls`) whose region opens under the whole line; open by default at the technical
+level. One line of 44 px on a desktop; on a phone it wraps to the sentence plus one row of actions. HIG
+`layout.md › Visual hierarchy`: "place the most important items near the top" and "Use progressive disclosure". Use it
+where the failure heads a working surface that must stay in the first screen; a page that failed to load keeps the
+full banner. `ApiErrorBanner` takes `compact` too.
 
 ### Toast
 
@@ -838,7 +892,7 @@ to show takes `EmptyState` or `NoMatch`. Never a bare "Loading…" line, and nev
 `ApiErrorBanner` props: `error` (an `ApiErrorBody`) · `nextStep?` (else "Try again. If it keeps failing, tell whoever
 runs OAF and give them the report.") · `actions?` (yours first; Copy report is always last) · `technical?` (more of
 the operator's layer, after the code and the reference) · `children` (what you know beyond the code, in the body) ·
-`page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
+`page?` · `compact?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
 `ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
 `onRetry` (a query's `refetch`) puts Try again first. Used today by the pages whose main read failed: agents, an
 agent, a workflow and its editor, runs, Needs you (list and one action), a connection, templates, people, run

@@ -7,7 +7,8 @@
  * answer at the top of the main pane. While the value does not exist yet the row says when it will, with no link.
  *
  * The user's decisions (2026-12-24, ph3b answers), all kept in this component:
- * - two rows below 1600 px of viewport, ONE line from 1600 px;
+ * - two rows below 960 px of viewport, ONE line from 960 px (wave 2 M1, the user's answer of 2026-12-28: it was
+ *   1600 px; the run's first screen keeps the workbench higher);
  * - each link shows the step's name only, bordered, with an arrow; its accessible name is longer and starts with
  *   the row's label ("Input: open the step start");
  * - the links are compact for a fine pointer. HIG first (TOKENS.md "Sizes") replaced their 24 px: each is drawn
@@ -134,7 +135,8 @@ function RowLink({ link }: { link: IoRowLink }) {
 export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
   const t = useT();
   const row = (label: string, r: IoRow, testId: string) => (
-    <div className="grid min-w-0 grid-cols-1 items-center gap-x-2 gap-y-0.5 py-0.5 sm:min-h-control-sm sm:grid-cols-[3.5rem_minmax(0,auto)] sm:py-0 min-[1600px]:max-w-[50%]" data-testid={testId}>
+    // The label beside its value at every width (the wave 2 mockup's phone too), on the value's first line.
+    <div className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-0.5 py-0.5 sm:min-h-control-sm sm:grid-cols-[3.5rem_minmax(0,auto)] sm:items-center sm:py-0 desktop:max-w-[50%]" data-testid={testId}>
       <dt className="text-caption font-semibold text-fg-muted">{label}</dt>
       <dd className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-nowrap">
         {"wait" in r ? (
@@ -154,9 +156,9 @@ export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
     </div>
   );
   return (
-    // Two rows; from 1600 px of viewport both on one line (the user's decision), each at most half of it. The rows
+    // Two rows; from 960 px of viewport both on one line (wave 2 M1), each at most half of it. The rows
     // sit `hit-gap-sm` apart, so the two links' 44 px regions meet without overlapping (TOKENS.md "Sizes").
-    <dl aria-label={t("run_page.io_rows.label")} className="grid gap-y-hit-sm min-[1600px]:flex min-[1600px]:items-center min-[1600px]:gap-x-8" data-testid="run-io-rows">
+    <dl aria-label={t("run_page.io_rows.label")} className="grid gap-y-hit-sm desktop:flex desktop:items-center desktop:gap-x-8" data-testid="run-io-rows">
       {row(t("run_page.io_rows.input"), input, "run-io-input")}
       {row(t("run_page.io_rows.result"), result, "run-io-result")}
     </dl>

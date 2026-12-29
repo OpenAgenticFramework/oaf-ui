@@ -289,9 +289,9 @@ test("past_run_opens_read_only", async () => {
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   expect(screen.queryByTestId("run-cancel")).toBeNull();
-  // The same view, read-only: the details and the events are still there.
-  const timeline = await openTimeline();
+  // The same view, read-only: the details (the Summary tab) and the events (their tab) are still there.
   expect(screen.getByRole("region", { name: "About this run" })).toBeVisible();
+  const timeline = await openTimeline();
   expect(timeline).toBeVisible();
 });
 

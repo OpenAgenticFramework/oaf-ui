@@ -141,7 +141,9 @@ async function openSixSteps(page: import("@playwright/test").Page, width: number
   await expect(page.getByTestId("run-canvas").locator(".react-flow__node")).toHaveCount(6);
 }
 
-for (const [width, height] of [[1280, 800], [1366, 768]] as const) {
+// With no bottom panel (C4b) the six steps fit whole at 1280 x 800 and 1366 x 768 now; a small laptop's window is
+// where the drawing still cannot fit at 0.6.
+for (const [width, height] of [[1024, 600]] as const) {
   test(`at ${width}x${height}, a drawing that cannot fit at 0.6 keeps its zoom controls inside the visible pane (review #282 P2-1)`, async ({ page }) => {
     await openSixSteps(page, width, height);
     const inside = () =>

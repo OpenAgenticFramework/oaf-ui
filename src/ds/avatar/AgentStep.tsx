@@ -28,7 +28,8 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
 
 /**
  * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the canvas
- * tile's own 32 px, or smaller where the step is a row (the canvas's List, 20 px). Never a generic glyph: the same
+ * tile's own 32 px, or smaller where the step is a row (the canvas's List, a trace's child run and the step panel's
+ * head, 20 px; a Timeline row, 16 px). Never a generic glyph: the same
  * avatar as the agent's card, wherever the step shows.
  */
 export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 16 | 20 | 32; className?: string }) {
