@@ -160,6 +160,7 @@ export function RunWorkbench({
       className="oaf-bench"
       style={style}
       data-testid="run-workbench"
+      data-sized={box.top > 0 || undefined}
       data-pushed={pushed || undefined}
       data-fit={fit || undefined}
       onKeyDown={onKeyDown}
