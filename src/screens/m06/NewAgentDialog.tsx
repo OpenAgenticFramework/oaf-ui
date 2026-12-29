@@ -42,6 +42,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { ChoiceCard } from "../../ds/components/choiceCard";
 import { CreateDialog } from "../../ds/components/dialog";
@@ -59,7 +60,7 @@ import words from "../../i18n/lazy/newAgent.json";
 import { Link, navigate } from "../../shell/router";
 import { MODEL_DEFAULTS_KEY } from "../m04/modelOptions";
 import { ASSISTANT_CONVERSE, PROFILE_KEY, agentBuilderPath, rememberUnstored } from "../m15/assistant";
-import { firstDraft, isComplete, local, startersQuery, TEMPLATES_PATH, useMayUse, valuesOf, type Starter } from "../starters/starters";
+import { firstDraft, isComplete, local, startersQuery, TEMPLATES_PATH, templateRobotId, useMayUse, valuesOf, type Starter } from "../starters/starters";
 import { AGENT_COPY } from "./profile";
 
 addCatalogue(words);
@@ -493,6 +494,7 @@ function TemplateChoice({
               disabled={disabled}
               title={local(s.title, i18n.language)}
               description={local(s.summary, i18n.language)}
+              lead={<AgentRobotAvatar agentId={templateRobotId(s)} size={24} />}
               onChange={() => onChoose(s)}
             />
           ))}
@@ -500,6 +502,8 @@ function TemplateChoice({
       )}
       {missing && <ChoiceError id={`${ids}-err`} announce={announce} text={t("agents.new_agent.template_missing")} />}
       {formFirst && <p className="text-sm text-fg-muted">{t("agents.new_agent.template_form")}</p>}
+      {/* The template's robot is the template's: the agent gets its own, from the id it is given when it is made. */}
+      {chosen && <p className="text-sm text-fg">{t("agents.new_agent.template_robot")}</p>}
     </fieldset>
   );
 }

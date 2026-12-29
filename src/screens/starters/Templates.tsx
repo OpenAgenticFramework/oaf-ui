@@ -6,6 +6,8 @@
  * agents and workflows the platform ships, one card each in the shared `CardGrid`, filtered by kind. A card says what the
  * template is, in one sentence, and has one secondary "Use" (no primary on the list):
  *
+ * An agent template shows its own robot, drawn from its slug (`templateRobotId`); a workflow template keeps its icon.
+ *
  * - an **agent** template opens New agent (`m06/NewAgentDialog`) over this page, with it chosen and its
  *   name filled in, so it is made the same way as from that modal;
  * - a **workflow** template opens its own form (`/templates/<slug>`, `UseStarter`).
@@ -33,7 +35,8 @@ import { lazyRoute } from "../../lazyRoute";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
 import { cn } from "../../ds/cn";
-import { KIND_ICON, local, startersQuery, TEMPLATES_PATH, trioOf, useMayUse, type Starter } from "./starters";
+import { AgentRobotAvatar } from "../../ds/avatar";
+import { KIND_ICON, local, startersQuery, TEMPLATES_PATH, templateRobotId, trioOf, useMayUse, type Starter } from "./starters";
 import { UseStarter } from "./UseStarter";
 
 const NewAgentDialog = lazyRoute(() => import("../m06/NewAgentDialog"));
@@ -142,7 +145,7 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
   const t = useT();
   const id = useId();
   const title = local(starter.title, language);
-  const Icon = KIND_ICON[starter.kind];
+  const WorkflowIcon = KIND_ICON.workflow;
   // "Use" on every card: the name says which, and starts with the word that is seen.
   const named = t("starters.use_named", { name: title });
   // What a workflow template takes, does and gives (fixed per slug); none for an agent template or an unknown one.
@@ -154,7 +157,12 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
     >
       {trio && <FlowTrio trio={trio} note={mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined} />}
       <div className="flex items-center gap-inline-sm">
-        <Icon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
+        {/* An agent template shows its own robot (32, the card size); a workflow template is no agent: its icon. */}
+        {starter.kind === "agent" ? (
+          <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} />
+        ) : (
+          <WorkflowIcon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
+        )}
         <h3 id={id} className="text-base font-semibold text-fg">
           {title}
         </h3>
