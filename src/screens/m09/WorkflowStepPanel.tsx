@@ -3,10 +3,11 @@
 
 /**
  * **One step of a workflow run, in the right panel** (runs step 2, ph3; it replaces the panel beside the drawing,
- * oaf-ui#26): the head (`StepPanelHead`), what only this panel says, and the step's one Input | Output box.
+ * oaf-ui#26): the head (`WorkflowStepHead`, above the panel's tabs), then in the Step tab what only this panel says
+ * and the step's one Input | Output box.
  *
  * - **Facts**: when it started, its tokens, the model and its retries. Its time is in its state ("Done · 38 s", its
- *   rows' own timing), its log lines are in the bottom panel: here only how many there are, and "Show only these",
+ *   rows' own timing), its log lines are in the Logs tab: here only how many there are, and "Show only these",
  *   which filters the log to them.
  * - **Tokens and model are the agent run's** (review #285 P2-C): the service reports none on a step, so an agent step
  *   reads them from the one agent run it started (M07 `run.engine.finished` `usage`, `run.engine.started` `model`). One
@@ -42,6 +43,7 @@ import { IoBox, type IoContent, type IoItem } from "./IoBox";
 import { formatDuration } from "./recentRuns";
 import { ioFor, type IoTab } from "./runSelection";
 import { useStepWords } from "./runStepWords";
+import { AgentStepAvatar, AgentStepKind } from "../../ds/avatar/AgentStep";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
 import { engineOf, usageOf, type Tokens } from "./trace";
 import { nodeTotals, stepRowsMs, type NodeRun, type NodeView, type StepAttempt, type StepRow } from "./workflowRun";
@@ -130,14 +132,36 @@ function StepBadge({ nodeId, fallback }: { nodeId: string; fallback: NodeView["s
   return <StatusBadge state={state} label={words?.label ?? (state === "waiting_for_person" ? t("ds.needs_you") : undefined)} />;
 }
 
+/** The id of a chosen step's heading: where focus goes when the step is chosen. */
+export const stepHeadingId = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
+/** The head of the right panel while a workflow step is chosen (`StepPanelHead`), above the panel's tabs. */
+export function WorkflowStepHead(props: { nodeId: string; kindLabel: string | null; agentId?: string | null; index: number; total: number; state: NodeView["state"]; onBack(): void; onMove(by: -1 | 1): void }) {
+  // An agent step names its agent with its avatar ("Agent · Lead triage"), as the drawn node does.
+  const { agentId, kindLabel } = props;
+  return (
+    <StepPanelHead
+      headingId={stepHeadingId(props.nodeId)}
+      name={props.nodeId}
+      leading={agentId ? <AgentStepAvatar agentId={agentId} size={32} /> : undefined}
+      kind={agentId && kindLabel ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}
+      index={props.index}
+      total={props.total}
+      badge={<StepBadge nodeId={props.nodeId} fallback={props.state} />}
+      onBack={props.onBack}
+      onMove={props.onMove}
+    />
+  );
+}
+
+/**
+ * The chosen step's body, in the right panel's Step tab (its head is `WorkflowStepHead`, above the tabs): its facts
+ * and its one Input | Output box.
+ */
 export function WorkflowStepPanel(props: {
   nodeId: string;
-  kindLabel: string | null;
   /** An agent step: its model calls are counted in its agent run, not always on the step. */
   callsModel?: boolean;
-  /** The step's place among the run's steps, from 0, and how many there are. */
-  index: number;
-  total: number;
   run: NodeRun | undefined;
   view: NodeView | undefined;
   /** This node's `listRunSteps` rows. */
@@ -150,8 +174,6 @@ export function WorkflowStepPanel(props: {
   /** The box's tab the person chose, if they chose one (`?io=`). */
   io: IoTab | null;
   onIo(io: IoTab): void;
-  onBack(): void;
-  onMove(by: -1 | 1): void;
   /** How many of the log's rows are this step's, and the button that shows only those. */
   logCount: number;
   onShowLog(): void;
@@ -182,7 +204,7 @@ export function WorkflowStepPanel(props: {
   const outputItems = stepRuns.length > 1 && output !== undefined ? itemsOf(output, chosen?.itemIndex ?? null) : undefined;
   const working = state === "running" || state === "waiting_for_person";
   const tab = ioFor(props.io, { working, hasOutput: output !== undefined });
-  const headingId = `step-${props.nodeId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const headingId = stepHeadingId(props.nodeId);
 
   const notReached = t(props.over ? "runs.workflow.panel.not_reached" : "runs.workflow.panel.not_started");
   const missing = (which: "input" | "output"): IoContent => {
@@ -193,134 +215,122 @@ export function WorkflowStepPanel(props: {
   };
 
   return (
-    <section aria-labelledby={headingId} data-testid="node-run-panel" data-node={props.nodeId} className="flex min-h-full flex-col">
-      <StepPanelHead
-        headingId={headingId}
-        name={props.nodeId}
-        kind={props.kindLabel}
-        index={props.index}
-        total={props.total}
-        badge={<StepBadge nodeId={props.nodeId} fallback={state} />}
-        onBack={props.onBack}
-        onMove={props.onMove}
+    <div className="flex flex-1 flex-col gap-stack-md p-inset-md">
+      {progress && (
+        <div className="grid gap-1">
+          <span data-testid="node-progress" className="text-sm text-fg-muted">
+            {t("runs.workflow.items_progress", { done: progress.done, total: progress.total })}
+          </span>
+          {/* Items through a per-item step: the one fraction known while it works (progress A). */}
+          {state === "running" && progress.total > 0 && <ProgressBar value={progress.done / progress.total} label={t("runs.workflow.items_progress", { done: progress.done, total: progress.total })} className="max-w-xs" />}
+        </div>
+      )}
+      {props.stepsError && (
+        <div data-testid="node-steps-error" className="grid gap-2">
+          <p className="text-sm text-fg">{t("runs.workflow.panel.steps_unavailable")}</p>
+          <ApiErrorMessage error={props.stepsError} />
+          <Button variant="secondary" size="sm" className="w-fit" onClick={props.onRetrySteps}>
+            {t("runs.workflow.panel.retry")}
+          </Button>
+        </div>
+      )}
+      {pendingActionId && state === "waiting_for_person" && (
+        <ActionLink href={`/runs/pending/${encodeURIComponent(pendingActionId)}`} data-testid="node-pending-action" className="w-fit text-sm underline">
+          {t("runs.workflow.panel.answer_request")}
+        </ActionLink>
+      )}
+      {state === "skipped" && run?.skipReason && (
+        <p className="text-sm text-fg-muted" data-testid="node-skip-reason">
+          {i18n.exists(`runs.workflow.skip_reason.${run.skipReason}`) ? t(`runs.workflow.skip_reason.${run.skipReason}`) : t("runs.workflow.skip_reason.other")}
+        </p>
+      )}
+      {attempts.length > 0 && (
+        <dl className={FACTS_CLASS}>
+          <Fact label={t("runs.workflow.panel.started")} testId="node-started">
+            {totals.startedAt ? time.format(new Date(totals.startedAt)) : "—"}
+          </Fact>
+          <Fact label={t("runs.workflow.panel.tokens")} testId="node-tokens">
+            {props.callsModel ? <StepTokens runs={stepRuns.length} usage={usage.data} loading={usage.isPending && agentRun !== null} /> : <TokensWords callsModel={false} />}
+          </Fact>
+          {agentRun && usage.data?.model && (
+            <Fact label={t("runs.workflow.panel.model")} testId="node-model">
+              {usage.data.model}
+            </Fact>
+          )}
+          <Fact label={t("runs.workflow.panel.retries")} testId="node-retries">
+            {totals.retries}
+          </Fact>
+        </dl>
+      )}
+      {agentRun && (
+        // A plain link: one history entry, and Back returns to this step (ph3b, "Open its agent run").
+        <ActionLink href={`/runs/${encodeURIComponent(agentRun)}`} data-testid="node-agent-run" className="w-fit text-sm font-medium underline">
+          {t("run_page.step.open_agent_run")}
+          <ArrowRight aria-hidden />
+        </ActionLink>
+      )}
+      {attempts.length === 1 && <AttemptError attempt={attempts[0]} />}
+      {attempts.length > 1 && (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 text-sm font-semibold text-fg">{t("runs.workflow.panel.attempts")}</legend>
+          <ol className="grid gap-1">
+            {attempts.map((a) => {
+              const key = attemptKey(a);
+              const on = chosen !== undefined && attemptKey(chosen) === key;
+              // Its own row's time, once it ended (review #285 P2-C); none when the row has no timing.
+              const its = byAttempt.get(key);
+              const ms = its ? stepRowsMs([its], 0, false) : null;
+              return (
+                <li key={key} data-testid="node-attempt" className={cn("grid gap-1 rounded-md border border-border p-2", on && "border-accent")}>
+                  <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <input type="radio" name={`${headingId}-attempt`} checked={on} onChange={() => setPicked(key)} className="accent-[var(--oaf-color-accent)]" />
+                    <span className="font-medium text-fg">{a.itemIndex === null ? t("runs.workflow.panel.all_items") : t("runs.workflow.panel.item", { index: a.itemIndex + 1 })}</span>
+                    <span className="text-fg-muted">{t("runs.workflow.panel.attempt", { attempt: a.attempt })}</span>
+                    <StatusBadge state={a.state} />
+                    {ms !== null && <span className="text-fg-muted">{formatDuration(ms, i18n.language)}</span>}
+                  </label>
+                  <AttemptError attempt={a} />
+                </li>
+              );
+            })}
+          </ol>
+        </fieldset>
+      )}
+      {attempts.length === 0 && state !== "skipped" && <p className="text-sm text-fg-muted">{notReached}</p>}
+      {dataKept && props.logCount > 0 && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="node-log-count">
+          <span className="inline-flex items-center gap-1.5">
+            <ListFilter aria-hidden className="size-icon-sm" />
+            {t("run_page.step.log_lines", { count: props.logCount })}
+          </span>
+          <Button variant="link" size="link" className="text-caption" onClick={props.onShowLog} data-testid="node-show-log">
+            {t("run_page.step.show_only")}
+          </Button>
+        </p>
+      )}
+      {!dataKept && (
+        <p role="note" data-testid="node-data-not-kept" className="rounded-md border border-border bg-surface-muted p-2 text-sm text-fg">
+          {t("runs.workflow.panel.data_not_kept")}
+        </p>
+      )}
+      <IoBox
+        input={dataKept && input !== undefined ? { value: input } : missing("input")}
+        output={dataKept && output !== undefined ? { value: output } : missing("output")}
+        outputItems={dataKept ? outputItems : undefined}
+        tab={tab}
+        onTab={props.onIo}
       />
-      <div className="flex flex-1 flex-col gap-stack-md p-inset-md">
-        {progress && (
-          <div className="grid gap-1">
-            <span data-testid="node-progress" className="text-sm text-fg-muted">
-              {t("runs.workflow.items_progress", { done: progress.done, total: progress.total })}
-            </span>
-            {/* Items through a per-item step: the one fraction known while it works (progress A). */}
-            {state === "running" && progress.total > 0 && <ProgressBar value={progress.done / progress.total} label={t("runs.workflow.items_progress", { done: progress.done, total: progress.total })} className="max-w-xs" />}
-          </div>
-        )}
-        {props.stepsError && (
-          <div data-testid="node-steps-error" className="grid gap-2">
-            <p className="text-sm text-fg">{t("runs.workflow.panel.steps_unavailable")}</p>
-            <ApiErrorMessage error={props.stepsError} />
-            <Button variant="secondary" size="sm" className="w-fit" onClick={props.onRetrySteps}>
-              {t("runs.workflow.panel.retry")}
-            </Button>
-          </div>
-        )}
-        {pendingActionId && state === "waiting_for_person" && (
-          <ActionLink href={`/runs/pending/${encodeURIComponent(pendingActionId)}`} data-testid="node-pending-action" className="w-fit text-sm underline">
-            {t("runs.workflow.panel.answer_request")}
-          </ActionLink>
-        )}
-        {state === "skipped" && run?.skipReason && (
-          <p className="text-sm text-fg-muted" data-testid="node-skip-reason">
-            {i18n.exists(`runs.workflow.skip_reason.${run.skipReason}`) ? t(`runs.workflow.skip_reason.${run.skipReason}`) : t("runs.workflow.skip_reason.other")}
-          </p>
-        )}
-        {attempts.length > 0 && (
-          <dl className={FACTS_CLASS}>
-            <Fact label={t("runs.workflow.panel.started")} testId="node-started">
-              {totals.startedAt ? time.format(new Date(totals.startedAt)) : "—"}
-            </Fact>
-            <Fact label={t("runs.workflow.panel.tokens")} testId="node-tokens">
-              {props.callsModel ? <StepTokens runs={stepRuns.length} usage={usage.data} loading={usage.isPending && agentRun !== null} /> : <TokensWords callsModel={false} />}
-            </Fact>
-            {agentRun && usage.data?.model && (
-              <Fact label={t("runs.workflow.panel.model")} testId="node-model">
-                {usage.data.model}
-              </Fact>
-            )}
-            <Fact label={t("runs.workflow.panel.retries")} testId="node-retries">
-              {totals.retries}
-            </Fact>
-          </dl>
-        )}
-        {agentRun && (
-          // A plain link: one history entry, and Back returns to this step (ph3b, "Open its agent run").
-          <ActionLink href={`/runs/${encodeURIComponent(agentRun)}`} data-testid="node-agent-run" className="w-fit text-sm font-medium underline">
-            {t("run_page.step.open_agent_run")}
-            <ArrowRight aria-hidden />
-          </ActionLink>
-        )}
-        {attempts.length === 1 && <AttemptError attempt={attempts[0]} />}
-        {attempts.length > 1 && (
-          <fieldset className="grid gap-1">
-            <legend className="mb-1 text-sm font-semibold text-fg">{t("runs.workflow.panel.attempts")}</legend>
-            <ol className="grid gap-1">
-              {attempts.map((a) => {
-                const key = attemptKey(a);
-                const on = chosen !== undefined && attemptKey(chosen) === key;
-                // Its own row's time, once it ended (review #285 P2-C); none when the row has no timing.
-                const its = byAttempt.get(key);
-                const ms = its ? stepRowsMs([its], 0, false) : null;
-                return (
-                  <li key={key} data-testid="node-attempt" className={cn("grid gap-1 rounded-md border border-border p-2", on && "border-accent")}>
-                    <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <input type="radio" name={`${headingId}-attempt`} checked={on} onChange={() => setPicked(key)} className="accent-[var(--oaf-color-accent)]" />
-                      <span className="font-medium text-fg">{a.itemIndex === null ? t("runs.workflow.panel.all_items") : t("runs.workflow.panel.item", { index: a.itemIndex + 1 })}</span>
-                      <span className="text-fg-muted">{t("runs.workflow.panel.attempt", { attempt: a.attempt })}</span>
-                      <StatusBadge state={a.state} />
-                      {ms !== null && <span className="text-fg-muted">{formatDuration(ms, i18n.language)}</span>}
-                    </label>
-                    <AttemptError attempt={a} />
-                  </li>
-                );
-              })}
-            </ol>
-          </fieldset>
-        )}
-        {attempts.length === 0 && state !== "skipped" && <p className="text-sm text-fg-muted">{notReached}</p>}
-        {dataKept && props.logCount > 0 && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted" data-testid="node-log-count">
-            <span className="inline-flex items-center gap-1.5">
-              <ListFilter aria-hidden className="size-icon-sm" />
-              {t("run_page.step.log_lines", { count: props.logCount })}
-            </span>
-            <Button variant="link" size="link" className="text-caption" onClick={props.onShowLog} data-testid="node-show-log">
-              {t("run_page.step.show_only")}
-            </Button>
-          </p>
-        )}
-        {!dataKept && (
-          <p role="note" data-testid="node-data-not-kept" className="rounded-md border border-border bg-surface-muted p-2 text-sm text-fg">
-            {t("runs.workflow.panel.data_not_kept")}
-          </p>
-        )}
-        <IoBox
-          input={dataKept && input !== undefined ? { value: input } : missing("input")}
-          output={dataKept && output !== undefined ? { value: output } : missing("output")}
-          outputItems={dataKept ? outputItems : undefined}
-          tab={tab}
-          onTab={props.onIo}
-        />
-        {agentRun && tab === "output" && dataKept && (
-          // Two records of one result, linked to each other (the user's decision 3): the agent run's answer.
-          <p data-testid="step-output-agent-answer" className="text-sm text-fg-muted">
-            {t("run_page.step.output_also")}{" "}
-            {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
-            <Link href={`/runs/${encodeURIComponent(agentRun)}#${ANSWER_HEADING}`} className="font-medium text-accent underline underline-offset-4">
-              {t("run_page.step.output_agent_answer")}
-            </Link>
-          </p>
-        )}
-      </div>
-    </section>
+      {agentRun && tab === "output" && dataKept && (
+        // Two records of one result, linked to each other (the user's decision 3): the agent run's answer.
+        <p data-testid="step-output-agent-answer" className="text-sm text-fg-muted">
+          {t("run_page.step.output_also")}{" "}
+          {/* eslint-disable-next-line oaf/control-target -- a link inside a sentence: inline text, the size of its words */}
+          <Link href={`/runs/${encodeURIComponent(agentRun)}#${ANSWER_HEADING}`} className="font-medium text-accent underline underline-offset-4">
+            {t("run_page.step.output_agent_answer")}
+          </Link>
+        </p>
+      )}
+    </div>
   );
 }
 

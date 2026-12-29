@@ -1010,6 +1010,7 @@
     "banner": {
       "technical_details": "Technical details",
       "show_technical_details": "Show technical details",
+      "details": "Details",
       "next_step": "Try again. If it keeps failing, tell whoever runs OAF and give them the report.",
       "copy_report": "Copy report",
       "copied": "Copied",
@@ -1756,6 +1757,7 @@
         "run_input": "This run's input came from outside."
       },
       "child_hidden": "A step you can't open",
+      "agent_unnamed": "An agent you can't see",
       "usage_still_running": "({count} still running, updating)",
       "tool_stopped": "Stopped",
       "tool_stopped_note": "The run ended before this call finished.",

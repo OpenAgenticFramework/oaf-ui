@@ -391,9 +391,9 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
-- Run page workbench: `--oaf-bench-side` (the right panel's width), `--oaf-bench-dock` (the bottom panel's height) and
-  `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
-  by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
+- Run page workbench: `--oaf-bench-side` (the right panel's width, the person's kept size) and `--oaf-bench-h` (the
+  grid's height) are set at run time by `RunWorkbench.tsx`, read only by `screens/m09/runWorkbench.css` (see LAYOUT.md
+  "The run page's workbench"; wave 2 C4b removed the bottom panel and its `--oaf-bench-dock`).
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
   `--oaf-shell-avatar-size` (28 at the default text size, `1.75rem`, the account button's initials disc; not a control,
   so it does not grow to 44 on touch), `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),

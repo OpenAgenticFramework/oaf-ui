@@ -3,7 +3,8 @@
 
 /**
  * The run header's Input and Result rows in a real browser (runs step 2b; the user's answers of 2026-12-24):
- * two rows below 1600 px of viewport and one line from 1600 px; a link chooses its step in place. HIG first
+ * two rows below 960 px of viewport and one line from 960 px (wave 2 M1; it was 1600); a link chooses its step in
+ * place. HIG first
  * (TOKENS.md "Sizes") replaced the 24 px links for a fine pointer: each link has a 44 px hit region at every
  * pointer, drawn compact (28) with a fine pointer from 600 px and 44 tall on touch or under 600 px.
  */
@@ -27,9 +28,10 @@ async function openRun(page: Page, runId: string) {
 const box = async (page: Page, id: string) => (await page.getByTestId(id).boundingBox())!;
 
 for (const [width, oneLine] of [
-  [1280, false],
-  [1599, false],
-  [1600, true],
+  [800, false],
+  [959, false],
+  [960, true],
+  [1280, true],
   [1920, true],
 ] as const) {
   test(`at ${width} px the Input and Result are ${oneLine ? "on one line" : "two rows"}`, async ({ page }) => {
@@ -124,7 +126,7 @@ test("a header link chooses its step in place, on its Output, with focus on the 
   expect(new URL(page.url()).searchParams.get("step")).toBe("intake");
   await page.goBack();
   await expect(panel).toHaveCount(0);
-  await expect(page.getByTestId("run-side").getByRole("heading", { level: 2, name: "Run summary" })).toBeVisible();
+  await expect(page.getByTestId("run-side").getByRole("heading", { level: 2, name: "This run" })).toBeVisible();
   await settled(page);
   expect(await axe(page)).toEqual([]);
 });

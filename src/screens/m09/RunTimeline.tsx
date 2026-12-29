@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The workflow run's log** (oaf-ui#26, oaf-ui#116; runs step 2: the "Logs" part of the bottom panel): every event in
- * stream order, and for a step event the node it belongs to, as a button that chooses that step. It is the one place
+ * **The workflow run's log** (oaf-ui#26, oaf-ui#116; runs step 2, wave 2 C4b: the right panel's "Logs" tab): every
+ * event in stream order, and for a step event the node it belongs to, as a button that chooses that step. It is the one place
  * the run's log lines are shown: the step's panel only counts them and turns on "Only the selected step".
  * Each row carries the same detail the plain timeline does (`eventDetail`): a log line's text, the
  * reason a run or a box stopped (OpenAgenticFramework#652). The chosen step's names are marked (`aria-current`).
@@ -55,7 +55,7 @@ export function RunTimeline({
       {shown.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("runs.run.waiting_for_events")}</p>
       ) : (
-        <ol aria-label={t("run_page.dock.logs")} data-testid="workflow-timeline" className="grid gap-stack-sm">
+        <ol aria-label={t("run_page.log.logs")} data-testid="workflow-timeline" className="grid gap-stack-sm">
           {shown.map((event) => {
             const node = nodeOf(event, model);
             const detail = eventDetail(event);

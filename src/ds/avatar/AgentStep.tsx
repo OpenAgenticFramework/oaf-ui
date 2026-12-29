@@ -27,8 +27,9 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
 }
 
 /**
- * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at
- * the tile's own 32 px; 16 or 20 where a list of steps names it inline.
+ * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the canvas
+ * tile's own 32 px, or smaller where the step is a row (the canvas's List and a trace's child run, 20 px; a Timeline row, 16 px). Never a generic glyph: the same
+ * avatar as the agent's card, wherever the step shows.
  */
 export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: string; size?: 16 | 20 | 32; className?: string }) {
   const api = useOptionalApiContext();
