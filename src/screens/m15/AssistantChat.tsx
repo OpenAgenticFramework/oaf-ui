@@ -35,10 +35,11 @@
  */
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -169,6 +170,33 @@ export function AssistantChat({
   const giveUpAt = startedAt + ANSWER_GIVE_UP_MS;
   // The time a person took to answer is not the assistant's: the bounds start over once they have.
   const heldByPerson = Boolean(waitingForYou);
+  // On a phone's sheet (the panel's own breakpoint) a request waiting for the person comes first (oaf-ui#326):
+  // the conversation steps away until it is answered, unless the person asks to see it. Wider panels keep
+  // the conversation's own height, as before.
+  const phoneRequest = useMediaQuery(MOBILE_QUERY) && !!pinned && heldByPerson;
+  const [conversationShown, setConversationShown] = useState(false);
+  // Shown for this wait only: once it ends, the next request comes first again (adjusted while rendering).
+  const [wasPhoneRequest, setWasPhoneRequest] = useState(phoneRequest);
+  if (wasPhoneRequest !== phoneRequest) {
+    setWasPhoneRequest(phoneRequest);
+    if (!phoneRequest) setConversationShown(false);
+  }
+  const requestFirst = phoneRequest && !conversationShown;
+  const historyId = useId();
+  const showRef = useRef<HTMLButtonElement>(null);
+  // The button pressed goes away with the change, so focus follows: to the conversation shown, or back to
+  // Show conversation once it is hidden again. Only after a press, never on a wait starting or ending.
+  const toggled = useRef(false);
+  useEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    if (conversationShown) document.getElementById(historyId)?.focus();
+    else showRef.current?.focus();
+  }, [conversationShown, historyId]);
+  const showConversation = (shown: boolean) => {
+    toggled.current = true;
+    setConversationShown(shown);
+  };
   /**
    * How often the conversation and its turns are read while a request waits for the person. Not
    * every second: a run parked on an approval goes no further until it is answered, and the builder
@@ -308,10 +336,11 @@ export function AssistantChat({
         else onSend();
       }}
     >
-      {/* While a request docked above it waits, the box cannot send ("answer first"), so it gives the request
-          two of its four rows (oaf-ui#326); it can still be written in, and its handle still enlarges it. */}
+      {/* On a phone's sheet, while a request docked above it waits, the box cannot send ("answer first"), so it
+          gives the request two of its four rows (oaf-ui#326); it can still be written in, and its handle still
+          enlarges it. */}
       <Field label={t("assistant.chat.message")}>
-        {(p) => <Textarea {...p} ref={boxRef} rows={pinned && heldByPerson ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
+        {(p) => <Textarea {...p} ref={boxRef} rows={requestFirst ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
       </Field>
       <div className="flex flex-wrap items-center gap-4">
         <Button
@@ -332,7 +361,21 @@ export function AssistantChat({
   return (
     <section aria-label={t("assistant.chat.history")} className={onShowSteps ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-3"}>
       {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
-      <History scroll={!!onShowSteps} count={shown.length + (unsent ? 1 : 0)} yieldTo={!!pinned}>
+      {requestFirst && (
+        // What stands in for the conversation while it gives way: why it is away, and the way back to it.
+        <p data-testid="conversation-away" className="mt-auto flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
+          {t("assistant.chat.away")}
+          <Button ref={showRef} variant="link" size="link" className="text-xs" aria-expanded={false} aria-controls={historyId} onClick={() => showConversation(true)}>
+            {t("assistant.chat.away_show")}
+          </Button>
+        </p>
+      )}
+      {phoneRequest && conversationShown && (
+        <Button variant="link" size="link" className="w-fit text-xs" aria-expanded aria-controls={historyId} onClick={() => showConversation(false)}>
+          {t("assistant.chat.away_hide")}
+        </Button>
+      )}
+      <History scroll={!!onShowSteps} count={shown.length + (unsent ? 1 : 0)} away={requestFirst} id={historyId}>
       {items.length === 0 && unsent === null && !turns.isPending ? (
         // A change conversation is about something that exists (#643): its words load with the builder.
         <p className="text-sm text-fg-muted">{t(conversation.mode.startsWith("change_") ? "builder_words.empty_change" : "assistant.chat.empty")}</p>
@@ -356,7 +399,12 @@ export function AssistantChat({
       {slow && !heldByPerson && <Banner tone="info" data-testid="assistant-slow" title={t("builder_busy.slow_title")}>{t("builder_busy.slow_body")}</Banner>}
       {footer}
       </History>
-      {pinned}
+      {pinned && (
+        // While the request comes first it has a floor (its title and Approve and Reject), in rem so it grows
+        // with the text: when even that does not fit (large text), the sheet scrolls rather than squeezing the
+        // request to a strip. The wrapper stays either way, so the request keeps where it was scrolled.
+        <div className={requestFirst ? "flex min-h-[min(12rem,45dvh)] flex-col" : "flex min-h-0 flex-col"}>{pinned}</div>
+      )}
       {error && <ApiErrorMessage error={error} />}
 
       {!own ? (
@@ -390,14 +438,15 @@ export function AssistantChat({
  * In a builder the history scrolls inside its panel and sticks to the newest message, with the
  * answer box always below it (OpenAgenticFramework#600); elsewhere it is part of the page.
  */
-function History({ scroll, count, yieldTo, children }: { scroll: boolean; count: number; yieldTo: boolean; children: ReactNode }) {
+function History({ scroll, count, away, id, children }: { scroll: boolean; count: number; away: boolean; id: string; children: ReactNode }) {
   const t = useT();
   if (!scroll) return <>{children}</>;
   return (
-    // The conversation keeps some height of its own (oaf-ui#134), except to a request docked above the box:
-    // the request is what the person must act on, so on a short window (a phone's sheet) the conversation
-    // gives up its room first and the request keeps its words and its Approve and Reject (oaf-ui#326).
-    <StickyScroll className={yieldTo ? "min-h-0" : "min-h-32"} count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
+    // The conversation keeps some height of its own (oaf-ui#134): a request docked above the box scrolls
+    // inside its dock rather than squeezing the conversation to nothing on a short window. On a phone's sheet
+    // the request comes first (oaf-ui#326): the conversation steps away (out of view, the tab order and the
+    // accessibility tree) until the person answers or asks to see it.
+    <StickyScroll id={id} hidden={away} className="min-h-32" count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
       <div className="grid grid-cols-1 gap-3 pr-1">{children}</div>
     </StickyScroll>
   );

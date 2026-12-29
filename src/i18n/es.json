@@ -2335,7 +2335,10 @@
       "approved_auto_generic": "Una solicitud se aprobó automáticamente.",
       "approved_unknown": "Se aprobó una solicitud.",
       "new_messages": "Mensajes nuevos",
-      "messages_scroll": "Mensajes"
+      "messages_scroll": "Mensajes",
+      "away": "Conversación oculta hasta que respondas.",
+      "away_show": "Mostrar conversación",
+      "away_hide": "Ocultar conversación"
     },
     "workflow_builder": {
       "title": "Construyendo un flujo de trabajo con el asistente",

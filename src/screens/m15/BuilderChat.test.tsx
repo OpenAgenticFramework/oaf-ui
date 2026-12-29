@@ -127,25 +127,46 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
     expect(await screen.findByTestId("needs-you", {}, { timeout: 5_000 })).toHaveTextContent("Needs you");
     await user.click(screen.getByRole("button", { name: "Open Assistant" }));
     const chat = (await screen.findAllByRole("region", { name: "Conversation with the assistant" }))[0];
-    const waiting = await within(chat).findByTestId("waiting-for-you", {}, { timeout: 5_000 });
+    const card = await within(chat).findByTestId("approval-card", {}, { timeout: 5_000 });
+    // The request comes first on the phone's sheet (oaf-ui#326): the conversation steps away, out of the
+    // accessibility tree and the tab order, and a line says why and offers the way back. The box, which
+    // cannot send until the person answers, gives the request two of its rows.
+    expect(within(chat).queryByRole("region", { name: "Messages" })).toBeNull();
+    expect(within(chat).getByTestId("conversation-away")).toHaveTextContent("Conversation hidden until you answer");
+    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
+    await user.click(within(chat).getByRole("button", { name: "Show conversation" }));
+    const messages = within(chat).getByRole("region", { name: "Messages" });
+    // Focus follows the button that went away: to the conversation now shown.
+    await waitFor(() => expect(messages).toHaveFocus());
+    // Pinned: out of the conversation's scroll, just above the box, which is back to its four rows.
+    expect(messages).not.toContainElement(card);
+    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "4");
+    expect(within(chat).getByRole("button", { name: "Hide conversation" })).toHaveAttribute("aria-controls", messages.id);
+    const waiting = within(chat).getByTestId("waiting-for-you");
     // The Needs you badge leads (the solid status pill), then the line.
     expect(waiting).toHaveTextContent(/^Needs you\s*Waiting for you:\s*Test /);
-    const card = within(chat).getByTestId("approval-card");
-    // Pinned: out of the conversation's scroll, just above the box.
-    expect(within(chat).getByRole("region", { name: "Messages" })).not.toContainElement(card);
-    // The request comes first (oaf-ui#326): the conversation gives up its room to it, and the box, which
-    // cannot send until the person answers, gives it two of its rows.
-    expect(within(chat).getByRole("region", { name: "Messages" }).parentElement).toHaveClass("min-h-0");
-    expect(within(chat).getByRole("region", { name: "Messages" }).parentElement).not.toHaveClass("min-h-32");
-    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
     // Scrolled to and focused, so a keyboard user is there too.
     const scrolled = vi.spyOn(card, "scrollIntoView").mockImplementation(() => undefined);
     await user.click(within(waiting).getByRole("button", { name: /^Test / }));
     expect(scrolled).toHaveBeenCalled();
     expect(card).toHaveFocus();
+    // Hidden again, the way back is offered again.
+    await user.click(within(chat).getByRole("button", { name: "Hide conversation" }));
+    expect(within(chat).queryByRole("region", { name: "Messages" })).toBeNull();
+    await waitFor(() => expect(within(chat).getByRole("button", { name: "Show conversation" })).toHaveFocus());
   } finally {
     window.innerWidth = width;
   }
+});
+
+test("beside the diagram (no sheet) a waiting request leaves the conversation and the box as they are", async () => {
+  // oaf-ui#326 changes the phone's sheet only: a wider panel keeps the conversation and the box's four rows.
+  const { chat } = await built();
+  await within(chat).findByTestId("approval-card", {}, { timeout: 5_000 });
+  expect(within(chat).getByRole("region", { name: "Messages" })).toBeVisible();
+  expect(within(chat).queryByTestId("conversation-away")).toBeNull();
+  expect(within(chat).queryByRole("button", { name: /conversation$/ })).toBeNull();
+  expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "4");
 });
 
 test("the time a person takes to answer is not counted as the assistant taking a while", async () => {

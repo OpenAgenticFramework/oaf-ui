@@ -4,6 +4,10 @@ Date 2026-12-12 · Chromium headless (Playwright) · axe-core, tags wcag2a/2aa/2
 
 **Scope notes.** The mockup bar (gallery toolbar injected by `mock.js`) is on in every screenshot, so it overlaps the composer / approval on several shots (worst on mobile). It is review chrome, so I excluded it from tap-target and overflow findings. The host has no system fonts, so the `⌘` / `⏎` glyphs render as tofu in the screenshots. That is a rendering artefact of this machine, not a mockup bug, but check it on a real browser. JS is on throughout, and the no-JS default state was not tested.
 
+> Note (2026-12-29, oaf-ui#326): the "≥ 40 % conversation" figures below are records of the mockup QA run. The
+> rule changed for the phone's sheet: the request comes first and the conversation may step away until the
+> person answers (see `components/COMPONENTS.md`, approval dock).
+
 ## Verdict (go / no-go)
 
 **GO for team review, with 4 fixes first.** The foundation is solid. `tools/lint.mjs` passes, there are zero external requests, no broken links, one h1 on every page, axe is clean on 45 of 47 pages in all three variants, every primary button is ≥ 44 px on mobile, and the glossary is clean apart from one word. Fix before the review, since reviewers will hit them in minutes:

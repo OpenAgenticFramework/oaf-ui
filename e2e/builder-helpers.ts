@@ -63,12 +63,17 @@ export async function expectLogMatchesCalls(lines: Locator, calls: () => Promise
 /**
  * The request docked above the box can be read and answered where it stands (oaf-ui#326): the dock has the
  * room for its title and the start of its words above Approve and Reject, and both buttons are whole, inside
- * the dock and on screen, with no scrolling. "Approve is in view" alone passed on a 38 px strip that showed
- * only the buttons' top edges. Measure once the sheet has stopped moving.
+ * the dock and on screen, with no scrolling inside the dock. "Approve is in view" alone passed on a 38 px strip
+ * that showed only the buttons' top edges. Measure once the sheet has stopped moving. `minHeight` raises the
+ * dock's floor (large text), where a long title may run under the sticky actions and is read by scrolling the
+ * dock (`wholeTitle: false`); the panel is scrolled to the dock first, as a person would.
  */
-export async function expectRequestReadable(page: Page) {
+export async function expectRequestReadable(page: Page, { minHeight, wholeTitle = true }: { minHeight?: number; wholeTitle?: boolean } = {}) {
   const dock = builderPanel(page).getByTestId("builder-requests");
   const card = dock.getByTestId("approval-card");
+  // With large text the panel scrolls: bring the dock's foot (its Approve and Reject) into view.
+  if (minHeight === undefined) await dock.scrollIntoViewIfNeeded();
+  else await dock.evaluate((el) => el.scrollIntoView({ block: "end" }));
   const [box, approve, reject, title] = await Promise.all([
     dock.boundingBox(),
     card.getByRole("button", { name: "Approve" }).boundingBox(),
@@ -78,12 +83,14 @@ export async function expectRequestReadable(page: Page) {
   const view = page.viewportSize()!;
   expect(box && approve && reject && title, "the dock, its title and both buttons are drawn").toBeTruthy();
   // Room to read: at least 140 px of the card above its actions (its title, the Needs you line and the
-  // first lines of its words), and the dock at least a quarter of the screen.
-  expect(box!.height, "the dock's height").toBeGreaterThanOrEqual(Math.min(200, view.height / 4));
+  // first lines of its words), and the dock at least 180 px (or a fifth of the screen). On a phone the line
+  // that stands in for the conversation takes about 40 px of what the dock had.
+  expect(box!.height, "the dock's height").toBeGreaterThanOrEqual(minHeight ?? Math.min(180, view.height / 5));
   expect(approve!.y - box!.y, "the room above Approve and Reject").toBeGreaterThanOrEqual(140);
   expect(title!.y, "the title starts inside the dock").toBeGreaterThanOrEqual(box!.y);
+  if (wholeTitle) expect(title!.y + title!.height, "the title ends above the actions").toBeLessThanOrEqual(approve!.y);
   for (const [name, b] of [["Approve", approve!], ["Reject", reject!]] as const) {
-    expect(b.y, `${name} starts inside the dock`).toBeGreaterThanOrEqual(box!.y);
+    expect(b.y, `${name} starts inside the dock`).toBeGreaterThanOrEqual(Math.max(box!.y, 0));
     expect(b.y + b.height, `${name} ends inside the dock`).toBeLessThanOrEqual(box!.y + box!.height + 0.5);
     expect(b.y + b.height, `${name} ends on screen`).toBeLessThanOrEqual(view.height);
   }

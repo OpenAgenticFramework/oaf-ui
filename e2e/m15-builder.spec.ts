@@ -525,10 +525,11 @@ test("on a phone the builder is a sheet over the diagram, and its request is pin
   // The sheet starts as its peek: the head, which says the assistant needs the person.
   await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
   await panel(page).getByRole("button", { name: "Open Assistant" }).click();
-  const waiting = chat(page).getByTestId("waiting-for-you");
-  await expect(waiting).toContainText("Waiting for you:");
   const pinned = card(page);
   await expect(pinned).toBeVisible();
+  // The request comes first (oaf-ui#326): the conversation steps away, and a line says why and how to see it.
+  await expect(chat(page).getByTestId("conversation-away")).toBeVisible();
+  await expect(chat(page).getByTestId("sticky-scroll")).toBeHidden();
   // Pinned: out of the conversation's scroll, right above the box, both on screen.
   await expect(chat(page).getByTestId("sticky-scroll").getByTestId("approval-card")).toHaveCount(0);
   // The sheet is still rising just after the click, and two boxes read one after the other would be from
@@ -542,8 +543,43 @@ test("on a phone the builder is a sheet over the diagram, and its request is pin
   await expectRequestReadable(page);
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways).toBeLessThanOrEqual(0);
+  expect(await axe(page), "request first").toEqual([]);
+  // The way back: the conversation shows again with its "Waiting for you" line.
+  await chat(page).getByRole("button", { name: "Show conversation" }).click();
+  await expect(chat(page).getByTestId("waiting-for-you")).toContainText("Waiting for you:");
+  await chat(page).getByRole("button", { name: "Hide conversation" }).click();
+  await expect(chat(page).getByTestId("sticky-scroll")).toBeHidden();
   await approve(page, pinned);
   await expect(card(page)).toContainText("Publish");
   await settled(page);
   expect(await axe(page)).toEqual([]);
+});
+
+test("on a phone with text at 200 % the request keeps its floor and the sheet scrolls to it", async ({ page }) => {
+  // oaf-ui#326 review: with large text the sheet's head alone fills most of the screen (#352). The request
+  // keeps a floor (12rem, or 45 % of the view) instead of being squeezed to nothing (0 px before); the sheet
+  // scrolls to reach its Approve and Reject.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await build(page, PLAIN);
+  await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
+  await panel(page).getByRole("button", { name: "Open Assistant" }).click();
+  await expect(card(page)).toBeVisible();
+  await settled(page);
+  // The floor is min(12rem, 45dvh): 380 px here. The title runs to six lines and is read by scrolling the dock.
+  await expectRequestReadable(page, { minHeight: 0.45 * 844 - 1, wholeTitle: false });
+});
+
+test("beside the diagram a waiting request leaves the conversation and the box as they were", async ({ page }) => {
+  // oaf-ui#326 changes the phone's sheet only: at 1280 x 720 the conversation keeps its own height and the
+  // box its four rows while a request waits.
+  await visit(page);
+  await build(page, PLAIN);
+  await expect(card(page)).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  await expect(chat(page).getByTestId("conversation-away")).toHaveCount(0);
+  await expect(chat(page).getByTestId("sticky-scroll")).toBeVisible();
+  expect((await chat(page).getByTestId("sticky-scroll").boundingBox())!.height).toBeGreaterThanOrEqual(128);
+  await expect(chat(page).getByLabel("Message the assistant")).toHaveAttribute("rows", "4");
 });
