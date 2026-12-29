@@ -105,7 +105,7 @@ test("the shell's offline banner: shown once while the network is cut, its refre
   await expect(page.locator('.oaf-toast[data-tone="success"]')).toContainText("Back online");
 });
 
-test("an unknown address: We can't find this page, the address, Go to Home and Back, on the blocked tile", async ({ page }) => {
+test("an unknown address: We can't find this page, the address, Go to Home and Back, under the not-found drawing", async ({ page }) => {
   await screenAt(page, "/agnets/research");
   const page404 = page.getByTestId("not-found");
   await expect(page.getByRole("heading", { level: 1, name: "We can't find this page" })).toBeVisible();
@@ -113,18 +113,18 @@ test("an unknown address: We can't find this page, the address, Go to Home and B
   await expect(page404).toContainText("Page not found");
   await expect(page404.getByRole("link", { name: "Go to Home" })).toBeVisible();
   await expect(page404.getByRole("button", { name: "Back" })).toBeVisible();
-  const tile = page404.locator(".oaf-blocked-tile");
-  expect(await tile.evaluate((el) => getComputedStyle(el).width)).toBe("56px");
-  // The tile's mark and the word are in the blocked tone (amber), not the accent.
-  const tone = await tile.evaluate((el) => {
+  // The drawing is decoration in the neutral tint; the state is the word, in the blocked tone (amber), not the accent.
+  await expect(page404.locator('[data-illustration="notFound"]')).toHaveAttribute("aria-hidden", "true");
+  const word = page404.getByText("Page not found");
+  const tone = await word.evaluate((el) => {
     const probe = document.createElement("span");
     probe.className = "text-blocked";
     document.body.append(probe);
     const colour = getComputedStyle(probe).color;
     probe.remove();
-    return { tile: getComputedStyle(el).color, blocked: colour };
+    return { word: getComputedStyle(el).color, blocked: colour };
   });
-  expect(tone.tile).toBe(tone.blocked);
+  expect(tone.word).toBe(tone.blocked);
 });
 
 test("a run that cannot be opened has the blocked look, its way back and Copy link", async ({ page }) => {
@@ -133,7 +133,7 @@ test("a run that cannot be opened has the blocked look, its way back and Copy li
   await expect(blocked).toBeVisible();
   await expect(blocked).toContainText("Can't open");
   await expect(blocked.getByRole("button", { name: "Copy link" })).toBeVisible();
-  await expect(blocked.locator(".oaf-blocked-tile[data-shackle]")).toBeVisible();
+  await expect(blocked.locator('[data-illustration="blocked"]')).toBeVisible();
 });
 
 test("reduced motion: nothing runs; the busy edge is dashed, the icons still, the lock closed and the offline banner whole", async ({ page, context }) => {
@@ -149,15 +149,15 @@ test("reduced motion: nothing runs; the busy edge is dashed, the icons still, th
   expect(await page.locator(`${NOTICES} [data-busy]`).first().evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("dashed");
   await expect(holder.locator("[data-reconnecting]")).toBeVisible();
   expect(await holder.locator(".oaf-notice").first().evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-  // The blocked tile is in place and its shackle closed (no offset left).
-  const shackle = page.getByTestId("gallery-blocked").locator(".oaf-blocked-tile svg > path");
-  expect(await shackle.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+  // The blocked drawing is whole: its reveal does not move.
+  const reveal = page.getByTestId("gallery-blocked").locator(".oaf-illustration__reveal");
+  expect(await reveal.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await context.setOffline(false);
 
   await screenAt(page, "/agnets/research");
   await settled(page);
   expect(await running(page, "[data-blocked]")).toBe(0);
-  await expect(page.getByTestId("not-found").locator(".oaf-blocked-tile")).toBeVisible();
+  await expect(page.getByTestId("not-found").locator('[data-illustration="notFound"]')).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {

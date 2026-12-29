@@ -65,13 +65,13 @@ test("search goes to the server and narrows the list, including by email", async
   expect(await screen.findByText("Bruno Díaz")).toBeInTheDocument();
 });
 
-test("a server with no accounts yet says so in the empty look, with its icon", async () => {
+test("a server with no accounts yet says so in the empty look, with its drawing", async () => {
   const fake = operator();
   fake.directoryUsers = [];
   await renderSignedIn(fake, () => <Directory view="users" />);
   expect(await screen.findByRole("heading", { level: 2, name: "There are no accounts yet." })).toBeVisible();
   expect(screen.getByText("Accounts appear here as people sign up or are invited.")).toBeVisible();
-  expect(document.querySelector("[data-feedback-tile]")).not.toBeNull();
+  expect(document.querySelector("[data-illustration]")).toHaveAttribute("aria-hidden", "true");
 });
 
 test("more rows load on request", async () => {

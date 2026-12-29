@@ -22,6 +22,10 @@
  *   ends, a failed one included; the wizard reads the conversation while it waits, and once it is
  *   closed says the assistant stopped and offers to start again, rather than "The assistant is
  *   thinking…" for good (oaf-api#599).
+ * - **A drawing heads it** (TOKENS.md "Illustrations", electric blue, decoration): while it starts, describe the
+ *   job, the assistant builds the steps, an agent comes out (`onboarding`); during the questions, a question and
+ *   its answer, one at a time (`onboardingAsk`). It goes once Home's start is shown: its example cards carry
+ *   their own drawings, and one kind of drawing at a time is enough.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
@@ -31,6 +35,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
+import { Illustration } from "../../ds/illustration";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -125,6 +130,8 @@ export default function OnboardingWizard() {
   const mayConverse = useMyActions().has(ASSISTANT_CONVERSE);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  /** Which part of the wizard is on screen, for its drawing: starting, the questions, or Home's start. */
+  const [phase, setPhase] = useState<WizardPhase>("start");
 
   /**
    * **Find or start, decided on a fresh read.** The person's open onboarding conversation is looked
@@ -188,6 +195,7 @@ export default function OnboardingWizard() {
 
   return (
     <section aria-labelledby="onboarding-title" className="grid gap-4">
+      {phase !== "done" && <Illustration key={phase} name={phase === "ask" ? "onboardingAsk" : "onboarding"} />}
       <div className="grid gap-1">
         <h2 id="onboarding-title" className="text-lg font-semibold">
           {t("assistant.onboarding.title")}
@@ -198,7 +206,7 @@ export default function OnboardingWizard() {
       {!mayConverse ? (
         <LockLine message={t("assistant.chat.not_allowed")} />
       ) : conversation ? (
-        <Questions key={conversation.id} conversation={conversation} onRestart={() => void restart()} />
+        <Questions key={conversation.id} conversation={conversation} onRestart={() => void restart()} onPhase={setPhase} />
       ) : (
         !error && (
           <AssistantWorking gerund={false}>{t("assistant.onboarding.starting")}</AssistantWorking>
@@ -209,7 +217,9 @@ export default function OnboardingWizard() {
   );
 }
 
-function Questions({ conversation, onRestart }: { conversation: Conversation; onRestart(): void }) {
+type WizardPhase = "start" | "ask" | "done";
+
+function Questions({ conversation, onRestart, onPhase }: { conversation: Conversation; onRestart(): void; onPhase(phase: WizardPhase): void }) {
   // The assistant's questions are markdown: start loading the renderer with the conversation.
   useEffect(preloadMarkdown, []);
   const t = useT();
@@ -242,6 +252,8 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
   const slow = !view.finished && !view.awaitingAnswer && turns.dataUpdatedAt > turnsUntil;
   // Read while the wizard waits on the run, under the turns' bound: a closed one is a run that ended.
   const end = useConversationEnd(conversation, (readAt) => readAt <= Math.max(turnsUntil, profileUntil));
+  const phase: WizardPhase = view.done || saveTimedOut ? "done" : "ask";
+  useEffect(() => onPhase(phase), [onPhase, phase]);
 
   if (view.done) return <HomeStart level={2} />;
   // Once the fifth answer is in, a run that ends is the wizard finishing: the saving and build-choice

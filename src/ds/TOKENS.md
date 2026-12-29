@@ -19,7 +19,8 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 4. **Colour never carries meaning alone.** Every status also has an icon and a word.
 5. **One accent.** `accent` is for the primary action, links, focus and the current item.
    Never decoration, headings or illustrations. Working, starting, queued, loading, saving and progress use
-   `activity`, never `accent`.
+   `activity`, never `accent`. One named exception: the electric blue tint of `Illustration` equals the accent
+   ("Illustrations" under Colour).
 6. **Brand.** An installation may override only `--oaf-brand-accent`, `--oaf-brand-accent-dark`,
    `--oaf-brand-radius-scale`, `--oaf-brand-font-sans`, `--oaf-brand-font-display`. Accent hover, selected fill,
    selection and focus derive from the accent through `color-mix`.
@@ -406,6 +407,62 @@ system fonts in body copy and captions, and `typography.md › Using custom font
 behaviours system fonts have (Dynamic Type, Bold Text). IBM Plex Sans for body would also add the 400 and 500 weights
 and a fallback face for each.
 
+### Illustrations
+
+**Illustrations (user, 2026-12-28).** Rule 5 exception: the `Illustration` component's electric blue tint may equal
+the accent. Only there: decorative, `aria-hidden`, never a control, a link or a state.
+
+Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full scope"): `Illustration` from
+`src/ds/illustration` with a named drawing (`name`). The drawings are inline SVG drawn for oaf-ui and versioned in
+`src/ds/illustration/drawings.tsx`; nothing is copied from another product or picture. Never draw one in a view.
+
+- **Vocabulary.** OAF's diagram in miniature: steps as rounded boxes and circles, edges with a chevron, left to right
+  in the data-flow direction; plus the plain objects a screen talks about (a page, an envelope, a ticket, a tray, a
+  list). No people, scenes, logos or isometric views. Each drawing says something true about its screen.
+- **Rendering.** Each shape is drawn twice: a faint solid trace (`--oaf-illustration-stroke` 1 px at
+  `--oaf-illustration-trace-opacity` 22 %) and rows of round dots over it (`--oaf-illustration-dot-size` 1.7 px every
+  `--oaf-illustration-dot-pitch` 3.2 user units). Node dots are solid. One or two shapes may hold a faint dot grid
+  (`--oaf-illustration-fill-opacity` 45 %). One tint per drawing.
+- **Panel.** Its own solid panel (`--oaf-illustration-panel`: `bg-subtle` in light; in dark the near-black page colour
+  inside the raised card, `bg-surface`, of an empty state), with the card radius (`--oaf-illustration-radius`), so no
+  page dot falls inside a drawing. Sizes: `--oaf-illustration-panel-width` by `-height`, 176 by 104 (160 by 96 under
+  600 px) for empty states, onboarding and the blocked page; `--oaf-illustration-band-height` 64, as wide as the card,
+  for Home's example cards.
+- **Tints** (`data-tint`, fixed per drawing, never chosen by the caller): white-grey `--oaf-illustration-line`
+  (`gray-600` light, `gray-150` dark) for workflow examples, no match and every other empty state; electric blue
+  `--oaf-illustration-blue` (= `accent`) for agent examples, the agents empty state and onboarding; teal
+  `--oaf-illustration-teal` (= `needs-you`) only on the Needs you screen. `--oaf-illustration-tone` is the drawing's
+  tint, set by `illustration.css`. On their panels (`check:contrast`, non-text, needs 3): light line 6.85, blue 6.10,
+  teal 5.67; dark line 13.63, blue 7.63, teal 9.31; with increased contrast full ink, 17.21 light and 20.11 dark.
+- **Glow and wash.** Dark: a soft glow, two drop-shadows in the tint (`--oaf-illustration-glow`), only on the
+  drawing, never on text, controls, focus rings or the canvas. Light: no glow; a soft radial wash of the tint behind
+  the drawing (`--oaf-illustration-wash` 7 %).
+- **Modes.** Increased contrast: solid 2 px lines (`--oaf-illustration-stroke-more`) in full ink (`fg`), no dots, no
+  grid, no glow, no wash. Forced colours: solid 2 px lines in `CanvasText` on `Canvas`, no dots, grid, glow or wash.
+  Reduced transparency: no glow, no wash (the dots stay).
+- **Motion.** One draw-in, left to right, over `duration-illustrate` (640 ms, `ease-out`): a mask that opens by
+  `transform`. Never loops; nothing moves under reduced motion. `draw={false}` skips it.
+- **Meaning.** Always decoration: the panel is `aria-hidden`, never a control, a link or a state. The words beside it
+  carry the meaning; a status stays on the status tokens and is written in words (the blocked page's "Can't open",
+  in the blocked tone with its icon, under a neutral drawing).
+- **Where** (the names in `drawings.tsx`): every `EmptyState` (the area's own drawing, `runs`, `agents`, `workflows`,
+  `connections`, `templates`, `needsYou`; otherwise `empty`), every `NoMatch` (`noMatch`), the blocked page
+  (`blocked`, `notFound`), onboarding (`onboarding`, then `onboardingAsk` during the questions) and Home's four example
+  cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`). Not on list rows, toolbars, the canvas (the
+  empty canvas keeps its 56 px tile, `--oaf-feedback-tile`) or next to an agent's avatar in its place: drawings never
+  replace avatars.
+
+HIG (apple-design skill, `references/hig/`):
+
+| Topic | HIG | What we do |
+|---|---|---|
+| Glow and dots | `branding.md` › Best practices: "Ensure branding always defers to content" | Only inside decorative, aria-hidden drawings on their own panel |
+| Increased contrast | `color.md` › Best practices: "Make sure all your app's colors work well in light, dark, and increased contrast contexts" | Solid 2 px lines in full ink, no dots, no glow, no wash |
+| Reduced transparency | `dark-mode.md` › Best practices: test "with Increase Contrast and Reduce Transparency turned on (both separately and together)" | No glow, no wash |
+| Motion | `motion.md` › Best practices: "Don't add motion for the sake of adding motion" | One 640 ms draw-in, no loop, none under reduced motion |
+| Colour meaning | `color.md` › Best practices: "Avoid using the same color to mean different things" | Teal only on the Needs you screen; a status never by a drawing's colour |
+| Forced colours | No HIG page: a web-only mode (our judgment) | `CanvasText` solid lines |
+
 ## Shape, depth, layers
 
 - Radius: `rounded-sm` 4 (badges, checkboxes, kbd), `rounded-md` 6 (buttons, inputs, menu items, tabs), `rounded-lg` 10
@@ -564,7 +621,7 @@ only tokens. Rings draw on the host's `::after` in `--fb-tone` (default the host
 | `fb-bar-indeterminate` | One element: the track and a travelling activity segment, `--oaf-activity-bar-height` high | loop-slow | static stripes along the bar |
 | `fb-sheen` | A neutral sheen across a skeleton block (`bg-skeleton`) | loop-slow | faint static stripes |
 | `fb-enter` | Arrives: fade, 4 px rise, scale from 0.96 | enter | none |
-| `fb-settle` | A tile settles from above (empty, blocked) | slow | none |
+| `fb-settle` | A mark settles from above (a lock, a blocked icon) | slow | none |
 | `fb-pop` | An icon pops with a small overshoot (an error's icon) | slow | none |
 | `fb-draw` (+ `fb-draw-illustrate`) | On an `<svg>` whose shapes have `pathLength="1"`: the lines draw in, 120 ms apart | draw (illustrate) | complete drawing |
 | `fb-ring-once` (+ `fb-ring-large`) | One ring out from an outcome that just landed; remove the class after 4 s | cue | static 2 px ring while present |
@@ -576,8 +633,8 @@ only tokens. Rings draw on the host's `::after` in `--fb-tone` (default the host
 Component tokens these and the feedback patterns read: `--oaf-activity-ring-width` 2, `-spinner-size` 20, `-bar-height` 3,
 `-dot-size` 6, `-track`, `-skeleton`, `-skeleton-sheen`, `-sheen`; `--oaf-attention-ring-width` 2, `-width-static` 3,
 `-offset` 2, `-scale-to` 1.45, `-scale-to-large` 1.12; `--oaf-feedback-stripe-width` 3 (the tone stripe of a banner
-and a toast), `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (empty and blocked
-tile); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color`, `-border`,
+and a toast), `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (the empty
+canvas's tile; empty states and the blocked page draw an `Illustration`); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color`, `-border`,
 `-icon-size` 16; `--oaf-canvas-node-ring-needs-you` (a canvas node's Needs you ring; the running node's sweep reads
 `--oaf-activity-ring-width` and `--oaf-activity-sheen`).
 

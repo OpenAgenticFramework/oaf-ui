@@ -3,7 +3,6 @@
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Bot } from "lucide-react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
@@ -12,26 +11,24 @@ import { EmptyState, NO_MATCH_DEBOUNCE_MS, NoMatch, NoMatchStatus } from "./Empt
 
 const wrap = (node: ReactNode, lang: "en" | "es" = "en") => render(<I18nextProvider i18n={createI18n(lang)}>{node}</I18nextProvider>);
 
-describe("empty and no-match marks", () => {
-  test("EmptyState: an inbox on the teal tile by default, its strokes set to draw over the illustrate duration", () => {
+describe("empty and no-match drawings", () => {
+  test("EmptyState: the generic empty drawing by default, decorative and drawn in", () => {
     wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" />);
-    const tile = document.querySelector("[data-feedback-tile]");
-    expect(tile).toHaveClass("oaf-feedback-tile");
-    expect(tile).toHaveAttribute("aria-hidden", "true");
-    const svg = tile?.querySelector("svg");
-    expect(svg).toHaveClass("lucide-inbox", "fb-draw", "fb-draw-illustrate");
-    for (const shape of svg?.querySelectorAll("path, polyline") ?? []) expect(shape).toHaveAttribute("pathLength", "1");
+    const drawing = document.querySelector("[data-illustration]");
+    expect(drawing).toHaveAttribute("data-illustration", "empty");
+    expect(drawing).toHaveAttribute("aria-hidden", "true");
+    expect(drawing?.querySelector(".oaf-illustration__reveal")).not.toBeNull();
   });
 
-  test("EmptyState: the caller's icon goes on the same tile", () => {
-    wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" icon={Bot} />);
-    expect(document.querySelector("[data-feedback-tile] svg")).toHaveClass("lucide-bot");
+  test("EmptyState: the area's own drawing when it names one", () => {
+    wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" illustration="agents" />);
+    expect(document.querySelector("[data-illustration]")).toHaveAttribute("data-illustration", "agents");
   });
 
-  test("NoMatch: a crossed-out search on the tile, and Clear search when offered", async () => {
+  test("NoMatch: the no-match drawing, and Clear search when offered", async () => {
     const clear = vi.fn();
     wrap(<NoMatch title="No agent matches" body="Try another word." onClearSearch={clear} />);
-    expect(document.querySelector("[data-feedback-tile] svg")).toHaveClass("lucide-search-x");
+    expect(document.querySelector("[data-illustration]")).toHaveAttribute("data-illustration", "noMatch");
     await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(clear).toHaveBeenCalledOnce();
   });

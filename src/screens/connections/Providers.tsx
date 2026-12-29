@@ -147,7 +147,7 @@ export default function Providers() {
 
       {providers.length === 0 ? (
         <CardGridEmpty>
-          <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant action={add} />
+          <EmptyState illustration="connections" titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant action={add} />
         </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.providers.title")}>

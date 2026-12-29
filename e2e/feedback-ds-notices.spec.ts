@@ -57,15 +57,16 @@ test("field error: a 2 px edge in the field-error colour and an icon beside the 
   await expect(message.locator("svg")).toBeVisible();
 });
 
-test("edit lock in the blocked tone; a network failure reads as offline; the empty state's tile", async ({ page }) => {
+test("edit lock in the blocked tone; a network failure reads as offline; the empty state's drawing", async ({ page }) => {
   await gallery(page);
   const patterns = section(page, "Patterns");
   await expect(patterns.locator('[data-tone="blocked"]')).toContainText("Ana is editing");
   await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("The service cannot be reached.");
   await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("What you entered is still here.");
-  const tile = patterns.locator("[data-feedback-tile]");
-  await expect(tile).toBeVisible();
-  expect(await tile.evaluate((el) => getComputedStyle(el).width)).toBe("56px");
+  const drawing = patterns.locator("[data-illustration]");
+  await expect(drawing).toBeVisible();
+  // The empty state's drawing panel (TOKENS.md "Illustrations"): 176 by 104 at the default text size.
+  expect(await drawing.evaluate((el) => [getComputedStyle(el).width, getComputedStyle(el).height])).toEqual(["176px", "104px"]);
 });
 
 test("disabled is a look of its own, not a fade", async ({ page }) => {
@@ -81,9 +82,9 @@ test("reduced motion: nothing runs in the notices and the static picture is comp
   for (const name of ["Banner", "Form", "Patterns", "Lock line (panel head, row 2)"]) {
     expect(await running(page, `section[aria-label="${name}"]`), name).toBe(0);
   }
-  // The drawn icons are whole, the banners in place.
-  const tile = section(page, "Patterns").locator("[data-feedback-tile] svg :is(path, polyline, rect, circle, line)").first();
-  expect(await tile.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toMatch(/^0(px)?$/);
+  // The drawing is whole (its reveal never moves), the banners in place.
+  const reveal = section(page, "Patterns").locator("[data-illustration] .oaf-illustration__reveal").first();
+  expect(await reveal.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   expect(await section(page, "Banner").locator(".oaf-notice").first().evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
 });
 
