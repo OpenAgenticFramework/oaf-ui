@@ -496,7 +496,7 @@ function AgentDiagramView({
         {shapeOf(node.id, node.role, node.status)}
         {node.agent ? (
           // A sub-agent is named by its own avatar, the agent node's 28 px tile, never the generic agent glyph.
-          <AgentRobotAvatar agentId={node.agent.id} pictureFileId={node.agent.pictureFileId} size={28} />
+          <AgentRobotAvatar agentId={node.agent.id} robotSeed={node.agent.robotSeed} pictureFileId={node.agent.pictureFileId} size={28} />
         ) : (
           <span className="oaf-ad__icon" aria-hidden>
             <Icon />
@@ -546,7 +546,7 @@ function AgentDiagramView({
       {shapeOf("agent", "agent", undefined)}
       <div className="oaf-ad__head">
         {/* The agent's own avatar where the other nodes have their kind's icon: the same 28 px tile. */}
-        <AgentRobotAvatar agentId={data.agent.agentId} pictureFileId={data.agent.pictureFileId} size={28} />
+        <AgentRobotAvatar agentId={data.agent.agentId} robotSeed={data.agent.robotSeed} pictureFileId={data.agent.pictureFileId} size={28} />
         <div className="oaf-ad__body">
           <button
             type="button"

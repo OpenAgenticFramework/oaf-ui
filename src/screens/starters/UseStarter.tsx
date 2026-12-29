@@ -54,7 +54,7 @@ export function UseStarter({ slug }: { slug: string }) {
         <PageHeader
           title={starter ? local(starter.title, i18n.language) : t("nav.templates")}
           // An agent template's own robot, the one its card shows; it stays after the agent is made, beside the agent's own.
-          leading={starter?.kind === "agent" ? <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} /> : undefined}
+          leading={starter?.kind === "agent" ? <AgentRobotAvatar agentId={templateRobotId(starter)} robotSeed={templateRobotId(starter)} size={32} /> : undefined}
         >
           {starter && (
             // The robot says "agent" already: the agent template's badge carries the template icon, not a generic bot.

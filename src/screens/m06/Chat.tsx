@@ -147,7 +147,7 @@ function InFlightTurn({
 }: {
   runId: string;
   /** Who is working: the agent's avatar leads the card, as it leads the answer that replaces it. */
-  agent: Pick<Agent, "id" | "avatar_file_id">;
+  agent: Pick<Agent, "id" | "avatar_seed" | "avatar_file_id">;
   pollMs: number;
   checking: boolean;
   /** What the chat's one status line says about this turn now. */
@@ -191,7 +191,7 @@ function InFlightTurn({
       <div data-testid="chat-run-card" data-run-status={status} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
         <div className="grid gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
+            <AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />
             <span className="inline-flex">
               {needsYou && run ? (
                 <RunStatusBadge status={run.status} />
@@ -337,7 +337,7 @@ function StepsLine({ steps }: { steps: ChatStep[] }) {
   );
 }
 
-function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text: string; files?: readonly FileRef[]; agent?: Pick<Agent, "id" | "avatar_file_id"> }) {
+function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text: string; files?: readonly FileRef[]; agent?: Pick<Agent, "id" | "avatar_seed" | "avatar_file_id"> }) {
   const t = useT();
   const structured = role === "assistant" ? structuredReply(text) : undefined;
   const names = fileNames(files);
@@ -346,7 +346,7 @@ function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text:
       {role !== "user" && agent ? (
         // Who answers: the agent's avatar (decorative) before the same word as before.
         <span className="flex items-center gap-inline-sm text-xs font-medium text-fg-muted">
-          <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
+          <AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />
           {t("agents.chat.agent")}
         </span>
       ) : (
@@ -369,7 +369,7 @@ function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text:
 }
 
 /** A turn from the history: the person's own reads as it did in flight, its files by name (oaf-ui#275). */
-function StoredTurn({ role, text, agent }: { role: "user" | "assistant"; text: string; agent: Pick<Agent, "id" | "avatar_file_id"> }) {
+function StoredTurn({ role, text, agent }: { role: "user" | "assistant"; text: string; agent: Pick<Agent, "id" | "avatar_seed" | "avatar_file_id"> }) {
   const said = role === "user" ? readStoredTurn(text) : { text, files: [] };
   return <Turn role={role} text={said.text} files={said.files} agent={agent} />;
 }

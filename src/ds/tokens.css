@@ -490,6 +490,8 @@
   --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-light);
   --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-light);
   --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-light);
+  /* The avatar's empty tile while the agent's robot is not known yet (both themes follow bg-subtle). */
+  --oaf-avatar-pending-tint: var(--oaf-color-bg-subtle);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-light);
@@ -554,6 +556,7 @@
   --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-dark);
   --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-dark);
   --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-dark);
+  --oaf-avatar-pending-tint: var(--oaf-color-bg-subtle);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-dark);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-dark-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-dark);

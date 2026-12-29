@@ -3,7 +3,7 @@
 
 /**
  * Agent templates show a robot (TOKENS.md "Agent avatars"): the template's own, drawn from its slug, on every
- * template surface; the agent made from it gets its own, from the id the service gives it, shown once it exists.
+ * template surface; the agent made from it gets its own, from the seed the service stores for it, shown once it exists.
  * Workflow templates draw no robot for the workflow. No generic bot glyph where an agent template is shown.
  */
 import { render, screen, within } from "@testing-library/react";
@@ -29,9 +29,9 @@ afterEach(async () => {
 /** What an avatar shows: its hue, its size class and its drawing. */
 const face = (el: Element) => `${el.getAttribute("data-hue")} ${[...el.classList].find((c) => c.startsWith("size-"))} ${el.innerHTML}`;
 
-/** The face `AgentRobotAvatar` draws for `id` at `size`, drawn apart from the page under test. */
-function robotOf(id: string, size: AgentAvatarSize): string {
-  const { container, unmount } = render(<AgentRobotAvatar agentId={id} size={size} />, { container: document.createElement("div") });
+/** The face `AgentRobotAvatar` draws for `id` (with its `seed`) at `size`, drawn apart from the page under test. */
+function robotOf(id: string, size: AgentAvatarSize, seed?: string): string {
+  const { container, unmount } = render(<AgentRobotAvatar agentId={id} robotSeed={seed} size={size} />, { container: document.createElement("div") });
   const drawn = face(container.querySelector('[data-testid="agent-avatar"]')!);
   unmount();
   return drawn;
@@ -99,15 +99,15 @@ test("once made, the new agent's own robot is presented, and its row and Open bu
   const made = fake.agents.at(-1)!;
   const presented = screen.getByTestId("new-agent-robot");
   expect(avatars(presented)).toHaveLength(1);
-  // The agent's robot, at 48, from its new id: not the template's.
-  expect(avatars(presented)).toEqual([robotOf(made.id, 48)]);
+  // The agent's robot, at 48, from the seed it was given: not the template's.
+  expect(avatars(presented)).toEqual([robotOf(made.id, 48, made.avatar_seed)]);
   expect(avatars(presented)[0]).not.toBe(robotOf(DOCS, 48));
   expect(within(presented).getByText(`This is ${made.name}'s robot.`)).toBeVisible();
   expect(within(presented).getByText("You will see it on every screen it appears on: cards, chat, runs and workflows.")).toBeVisible();
   const row = within(next).getByRole("link", { name: made.name }).closest("li")!;
-  expect(avatars(row)).toEqual([robotOf(made.id, 24)]);
+  expect(avatars(row)).toEqual([robotOf(made.id, 24, made.avatar_seed)]);
   const open = within(next).getByRole("button", { name: "Open the agent" });
-  expect(avatars(open)).toEqual([robotOf(made.id, 16)]);
+  expect(avatars(open)).toEqual([robotOf(made.id, 16, made.avatar_seed)]);
   // The template's robot stays in the page head, beside the agent's own (the user's choice).
   const head = screen.getByRole("heading", { level: 1 }).parentElement!;
   expect(avatars(head)).toEqual([robotOf(DOCS, 32)]);
@@ -152,7 +152,7 @@ test("a workflow that made a new agent says it has its own robot", async () => {
   const next = (await screen.findByRole("region", { name: "What was made" })) as HTMLElement;
   const reader = fake.agents.at(-1)!;
   const row = within(next).getByRole("link", { name: reader.name }).closest("li")!;
-  expect(avatars(row)).toEqual([robotOf(reader.id, 24)]);
+  expect(avatars(row)).toEqual([robotOf(reader.id, 24, reader.avatar_seed)]);
   expect(within(next).getByText("Each new agent has its own robot.")).toBeVisible();
   expect(within(next).queryByText(/already had keeps/)).toBeNull();
 });

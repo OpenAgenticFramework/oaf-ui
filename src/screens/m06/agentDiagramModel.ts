@@ -73,8 +73,8 @@ export interface DiagramNode {
   badge?: string;
   status?: NodeStatus;
   target: NodeTarget;
-  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
-  agent?: { id: string; pictureFileId: string | null };
+  /** A sub-agent's own id, robot seed and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; robotSeed: string | null; pictureFileId: string | null };
 }
 
 export interface AgentFacet {
@@ -84,8 +84,8 @@ export interface AgentFacet {
   value: string;
   status?: NodeStatus;
   target: NodeTarget;
-  /** A sub-agent's own id and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
-  agent?: { id: string; pictureFileId: string | null };
+  /** A sub-agent's own id, robot seed and uploaded picture: the node draws the agent's avatar in place of its kind's icon. */
+  agent?: { id: string; robotSeed: string | null; pictureFileId: string | null };
 }
 
 export interface AgentDiagramData {
@@ -96,8 +96,9 @@ export interface AgentDiagramData {
     kind: string;
     facets: AgentFacet[];
     target: NodeTarget;
-    /** The agent's own id and its picture as on the draft (`""` none): the node's avatar. */
+    /** The agent's own id, its robot seed and its picture as on the draft (`""` none): the node's avatar. */
     agentId: string;
+    robotSeed: string;
     pictureFileId: string;
   };
   capabilities: DiagramNode[];
@@ -119,15 +120,18 @@ export interface DiagramInput {
   agentNames?: ReadonlyMap<string, string>;
   /** The same agents' uploaded pictures (`avatar_file_id`) by id; an agent with none is absent. */
   agentPictures?: ReadonlyMap<string, string>;
+  /** The same agents' robot seeds (`avatar_seed`) by id. */
+  agentSeeds?: ReadonlyMap<string, string>;
 }
 
-/** The diagram's sub-agent names and pictures from the agent directory; both `undefined` while it is read. */
-export function directoryNames(directory: ReadonlyMap<string, DirectoryEntry> | undefined): Pick<DiagramInput, "agentNames" | "agentPictures"> {
+/** The diagram's sub-agent names, robots and pictures from the agent directory; all `undefined` while it is read. */
+export function directoryNames(directory: ReadonlyMap<string, DirectoryEntry> | undefined): Pick<DiagramInput, "agentNames" | "agentPictures" | "agentSeeds"> {
   if (!directory) return {};
   const entries = [...directory];
   return {
     agentNames: new Map(entries.map(([id, entry]) => [id, entry.name])),
     agentPictures: new Map(entries.flatMap(([id, entry]) => (entry.pictureFileId ? [[id, entry.pictureFileId] as const] : []))),
+    agentSeeds: new Map(entries.flatMap(([id, entry]) => (entry.robotSeed ? [[id, entry.robotSeed] as const] : []))),
   };
 }
 
@@ -251,7 +255,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       kind: t("agent_page.node.child_kind"),
       notes: [],
       target: { section: "ai_tools", find: t("agents.profile.child_agents") },
-      agent: { id: child, pictureFileId: input.agentPictures?.get(child) ?? null },
+      agent: { id: child, robotSeed: input.agentSeeds?.get(child) ?? null, pictureFileId: input.agentPictures?.get(child) ?? null },
     });
   }
   if (values.allowedHosts.length > 0) {
@@ -283,6 +287,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       facets,
       target: { section: "configuration", find: t("agents.profile.name") },
       agentId: agent.id,
+      robotSeed: agent.avatar_seed,
       pictureFileId: values.avatarFileId,
     },
     capabilities,

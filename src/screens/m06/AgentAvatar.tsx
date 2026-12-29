@@ -45,11 +45,14 @@ export function avatarFileAllowed(file: File): boolean {
 
 export function AgentAvatar({
   agentId,
+  robotSeed,
   fileId,
   editable,
   onChange,
 }: {
   agentId: string;
+  /** The agent's `avatar_seed`: its robot. */
+  robotSeed: string;
   /** The draft's `avatar_file_id`, or an empty string for no picture. */
   fileId: string;
   editable: boolean;
@@ -106,7 +109,7 @@ export function AgentAvatar({
         </Field>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-        <AgentRobotAvatar agentId={agentId} pictureFileId={fileId} size={48} />
+        <AgentRobotAvatar agentId={agentId} robotSeed={robotSeed} pictureFileId={fileId} size={48} />
         {/* Uploading is the activity look: a turning spinner and the words, in the activity tone. */}
         <span role="status" className={busy ? "inline-flex items-center gap-inline-xs font-medium text-activity" : undefined}>
           {busy && <ActivitySpinner className="size-icon-sm shrink-0" />}

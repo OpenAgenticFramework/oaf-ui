@@ -239,18 +239,33 @@ QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpo
 
 ### Agent avatars
 
-Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), else a robot drawn from its id
-(`src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from `src/ds/avatar`; never draw
-one by hand.
+Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), else a robot drawn from its stored
+seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from
+`src/ds/avatar` with `robotSeed`; never draw one by hand.
 
+- **The seed is stored, and robots are unique in a workspace.** Every agent keeps `avatar_seed` (glue M06 amendment,
+  OpenAgenticFramework#240). Agents made before seeds existed have their own id as seed, so their robots did not
+  change; the API hands out seeds for new ones. No two live agents of a workspace have the same robot at 16 and 20 px:
+  the API compares `robotKey(seed)`, hue, head, eyes, antenna and corners, the traits the small drawing has
+  (`(((hue * 6 + head) * 8 + eyes) * 5 + antenna) * 12 + corners`, 20,928 robots). The key is shared with oaf-api and
+  pinned by `robot_keys.json` (`robot.key.test.ts`); a trait that one day draws below 24 px would change it, and so
+  needs the API and a migration too. Distinct keys mean never identical, not never alike.
+- **Where the seed comes from.** A place that holds the agent passes its `avatar_seed`; a place that knows only the
+  id gets it from the agent directory with the picture (`AgentAvatarById`, `AgentStepAvatar`, `readable.ts`). For an
+  id its lists do not have (an agent the person may not read, or a deleted one), `AgentRobotAvatar` asks
+  `lookupAgentRobots` (`agentRobots.ts`: the ids of one moment in one request, each answer kept like the directory's).
+- **Never the wrong robot first.** While the seed is not known yet (the place passes `pending` while its own read is
+  out; then the lookup, for an id that read did not have), the avatar is its empty tile at the same size (`--oaf-avatar-pending-tint`, no drawing, `aria-hidden` like the
+  robot), so no robot shows and then changes. An id neither knows, or a lookup that fails, draws the robot of the id,
+  which is the seed of every agent made before seeds were stored.
 - **Wherever an agent is named, its avatar comes first; never a generic glyph or a raw id.** The same agent shows
   the same avatar on every surface (cards, heads, diagram and canvas steps, chat, runs, approvals, Home, settings,
   connections, pickers). The lucide `Bot` glyph stays only where no single agent is named (the nav's Agents, a
-  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the picture
-  from the agent directory, the robot from the id until then); a workflow step uses `AgentStepAvatar`. Names and
-  pictures come from the agent directory (every agent the person may read, published or not), so one agent never
-  shows two faces on one page.
-- **An agent the person may not read** keeps its place with its robot (drawn from its id) and the words "An agent
+  kind column, "All agents and workflows"). A place that knows only the id uses `AgentAvatarById` (the seed and the
+  picture from the agent directory, the empty tile until then); a workflow step uses `AgentStepAvatar`. Names,
+  seeds and pictures come from the agent directory (every agent the person may read, published or not), so one
+  agent never shows two faces on one page.
+- **An agent the person may not read** keeps its place with its robot (its seed from the lookup) and the words "An agent
   you can't see" (`runs.trace.agent_unnamed`), never its id and never generic words such as "Agent run", and with
   no link to a page that would refuse. While its name is being read, nothing stands in the name's place.
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
@@ -264,10 +279,10 @@ one by hand.
   the surfaces (`bg-page`, `bg-surface`, `bg-subtle`, `bg-hover`, `bg-selected`, `bg-canvas`), ≥ 3:1 (measured ≥ 5.3:1).
 - **Agent templates** have a robot too, drawn from the template's slug (`templateRobotId`, `screens/starters`): the
   same robot on its card (32), in New agent's template choices (24) and on its form's head (32). A workflow template
-  has none. The agent made from a template gets its own robot from the id the service gives it, which exists only
-  once the agent is made: the form says so first, and the made screen shows the new robot (48, once, `fb-pop`) and
+  has none. The agent made from a template gets its own robot, a seed the service stores for it (template robots
+  are not agents and do not count for uniqueness), and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
-- **Traits.** Nine, each one word of the id's stream in this order: hue (8), head (6), eyes (8), mouth (4),
+- **Traits.** Nine, each one word of the seed's stream in this order: hue (8), head (6), eyes (8), mouth (4),
   antenna (5), ears (2), corners (12), brows (5), expression (4): 1,481,696 combinations at 24 px and up. Below
   24 px the mouth, ears, brows and expression are left out, so 20,928 combinations at 16 and 20 px
   (combinations, not a promise that each one can be told apart at a glance).

@@ -136,14 +136,14 @@ test("only_nodes_the_agent_calls_get_a_result_edge", () => {
   expect(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2", "cap-hosts", "in-api", "out-reply"].filter(returnsResult)).toEqual(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2"]);
 });
 
-test("a sub-agent's node carries the agent's id and picture, so it draws the agent's avatar", () => {
+test("a sub-agent's node carries the agent's id, robot seed and picture, so it draws the agent's avatar", () => {
   const agent = new FakeApi().publishAgent({ name: "Coordinator" }) as unknown as Agent;
   const values = { ...draftValues(agent), childAgents: ["agt_child", "agt_plain"] };
-  const data = agentDiagram({ agent, values, agentNames: new Map([["agt_child", "Research a topic"]]), agentPictures: new Map([["agt_child", "fil_pic"]]) }, t);
+  const data = agentDiagram({ agent, values, agentNames: new Map([["agt_child", "Research a topic"]]), agentPictures: new Map([["agt_child", "fil_pic"]]), agentSeeds: new Map([["agt_child", "rbt_00000000000000bb"]]) }, t);
   const children = data.capabilities.filter((n) => n.icon === "child");
   expect(children.map((n) => n.agent)).toEqual([
-    { id: "agt_child", pictureFileId: "fil_pic" },
-    { id: "agt_plain", pictureFileId: null },
+    { id: "agt_child", robotSeed: "rbt_00000000000000bb", pictureFileId: "fil_pic" },
+    { id: "agt_plain", robotSeed: null, pictureFileId: null },
   ]);
   // Every other node keeps its kind's icon.
   expect(data.capabilities.filter((n) => n.icon !== "child").every((n) => n.agent === undefined)).toBe(true);

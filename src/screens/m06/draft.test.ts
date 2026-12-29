@@ -22,6 +22,7 @@ import { creativityValid, maxTokensValid, visibleModelSettings, type ModelInfo }
 
 const agent: Agent = {
   id: "agt_1",
+  avatar_seed: "agt_1",
   name: "Bot",
   prompt: "Be useful.",
   guidelines: null,

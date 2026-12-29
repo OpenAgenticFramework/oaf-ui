@@ -211,10 +211,14 @@ export default function AgentProfile({
       }));
       queryClient.setQueryData(agentKey(agentId), next);
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
-      // The runs list, the run page and a workflow's step name the agent and show its picture from reads
-      // of their own, each kept a minute: a change of the name or the picture here shows there at once.
-      // Only those: each of these reads pages through every agent, and the page saves as the person types.
-      if (before?.name !== next.name || (before?.avatar_file_id ?? null) !== (next.avatar_file_id ?? null)) {
+      // The runs list, the run page and a workflow's step name the agent and show its robot and picture from
+      // reads of their own, each kept a minute: a change of the name, the robot or the picture here shows there
+      // at once. Only those: each of these reads pages through every agent, and the page saves as the person types.
+      if (
+        before?.name !== next.name ||
+        before?.avatar_seed !== next.avatar_seed ||
+        (before?.avatar_file_id ?? null) !== (next.avatar_file_id ?? null)
+      ) {
         void queryClient.invalidateQueries({ queryKey: READABLE_KEY });
         void queryClient.invalidateQueries({ queryKey: AGENT_DIRECTORY_KEY });
       }
@@ -803,6 +807,7 @@ export default function AgentProfile({
       <AgentCanvasPage
         agentId={agent.id}
         name={agent.name}
+        robotSeed={agent.avatar_seed}
         pictureFileId={agent.avatar_file_id}
         diagram={diagram}
         canEdit={canEdit}
@@ -921,7 +926,7 @@ export default function AgentProfile({
   // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
     <Page width="full">
-      <PageHeader title={agent.name} leading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={32} />}>
+      <PageHeader title={agent.name} leading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={32} />}>
         {unpublished ? (
           <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
             {t("agents.profile.unpublished_changes")}

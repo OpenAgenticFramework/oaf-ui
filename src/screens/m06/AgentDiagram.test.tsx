@@ -30,7 +30,7 @@ const node = (id: string, role: DiagramNode["role"], extra: Partial<DiagramNode>
 });
 const DATA: AgentDiagramData = {
   inputs: [node("in-conversation", "start", { icon: "conversation" }), node("in-api", "start", { icon: "api" })],
-  agent: { id: "agent", title: "Bot", kind: "Agent · v1", facets: [{ id: "model", icon: "model", label: "Model", value: "m-1", target: { section: "ai_tools" } }], target: { section: "configuration" }, agentId: "agt_1", pictureFileId: "" },
+  agent: { id: "agent", title: "Bot", kind: "Agent · v1", facets: [{ id: "model", icon: "model", label: "Model", value: "m-1", target: { section: "ai_tools" } }], target: { section: "configuration" }, agentId: "agt_1", robotSeed: "agt_1", pictureFileId: "" },
   capabilities: [node("cap-tool-http.get", "tool"), node("cap-tool-email.send", "tool"), node("cap-knowledge", "data", { icon: "knowledge" })],
   outputs: [node("out-format", "end", { icon: "output_text" }), node("out-reply", "end", { icon: "reply" })],
 };
@@ -232,7 +232,7 @@ describe("a called node's call and result edges", () => {
 
 test("a sub-agent's node shows the agent's own avatar in its tile, never the generic agent glyph", () => {
   i18n.changeLanguage("en");
-  const child = node("cap-child-agt_9", "agent", { icon: "child", title: "Research a topic", agent: { id: "agt_9", pictureFileId: null } });
+  const child = node("cap-child-agt_9", "agent", { icon: "child", title: "Research a topic", agent: { id: "agt_9", robotSeed: null, pictureFileId: null } });
   render(
     <I18nextProvider i18n={i18n}>
       <AgentDiagram data={{ ...DATA, capabilities: [...DATA.capabilities, child] }} idPrefix="ad" selected={null} listView={false} onOpen={() => undefined} toolbar={null} run={null} />

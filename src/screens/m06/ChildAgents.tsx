@@ -51,12 +51,14 @@ export function ChildAgents({
   const [adding, setAdding] = useState("");
   const directoryRead = useAgentDirectory(useApi());
   const directory = directoryRead.data;
-  const known = new Map((agents.data ?? []).map((agent) => [agent.id, { name: agent.name, pictureFileId: agent.avatar_file_id ?? null }]));
+  const known = new Map((agents.data ?? []).map((agent) => [agent.id, { name: agent.name, robotSeed: agent.avatar_seed ?? null, pictureFileId: agent.avatar_file_id ?? null }]));
   const available = (agents.data ?? []).filter((agent) => agent.id !== agentId && !chosen.includes(agent.id));
   const row = (id: string, version: number | null) => {
     const entry = known.get(id) ?? directory?.get(id);
     const name = entry?.name ?? (directoryRead.isPending ? "" : t("runs.trace.agent_unnamed"));
-    return { id, name, readable: entry !== undefined, pictureFileId: entry?.pictureFileId ?? null, version };
+    // Neither list in yet: the empty tile, so the robot never changes in front of the person.
+    const pending = entry === undefined && (directoryRead.isPending || (frozen === undefined && agents.isPending));
+    return { id, name, readable: entry !== undefined, robotSeed: entry?.robotSeed ?? null, pictureFileId: entry?.pictureFileId ?? null, pending, version };
   };
   const rows = frozen ? frozen.map((child) => row(child.agent_id, child.version)) : chosen.map((childId) => row(childId, null));
 
@@ -73,7 +75,7 @@ export function ChildAgents({
         <ul className="grid gap-2 text-sm" aria-label={t("agents.profile.child_agents")}>
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3" data-testid="child-agent">
-              <AgentRobotAvatar agentId={row.id} pictureFileId={row.pictureFileId} size={20} />
+              <AgentRobotAvatar agentId={row.id} robotSeed={row.robotSeed} pictureFileId={row.pictureFileId} pending={row.pending} size={20} />
               {row.readable ? (
                 <Link href={`/agents/${encodeURIComponent(row.id)}`} className="text-accent underline-offset-4 hover:underline">
                   {row.name}
@@ -122,7 +124,7 @@ export function ChildAgents({
                 {available.map((agent) => (
                   <SelectItem key={agent.id} value={agent.id} textValue={agent.name}>
                     <span className="flex items-center gap-2">
-                      <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
+                      <AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />
                       {agent.name}
                     </span>
                   </SelectItem>
