@@ -6,3 +6,4 @@ test-results
 .vite
 __pycache__
 dist-csp
+.cache/
