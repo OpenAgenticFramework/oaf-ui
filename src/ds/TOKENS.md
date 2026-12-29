@@ -273,7 +273,9 @@ one by hand.
   **Corners** (added 2026-12-29) are ink pieces on the head's two top corners (round, pointed or long ears, horns,
   lugs, bolts, double spikes, four with a single piece, or none), drawn under the robot: they change its outline,
   which is what still reads at 16 px (HIG `icons.md`: "Create a recognizable, highly simplified design"), so they
-  stay at every size. Same ink, no new colour.
+  stay at every size. Same ink, no new colour. They keep about 1 unit (half a pixel at 16 px) clear of the antenna:
+  in the 13 head and antenna pairs that would touch, the corner moves out and down and the pieces shrink
+  (`CORNER_CLEARANCE` in `robot.ts`, measured for every head, antenna and corners option by `robot.test.ts`).
 - **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
   agent's face. A new look is a new style. A new trait is only ever appended as a later word of the stream and
   must leave every earlier feature and shape byte-identical (`robot.golden.test.ts` pins 208 ids).
