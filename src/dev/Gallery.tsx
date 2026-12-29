@@ -54,6 +54,7 @@ import {
   useFormErrors,
   useToast,
 } from "../ds/components";
+import { AgentPicker, type AgentChoice } from "../ds/patterns/AgentPicker";
 import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, ErrorSummary, LockLine, Markdown, NoMatch, SectionLinks, StatusBadge } from "../ds/patterns";
 import { BlockedState, CopyLinkButton } from "../shell/Blocked";
 
@@ -108,6 +109,26 @@ const TOAST_SAMPLES = [
   { tone: "danger", title: "Couldn't switch to that workspace" },
   { tone: "activity", title: "Importing 3 agents" },
 ] as const;
+
+/** The agent picker's sample list: three published agents and a draft, as the wave 2 mockup draws them. */
+const PICKER_AGENTS: AgentChoice[] = [
+  { id: "agt_lead", name: "Lead triage", published: true, version: 1 },
+  { id: "agt_web", name: "Web researcher", published: true, version: 3 },
+  { id: "agt_support", name: "Support replies", published: true, version: 2 },
+  { id: "agt_weekly", name: "Weekly report", published: false, version: null },
+];
+
+function AgentPickerDemo() {
+  const [chosen, setChosen] = useState("agt_lead");
+  const [empty, setEmpty] = useState<string | undefined>(undefined);
+  return (
+    <div className="grid max-w-md gap-4" data-testid="agent-picker-demo">
+      <AgentPicker label="Agent" value={chosen} agents={PICKER_AGENTS} onChange={setChosen} />
+      <AgentPicker label="Agent (none yet)" value={empty} agents={PICKER_AGENTS} onChange={setEmpty} />
+      <AgentPicker label="Agent (not found)" value="agt_7662f0c1" agents={PICKER_AGENTS} onChange={() => {}} />
+    </div>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -431,6 +452,9 @@ export function Gallery() {
         <p className="text-sm text-fg-muted" data-testid="menu-choice">
           Menu: {menuChoice}
         </p>
+      </Section>
+      <Section title="Agent picker (choose a published agent by name)">
+        <AgentPickerDemo />
       </Section>
       <Section title="Section links (a page's sections, each at its own address)">
         <SectionLinks

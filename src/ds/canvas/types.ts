@@ -132,6 +132,11 @@ export interface CanvasProps {
    * `CanvasOutline` at the top of the list, opening in its flow. On by default.
    */
   legend?: boolean;
+  /**
+   * `Canvas` only: where its Legend goes instead of over the drawing (a slot in the pane's head), so on a narrow pane
+   * it never covers a step (the run page on a phone, as the wave 2 mockup draws it). Null or absent: over the drawing.
+   */
+  legendTarget?: HTMLElement | null;
   /** `Canvas` only: the handle to focus a step (`CanvasHandle`). */
   ref?: Ref<CanvasHandle>;
   /** Caller components for the inside of nodes and for edges. */

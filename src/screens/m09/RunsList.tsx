@@ -99,12 +99,15 @@ type TimeFilter = { window: TimeChoice; since: string | undefined };
 const ANY_TIME: TimeFilter = { window: "any", since: undefined };
 
 /**
- * The agent a run ran, by name from the agents the person may read (`readable.ts`), by id while that
- * is not known or when it is not among them: never a read of the agent by id, which could be refused.
+ * The agent a run ran, by name from the agents the person may read (`readable.ts`): never a read of the agent by id,
+ * which could be refused, and never the raw id in its place. Nothing while the list loads; "An agent you can't see"
+ * when it is not among them. Its avatar, drawn from the id, still tells agents apart.
  */
 export function AgentName({ agentId }: { agentId: string }) {
-  const name = readableName(useReadable(), { kind: "agent", id: agentId });
-  return <span data-testid="run-agent">{name ?? agentId}</span>;
+  const t = useT();
+  const readable = useReadable();
+  const name = readableName(readable, { kind: "agent", id: agentId });
+  return <span data-testid="run-agent">{name ?? (readable === undefined ? "" : t("runs.trace.agent_unnamed"))}</span>;
 }
 
 /**

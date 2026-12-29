@@ -54,7 +54,8 @@ for (const viewport of VIEWPORTS) {
       // This fixture's run names no step, so the title is the short one.
       await expect(title).toHaveText("This run failed.");
       const technical = banner.getByTestId("banner-technical");
-      if ((await technical.getAttribute("open")) === null) await technical.locator(":scope > summary").click();
+      // The run page's failure is the compact banner: its technical layer opens with "Details" (wave 2).
+      if (await technical.isHidden()) await banner.getByTestId("banner-technical-toggle").click();
       await expect(technical).toContainText(RUN_ID);
 
       // The steps, with the long tool id, opened as a person would.

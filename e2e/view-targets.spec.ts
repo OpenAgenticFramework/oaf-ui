@@ -106,12 +106,11 @@ test("the run page: the ways back and the Input and Result links have regions th
   expect(await overlaps(header)).toEqual([]);
 });
 
-test("the run page: each separator draws a 4 px grip in a 24 px band centred on the gap", async ({ page }) => {
+test("the run page: its one separator draws a 4 px grip in a 24 px band centred on the gap", async ({ page }) => {
   await workflowRun(page);
-  for (const [id, across] of [
-    ["run-side-handle", "width"],
-    ["run-dock-handle", "height"],
-  ] as const) {
+  // No bottom panel, so no second handle (C4b).
+  await expect(page.getByTestId("run-dock-handle")).toHaveCount(0);
+  for (const [id, across] of [["run-side-handle", "width"]] as const) {
     const handle = page.getByTestId(id);
     const box = (await handle.boundingBox())!;
     expect(Math.round(box[across]), id).toBe(24);

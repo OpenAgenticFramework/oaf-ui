@@ -54,5 +54,5 @@ test("no step in the address, no request until one is made", () => {
   const { result } = renderHook(() => useStepReveal("run_1"));
   expect(result.current[0]).toBeNull();
   act(() => result.current[1]("s9"));
-  expect(result.current[0]).toEqual({ runId: "run_1", step: "s9", n: 1 });
+  expect(result.current[0]).toEqual({ runId: "run_1", step: "s9", n: 1, pressed: true });
 });

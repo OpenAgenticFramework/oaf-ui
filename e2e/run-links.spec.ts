@@ -45,7 +45,7 @@ const pathOf = (page: Page) => {
 test("a workflow run page names its workflow twice and opens it on the canvas", async ({ page }) => {
   const runId = await workflowRun(page);
   const back = page.getByTestId("run-back-definition");
-  await expect(back).toHaveAccessibleName("Back to Support intake");
+  await expect(back).toHaveAccessibleName("Workflow: Support intake");
   await expect(page.locator("#main").getByRole("link", { name: "Runs", exact: true })).toBeVisible();
   const href = (await back.getAttribute("href"))!;
   expect(href).toMatch(/^\/workflows\/[^/?]+$/);
@@ -66,7 +66,7 @@ test("a workflow run page names its workflow twice and opens it on the canvas", 
 test("an agent run page offers the way to the agent's diagram", async ({ page }) => {
   const runId = await agentRun(page);
   const back = page.getByTestId("run-back-definition");
-  await expect(back).toHaveAccessibleName("Back to Triage bot");
+  await expect(back).toHaveAccessibleName("Agent: Triage bot");
   const href = (await back.getAttribute("href"))!;
   expect(href).toMatch(/^\/agents\/[^/?]+$/);
 
@@ -110,10 +110,14 @@ test("on a phone the header's actions take their own row, from the page's edge",
   const actions = page.getByTestId("run-actions");
   const box = (await actions.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
-  // From the page's own edge (16 px), not beside the menu button where the title starts.
+  // From the page's own edge (16 px), as the title is: only the way-back row sits beside the Menu button (wave 2 mockup).
   expect(box.x).toBeLessThanOrEqual(24);
-  expect(heading.x).toBeGreaterThan(box.x + 24);
-  await expect(page.getByTestId("run-open-diagram")).toBeVisible();
+  expect(heading.x).toBeLessThanOrEqual(24);
+  const crumbs = (await page.getByTestId("run-crumbs").boundingBox())!;
+  expect(crumbs.x).toBeGreaterThan(box.x + 24);
+  // The secondary action is in More (...), beside the primary (wave 2).
+  await expect(page.getByTestId("run-open-diagram")).toBeHidden();
+  await expect(page.getByTestId("run-more")).toHaveAccessibleName("More actions: Show on the diagram");
   // Nothing spills past the screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

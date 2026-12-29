@@ -102,6 +102,8 @@ test("child_run_visible_inside_parent", async () => {
   const row = await within(await steps()).findByTestId("trace-child");
   expect(row).toHaveTextContent("Child run (waited for)");
   await waitFor(() => expect(within(row).getByTestId("run-agent")).toHaveTextContent("Lookup helper"));
+  // The child agent shows with its own avatar, as on its card, not a generic glyph.
+  expect(within(within(row).getByTestId("agent-avatar")).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(within(row).getByText("Done")).toBeVisible();
   expect(within(row).getByRole("link", { name: `Open ${child}` })).toHaveAttribute("href", `/runs/${child}`);
   // Chosen, the step's child run moves to the right panel: it shows in one place, not under the trace step too.
@@ -215,6 +217,7 @@ test("a_child_the_reader_may_not_open_is_a_neutral_step", async () => {
   // Nothing about it: no id, no link.
   expect(row.textContent).not.toContain("run_not_yours");
   expect(within(row).queryByRole("link")).toBeNull();
+  expect(within(row).queryByTestId("agent-avatar")).toBeNull();
 });
 
 test("the_tree_total_follows_the_children_list_cursor_and_says_when_capped", async () => {
@@ -447,4 +450,28 @@ test("a limit that ended the run is a warning whose icon tilts once, not a failu
   expect(item).toHaveClass("text-warning");
   expect(item).not.toHaveClass("text-danger");
   expect(item).toHaveTextContent("Timed out:");
+});
+
+test("an agent run's answer starts with the agent's avatar", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "succeeded", ended: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const answer = await screen.findByTestId("run-answer");
+  const head = within(answer).getByRole("heading", { level: 2, name: "Answer" }).parentElement!;
+  expect(within(within(head).getByTestId("agent-avatar")).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+});
+
+test("a child run of an agent the reader cannot see names it without its raw id, still with its avatar", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [] });
+  const child = fake.plantTraceRun({ agentId: "agt_not_listed", steps: [], parentRunId: parent, awaited: true });
+  const parentState = fake.runs.get(parent)!;
+  parentState.events.splice(3, 0, { ...parentState.events[0], id: "evt_c1", seq: 100, type: "run.child.started", payload: { child_run_id: child, awaited: true } });
+  parentState.events.forEach((e, i) => (e.seq = i + 1));
+  await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  const row = await within(await steps()).findByTestId("trace-child");
+  await waitFor(() => expect(within(row).getByTestId("run-agent")).toHaveTextContent("An agent you can't see"));
+  expect(row.textContent).not.toContain("agt_not_listed");
+  expect(within(row).getByTestId("agent-avatar")).toBeInTheDocument();
 });

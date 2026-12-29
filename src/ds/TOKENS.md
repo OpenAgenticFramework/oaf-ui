@@ -228,6 +228,11 @@ one by hand.
   `-tint` (its tile), eight hues in both themes, chosen apart from the accent's blue. They are for avatars only:
   never a status, an action, a heading or another illustration. `contrast.ts` checks each ink against its tint and
   the surfaces (`bg-page`, `bg-surface`, `bg-subtle`, `bg-hover`, `bg-selected`, `bg-canvas`), ≥ 3:1 (measured ≥ 5.3:1).
+- **Agent templates** have a robot too, drawn from the template's slug (`templateRobotId`, `screens/starters`): the
+  same robot on its card (32), in New agent's template choices (24) and on its form's head (32). A workflow template
+  has none. The agent made from a template gets its own robot from the id the service gives it, which exists only
+  once the agent is made: the form says so first, and the made screen shows the new robot (48, once, `fb-pop`) and
+  uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
 - **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
   agent's face. A new look is a new style.
 
@@ -464,9 +469,9 @@ and a fallback face for each.
   existing screens; new layouts use the names.
 - Page: `--oaf-page-reserve` is set at run time by what sits fixed beside a `Page` (the run page's Explain panel): room kept
   clear at the page's end and added to its cap, read only by `patterns/page.css`.
-- Run page workbench: `--oaf-bench-side` (the right panel's width), `--oaf-bench-dock` (the bottom panel's height) and
-  `--oaf-bench-h` (the grid's height) are set at run time by `RunWorkbench.tsx` from the person's kept sizes, read only
-  by `screens/m09/runWorkbench.css` (see LAYOUT.md "The run page's workbench").
+- Run page workbench: `--oaf-bench-side` (the right panel's width, the person's kept size) and `--oaf-bench-h` (the
+  grid's height) are set at run time by `RunWorkbench.tsx`, read only by `screens/m09/runWorkbench.css` (see LAYOUT.md
+  "The run page's workbench"; wave 2 C4b removed the bottom panel and its `--oaf-bench-dock`).
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
   `--oaf-shell-avatar-size` (28 at the default text size, `1.75rem`, the account button's initials disc; not a control,
   so it does not grow to 44 on touch), `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),

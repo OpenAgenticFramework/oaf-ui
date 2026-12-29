@@ -2,9 +2,9 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The run page's workbench (runs step 2, mockup ph3): one selection in the address, one Input | Output box, the run
- * summary or the chosen step in the right panel, "Timeline and logs" (or "Events") in the bottom panel, sizes kept
- * per person, and each component in one place only.
+ * The run page's workbench (runs step 2, mockup ph3; wave 2 C4b): one selection in the address, one Input | Output
+ * box, the right panel "This run" with its tabs (Summary or Step, Timeline, Logs; Events for an agent run), its width
+ * kept per person, no bottom panel, and each component in one place only.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,7 +13,7 @@ import { FakeApi } from "../../api/fake";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
-import { chooseStep, openTimeline } from "./runPage.testing";
+import { chooseStep, openPanelTab, openTimeline } from "./runPage.testing";
 import { ioFor } from "./runSelection";
 import { RunWorkbench, SIDE_MAX, SIDE_MIN, SIDE_STEP, WORKBENCH_KEY } from "./RunWorkbench";
 import { I18nextProvider } from "react-i18next";
@@ -33,20 +33,23 @@ async function openWorkflowRun(opts: Parameters<typeof plantE1Run>[1] = { advanc
   return { fake, runId };
 }
 
-test("a workflow run opens on its run summary: no Steps tab, no folded Details, the timeline and log in the bottom panel", { timeout: 30_000 }, async () => {
+test("a workflow run opens on its run summary: Summary, Timeline and Logs are the right panel's tabs, no bottom panel", { timeout: 30_000 }, async () => {
   await openWorkflowRun();
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
   const side = screen.getByTestId("run-side");
-  expect(within(side).getByRole("heading", { level: 2, name: "Run summary" })).toBeInTheDocument();
+  expect(within(side).getByRole("heading", { level: 2, name: "This run" })).toBeInTheDocument();
+  // run-6: the panel's instruction is in the interface's text size, not a caption.
+  expect(within(side).getByText(/^Nothing selected/)).toHaveClass("text-ui", "text-fg-muted");
   // The service sends no tokens on a step's events (review #285 P2-B): the total does not make one up.
   expect(within(side).getByTestId("run-totals")).toHaveTextContent("TokensNot reported");
   // Where the run's input and result are is said once, in the header's rows (runs step 2b), not in the summary.
   expect(within(side).queryByTestId("run-io-pointers")).toBeNull();
   expect(screen.queryByTestId("run-details")).toBeNull();
   expect(screen.queryByRole("tab", { name: /^Steps/ })).toBeNull();
-  const dock = screen.getByTestId("dock");
-  expect(within(dock).getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
-  expect(within(dock).getByRole("tab", { name: /^Logs/ })).toBeInTheDocument();
+  expect(screen.queryByTestId("run-dock")).toBeNull();
+  const tabs = within(screen.getByRole("tablist", { name: "This run" })).getAllByRole("tab");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Summary", "Timeline", expect.stringMatching(/^Logs\d+$/)]);
+  expect(tabs[0]).toHaveAttribute("aria-selected", "true");
   // Nothing about a step is shown while none is chosen.
   expect(screen.queryByTestId("io-box")).toBeNull();
   expect(screen.queryByTestId("node-run-panel")).toBeNull();
@@ -58,6 +61,8 @@ test("choosing a step puts it in the address, marks it everywhere and opens its 
   await waitFor(() => expect(params().get("step")).toBe("triage"));
   expect(within(panel).getByRole("heading", { level: 2, name: "triage" })).toHaveFocus();
   expect(within(panel).getByTestId("step-place")).toHaveTextContent(/^Step 2 of 6/);
+  // The step opens in the panel's first tab, now named Step; Timeline and Logs stay one tap away.
+  expect(within(panel).getByRole("tab", { name: "Step" })).toHaveAttribute("aria-selected", "true");
   expect(within(panel).getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
   // The node on the drawing and the timeline row say it is the one shown.
   expect(document.querySelector('.react-flow__node[data-id="triage"]')).toHaveAttribute("aria-current", "true");
@@ -75,6 +80,7 @@ test("the drawing marks the chosen step however it was chosen, and Enter on a no
   await openWorkflowRun();
   const node = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
   // Chosen from the timeline, not the drawing: its node shows the selected ring all the same.
+  await openPanelTab("Timeline");
   fireEvent.click(document.querySelector<HTMLElement>('[data-testid=timeline-row][data-node="triage"]')!);
   await waitFor(() => expect(params().get("step")).toBe("triage"));
   await waitFor(() => expect(node("triage")).toHaveClass("selected"));
@@ -135,7 +141,9 @@ test("Back and Escape go back to the run summary, and focus returns to what chos
   await waitFor(() => expect(params().get("step")).toBe("triage"));
   await user.keyboard("{Escape}");
   await waitFor(() => expect(params().get("step")).toBeNull());
-  expect(within(screen.getByTestId("run-side")).getByRole("heading", { name: "Run summary" })).toBeInTheDocument();
+  expect(within(screen.getByTestId("run-side")).getByRole("heading", { name: "This run" })).toBeInTheDocument();
+  // Back to the tab the step was chosen from, and to its row.
+  expect(screen.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
   await waitFor(() => expect(document.querySelector('[data-testid=timeline-row][data-node="triage"]')).toHaveFocus());
 });
 
@@ -149,10 +157,12 @@ test("Show only these filters the log to the chosen step", { timeout: 30_000 }, 
   await openWorkflowRun();
   const panel = await chooseStep("triage");
   fireEvent.click(within(panel).getByTestId("node-show-log"));
+  // It opens the Logs tab, filtered.
+  await waitFor(() => expect(screen.getByRole("tab", { name: /^Logs/ })).toHaveAttribute("aria-selected", "true"));
   const log = await openTimeline();
-  await waitFor(() => expect(screen.getByTestId("dock-only")).toHaveAttribute("aria-pressed", "true"));
+  await waitFor(() => expect(screen.getByTestId("logs-only")).toHaveAttribute("aria-pressed", "true"));
   for (const name of within(log).getAllByRole("button")) expect(name).toHaveTextContent("triage");
-  fireEvent.click(screen.getByTestId("dock-only"));
+  fireEvent.click(screen.getByTestId("logs-only"));
   await waitFor(() => expect(within(log).getAllByRole("button", { name: "Open step intake" }).length).toBeGreaterThan(0));
 });
 
@@ -161,7 +171,7 @@ function bench(children?: { pushed?: boolean; onEscape?: () => void }) {
   i18n.addResourceBundle("en", "translation", words.en, true, false);
   return render(
     <I18nextProvider i18n={i18n}>
-      <RunWorkbench main={<p>main</p>} side={<p>side</p>} dock={() => <p>dock</p>} pushed={children?.pushed ?? false} onEscape={children?.onEscape ?? (() => {})} dockLabel="Timeline and logs" />
+      <RunWorkbench main={<p>main</p>} side={<p>side</p>} pushed={children?.pushed ?? false} onEscape={children?.onEscape ?? (() => {})} />
     </I18nextProvider>,
   );
 }
@@ -185,16 +195,17 @@ test("the right panel's width moves with the arrow keys, Home and End, and is ke
   expect(handle).toHaveAttribute("aria-valuenow", "440");
 });
 
-test("the bottom panel's height is kept and read back on the next visit", () => {
-  localStorage.setItem(WORKBENCH_KEY, JSON.stringify({ dock: 300, side: 500 }));
+test("two panes and one handle: the right panel's width is read back, an older record's bottom panel is dropped", () => {
+  localStorage.setItem(WORKBENCH_KEY, JSON.stringify({ dock: 300, folded: true, side: 500 }));
   bench();
-  const dock = screen.getByRole("separator", { name: "Resize the Timeline and logs panel. Kept for you." });
-  expect(dock).toHaveAttribute("aria-orientation", "horizontal");
-  expect(dock).toHaveAttribute("aria-valuenow", "300");
-  fireEvent.keyDown(dock, { key: "ArrowUp" });
-  expect(JSON.parse(localStorage.getItem(WORKBENCH_KEY)!).dock).toBe(324);
-  expect(screen.getByRole("separator", { name: /right panel/ })).toHaveAttribute("aria-valuenow", "500");
-  expect(screen.getByTestId("run-workbench").style.getPropertyValue("--oaf-bench-dock")).toBe("324px");
+  expect(screen.getAllByRole("separator")).toHaveLength(1);
+  expect(screen.queryByTestId("run-dock")).toBeNull();
+  const side = screen.getByRole("separator", { name: /right panel/ });
+  expect(side).toHaveAttribute("aria-valuenow", "500");
+  expect(screen.getByTestId("run-workbench").style.getPropertyValue("--oaf-bench-dock")).toBe("");
+  fireEvent.keyDown(side, { key: "ArrowRight" });
+  // What is kept from now on is the width only.
+  expect(JSON.parse(localStorage.getItem(WORKBENCH_KEY)!)).toEqual({ side: 500 - SIDE_STEP });
 });
 
 test("Escape on the workbench goes back, but not on a handle; a chosen step is a view pushed in the page", () => {
@@ -208,15 +219,16 @@ test("Escape on the workbench goes back, but not on a handle; a chosen step is a
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("an agent run: the answer once at the top, a trace step chosen shows the same box, the bottom panel is Events only", { timeout: 30_000 }, async () => {
+test("an agent run: the answer once at the top, a trace step chosen shows the same box, the right panel has Summary and Events", { timeout: 30_000 }, async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "tools" });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
   expect(screen.getAllByRole("heading", { name: "Answer" })).toHaveLength(1);
-  const dock = screen.getByTestId("dock");
-  expect(within(dock).queryByRole("tab")).toBeNull();
-  expect(within(dock).getByRole("heading", { level: 2 })).toHaveTextContent(/^Events/);
+  const tabs = within(screen.getByRole("tablist", { name: "This run" })).getAllByRole("tab");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Summary", expect.stringMatching(/^Events\d+$/)]);
+  // run-9: the trace's pane is as tall as what it holds.
+  expect(screen.getByTestId("run-workbench")).toHaveAttribute("data-fit");
   const steps = await screen.findByTestId("run-steps");
   const tool = within(steps).getAllByRole("button").find((b) => b.textContent?.startsWith("Used"))!;
   fireEvent.click(tool);
@@ -227,9 +239,10 @@ test("an agent run: the answer once at the top, a trace step chosen shows the sa
   expect(within(panel).getByTestId("io-input").textContent ?? "").not.toBe("");
   // The tool call's data is in the box only: the trace row no longer folds it.
   expect(within(steps).queryByText("Input")).toBeNull();
-  // The events of that step name it, and are marked.
-  const marked = within(dock).getAllByTestId("event-step").filter((b) => b.getAttribute("aria-current") === "true");
-  expect(marked.length).toBeGreaterThan(0);
+  // The events of that step name it, and are marked; only the first of its rows names it (run-9).
+  const events = await openTimeline();
+  const marked = within(events).getAllByTestId("event-step").filter((b) => b.getAttribute("aria-current") === "true");
+  expect(marked).toHaveLength(1);
   // The answer step's Output points at the answer, never repeats it (Input was chosen above and is kept: back to Output).
   fireEvent.click(within(steps).getAllByRole("button").find((b) => b.textContent === "Answered")!);
   await waitFor(() => expect(screen.getByTestId("agent-step-panel")).toHaveAttribute("data-step", "end"));

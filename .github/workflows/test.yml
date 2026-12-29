@@ -78,7 +78,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     # Stays on the runner host: the Playwright run takes ~13 min there for three browsers and ~40 min on a
     # two-core hosted runner. The image build and the light checks run hosted. Pull requests and
-    # pushes run Chromium only; Firefox and WebKit run nightly (nightly.yml).
+    # pushes run Chromium only; Firefox and WebKit run weekly (nightly.yml).
     runs-on: [self-hosted, heavy]
     steps:
       # Required check: a skip would count as passing, so on a draft it fails here, before

@@ -8,6 +8,10 @@
  * published, so a second button does that and opens the workflow. An agent the person had already is
  * used again by the service, and is named as such here.
  *
+ * Every agent row shows that agent's own robot (from the id the service just gave it; a reused agent keeps its own).
+ * When the template made one new agent, its robot is presented once under the ready line: the form said the agent
+ * would get its own robot, and this is the first moment it exists.
+ *
  * Focus moves to the ready line when it appears: the form it replaces had it.
  */
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,6 +22,7 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { cn } from "../../ds/cn";
@@ -93,7 +98,10 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
   };
 
   const WorkflowIcon = KIND_ICON.workflow;
-  const AgentIcon = KIND_ICON.agent;
+  // The one new agent an agent template made: its robot is presented under the ready line.
+  const newAgent = !toWorkflow && agents.length === 1 && !agents[0].reused ? agents[0] : null;
+  const robotsLine = toWorkflow && agents.some((agent) => !agent.reused);
+  const keptLine = toWorkflow && agents.some((agent) => agent.reused);
   return (
     <section aria-labelledby={heading} className="grid gap-4">
       {/* Done (success B, F-040): the success tone and stripe, the check drawn once and a ring around it. */}
@@ -109,13 +117,28 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
         </span>
         {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}
       </p>
+      {newAgent && (
+        <div data-testid="new-agent-robot" className="flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md">
+          {/* Once, with a small overshoot; under reduced motion it is simply there (feedback.css). */}
+          <AgentRobotAvatar agentId={newAgent.id} size={48} className="fb-pop" />
+          <div className="grid min-w-0 gap-stack-xs">
+            <p className="font-semibold wrap-anywhere text-fg">{t("starters.robot_title", { name: newAgent.name })}</p>
+            <p className="text-sm text-fg-muted">{t("starters.robot_body")}</p>
+          </div>
+        </div>
+      )}
       <h2 id={heading} className="text-lg font-semibold text-fg">
         {t("starters.made_title")}
       </h2>
       {(toWorkflow || agents.length > 0) && (
         <ul aria-labelledby={heading} className="grid divide-y divide-border rounded-lg border border-border bg-surface">
           {workflowPath && (
-            <MadeRow href={workflowPath} name={name} meta={t("starters.kind_workflow")} icon={<WorkflowIcon aria-hidden className="size-4 shrink-0 text-fg-muted" />} published={false} />
+            <MadeRow href={workflowPath} name={name} meta={t("starters.kind_workflow")} icon={
+                // In the agents' 24 px avatar slot, so the names line up.
+                <span className="inline-flex size-6 shrink-0 items-center justify-center">
+                  <WorkflowIcon aria-hidden className="size-4 text-fg-muted" />
+                </span>
+              } published={false} />
           )}
           {agents.map((agent) => (
             <MadeRow
@@ -123,11 +146,14 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
               href={`/agents/${encodeURIComponent(agent.id)}`}
               name={agent.name}
               meta={agent.reused ? `${t("starters.kind_agent")} · ${t("starters.reused")}` : t("starters.kind_agent")}
-              icon={<AgentIcon aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+              icon={<AgentRobotAvatar agentId={agent.id} size={24} />}
               published={agent.state === "published"}
             />
           ))}
         </ul>
+      )}
+      {(robotsLine || keptLine) && (
+        <p className="text-sm text-fg-muted">{[robotsLine && t("starters.robots_made"), keptLine && t("starters.robot_kept")].filter(Boolean).join(" ")}</p>
       )}
       {starter.before_publish && <p className="text-sm text-fg">{local(starter.before_publish, i18n.language)}</p>}
       <p className="text-sm text-fg-muted">
@@ -136,7 +162,7 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
       {error && <ApiErrorMessage error={error} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={() => navigate(next)}>
-          {toWorkflow ? <WorkflowIcon aria-hidden /> : <AgentIcon aria-hidden />}
+          {toWorkflow ? <WorkflowIcon aria-hidden /> : agents[0] ? <AgentRobotAvatar agentId={agents[0].id} size={16} /> : null}
           {t(toWorkflow ? "starters.open_workflow" : "starters.open_agent")}
         </Button>
         {publishHere && (
