@@ -352,7 +352,7 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
   if (typeof openAction === "string" && asksAPerson(run.status, seen) && !asked) setAsked(true);
   if (asked && !idle)
     return (
-      <div data-testid="run-waiting-on" data-waiting-on="person" className="grid gap-2">
+      <div data-testid="run-waiting-on" data-waiting-on="person" className="oaf-plate grid gap-2">
         <RunNeedsYou runId={run.id} status={run.status} seen={seen} />
       </div>
     );
@@ -360,7 +360,7 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
   const path = conversation ? conversationPath(conversation) : null;
   const paused = run.status_reason === "paused";
   return (
-    <p data-testid="run-waiting-on" data-waiting-on="conversation" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+    <p data-testid="run-waiting-on" data-waiting-on="conversation" className="oaf-plate flex w-fit flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
       <MessageCircle aria-hidden className="size-4 text-fg-muted" />
       {/* "your" only once the conversation is found among the person's own; somebody else's waits
           for *their* next message, and the screen should not claim otherwise. */}
@@ -473,7 +473,7 @@ function HostsNotOpened({ run }: { run: Run }) {
   const denied: readonly string[] = (run.denied_hosts as string[] | undefined) ?? [];
   if (refused.length === 0 && denied.length === 0) return null;
   return (
-    <div className="grid gap-1 text-sm text-fg-muted" data-testid="run-hosts-not-opened">
+    <div className="oaf-plate grid gap-1 text-sm text-fg-muted" data-testid="run-hosts-not-opened">
       {refused.length > 0 && (
         <p className="flex items-start gap-inline-sm" data-testid="run-hosts-refused">
           <Globe aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -586,7 +586,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       <RunHeaderSlotsContext.Provider value={slots}>
         {/* `data-offset-first-row`: on a phone only the way-back row sits beside the Menu button (shell.css); the
             title and its facts start at the page's edge, as in the wave 2 mockup. */}
-        <header ref={page} data-offset-first-row="" className="grid gap-2">
+        <header ref={page} data-offset-first-row="" className="oaf-plate grid gap-2">
           {/* Each way back is a control with the 44 px region (ActionLink); the row's gap lets the regions meet
               without overlapping (`gap-hit-sm`, TOKENS.md "Sizes"). */}
           <div className="flex flex-wrap items-center gap-hit-sm text-sm">
@@ -668,7 +668,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           {tryAgain.error && <ApiErrorMessage error={tryAgain.error} />}
         </header>
 
-        <LiveReadState retrying={retrying} offline={offline} transport={transport} over={run !== undefined && isRunOver(run)} pollMs={pollMs} />
+        <LiveReadState retrying={retrying} offline={offline} transport={transport} over={run !== undefined && isRunOver(run)} pollMs={pollMs} onPage />
         {/* The read's own refusal before anything else: a run that could not be read at all is a page that
             failed (the banner); a later read refused while the run is on the page stays a line. */}
         {error && (run ? <ApiErrorMessage error={error} /> : <ApiErrorBanner error={error} data-testid="run-unread" />)}

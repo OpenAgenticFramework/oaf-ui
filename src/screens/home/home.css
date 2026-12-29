@@ -78,7 +78,8 @@
   /* A control a person must find: the strong edge (TOKENS.md, border-strong, at least 3:1). */
   border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
   border-radius: var(--oaf-radius-lg);
-  background: transparent;
+  /* Solid, in the page colour: its text never sits on a dot of the page grid (TOKENS.md "Page ground"). */
+  background: var(--oaf-color-bg-page);
   text-align: start;
   cursor: pointer;
 }

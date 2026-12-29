@@ -80,6 +80,9 @@ tokens change (standard → increased, light / dark):
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
+The page ground's dot grid is off here (`--oaf-page-ground-image: none`, "Page ground" below); the diagram canvas keeps
+its own grid, which follows `border`.
+
 Status colours keep their values; the light accent takes one darker step (#0050d7 → #0044be, `--oaf-ref-blue-700`,
 "Accent decision B" under Colour), so accent text holds 4.5:1 on the 30% selected fill; the dark accent takes one
 lighter step (#5fa7ff → #7db8ff, `--oaf-ref-blue-200`). They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
@@ -100,7 +103,7 @@ listbox marks its active option `data-active`) and the current page link take `H
 the selected tab keeps a line (the panel's tab row keeps its rule as a `CanvasText` border, since its usual rule is a
 shadow), a toggle that is on gets an outline. Focus rings
 are outlines and stay. A component that marks a state only with a fill or a line colour adds a `forced-colors:` rule in
-system colours (`forced-colors:aria-[current=true]:border-[Highlight]`, as `CanvasOutline` does). Never use
+system colours (`forced-colors:aria-[current=true]:border-[Highlight]`, as `CanvasOutline` does). The page ground's dots are off (`tokens.css`, "Page ground"). Never use
 `forced-colors` for the increased-contrast variant, or the reverse.
 
 ## Colour
@@ -464,6 +467,36 @@ HIG (apple-design skill, `references/hig/`):
 | Colour meaning | `color.md` › Best practices: "Avoid using the same color to mean different things" | Teal only on the Needs you screen; a status never by a drawing's colour |
 | Forced colours | No HIG page: a web-only mode (our judgment) | `CanvasText` solid lines |
 
+## Page ground
+
+**Page ground (user, 2026-12-28).** Every page shows the diagram canvas's dot grid (`--oaf-page-dot-*`: 1 px every
+24 px in `border`), decided by the user on 2026-12-28. Texture only: text never sits on a dot (loose text on a plate of
+`bg-page`, the rest on surfaces). Off under increased contrast, forced colours and print.
+
+- Tokens (`tokens.css`): `--oaf-page-dot-color` = `--oaf-diagram-dot-color` (= `border`), `--oaf-page-dot-gap` 24 px,
+  `--oaf-page-dot-size` 1 px, `--oaf-page-ground-image` (the gradient built from them) and `--oaf-plate-spread` 8 px.
+  The same token, size and pitch as the canvas's own grid (React Flow's `Background`, gap 24, size 1), so at zoom 1 the
+  two read as one. Dot on page: 1.21:1 light, 1.31:1 dark (computed in the design review): texture, not information.
+- Where it is drawn: the root's background (`index.css`), which covers the whole document and **scrolls with it**.
+  Never a fixed layer (on phone WebKit it cost 2.2 to 2.8 times the median frame time) and never a React Flow
+  `Background` outside a canvas. The body, the app shell and the page are transparent so nothing hides it; the canvas
+  pages keep their own ground and grid, unchanged. Cost on the document: none measurable on phone WebKit
+  (`measurements/page-ground.md`).
+- **The plate rule.** Text that sits straight on the page goes on a plate: `oaf-plate` gives the element the page
+  colour, solid, and spreads it `plate-spread` (8 px) around the box with a shadow, so no dot falls under or right
+  beside a glyph and every text pair keeps the contrast it has on the plain page (without a plate `fg-subtle` over a
+  dot pixel would drop to 4.27:1 light, 4.45:1 dark). The spread is paint only: the layout does not move. Cards,
+  tables, panels, empty states, banners and controls are already solid surfaces and need none. Never put a plate on
+  a surface: its fill is the page colour, not the surface's.
+  - Built in, so views do not repeat it: `PageHeader` (the title, what leads it and what sits beside it),
+    `SectionLinks`, and `Page` at the `form` and `content` widths (a form or reading page is one plate, the grid shows
+    in the work area around it; LAYOUT.md "Page widths").
+  - In a view, `oaf-plate` (with `w-fit` on a block, so the plate hugs the text) on each loose line of a collection
+    page: a meta line under the title, a status line, a group of lines (Home's "Since your last visit" is one plate).
+- Modes: increased contrast, dots off (the `border` step there would make them 3.43:1 light, 5.27:1 dark, a strong
+  texture); forced colours, dots off (the system's Canvas is the ground); reduced transparency, unchanged (the dots are
+  opaque); reduced motion, nothing moves; print, no dots, no shadows and no plate spread, white paper.
+
 ## Shape, depth, layers
 
 - Radius: `rounded-sm` 4 (badges, checkboxes, kbd), `rounded-md` 6 (buttons, inputs, menu items, tabs), `rounded-lg` 10
@@ -471,7 +504,7 @@ HIG (apple-design skill, `references/hig/`):
   `--oaf-brand-radius-scale`.
 - Shadow: only floating layers. `shadow-popover` (menus, selects, popovers, tooltips), `shadow-dialog` (dialogs,
   sheets), `shadow-toast`. Legacy `shadow`, `shadow-sm`, `shadow-md` = popover. Surfaces in the page are flat: a border,
-  no shadow.
+  no shadow. A plate's spread (`oaf-plate`, "Page ground" above) is not a shadow: it is the page colour, with no blur.
 - Material: the floating functional layer, and nothing else, wears a translucent material (Apple HIG
   `materials.md › Liquid Glass`: "Don't use Liquid Glass in the content layer", "Limit these effects to the most
   important functional elements"). It goes on four things: the floating Menu button (`shell.css`), the ribbons

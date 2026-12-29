@@ -96,7 +96,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/");
     await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b).*$/);
     const dark = await page.evaluate(() => {
-      const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      const [r, g, b] = getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g)!.map(Number);
       return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
     });
     expect(dark, "the page's background as first painted").toBe(scheme === "dark");

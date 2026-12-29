@@ -194,7 +194,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
           <NoMatchStatus query={q} matches={empty ? 0 : 1} />
         </div>
         {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
-        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {items && items.length === 0 && !empty && <NothingHereYet className="oaf-plate w-fit" />}
         {empty ? (
           mine && q === "" ? (
             <CardGridEmpty>

@@ -304,6 +304,15 @@
   outline-offset: var(--oaf-focus-ring-offset);
 }
 
+/* A plate (TOKENS.md "Page ground"): text that sits straight on the page gets the page colour, solid, spread
+   `plate-spread` (8 px) around its box by a shadow, so no dot of the page grid falls under a glyph and every text
+   pair keeps the contrast it has on the plain page. The spread is paint only: the layout does not move. For the
+   page ground only: on a card or a panel the text already sits on a solid surface. */
+@utility oaf-plate {
+  background-color: var(--oaf-color-bg-page);
+  box-shadow: 0 0 0 var(--oaf-plate-spread) var(--oaf-color-bg-page);
+}
+
 /* The details list's two columns (`src/ds/patterns/Details.tsx`): labels as wide as the widest
    label, values the rest and free to wrap. One shared layout instead of a width per screen. */
 @utility grid-cols-details {
@@ -316,6 +325,25 @@
     background-color: var(--oaf-color-bg-page);
     color: var(--oaf-color-fg);
     font-family: var(--oaf-font-family-sans);
+  }
+  /* The page ground (TOKENS.md "Page ground"): the dot grid on the root's background, which covers the whole
+     document and scrolls with it. Not a fixed layer: on phone WebKit that cost 2.2 to 2.8 times the frame time
+     (measurements/page-ground.md). Nothing between the root and the page paints over it: the body, the shell and
+     the page are transparent; surfaces keep their own fill and loose text sits on a plate. */
+  html {
+    background-image: var(--oaf-page-ground-image);
+    background-size: var(--oaf-page-dot-gap) var(--oaf-page-dot-gap);
+  }
+  body {
+    background-color: transparent;
+  }
+  /* On paper: no dots (tokens.css), no shadows, the paper's own white (the browser drops background fills). */
+  @media print {
+    *,
+    *::before,
+    *::after {
+      box-shadow: none !important;
+    }
   }
   h1,
   h2 {

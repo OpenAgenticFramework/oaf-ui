@@ -49,7 +49,7 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
       <div className="grid gap-1">
         <PageHeader title={t("connections.title")} />
         {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
-        <p className="flex flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
+        <p className="oaf-plate flex w-fit flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
           <span>{t("connections.frame.meta_reach")}</span>
           <span aria-hidden className="hidden tablet:inline">
             ·

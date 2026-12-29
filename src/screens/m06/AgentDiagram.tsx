@@ -603,7 +603,7 @@ function AgentDiagramView({
         data.capabilities.length > 0 ? (
           data.capabilities.map((n) => <li key={n.id}>{nodeView(n)}</li>)
         ) : (
-          <li className="oaf-ad__placeholder">{t("agent_page.capabilities_empty")}</li>
+          <li className="oaf-ad__placeholder bg-canvas">{t("agent_page.capabilities_empty")}</li>
         ),
     },
     { id: "output", title: t("agent_page.stage_output"), count: data.outputs.length, body: data.outputs.map((n) => <li key={n.id}>{nodeView(n)}</li>) },
@@ -635,10 +635,10 @@ function AgentDiagramView({
       <div className="oaf-ad__scroll">
         {listView ? (
           <div className="oaf-ad__outline">
-            <p className="oaf-ad__order">{t("agent_page.flow_order")}</p>
+            <p className="oaf-ad__order oaf-plate w-fit">{t("agent_page.flow_order")}</p>
             {stages.map((stage) => (
               <section key={stage.id} aria-labelledby={`${idPrefix}-list-${stage.id}`} className="oaf-ad__outline-stage">
-                <h2 id={`${idPrefix}-list-${stage.id}`} className="oaf-ad__stage-title">
+                <h2 id={`${idPrefix}-list-${stage.id}`} className="oaf-ad__stage-title oaf-plate w-fit">
                   {stage.title}
                   {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
                 </h2>
@@ -702,7 +702,7 @@ function AgentDiagramView({
             <ol className="oaf-ad__stages">
               {stages.map((stage) => (
                 <li key={stage.id} className="oaf-ad__stage" data-stage={stage.id}>
-                  <h2 className="oaf-ad__stage-title">
+                  <h2 className="oaf-ad__stage-title oaf-plate w-fit">
                     {stage.title}
                     {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
                   </h2>

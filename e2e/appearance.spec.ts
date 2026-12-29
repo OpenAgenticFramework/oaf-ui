@@ -40,10 +40,10 @@ async function painted(page: Page): Promise<{ first: string; later: string[] }> 
   return { first: seen.filter((s) => s.early).at(-1)?.theme ?? "light", later: seen.filter((s) => !s.early).map((s) => s.theme) };
 }
 
-/** The page's background is dark (luminance under half), read from the body as painted. */
+/** The page's background is dark (luminance under half), read from the root as painted (the page ground lives there; the body is transparent). */
 async function backgroundIsDark(page: Page): Promise<boolean> {
   return page.evaluate(() => {
-    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)!.map(Number);
+    const [r, g, b] = getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g)!.map(Number);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
   });
 }

@@ -127,7 +127,7 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
   const currentNumber = place === "finish" ? 7 : place;
   const settled = stepNumbers.filter((step) => states[step] === "done" || states[step] === "skipped").length;
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
+    <main className="oaf-plate mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
       <header className="grid gap-1">
         <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
         <h1 className="text-2xl font-semibold text-fg">{t("setup.title")}</h1>
@@ -260,7 +260,7 @@ function SetupClosed() {
   // The spent link's token, if the address carried one, was already taken out of the bar by
   // `takeSetupToken` before this was drawn.
   return (
-    <main className="mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
+    <main className="oaf-plate mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
       <h1 className="text-2xl font-semibold text-fg">{t("setup.closed.title")}</h1>
       <p className="text-sm text-fg-muted">{t("setup.closed.body")}</p>

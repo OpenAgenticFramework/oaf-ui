@@ -183,7 +183,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
         {/* One polite line per list: "Nothing matches …" once the search rests on no workflow. */}
         <NoMatchStatus query={q} matches={empty ? 0 : 1} />
         {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
-        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {items && items.length === 0 && !empty && <NothingHereYet className="oaf-plate w-fit" />}
         {empty ? (
           <CardGridEmpty>
             <NoMatch title={t("workflows.list.no_match_title")} body={t("workflows.list.no_match_body")} onClearSearch={() => setSearch("")} />

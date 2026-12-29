@@ -32,7 +32,7 @@ export default function HealthPage({ apiBaseUrl }: { apiBaseUrl: string }) {
 
   return (
     // Outside the shell on purpose (it answers before anybody signs in), but headed like every page.
-    <main className="mx-auto grid max-w-xl gap-4 p-8" aria-busy={health.isFetching || undefined}>
+    <main className="oaf-plate mx-auto grid max-w-xl gap-4 p-8" aria-busy={health.isFetching || undefined}>
       <h1 className="text-2xl font-semibold text-fg">{t("health.title")}</h1>
       {health.isPending && (
         <p role="status" data-testid="health-checking" className="m-0 inline-flex items-center gap-inline-xs text-caption font-medium text-activity">

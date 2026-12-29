@@ -20,7 +20,7 @@ export function OAuthDone() {
   }, []);
   return (
     <main className="grid min-h-screen place-items-center p-8">
-      <div className="grid max-w-md gap-2 text-center">
+      <div className="oaf-plate grid max-w-md gap-2 text-center">
         {/* Done: the success check draws once above the words (whole under reduced motion). */}
         <DrawIcon icon={CircleCheck} className="mx-auto size-8 text-success" />
         <h1 className="text-xl font-semibold text-fg">{t("connections.oauth_done.title")}</h1>

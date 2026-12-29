@@ -89,7 +89,7 @@ function Frame({ title, badge, children }: { title: string; badge?: ReactNode; c
   const t = useT();
   usePageTitle(title);
   return (
-    <main className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-4 p-6 md:p-8">
+    <main className="oaf-plate mx-auto grid w-full max-w-2xl grid-cols-1 gap-4 p-6 md:p-8">
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>

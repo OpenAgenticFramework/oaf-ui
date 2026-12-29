@@ -342,7 +342,7 @@ function RecentAlerts() {
       {alerts.isPending && <Loading />}
       {alerts.isError && <ApiErrorMessage error={asErrorBody(alerts.error)} />}
       {alerts.data && listIsEmpty(alerts.data) && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
-      {alerts.data && alerts.data.items.length === 0 && !listIsEmpty(alerts.data) && <NothingHereYet />}
+      {alerts.data && alerts.data.items.length === 0 && !listIsEmpty(alerts.data) && <NothingHereYet className="oaf-plate w-fit" />}
       {alerts.data && alerts.data.items.length > 0 && (
         <Table stack>
           <TableCaption>{t("settings.alerts.recent_caption")}</TableCaption>

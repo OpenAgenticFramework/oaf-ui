@@ -112,7 +112,7 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
   if (rows.length === 0 && query.hasNextPage)
     return (
       <>
-        <NothingHereYet />
+        <NothingHereYet className="oaf-plate w-fit" />
         <More query={query} />
       </>
     );
@@ -189,7 +189,7 @@ function UserList({ search, onClearSearch }: { search: string; onClearSearch(): 
   if (rows.length === 0 && query.hasNextPage)
     return (
       <>
-        <NothingHereYet />
+        <NothingHereYet className="oaf-plate w-fit" />
         <More query={query} />
       </>
     );

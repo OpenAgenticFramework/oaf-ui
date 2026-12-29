@@ -48,7 +48,7 @@ export default function TwoFactorRequired() {
   };
 
   return (
-    <main className="mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
+    <main className="oaf-plate mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
       <h1 className="text-2xl font-semibold text-fg">{t("two_factor.required.title")}</h1>
       <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">

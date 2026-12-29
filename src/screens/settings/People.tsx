@@ -93,7 +93,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <Page width="list">
         <div className="grid gap-stack-xs">
           <PageHeader title={title} />
-          <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+          <p className="oaf-plate w-fit text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
         </div>
         <RolesTable />
       </Page>
@@ -103,7 +103,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
     <Page width="list">
       <div className="grid gap-stack-xs">
         <PageHeader title={title} />
-        <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
+        <p className="oaf-plate w-fit text-sm text-fg-muted">{t("settings.people.intro")}</p>
       </div>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
