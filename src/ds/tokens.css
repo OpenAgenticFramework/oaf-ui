@@ -652,6 +652,8 @@
      Needs you tone and is drawn only on the Needs you screen. */
   --oaf-illustration-blue: var(--oaf-color-accent);
   --oaf-illustration-teal: var(--oaf-color-needs-you);
+  /* the panel's hairline: decorative (the drawing is aria-hidden), so it holds its shape on any ground */
+  --oaf-illustration-border: var(--oaf-color-border);
 
   /* The floating layer's material (TOKENS.md "Shape, depth, layers"): the Menu button, the ribbons, the canvas
      tools island and the bottom sheet's peek. A translucent surface tint over a blurred, slightly saturated backdrop.

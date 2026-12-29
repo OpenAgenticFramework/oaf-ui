@@ -12,6 +12,7 @@
   width: var(--oaf-illustration-panel-width);
   max-width: 100%;
   height: var(--oaf-illustration-panel-height);
+  border: var(--oaf-border-width) solid var(--oaf-illustration-border);
   border-radius: var(--oaf-illustration-radius);
   overflow: hidden;
   color: var(--oaf-illustration-tone);
@@ -122,6 +123,7 @@
     --oaf-illustration-wash: 0%;
     --oaf-illustration-fill-opacity: 0;
     background: Canvas;
+    border-color: CanvasText;
   }
   .oaf-illustration__trace {
     opacity: 1;

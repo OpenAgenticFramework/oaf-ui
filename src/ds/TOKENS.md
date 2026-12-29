@@ -424,8 +424,9 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   `--oaf-illustration-dot-pitch` 3.2 user units). Node dots are solid. One or two shapes may hold a faint dot grid
   (`--oaf-illustration-fill-opacity` 45 %). One tint per drawing.
 - **Panel.** Its own solid panel (`--oaf-illustration-panel`: `bg-subtle` in light; in dark the near-black page colour
-  inside the raised card, `bg-surface`, of an empty state), with the card radius (`--oaf-illustration-radius`), so no
-  page dot falls inside a drawing. Sizes: `--oaf-illustration-panel-width` by `-height`, 176 by 104 (160 by 96 under
+  inside the raised card, `bg-surface`, of an empty state), with the card radius (`--oaf-illustration-radius`) and a
+  decorative hairline (`--oaf-illustration-border`, `border`; `CanvasText` in forced colours), so no page dot falls
+  inside a drawing and the panel holds its shape on any ground. Sizes: `--oaf-illustration-panel-width` by `-height`, 176 by 104 (160 by 96 under
   600 px) for empty states, onboarding and the blocked page; `--oaf-illustration-band-height` 64, as wide as the card,
   for Home's example cards.
 - **Tints** (`data-tint`, fixed per drawing, never chosen by the caller): white-grey `--oaf-illustration-line`
