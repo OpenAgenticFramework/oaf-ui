@@ -65,7 +65,7 @@ import { LiveRunCard, RunStarting } from "../m09/LiveRun";
 import { ExplainButton, ExplainChatView, useExplainSession } from "../m15/ExplainPanel";
 import { useTestsChanged } from "./agentTests";
 import type { Agent } from "./agents";
-import { Chat, DRAFT_THREAD_PREFIX, type TurnsWait } from "./Chat";
+import { Chat, DRAFT_THREAD_PREFIX, type SharedComposer, type TurnsWait } from "./Chat";
 import { Composer } from "./Composer";
 import { useFollowLatest } from "./followLatest";
 import { DraftRunSteps } from "./DraftRunSteps";
@@ -94,7 +94,7 @@ export interface SaveTest {
 
 // The panel re-renders with each keystroke in Edit (the suggestion reads the draft's changes); the
 // published conversation does not, since its props do not change with it.
-const ChatView = memo(Chat);
+const PublishedChatView = memo(PublishedChat);
 
 export type ChatTarget = "published" | "draft";
 
@@ -143,8 +143,8 @@ export function ChatPanel({
   trace?: RunTraceStore;
   /** A finished draft run can be saved as a test: whoever may write tests now. */
   saveTest?: SaveTest | null;
-  /** Whether the published version remembers the conversation; `undefined` while it is read. */
-  publishedMemory?: boolean;
+  /** Whether the published version remembers the conversation; `undefined` while it is read, `null` if it could not be. */
+  publishedMemory?: boolean | null;
   /** This person may edit and test the agent: the draft is a target. */
   canDraft: boolean;
   /** Chat was entered from Edit with changes that are not published: suggest the draft. */
@@ -250,25 +250,16 @@ export function ChatPanel({
         {(version !== null || !canDraft) && (
           <div hidden={target !== "published"} data-testid="chat-published">
             {formRuns.length > 0 && <FormRunTurns runs={formRuns} pollMs={pollMs} trace={trace} />}
-            {publishedMemory === false && version !== null ? (
-              <RunChat
-                agent={agent}
-                version={version}
-                remembers={false}
-                pollMs={pollMs}
-                trace={trace}
-                context={several ? t("agent_page.chat.to_published", { version }) : undefined}
-              />
-            ) : (
-              <ChatView
-                agent={agent}
-                pollMs={pollMs}
-                openThreadId={openThreadId}
-                turnsWait={turnsWait}
-                trace={trace}
-                context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
-              />
-            )}
+            <PublishedChatView
+              agent={agent}
+              version={version}
+              publishedMemory={publishedMemory}
+              pollMs={pollMs}
+              openThreadId={openThreadId}
+              turnsWait={turnsWait}
+              trace={trace}
+              context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
+            />
           </div>
         )}
         {canDraft && draftShown && (
@@ -305,6 +296,81 @@ export function ChatPanel({
   );
 }
 
+/**
+ * **The published version's conversation, whichever it turns out to be** (oaf-ui#340). Until the version
+ * is read (`publishedMemory` undefined) it is the thread-keeping `Chat`; a version that does not remember
+ * then gets `RunChat` in its place (a version that could not be read, `null`, keeps `Chat`, as before). The words and files in the composer are kept here, above both, so
+ * the swap carries them over instead of dropping them with the conversation that goes. A message sent
+ * before the version is read is held, the composer showing it is sending, and goes once it is known:
+ * with a thread to a version that remembers, as its own run to one that does not. Focus in the box moves
+ * to the box that replaces it.
+ */
+function PublishedChat({
+  agent,
+  version,
+  publishedMemory,
+  pollMs,
+  openThreadId,
+  turnsWait,
+  trace,
+  context,
+}: {
+  agent: Agent;
+  version: number | null;
+  publishedMemory?: boolean | null;
+  pollMs: number;
+  openThreadId: string | null;
+  turnsWait?: TurnsWait;
+  trace?: RunTraceStore;
+  context?: string;
+}) {
+  const [text, setText] = useState("");
+  const attachments = useAttachments({ kind: "agent", id: agent.id });
+  const [held, setHeld] = useState(false);
+  const composer = { text, onTextChange: setText, attachments, held, onHeld: setHeld };
+  const runChat = publishedMemory === false && version !== null;
+  // Whether the person is in the message box: the box that replaces it takes the focus, caret at the end,
+  // so the next keys land in it. Focus moving to another element is a choice; the box going away is not.
+  const frame = useRef<HTMLDivElement>(null);
+  const inBox = useRef(false);
+  useLayoutEffect(() => {
+    if (!inBox.current) return;
+    const box = frame.current?.querySelector<HTMLTextAreaElement>('form[data-testid="composer"] textarea');
+    const active = document.activeElement;
+    if (!box || (active !== null && active !== document.body)) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [runChat]);
+  return (
+    // `contents`: no box of its own, so the composer's dock keeps the conversation as its frame.
+    <div
+      ref={frame}
+      className="contents"
+      onFocus={(e) => {
+        inBox.current = e.target instanceof HTMLTextAreaElement && e.target.closest('form[data-testid="composer"]') !== null;
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget !== null) inBox.current = false;
+      }}
+    >
+      {runChat ? (
+        <RunChat agent={agent} version={version} remembers={false} pollMs={pollMs} trace={trace} context={context} composer={composer} />
+      ) : (
+        <Chat
+          agent={agent}
+          pollMs={pollMs}
+          openThreadId={openThreadId}
+          turnsWait={turnsWait}
+          trace={trace}
+          context={context}
+          composer={composer}
+          hold={publishedMemory === undefined && version !== null}
+        />
+      )}
+    </div>
+  );
+}
+
 interface DraftTurn {
   key: string;
   question: string;
@@ -336,8 +402,11 @@ export function RunChat({
   trace,
   saveTest = null,
   onSent,
+  composer: shared,
 }: {
   agent: Agent;
+  /** The composer's words and files kept by the panel, so they outlive this conversation (oaf-ui#340). */
+  composer?: SharedComposer;
   /** A message was sent: the conversation now has something to keep. */
   onSent?: () => void;
   request?: ChatRequest;
@@ -357,8 +426,11 @@ export function RunChat({
   const draft = version === null;
   const [threadKey, setThreadKey] = useState(() => `${DRAFT_THREAD_PREFIX}${newId()}`);
   const [turns, setTurns] = useState<DraftTurn[]>([]);
-  const [question, setQuestion] = useState("");
-  const attachments = useAttachments({ kind: "agent", id: agent.id });
+  const [ownQuestion, setOwnQuestion] = useState("");
+  const question = shared?.text ?? ownQuestion;
+  const setQuestion = shared?.onTextChange ?? setOwnQuestion;
+  const ownAttachments = useAttachments({ kind: "agent", id: agent.id });
+  const attachments = shared?.attachments ?? ownAttachments;
   const [sending, setSending] = useState(false);
   const busy = sending || turns.some((turn) => turn.runId !== null && !turn.over);
   const update = (key: string, change: Partial<DraftTurn>) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, ...change } : turn)));
@@ -447,6 +519,18 @@ export function RunChat({
     const timer = setTimeout(() => void sendNow.current(request.message, []));
     return () => clearTimeout(timer);
   }, [request]);
+  // A message sent before the version was read (oaf-ui#340) goes now, after this render's commit;
+  // StrictMode's second run of the effect cancels the first one's send.
+  const held = shared?.held === true;
+  const onHeld = shared?.onHeld;
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => {
+      onHeld?.(false);
+      void sendNow.current();
+    });
+    return () => clearTimeout(timer);
+  }, [held, onHeld]);
 
   const restart = () => {
     latest.current = null;
