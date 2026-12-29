@@ -211,6 +211,10 @@ describe("design system", () => {
   test("a page's sections are stack-xl apart (stack-lg on a phone) and no screen sets its own gap (LAYOUT.md)", () => {
     render(<Page>rhythm</Page>);
     expect(screen.getByText("rhythm")).toHaveClass("gap-stack-lg", "tablet:gap-stack-xl");
+    // The one named other rhythm: the workbench's, stack-md at every width.
+    render(<Page rhythm="workbench">bench</Page>);
+    expect(screen.getByText("bench")).toHaveClass("gap-stack-md");
+    expect(screen.getByText("bench")).not.toHaveClass("tablet:gap-stack-xl");
     const screens = (readdirSync("src/screens", { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
     const offenders = screens.filter((f) => /<Page\b[^>]*className="[^"]*\bgap-/.test(readFileSync(`src/screens/${f}`, "utf8")));
     expect(offenders).toEqual([]);

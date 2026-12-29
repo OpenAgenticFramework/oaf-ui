@@ -11,6 +11,7 @@
  */
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
+import { createPortal } from "react-dom";
 import {
   Background,
   BezierEdge,
@@ -898,11 +899,15 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               <Controls showInteractive={false} fitViewOptions={startReadable ? FIT_VIEW : fitOptions} onZoomIn={markMoved} onZoomOut={markMoved} onFitView={markMoved}>
                 {startReadable && <ReadableStart onUse={markMoved} />}
               </Controls>
-              {showLegend && graph.nodes.length > 0 && (
-                <Panel position="top-right" className="oaf-legend-dock">
-                  <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />
-                </Panel>
-              )}
+              {showLegend &&
+                graph.nodes.length > 0 &&
+                (props.legendTarget ? (
+                  createPortal(<CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />, props.legendTarget)
+                ) : (
+                  <Panel position="top-right" className="oaf-legend-dock">
+                    <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />
+                  </Panel>
+                ))}
             </ReactFlow>
           </MetaContext.Provider>
         </ContentContext.Provider>

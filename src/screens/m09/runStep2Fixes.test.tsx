@@ -13,7 +13,7 @@ import { E1_GRAPH, e1Script, e1StepRows, plantE1Run } from "../../api/fake.workf
 import { renderSignedIn } from "../harness";
 import { i18n } from "../../i18n";
 import RunPage from "./RunPage";
-import { chooseStep } from "./runPage.testing";
+import { chooseStep, openPanelTab } from "./runPage.testing";
 import type { RunEvent } from "../../api/runs";
 import { eventSteps } from "./AgentRunView";
 import type { Milestone } from "./runSteps";
@@ -82,12 +82,20 @@ test("a second Back or Escape before the browser went back does not leave the ru
   });
   expect(calls).toBe(1);
   expect(window.location.pathname).toBe(page);
-  await waitFor(() => expect(screen.getByTestId("run-side")).toHaveTextContent("Run summary"));
+  await waitFor(() => expect(screen.getByTestId("run-side")).toHaveTextContent("This run"));
 });
 
 test("after the browser's Back focus goes to the step's node, and after Forward to the step's heading", { timeout: 30_000 }, async () => {
   await openWorkflowRun();
-  await chooseStep("triage");
+  // Chosen on the drawing, with the keyboard.
+  const node = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.react-flow__node[data-id="triage"]');
+    expect(el).not.toBeNull();
+    return el!;
+  }, WAIT);
+  act(() => node.focus());
+  fireEvent.keyDown(node, { key: "Enter" });
+  await waitFor(() => expect(params().get("step")).toBe("triage"));
   await browserBack();
   await waitFor(() => expect(params().get("step")).toBeNull());
   await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="triage"]')).toHaveFocus());
@@ -102,6 +110,7 @@ test("after the browser's Back focus goes to the step's node, and after Forward 
 
 test("after the browser's Back focus goes to what opened the step: a timeline row stays the timeline row", { timeout: 30_000 }, async () => {
   await openWorkflowRun();
+  await openPanelTab("Timeline");
   const row = await waitFor(() => {
     const el = document.querySelector<HTMLElement>('[data-testid=timeline-row][data-node="triage"]');
     expect(el).not.toBeNull();
@@ -112,6 +121,8 @@ test("after the browser's Back focus goes to what opened the step: a timeline ro
   await waitFor(() => expect(params().get("step")).toBe("triage"));
   await browserBack();
   await waitFor(() => expect(params().get("step")).toBeNull());
+  // Back on the Timeline tab it was chosen from.
+  expect(screen.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
   await waitFor(() => expect(document.querySelector('[data-testid=timeline-row][data-node="triage"]')).toHaveFocus());
 });
 

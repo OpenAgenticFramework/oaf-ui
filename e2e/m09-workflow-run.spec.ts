@@ -67,11 +67,12 @@ test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   // The last attempt's output, in the one Input | Output box, which opens on Output.
   await expect(triage.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
   await expect(triage.getByTestId("io-output")).toContainText('"priority": "high"');
-  // Its log lines are in the bottom panel, the one place for logs: "Show only these" filters it to the step.
+  // Its log lines are in the right panel's Logs tab, the one place for logs: "Show only these" opens it, filtered.
   await triage.getByTestId("node-show-log").click();
+  await expect(page.getByRole("tab", { name: /^Logs/ })).toHaveAttribute("aria-selected", "true");
   const log = page.getByTestId("workflow-timeline");
   await expect(log).toContainText("Asking the model to sort the ticket");
-  await expect(page.getByTestId("dock-only")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("logs-only")).toHaveAttribute("aria-pressed", "true");
 
   // And from the list view, by keyboard.
   await page.getByRole("button", { name: "List", exact: true }).click();
@@ -243,8 +244,8 @@ test("the run's steps are drawn at a readable size, in bands that use the stage'
   for (const [width, height, zoom] of [[1440, 900, 0.9], [390, 844, 0.6]]) {
     await page.setViewportSize({ width, height });
     await openRun(page, past);
-    // A phone opens on the List: the drawing is one press away.
-    if (width < 600) await page.getByRole("button", { name: "Drawing", exact: true }).click();
+    // Every width opens on the drawing (wave 2 M2): a phone's is stacked, one step a band.
+    await expect(page.getByRole("button", { name: "Drawing", exact: true })).toHaveAttribute("aria-pressed", "true");
     for (const node of NODES) expect((await frame(page, node).boundingBox())!.width, `${node} at ${width}`).toBeGreaterThanOrEqual(zoom * 224 - 1);
     // And every step is on the stage, none panned out of it, and the drawing stays inside the Steps card.
     const stage = (await page.getByTestId("run-canvas").boundingBox())!;
