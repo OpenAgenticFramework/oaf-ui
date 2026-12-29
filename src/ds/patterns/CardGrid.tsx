@@ -105,7 +105,8 @@ export function LinkCard({
           ))}
         </dl>
       )}
-      {action && <div className="relative z-10 flex justify-end">{action}</div>}
+      {/* Only the action itself is above the stretched link: the rest of its row still opens the card. */}
+      {action && <div className="pointer-events-none relative z-10 flex justify-end *:pointer-events-auto">{action}</div>}
     </li>
   );
 }

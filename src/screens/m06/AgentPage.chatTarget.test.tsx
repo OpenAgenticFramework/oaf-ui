@@ -10,7 +10,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { errorResponse, FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { AUTOSAVE, fillIn, openSection } from "./agentPageTest";
@@ -231,4 +231,45 @@ test("a never-published draft offers Try, which opens Chat on the draft with its
   expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
   const box = within(composer(/draft$/)).getByLabelText("Your message");
   await waitFor(() => expect(box).toHaveFocus());
+});
+
+test("the published version cannot be read: Run is off and says why, and a Run asked from elsewhere is not guessed", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: { type: "object", properties: { topic: { type: "string", title: "Topic" } }, required: ["topic"] } });
+  fake.on("GET", `/v1/agents/${agent.id}/versions/1`, () => errorResponse(503, "platform.unavailable"), Infinity);
+  window.history.replaceState(null, "", `/agents/${agent.id}?tab=chat&start=run`);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: "Feed reader" });
+  // Not a message run that would skip the form: off, with its reason read with it.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Run Feed reader" })).toBeDisabled());
+  expect(screen.getByRole("button", { name: "Run Feed reader" })).toHaveAccessibleDescription("You can't run Published v1 now: it could not be read. Reload the page to try again.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(within(composer(/^Message Feed reader$/)).getByLabelText("Your message")).not.toHaveFocus();
+  window.history.replaceState(null, "", "/");
+});
+
+test("a Run asked from elsewhere that cannot be done here says why instead of vanishing", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "viewer";
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  window.history.replaceState(null, "", `/agents/${agent.id}?tab=chat&start=run`);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  expect(await screen.findByText("You can't run Triage bot: it isn't allowed for you.")).toBeVisible();
+  expect(window.location.search).not.toContain("start");
+  window.history.replaceState(null, "", "/");
+});
+
+test("Run without a form goes to Chat, not a dialog; Run… says a dialog follows", async () => {
+  const fake = new FakeApi();
+  const digest = fake.publishAgent({ name: "Digest bot" });
+  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={digest.id} {...FAST} />);
+  const run = await screen.findByRole("button", { name: "Run Digest bot" });
+  await waitFor(() => expect(run).toBeEnabled());
+  expect(run).not.toHaveAttribute("aria-haspopup");
+  unmount();
+  const feed = fake.publishAgent({ name: "Feed reader", inputSchema: { type: "object", properties: { topic: { type: "string", title: "Topic" } }, required: ["topic"] } });
+  await renderSignedIn(fake, () => <AgentProfile agentId={feed.id} {...FAST} />);
+  const form = await screen.findByRole("button", { name: "Run Feed reader" });
+  await waitFor(() => expect(form).toBeEnabled());
+  expect(form).toHaveAttribute("aria-haspopup", "dialog");
 });

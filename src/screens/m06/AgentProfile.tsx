@@ -38,6 +38,7 @@ import { RUN_POLL_MS } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
+import { useToastIfProvided } from "../../ds/components/toast";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AGENT_DIRECTORY_KEY, AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
@@ -185,6 +186,15 @@ export default function AgentProfile({
   // `?start=run`: Run was pressed elsewhere (the agents list, Home). Read once, then taken out of the address so a
   // reload does not run it again; acted on once the agent and its version are read.
   const [startAsked, setStartAsked] = useState(() => new URLSearchParams(window.location.search).get("start") === "run");
+  // Why a Run asked for from elsewhere could not be done here; shown once as a notice.
+  const [startRefused, setStartRefused] = useState<{ why: "role" | "unpublished"; name: string } | null>(null);
+  const toast = useToastIfProvided();
+  const refusalShown = useRef<typeof startRefused>(null);
+  useEffect(() => {
+    if (!startRefused || refusalShown.current === startRefused) return;
+    refusalShown.current = startRefused;
+    toast?.({ title: t(`agent_page.start_refused.${startRefused.why}`, { name: startRefused.name }) });
+  }, [startRefused, toast, t]);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("start") !== "run") return;
@@ -760,20 +770,34 @@ export default function AgentProfile({
     setFocusRequest((last) => ({ target, at: (last?.at ?? 0) + 1 }));
     setTabRequest((last) => ({ tab: "chat", at: (last?.at ?? 0) + 1 }));
   };
-  const versionKnown = version.isSuccess || version.isError;
-  if (startAsked && agent && (!mayRun || versionKnown)) {
+  // The published version could not be read: whether Run takes a form is unknown, so Run stays off and says why
+  // rather than guessing a message run that would skip the form.
+  const runOff = mayRun && version.isError;
+  // A Run asked for from the agents list or Home (`?start=run`), done once the version is read. When it cannot be
+  // done here, a notice says why instead of dropping it in silence (rev-351 P3-1).
+  if (startAsked && agent && (!mayRun || version.isSuccess || version.isError)) {
     setStartAsked(false);
-    if (mayRun && canvas) {
+    if (!mayRun) setStartRefused({ why: published && agent.current_version != null ? "role" : "unpublished", name: agent.name });
+    else if (canvas && version.isSuccess) {
       if (formRun) setFormOpen((n) => (n ?? 0) + 1);
       else askChat("published");
     }
   }
-  const headRun = canvas && mayRun && (
+  const headRun = canvas && mayRun && (runOff ? (
+    <>
+      <span id="agent-run-off" className="text-sm text-fg-muted" data-testid="run-off">
+        {t("agent_page.run_off", { version: agent.current_version ?? "" })}
+      </span>
+      <Button size="sm" disabled aria-describedby="agent-run-off" aria-label={runName} data-testid="agent-run-off">
+        {t("agents.profile.run")}
+      </Button>
+    </>
+  ) : (
     <RunAgent
       agent={agent}
       version={agent.current_version!}
-      // Busy until the version is read (or could not be): only then is it known whether Run opens a form.
-      ready={versionKnown}
+      // Busy until the version is read: only then is it known whether Run opens a form.
+      ready={version.isSuccess}
       inputSchema={inputSchema}
       label={formRun ? t("agent_page.run_form") : t("agents.profile.run")}
       accessibleName={runName}
@@ -781,7 +805,7 @@ export default function AgentProfile({
       onMessageRun={() => askChat("published")}
       onStarted={(started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 }))}
     />
-  );
+  ));
   // A draft that was never published (or is stopped) has nothing to Run: Try runs the draft in Chat instead, beside
   // Publish, and the line says so. Never a dead button.
   const tryButton = canvas && !published && mayDraft && (

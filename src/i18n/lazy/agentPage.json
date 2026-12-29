@@ -188,7 +188,12 @@
       "run_form": "Run…",
       "try": "Try",
       "try_name": "Try the {name} draft",
-      "save_state_draft_try": "Not published. Try runs the draft."
+      "save_state_draft_try": "Not published. Try runs the draft.",
+      "run_off": "You can't run Published v{version} now: it could not be read. Reload the page to try again.",
+      "start_refused": {
+        "role": "You can't run {name}: it isn't allowed for you.",
+        "unpublished": "{name} isn't published, so it can't run yet."
+      }
     }
   },
   "es": {
@@ -380,7 +385,12 @@
       "run_form": "Ejecutar…",
       "try": "Probar",
       "try_name": "Probar el borrador de {name}",
-      "save_state_draft_try": "Sin publicar. Probar ejecuta el borrador."
+      "save_state_draft_try": "Sin publicar. Probar ejecuta el borrador.",
+      "run_off": "No se puede ejecutar Publicado v{version} ahora: no se pudo leer. Recarga la página para reintentar.",
+      "start_refused": {
+        "role": "No puedes ejecutar {name}: no está permitido para ti.",
+        "unpublished": "{name} no está publicado, así que aún no se puede ejecutar."
+      }
     }
   }
 }

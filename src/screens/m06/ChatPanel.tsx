@@ -95,7 +95,8 @@ const FOCUS_WAIT_MS = 5_000;
 
 /**
  * Puts focus on the message box under `root` once it is there and takes typing: the published conversation reads its
- * threads before its box is enabled. Gives up after `FOCUS_WAIT_MS`; returns the way to stop waiting.
+ * threads before its box is enabled. Gives up after `FOCUS_WAIT_MS`, or as soon as the person presses a key or points
+ * somewhere while it waits (focus never moves without their doing, rev-351 P3-4); returns the way to stop waiting.
  */
 export function focusComposerWhenReady(root: HTMLElement, testId: string): () => void {
   const find = () => root.querySelector<HTMLTextAreaElement>(`[data-testid="${testId}"] form[data-testid="composer"] textarea:not(:disabled)`);
@@ -110,9 +111,16 @@ export function focusComposerWhenReady(root: HTMLElement, testId: string): () =>
     if (tryFocus()) stop();
   });
   const timer = window.setTimeout(() => stop(), FOCUS_WAIT_MS);
+  // Anything the person does after the press that asked for it wins (a key, or a press elsewhere); the page's own
+  // focus moves while Chat opens (the sheet rising, the tab shown) do not count.
+  const elsewhere = () => stop();
+  document.addEventListener("keydown", elsewhere, true);
+  document.addEventListener("pointerdown", elsewhere, true);
   const stop = () => {
     observer.disconnect();
     window.clearTimeout(timer);
+    document.removeEventListener("keydown", elsewhere, true);
+    document.removeEventListener("pointerdown", elsewhere, true);
   };
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
   return stop;

@@ -250,6 +250,8 @@ export function RunAgent({
         busyLabel={busy ? t("ds.busy.starting") : t("ds.busy.loading")}
         ref={button}
         aria-label={accessibleName}
+        // A dialog follows unless Run goes to Chat (rev-351 P3-8).
+        aria-haspopup={onMessageRun && fields.length === 0 ? undefined : "dialog"}
         onClick={onMessageRun && fields.length === 0 ? onMessageRun : openForm}
       >
         <Play aria-hidden />
