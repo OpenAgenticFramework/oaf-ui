@@ -10,7 +10,7 @@
  * the run asks. `?pending` plants `run_1` waiting on `pact_tool`.
  */
 import { expect, test, type Page } from "./fixtures";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, chatReady, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -23,6 +23,7 @@ async function visit(page: Page, at: string, query = "") {
 async function askInChat(page: Page) {
   await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
   const chat = page.getByTestId("chat-published");
+  await chatReady(chat);
   await chat.getByLabel("Your message").fill("Email the summary to the team");
   await chat.getByRole("button", { name: "Send" }).click();
   const card = chat.getByTestId("live-run");
@@ -117,6 +118,7 @@ test("a_run_that_comes_to_need_a_person_says_so_once_on_the_card_line", async ({
   await visit(page, "/agents", "&run&run_waits&theme=light");
   await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
   const chat = page.getByTestId("chat-published");
+  await chatReady(chat);
   await chat.getByLabel("Your message").fill("Email the summary to the team");
   await chat.getByRole("button", { name: "Send" }).click();
   const card = chat.getByTestId("live-run");

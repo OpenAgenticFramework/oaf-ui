@@ -14,7 +14,7 @@
  * each passes axe in both themes. Screenshots go to FEEDBACK_SHOTS when set (`c-runs-*.png`).
  */
 import { expect, test, type Page } from "./fixtures";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, chatReady, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const SHOTS = process.env.FEEDBACK_SHOTS;
@@ -28,6 +28,7 @@ async function visit(page: Page, at: string, query = "") {
 async function sendInChat(page: Page) {
   await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
   const chat = page.getByTestId("chat-published");
+  await chatReady(chat);
   await chat.getByLabel("Your message").fill("Summarise the week");
   await chat.getByRole("button", { name: "Send" }).click();
   const card = chat.getByTestId("live-run");

@@ -128,6 +128,8 @@ test("a long connection name stays in its row, and its row's buttons keep to the
   await withoutHitRegions(page, async () => {
     for (const button of await row.locator("button, a").all()) {
       // What is drawn in the button fits the button: nothing runs out of its box (the empty hit region is not drawn).
+      // A link in the text has no box of its own to fit (its client size is 0): the row's parts below hold it.
+      if (await button.evaluate((el) => getComputedStyle(el).display === "inline")) continue;
       expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     }
     const fits = await row.evaluate((el) => [...el.children].every((part) => part.scrollWidth <= part.clientWidth));
