@@ -2,14 +2,18 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The agent's robot** (style "Bolt"): a pure function from an agent id to a little robot, so people
- * tell agents apart at a glance. Same id, same robot, on every screen and in every session; nothing is
- * stored, nothing is asked of the network. It is decorative: the agent's name is always beside it.
+ * **The agent's robot** (style "Bolt"): a pure function from a seed to a little robot, so people tell
+ * agents apart at a glance. The agent stores its seed (`avatar_seed`, oaf-api M06, glue
+ * OpenAgenticFramework#240): its own id for every agent made before seeds existed, so no robot changed, and
+ * a seed the API picked for every agent made since. Same seed, same robot, on every screen and in every
+ * session; drawing it asks nothing of the network. No two live agents of a workspace share a robot as
+ * drawn at 16 and 20 px (`robotKey`). It is decorative: the agent's name is always beside it.
  *
  * The algorithm is a contract, because a robot people have learned must not change under them:
  *
- * 1. `hash` = FNV-1a 32 bit over the UTF-16 code units of the id exactly as given (`agt_` and 32 hex, or
- *    the fake API's `agt_1`): no trimming, no case folding.
+ * 1. `hash` = FNV-1a 32 bit over the UTF-16 code units of the seed exactly as given (`agt_` and 32 hex,
+ *    `rbt_` and 16 hex, or the fake API's `agt_1`): no trimming, no case folding. A stored seed is ASCII
+ *    only (`^[A-Za-z0-9_-]+$`), so oaf-api's copy of this hash gives the same number.
  * 2. A splitmix32 stream seeded with the hash gives one 32-bit word per feature, in this FIXED order:
  *    hue, head, eyes, mouth, antenna, ears, corners. A new feature is only ever appended (a later word), so
  *    every robot keeps the features it had; `corners` (2026-12-29) was appended this way and draws its
@@ -274,6 +278,22 @@ export function cornerPieces(kind: number, head: number, antenna: number): Robot
 }
 
 const ears = (kind: number): RobotShape[] => (kind ? [rect("ink", 0.8, 16, 2.4, 6, 1), rect("ink", 28.8, 16, 2.4, 6, 1)] : []);
+
+/** How many robot keys exist (`robotKey` answers 0..23,039). */
+export const ROBOT_KEY_RANGE = ROBOT_HUES * HEADS.length * EYES * ANTENNAS * CORNERS;
+/** How many of them a robot can have: 20,928 (the square, tv and tall heads with two antennas have corners 0 only). */
+export const ROBOT_KEYS = 20928;
+
+/**
+ * **What tells two robots apart at 16 and 20 px**: hue, head, eyes, antenna and corners, the traits the small
+ * drawing has (`(((hue * 6 + head) * 8 + eyes) * 5 + antenna) * 12 + corners`). Two agents with different keys
+ * never look the same at any size. This is a contract shared with oaf-api, which computes the same number to
+ * keep robots unique in a workspace (glue M06 amendment, OpenAgenticFramework#240; `robot_keys.json` pins it).
+ */
+export function robotKey(seed: string): number {
+  const f = robotFeatures(seed);
+  return (((f.hue * HEADS.length + f.head) * EYES + f.eyes) * ANTENNAS + f.antenna) * CORNERS + f.corners;
+}
 
 /** The robot for `id` drawn for `size` CSS pixels (the size only picks the full or the simpler drawing). */
 export function robot(id: string, size: number): Robot {

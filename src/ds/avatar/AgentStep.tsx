@@ -4,9 +4,9 @@
 /**
  * **A workflow's agent step, as the canvas draws it**: the agent's avatar in the step's icon tile and
  * the agent's name beside the kind ("Agent · Web researcher"). The step keeps only the agent's id
- * (`settings.agent_id` of `agent.published`), so the name and the uploaded picture come from `listAgents` (`directory.ts`):
- * an agent the person may not read, or a list not yet in, leaves the kind alone, and the robot (drawn
- * from the id alone) still tells the steps apart. The id-only robot is also what shows without an
+ * (`settings.agent_id` of `agent.published`), so the name, the robot's seed and the uploaded picture come from
+ * `listAgents` (`directory.ts`): an agent the person may not read, or a list not yet in, leaves the kind alone,
+ * and the robot of its id still tells the steps apart. The id's robot is also what shows without an
  * `ApiProvider` above (a gallery, a design-system test).
  */
 import type { ReactNode } from "react";
@@ -27,7 +27,7 @@ export function agentStepId(node: { kind: { slug: string }; settings: Record<str
 }
 
 /**
- * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot), at the canvas
+ * The step's icon tile: the agent's avatar (its uploaded picture from the directory, else its robot from its seed), at the canvas
  * tile's own 32 px, or smaller where the step is a row (the canvas's List, a trace's child run and the step panel's
  * head, 20 px; a Timeline row, 16 px). Never a generic glyph: the same
  * avatar as the agent's card, wherever the step shows.
@@ -40,7 +40,7 @@ export function AgentStepAvatar({ agentId, size = 32, className }: { agentId: st
 
 function PicturedStep({ client, agentId, size, className }: { client: ApiClient; agentId: string; size: 16 | 20 | 32; className?: string }) {
   const entry = useAgentEntry(client, agentId);
-  return <AgentRobotAvatar agentId={agentId} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
+  return <AgentRobotAvatar agentId={agentId} robotSeed={entry?.robotSeed} pictureFileId={entry?.pictureFileId} size={size} className={className} />;
 }
 
 /**

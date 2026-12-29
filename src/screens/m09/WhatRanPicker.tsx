@@ -32,10 +32,10 @@ import { useSettled } from "../shared/useSettled";
 /** One page of agents or workflows (`listAgents` and `listWorkflows` allow 1..200). */
 export const WHAT_RAN_PAGE = 25;
 
-/** `pictureFileId`: an agent's uploaded picture, as its list answered it (`avatar_file_id`). */
-export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string; pictureFileId?: string | null };
+/** `robotSeed` and `pictureFileId`: an agent's robot seed and uploaded picture, as its list answered them (`avatar_seed`, `avatar_file_id`). */
+export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string; robotSeed?: string | null; pictureFileId?: string | null };
 
-type Named = { id: string; name: string; avatar_file_id?: string | null };
+type Named = { id: string; name: string; avatar_seed?: string; avatar_file_id?: string | null };
 type NamedPage = { items: Named[]; next_cursor?: string | null };
 
 function useDefinitions(kind: "agent" | "workflow", q: string) {
@@ -58,8 +58,8 @@ function useDefinitions(kind: "agent" | "workflow", q: string) {
  * The icon of what ran: a chosen agent's own avatar (TOKENS.md "Agent avatars": where an agent is named,
  * its avatar comes first), a workflow's icon, or, for "All agents and workflows", the generic agent glyph.
  */
-export function WhatRanIcon({ what }: { what: Pick<WhatRan, "kind" | "id" | "pictureFileId"> | null }) {
-  if (what?.kind === "agent") return <AgentRobotAvatar agentId={what.id} pictureFileId={what.pictureFileId} size={16} />;
+export function WhatRanIcon({ what }: { what: Pick<WhatRan, "kind" | "id" | "robotSeed" | "pictureFileId"> | null }) {
+  if (what?.kind === "agent") return <AgentRobotAvatar agentId={what.id} robotSeed={what.robotSeed} pictureFileId={what.pictureFileId} size={16} />;
   return what?.kind === "workflow" ? <Workflow aria-hidden /> : <Bot aria-hidden />;
 }
 
@@ -116,7 +116,7 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
   const workflowItems = workflows.data?.pages.flatMap((page) => page.items) ?? [];
   const options: Option[] = [
     { key: "all", pick: null, label: t("runs.list_v1.what_ran_all"), group: "all" },
-    ...agentItems.map((a): Option => ({ key: `agent:${a.id}`, pick: { kind: "agent", id: a.id, name: a.name, pictureFileId: a.avatar_file_id ?? null }, label: a.name, group: "agent" })),
+    ...agentItems.map((a): Option => ({ key: `agent:${a.id}`, pick: { kind: "agent", id: a.id, name: a.name, robotSeed: a.avatar_seed ?? null, pictureFileId: a.avatar_file_id ?? null }, label: a.name, group: "agent" })),
     ...workflowItems.map((w): Option => ({ key: `workflow:${w.id}`, pick: { kind: "workflow", id: w.id, name: w.name }, label: w.name, group: "workflow" })),
   ];
   const selectedKey = value ? `${value.kind}:${value.id}` : "all";

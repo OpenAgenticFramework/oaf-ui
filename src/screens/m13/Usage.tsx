@@ -341,7 +341,7 @@ function AgentName({ usageKey }: { usageKey: string | null }) {
   // drawn from its id and "An agent you can't see", never the raw id, and no link to a page that would refuse.
   return (
     <span className="flex items-start gap-inline-sm">
-      <AgentRobotAvatar agentId={ref.agentId} pictureFileId={agent.data?.avatar_file_id} size={20} />
+      <AgentRobotAvatar agentId={ref.agentId} robotSeed={agent.data?.avatar_seed} pictureFileId={agent.data?.avatar_file_id} size={20} />
       <span className="grid min-w-0">
         {agent.data ? (
           <Link href={`/agents/${encodeURIComponent(ref.agentId)}`} className="w-fit text-accent underline-offset-4 hover:underline">

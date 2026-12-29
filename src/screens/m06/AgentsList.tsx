@@ -225,7 +225,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                     key={agent.id}
                     href={`/agents/${encodeURIComponent(agent.id)}`}
                     title={agent.name}
-                    leading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={32} />}
+                    leading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={32} />}
                     status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
                     facts={facts}
                   />

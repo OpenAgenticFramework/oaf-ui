@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Agent names and pictures by id**, for a place that holds only an agent's id (a workflow's agent step keeps
+ * **Agent names, robots and pictures by id**, for a place that holds only an agent's id (a workflow's agent step keeps
  * `settings.agent_id`). `listAgents` answers only the agents the person may read, so an agent missing
  * from it has no name here and the place shows what it showed before; nothing is read by id, so no
  * refusal is ever asked for (the same rule as the runs list's `readable.ts`).
@@ -21,16 +21,18 @@ const PAGES = 25;
 export const AGENT_DIRECTORY_KEY = ["agent-directory"] as const;
 
 type Page = {
-  items: { id: string; name: string; avatar_file_id?: string | null; state?: "draft" | "published"; current_version?: number | null }[];
+  items: { id: string; name: string; avatar_seed?: string; avatar_file_id?: string | null; state?: "draft" | "published"; current_version?: number | null }[];
   next_cursor?: string | null;
 };
 
 /**
- * What the directory knows of one agent: its name, its uploaded picture's file id when it has one,
- * whether it is published, and the version that runs (`current_version`, `null` for a draft).
+ * What the directory knows of one agent: its name, its robot's seed, its uploaded picture's file id when it has
+ * one, whether it is published, and the version that runs (`current_version`, `null` for a draft).
  */
 export interface DirectoryEntry {
   name: string;
+  /** `avatar_seed`; `null` only from an older API, and then the robot is the id's. */
+  robotSeed: string | null;
   pictureFileId: string | null;
   published: boolean;
   version: number | null;
@@ -45,6 +47,7 @@ export async function readAgentDirectory(client: ApiClient): Promise<ReadonlyMap
     const page = data as Page;
     for (const item of page.items) names.set(item.id, {
         name: item.name,
+        robotSeed: item.avatar_seed || null,
         pictureFileId: item.avatar_file_id || null,
         published: item.state === "published",
         version: item.current_version ?? null,

@@ -52,7 +52,7 @@ export function madeWithKey(connection: Pick<Connection, "created_by">): boolean
   return connection.created_by.startsWith("key_");
 }
 
-/** Every agent and workflow the viewer can list, by `kind:id`, for names, agents' pictures and the Add choice. */
+/** Every agent and workflow the viewer can list, by `kind:id`, for names, agents' robots and pictures and the Add choice. */
 function useTargetNames() {
   const client = useApi();
   return useQuery({
@@ -62,8 +62,8 @@ function useTargetNames() {
         readAll((cursor) => client.GET("/v1/agents", { params: { query: { limit: PAGE, cursor } } })),
         readAll((cursor) => client.GET("/v1/workflows", { params: { query: { limit: PAGE, cursor } } })),
       ]);
-      const names = new Map<string, { kind: TargetKind; id: string; name: string; pictureFileId?: string | null }>();
-      for (const a of agents) names.set(`agent:${a.id}`, { kind: "agent", id: a.id, name: a.name, pictureFileId: a.avatar_file_id ?? null });
+      const names = new Map<string, { kind: TargetKind; id: string; name: string; robotSeed?: string | null; pictureFileId?: string | null }>();
+      for (const a of agents) names.set(`agent:${a.id}`, { kind: "agent", id: a.id, name: a.name, robotSeed: a.avatar_seed ?? null, pictureFileId: a.avatar_file_id ?? null });
       for (const w of workflows) names.set(`workflow:${w.id}`, { kind: "workflow", id: w.id, name: w.name });
       return names;
     },
@@ -175,12 +175,11 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
         <ul className="grid gap-1" aria-label={t("connection_users.list")}>
           {assignments.data.map((a) => {
             const name = nameOf(a);
+            const agent = a.target_kind === "agent" ? names.data?.get(`agent:${a.target_id}`) : undefined;
             return (
               <li key={`${a.target_kind}:${a.target_id}`} className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm">
-                {/* An agent is named after its own avatar (TOKENS.md "Agent avatars"); the robot from the id while its picture is unknown. */}
-                {a.target_kind === "agent" && (
-                  <AgentRobotAvatar agentId={a.target_id} pictureFileId={names.data?.get(`agent:${a.target_id}`)?.pictureFileId} size={20} />
-                )}
+                {/* An agent is named after its own avatar (TOKENS.md "Agent avatars"); the robot from the id while its seed and picture are unknown. */}
+                {a.target_kind === "agent" && <AgentRobotAvatar agentId={a.target_id} robotSeed={agent?.robotSeed} pictureFileId={agent?.pictureFileId} size={20} />}
                 <div className="mr-auto grid">
                   <span className="text-fg">
                     <span className="text-fg-muted">{kindWord(a.target_kind)} · </span>
@@ -229,7 +228,7 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
                   {offered.map((n) => (
                     <SelectItem key={`${n.kind}:${n.id}`} value={`${n.kind}:${n.id}`} textValue={t("connection_users.add_option", { kind: kindWord(n.kind), name: n.name })}>
                       <span className="flex items-center gap-2">
-                        {n.kind === "agent" && <AgentRobotAvatar agentId={n.id} pictureFileId={n.pictureFileId} size={20} />}
+                        {n.kind === "agent" && <AgentRobotAvatar agentId={n.id} robotSeed={n.robotSeed} pictureFileId={n.pictureFileId} size={20} />}
                         {t("connection_users.add_option", { kind: kindWord(n.kind), name: n.name })}
                       </span>
                     </SelectItem>

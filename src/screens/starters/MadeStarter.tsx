@@ -120,7 +120,7 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
       {newAgent && (
         <div data-testid="new-agent-robot" className="flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md">
           {/* Once, with a small overshoot; under reduced motion it is simply there (feedback.css). */}
-          <AgentRobotAvatar agentId={newAgent.id} size={48} className="fb-pop" />
+          <AgentRobotAvatar agentId={newAgent.id} robotSeed={newAgent.avatar_seed} size={48} className="fb-pop" />
           <div className="grid min-w-0 gap-stack-xs">
             <p className="font-semibold wrap-anywhere text-fg">{t("starters.robot_title", { name: newAgent.name })}</p>
             <p className="text-sm text-fg-muted">{t("starters.robot_body")}</p>
@@ -146,7 +146,7 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
               href={`/agents/${encodeURIComponent(agent.id)}`}
               name={agent.name}
               meta={agent.reused ? `${t("starters.kind_agent")} · ${t("starters.reused")}` : t("starters.kind_agent")}
-              icon={<AgentRobotAvatar agentId={agent.id} size={24} />}
+              icon={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} size={24} />}
               published={agent.state === "published"}
             />
           ))}
@@ -162,7 +162,7 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
       {error && <ApiErrorMessage error={error} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={() => navigate(next)}>
-          {toWorkflow ? <WorkflowIcon aria-hidden /> : agents[0] ? <AgentRobotAvatar agentId={agents[0].id} size={16} /> : null}
+          {toWorkflow ? <WorkflowIcon aria-hidden /> : agents[0] ? <AgentRobotAvatar agentId={agents[0].id} robotSeed={agents[0].avatar_seed} size={16} /> : null}
           {t(toWorkflow ? "starters.open_workflow" : "starters.open_agent")}
         </Button>
         {publishHere && (

@@ -20,6 +20,7 @@ import { checkAgentWaits, checkStepList, isStep, isStepEvent, recordShapeFailure
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
+import { fnv1a, robotFeatures, robotKey, splitmix32 } from "../ds/avatar/robot";
 import { sha256Hex } from "./sha256";
 import { RUN_STATUSES, isRunOver } from "./runs";
 import type { components } from "./schema";
@@ -656,7 +657,7 @@ export class FakeApi {
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     draftWorkflow: (name) => this.workflows.draft(name).id,
-    draftAgent: (name) => this.draftAgent(name),
+    draftAgent: (name, seed) => this.newAgent(name, this.freeRobotSeed(seed)),
   });
   /**
    * The definition export and import (oaf-api#98). It reads the agents, workflows, connections,
@@ -679,7 +680,7 @@ export class FakeApi {
     // The service's own lists (`AGENT_LEFT_OUT`, `WORKFLOW_LEFT_OUT`): the same for every item, held or not.
     leftOutOfAgent: () => ["knowledge_files", "notes", "conversation_memory", "runs", "tests", "published_versions"],
     leftOutOfWorkflow: () => ["pinned_samples", "runs", "tests", "published_versions", "trigger_registrations"],
-    createAgent: (name) => this.draftAgent(name.slice(0, 120)).id,
+    createAgent: (name) => this.newAgent(name.slice(0, 120), this.freeRobotSeed(undefined)).id,
     writeAgent: (agentId, fields) => {
       const agent = this.agents.find((a) => a.id === agentId);
       if (!agent) return;
@@ -1020,6 +1021,14 @@ export class FakeApi {
   /** `Idempotency-Key` to the run it started, so the same key never starts a second run. */
   readonly runsByIdempotencyKey = new Map<string, string>();
   private agentSeq = 0;
+  /** The robot seeds this fake has handed out, counted so the next one differs (`nextRobotSeed`). */
+  private robotSeq = 0;
+  /**
+   * The next seed a create, copy, starter or `PATCH` proposes is taken by another agent just before it is saved, as
+   * when two people pick at once: the fake stores a free one instead, as the service does (M06, glue
+   * OpenAgenticFramework#240). One write only.
+   */
+  robotTakenNext = false;
   private runSeq = 0;
   private runEventSeq = 0;
   /**
@@ -1675,11 +1684,17 @@ export class FakeApi {
     return id;
   }
 
-  private newAgent(name: string): FakeAgent {
+  /**
+   * A new row. A planted agent's robot seed is its own id, as for every agent made before seeds were stored, so the
+   * robot a test expects of `agt_1` is still `agt_1`'s; what the API makes passes a free seed (`freeRobotSeed`).
+   */
+  private newAgent(name: string, seed?: string): FakeAgent {
     this.agentSeq += 1;
+    const id = `agt_${this.agentSeq}`;
     const row: FakeAgent = {
-      id: `agt_${this.agentSeq}`,
+      id,
       name,
+      avatar_seed: seed ?? id,
       state: "draft",
       unpublished_changes: false,
       prompt: "",
@@ -1712,6 +1727,57 @@ export class FakeApi {
     this.bumpRevision(row);
     return row;
   }
+
+  /** The next seed of this fake's own stream: `rbt_` and 16 hex, the shape the service hands out. */
+  private nextRobotSeed(): string {
+    this.robotSeq += 1;
+    const next = splitmix32(fnv1a(`robot-${this.robotSeq}`));
+    return `rbt_${next().toString(16).padStart(8, "0")}${next().toString(16).padStart(8, "0")}`;
+  }
+
+  /** The robot keys the workspace's agents hold, but `except`'s own (it may keep its robot). */
+  private takenRobotKeys(except?: string): Set<number> {
+    return new Set(this.agents.filter((a) => a.id !== except).map((a) => robotKey(a.avatar_seed)));
+  }
+
+  /**
+   * The seed to store for an agent being made or changed (M06 amendment, OpenAgenticFramework#240): `proposed` when no
+   * other agent of the workspace has its robot, else a free one. `robotTakenNext` makes `proposed` count as taken once.
+   */
+  private freeRobotSeed(proposed: string | undefined, except?: string): string {
+    const taken = this.takenRobotKeys(except);
+    const race = this.robotTakenNext && proposed !== undefined;
+    this.robotTakenNext = false;
+    if (race) taken.add(robotKey(proposed));
+    if (proposed !== undefined && !taken.has(robotKey(proposed))) return proposed;
+    for (;;) {
+      const seed = this.nextRobotSeed();
+      if (!taken.has(robotKey(seed))) return seed;
+    }
+  }
+
+  /** `suggestAgentRobots`: free robots, each different, and with another hue and head than `differ_from`'s. */
+  private suggestRobots(req: RecordedRequest): Response {
+    const body = req.body as { count?: unknown; differ_from?: string } | undefined;
+    const count = body?.count;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 12) return errorResponse(422, "request.validation", {}, { field: "count" });
+    this.suggestCalls.push({ count, differ_from: body?.differ_from ?? null });
+    const taken = this.takenRobotKeys();
+    const from = body?.differ_from ? robotFeatures(body.differ_from) : null;
+    const seeds: string[] = [];
+    while (seeds.length < count) {
+      const seed = this.nextRobotSeed();
+      const key = robotKey(seed);
+      const f = robotFeatures(seed);
+      if (taken.has(key) || (from && (f.hue === from.hue || f.head === from.head))) continue;
+      taken.add(key);
+      seeds.push(seed);
+    }
+    return json({ seeds });
+  }
+
+  /** Each `suggestAgentRobots` call, as asked. */
+  readonly suggestCalls: { count: number; differ_from: string | null }[] = [];
 
   /**
    * A timestamp one second after the last one this fake handed out, so rows created in one test tick
@@ -3194,13 +3260,14 @@ export class FakeApi {
   /** The agent operations, or `null` when `path` is not one of them. */
   private routeAgent(req: RecordedRequest, path: string): Response | null {
     if (req.method === "GET" && path === "/v1/agents") return this.listAgents(req);
+    if (req.method === "POST" && path === "/v1/agents/robot-seeds") return this.suggestRobots(req);
     if (req.method === "POST" && path === "/v1/agents") {
-      const body = req.body as { name?: string; specialisation?: string | null } | undefined;
+      const body = req.body as { name?: string; specialisation?: string | null; avatar_seed?: string } | undefined;
       const specialisation = body?.specialisation ?? null;
       if (specialisation !== null && !FakeApi.SPECIALISATIONS.has(specialisation))
         return errorResponse(404, "agent.specialisation_not_found");
       if (!body?.name) return errorResponse(422, "request.validation", {}, { field: "name" });
-      const row = this.newAgent(body.name);
+      const row = this.newAgent(body.name, this.freeRobotSeed(body.avatar_seed));
       // The creator holds the new draft's lock (slice amendment S0-5).
       this.takeLock(row.id, this.me.user_id);
       return json(this.agentView(row), 201, { etag: this.agentRevisions.get(row.id)! });
@@ -3258,6 +3325,8 @@ export class FakeApi {
           }
           changes.tools = tools;
         }
+        // Another robot: stored when free, else a free one in its place (the answer says which).
+        if (typeof changes.avatar_seed === "string") changes.avatar_seed = this.freeRobotSeed(changes.avatar_seed, agent.id);
         Object.assign(agent, changes);
         agent.updated_at = this.clock();
         this.bumpRevision(agent);
@@ -3302,8 +3371,11 @@ export class FakeApi {
       return json(this.agentView(agent), 200, etag());
     }
     if (sub === "copy" && req.method === "POST") {
-      const name = (req.body as { name?: string | null } | undefined)?.name ?? `${agent.name} (copy)`;
-      const row = this.newAgent(name);
+      const body = req.body as { name?: string | null; avatar_seed?: string } | undefined;
+      const name = body?.name ?? `${agent.name} (copy)`;
+      // The copy never keeps the original's robot (user decision 2026-12-29).
+      const proposed = body?.avatar_seed && body.avatar_seed !== agent.avatar_seed ? body.avatar_seed : undefined;
+      const row = this.newAgent(name, this.freeRobotSeed(proposed));
       Object.assign(row, { prompt: agent.prompt, guidelines: agent.guidelines ?? null, model: agent.model ?? null, tools: [...(agent.tools ?? [])], memory: { ...agent.memory } });
       this.takeLock(row.id, this.me.user_id);
       return json(this.agentView(row), 201, { etag: this.agentRevisions.get(row.id)! });
@@ -3584,6 +3656,7 @@ export class FakeApi {
         current_version: a.current_version ?? null,
         created_by: a.created_by,
         unpublished_changes: this.agentView(a).unpublished_changes === true,
+        avatar_seed: a.avatar_seed,
         avatar_file_id: a.avatar_file_id ?? null,
       }));
     return pageOf(rows, req, "acur");

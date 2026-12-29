@@ -3,7 +3,7 @@
 
 /**
  * **An agent's avatar**: the picture the agent's makers uploaded (`avatar_file_id`) when it has one,
- * else its robot (`robot.ts`). The robot also shows while the picture loads and stays when the picture
+ * else its robot (`robot.ts`), drawn from the agent's stored seed (`avatar_seed`). The robot also shows while the picture loads and stays when the picture
  * cannot be read or drawn. Both take the same square, the same rounded tile and the same size.
  *
  * **Decorative.** It always sits beside the agent's name, which is what a screen reader reads: the
@@ -34,14 +34,19 @@ const SIZE_CLASS: Record<AgentAvatarSize, string> = {
 
 export interface AgentRobotAvatarProps {
   agentId: string;
+  /**
+   * The agent's robot seed (`avatar_seed`), when known. Absent, `null` or `""` draws the robot of `agentId`, which is
+   * the seed of every agent made before seeds were stored (and of one the person may not read).
+   */
+  robotSeed?: string | null;
   /** The agent's uploaded picture, when known; `null`, `""` or absent draws the robot. */
   pictureFileId?: string | null;
   size?: AgentAvatarSize;
   className?: string;
 }
 
-export function AgentRobotAvatar({ agentId, pictureFileId, size = 24, className }: AgentRobotAvatarProps) {
-  const drawn = robot(agentId, size);
+export function AgentRobotAvatar({ agentId, robotSeed, pictureFileId, size = 24, className }: AgentRobotAvatarProps) {
+  const drawn = robot(robotSeed || agentId, size);
   return (
     <span
       aria-hidden="true"

@@ -103,11 +103,11 @@ function useWorkflowNameOf(workflowId: string | null): string | undefined {
  * What a run ran, by name, and where it lives (the agent's or the workflow's page); while a workflow's
  * name is unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of
  * the agent or workflow itself succeeded: the person may open it (a refused read says they may not).
- * `agent` is set for an agent's run: its id and uploaded picture, for its avatar before the name. An
+ * `agent` is set for an agent's run: its id, robot seed and uploaded picture, for its avatar before the name. An
  * agent's name is empty while it is read, and "An agent you can't see" once the read is refused, with no
  * page to link to (TOKENS.md "Agent avatars": never the id, never generic words).
  */
-export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean; agent?: { id: string; pictureFileId: string | null } } | null {
+export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean; agent?: { id: string; robotSeed: string | null; pictureFileId: string | null } } | null {
   const t = useT();
   const kind = run?.definition.kind;
   const id = run?.definition.id ?? null;
@@ -119,7 +119,7 @@ export function useWhatRan(run: Run | undefined): { name: string; href: string |
       name: agent.data?.name ?? (agent.isPending ? "" : t("runs.trace.agent_unnamed")),
       href: agent.data ? `/agents/${encodeURIComponent(id)}` : null,
       readable: agent.data !== undefined,
-      agent: { id, pictureFileId: agent.data?.avatar_file_id ?? null },
+      agent: { id, robotSeed: agent.data?.avatar_seed ?? null, pictureFileId: agent.data?.avatar_file_id ?? null },
     };
   if (kind === "workflow") return { name: workflow ?? t("runs.list.untitled.workflow"), href: `/workflows/${encodeURIComponent(id)}`, readable: workflow !== undefined };
   return { name: t(`runs.details.kind.${kind}`), href: null, readable: false };
@@ -173,7 +173,7 @@ function RequestRow({ action }: { action: PendingAction }) {
             {what && (
               <>
                 {" · "}
-                {what.agent && <AgentRobotAvatar agentId={what.agent.id} pictureFileId={what.agent.pictureFileId} size={20} className="mr-inline-xs" />}
+                {what.agent && <AgentRobotAvatar agentId={what.agent.id} robotSeed={what.agent.robotSeed} pictureFileId={what.agent.pictureFileId} size={20} className="mr-inline-xs" />}
                 <span data-testid="pending-what">{what.name}</span>
                 {action.kind === "tool_approval" && action.tool_id && (
                   <>

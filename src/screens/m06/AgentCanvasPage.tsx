@@ -147,6 +147,8 @@ export interface CanvasPageProps {
   /** The agent: whose runs the picker lists. */
   agentId: string;
   name: string;
+  /** The agent's robot seed (`avatar_seed`): the robot in the head. */
+  robotSeed?: string | null;
   /** The agent's uploaded picture (`avatar_file_id`), shown in the head instead of its robot. */
   pictureFileId?: string | null;
   diagram: AgentDiagramData;
@@ -585,7 +587,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
           labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
           ribbon={{ flags }}
           returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
-          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
+          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} robotSeed={props.robotSeed} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
         />
       </AgentMenuLegendContext.Provider>
       <div className="oaf-agent-page__stage">

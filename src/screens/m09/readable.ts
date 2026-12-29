@@ -37,21 +37,26 @@ export interface Readable {
   unpublishedAgents: ReadonlySet<string>;
   /** The readable agents' uploaded pictures (`avatar_file_id`), by agent id; an agent with none is absent. */
   agentPictures: ReadonlyMap<string, string>;
+  /** The readable agents' robot seeds (`avatar_seed`), by agent id. */
+  agentSeeds: ReadonlyMap<string, string>;
 }
 
-type Named = { id: string; name: string; current_version?: number | null; avatar_file_id?: string | null };
+type Named = { id: string; name: string; current_version?: number | null; avatar_seed?: string; avatar_file_id?: string | null };
 
 type NamedPage = { items: Named[]; next_cursor?: string | null };
 
-async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, unpublished?: Set<string>, pictures?: Map<string, string>): Promise<Map<string, string>> {
+type AgentExtras = { unpublished: Set<string>; pictures: Map<string, string>; seeds: Map<string, string> };
+
+async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, extras?: AgentExtras): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let cursor: string | undefined;
   for (let n = 0; n < READABLE_PAGES; n += 1) {
     const data = await page(cursor);
     for (const item of data.items) {
       out.set(item.id, item.name);
-      if (unpublished && item.current_version == null) unpublished.add(item.id);
-      if (pictures && item.avatar_file_id) pictures.set(item.id, item.avatar_file_id);
+      if (extras && item.current_version == null) extras.unpublished.add(item.id);
+      if (extras && item.avatar_file_id) extras.pictures.set(item.id, item.avatar_file_id);
+      if (extras && item.avatar_seed) extras.seeds.set(item.id, item.avatar_seed);
     }
     // A page may come back short or empty and still go on: the service filters each page after
     // paging, so only the cursor says whether there is more.
@@ -83,10 +88,9 @@ export function useReadable(): Readable | null | undefined {
     // Every row asks; a refusal is the answer for all of them, not a reason for each to ask again.
     retryOnMount: false,
     queryFn: async (): Promise<Readable> => {
-      const unpublishedAgents = new Set<string>();
-      const agentPictures = new Map<string, string>();
-      const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), unpublishedAgents, agentPictures), readAll((c) => workflowsPage(client, c))]);
-      return { agents, workflows, unpublishedAgents, agentPictures };
+      const extras: AgentExtras = { unpublished: new Set(), pictures: new Map(), seeds: new Map() };
+      const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), extras), readAll((c) => workflowsPage(client, c))]);
+      return { agents, workflows, unpublishedAgents: extras.unpublished, agentPictures: extras.pictures, agentSeeds: extras.seeds };
     },
   });
   if (query.isError) return null;
@@ -109,6 +113,11 @@ export function mayOpen(readable: Readable | null | undefined, definition: { kin
 /** The uploaded picture of an agent the person may read, from the same list; `undefined` when it has none or while reading. */
 export function readablePicture(readable: Readable | null | undefined, agentId: string): string | undefined {
   return readable?.agentPictures.get(agentId);
+}
+
+/** The robot seed of an agent the person may read, from the same list; `undefined` while reading or otherwise (then its id's robot). */
+export function readableSeed(readable: Readable | null | undefined, agentId: string): string | undefined {
+  return readable?.agentSeeds.get(agentId);
 }
 
 /** The name of an agent or workflow the person may read, from the lists; `undefined` otherwise. */
