@@ -157,8 +157,19 @@ export async function openSection(page: Page, name: string): Promise<void> {
   const back = page.getByRole("button", { name: "Sections", exact: true });
   if (!(await list.isVisible()) && !(await back.isVisible())) await page.getByRole("tab", { name: "Edit", exact: true }).click();
   if (!(await list.isVisible())) await back.click();
-  await list.getByRole("button", { name, exact: true }).click();
-  await expect(title).toBeVisible();
+  // Pressed again if the press did not land: what loads above the list moves the rows under the pointer.
+  await expect(async () => {
+    if (!(await title.isVisible())) await list.getByRole("button", { name, exact: true }).click({ timeout: 2_000 });
+    await expect(title).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * Waits until the published chat is the one that stays. The page first draws a conversation, then puts another in its
+ * place once it has read that this version keeps no memory, and a message typed before that is lost (oaf-ui#340).
+ */
+export async function chatReady(chat: Locator): Promise<void> {
+  await expect(chat.getByTestId("chat-memory")).toBeVisible({ timeout: 15_000 });
 }
 
 /** Chooses an action of the ⋯ menu ("Copy", "Unpublish", "Delete", "Export"). */

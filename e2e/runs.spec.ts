@@ -17,7 +17,7 @@
  * measures is the move from the agent to the run page.
  */
 import { expect, test, type Page } from "./fixtures";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, chatReady, inTheme, settled } from "./helpers";
 import { chooseTraceStep, openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
@@ -73,6 +73,7 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await watchRunStates(page);
   // No input form: the agent is asked from its Chat, one message one run (slice C3b).
   const chat = page.getByTestId("chat-published");
+  await chatReady(chat);
   await chat.getByLabel("Your message").fill(QUESTION);
   await chat.getByRole("button", { name: "Send" }).click();
   // The live card says each state as it comes, recorded by a watcher a reload would have erased.
