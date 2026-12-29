@@ -69,15 +69,17 @@ tokens change (standard → increased, light / dark):
 | `bg-inset`, `bg-disabled` | Follow the page step | `gray-75` | `gray-1000`, `gray-900` |
 | `bg-hover`, `bg-active` | Hover and pressed step further | `gray-150`, `gray-200` | `gray-800`, `gray-700` |
 | `bg-selected` | More accent, so it does not read as hover | accent 12% → 30% | accent 12% → 20% |
+| `accent` (`--oaf-brand-accent`) | One darker step, so accent text holds 4.5:1 on the 30% selected fill | `blue-600` → `blue-700` (5.54 → 4.78:1 on selected) | `blue-300`, unchanged |
 | `selection` | Text selection steps past the selected fill, so selected text in a selected row still shows | accent 30% → 45% | 30% (selected is 20%) |
 | `success-border` … `info-border`, `needs-you-border`, `activity-border` | A tinted banner's edge is its tone | 40% mix → the tone | same |
 | `activity-sheen` | The working ring's head is a gap of the ground on the full-tone track | the tone → `bg-surface` | same |
 | `diagram-edge-color-dim` | Idle edges | `gray-400` → `gray-500` | `gray-500` → `gray-400` |
 | `--oaf-focus-ring-width` | A wider focus ring | 2 → 3 px | same |
 
-Status colours and the accent keep their values: they pass on the new grounds and keep 40 degrees of hue from the
-accent. `pnpm check:contrast` checks every pair below in both themes of both variants, and with increased contrast also
-the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
+Status colours keep their values; the light accent takes one darker step (#0050d7 → #0044be, `--oaf-ref-blue-700`,
+"Accent decision B" under Colour), so accent text holds 4.5:1 on the 30% selected fill; the dark accent keeps its
+value. They pass on the new grounds and keep 40 degrees of hue from the accent. `pnpm check:contrast` checks every
+pair below in both themes of both variants, and with increased contrast also the fill steps (`STEP_PAIRS` in `contrast.ts`, at least 1.15:1): page and surface, hover, pressed and selected against
 the grounds, and selected against hover; the quiet fill against the page and the surface (`SUBTLE_STEP_PAIRS`, never
 flatter than the standard theme's 1.05:1); and every tinted edge as a line on the grounds (`MORE_NON_TEXT_PAIRS`, 3:1). To check a brand override with it, run `pnpm check:contrast its-brand.css`
 as usual: the override is read after `tokens.css` in both variants. A brand stylesheet may set its own
@@ -165,17 +167,30 @@ Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one
 A pair that is not listed is not allowed: add it to `contrast.ts` and make it pass first.
 
 **Distinct from the accent.** `check:contrast` also checks that `activity`, `needs-you`, `success`, `warning`, `danger`
-and `info` each sit at least 40 degrees of OKLCH hue from `accent`, in both themes (today: activity 80 / 73, needs you
-and info 52 / 58, success 115 / 112, danger 123 / 119, warning 161 / 171). An installation checks its brand override
-with `pnpm check:contrast its-brand.css` (both themes, standard and increased contrast); if a status fails, change the
-accent, not the status.
+and `info` each sit at least 40 degrees of OKLCH hue from `accent`, in both themes (today, light / dark: activity
+85 / 86, needs you and info 48 / 46, success 111 / 99, danger 127 / 132, warning 165 / 176; the command prints them). An
+installation checks its brand override with `pnpm check:contrast its-brand.css` (both themes, standard and increased
+contrast); if a status fails, change the accent, not the status.
+
+**Accent decision B (user, 2026-12-28).** The accent is the brighter blue: #0050d7 (light, `--oaf-ref-blue-600`),
+#5fa7ff (dark, `--oaf-ref-blue-300`), and #0044be (`--oaf-ref-blue-700`) as the light accent under increased contrast,
+so accent text holds 4.5:1 on the 30% selected fill (4.78; #0050d7 there gives 4.08). It replaces accent C (#2c4a9e /
+#8ea9ee) in oaf-ui. The dark value is not the reference's #4bb2f6, which sits 32 degrees from the dark teal (needs you,
+info); #5fa7ff sits 46. Hue distance from the accent (OKLCH, light / dark): activity 85 / 86, needs you and info 48 / 46,
+success 111 / 99, danger 127 / 132, warning 165 / 176. Avatar hues and status tones are unchanged. The landing keeps
+its own accent until the user decides otherwise. Installations can still override `--oaf-brand-accent` and
+`--oaf-brand-accent-dark` (rule 6); `pnpm check:contrast` checks the override. The increased-contrast blue is set on
+`--oaf-brand-accent` inside `@media (prefers-contrast: more)` on `:root` in `tokens.css`, so an installation's `:root`
+override, read after `tokens.css`, wins there too: its accent stays the same with increased contrast unless its
+stylesheet brings its own `@media (prefers-contrast: more)` value (see "Increased contrast"). Dark keeps #5fa7ff with
+increased contrast (4.88 on the 20% selected fill).
 
 **Neutrals N1 (user, 2026-12-28).** The `--oaf-ref-gray-*` ramp is not a pure grey: it carries a very slight true-blue
 cast (OKLCH hue 248 to 258, chroma 0.015 at most; the two lightest steps, `gray-25` and `gray-50`, read hue 264.5 at
 chroma 0.003 after 8-bit rounding), never violet. Each step keeps about the relative luminance of the pure grey it
 replaced, so every contrast pair holds (the closest pairs moved by 0.03 or less). `gray-0` and `gray-1000` stay white
 and black. The semantic tokens map to the same steps as before, in both themes and with increased contrast.
-`check:contrast` fails if a grey step has chroma above 0.015, or chroma 0.01 or more at a hue from 265 to 345 degrees
+`check:contrast` fails if a grey step has chroma above 0.015, or chroma 0.005 or more at a hue from 265 to 345 degrees
 (lilac to magenta; `NEUTRAL_MAX_CHROMA`, `NEUTRAL_TINT_CHROMA`, `VIOLET_HUES` in `contrast.ts`).
 
 ### Run and node status

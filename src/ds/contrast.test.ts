@@ -13,6 +13,7 @@ import {
   mixSrgb,
   MORE_NON_TEXT_PAIRS,
   NEUTRAL_MAX_CHROMA,
+  NEUTRAL_TINT_CHROMA,
   NODE_STATE_RUN_STATUS,
   NON_TEXT_PAIRS,
   oklch,
@@ -90,8 +91,9 @@ test("the dark theme sets its own value for every themed colour", () => {
 
 test("derived colours are computed like the browser's color-mix and match the mockups", () => {
   expect(mixSrgb("#2c4a9e", "#161b21", 0.8)).toBe("#284185");
-  expect(tokens.light["color-accent-hover"]).toBe("#284185");
-  expect(tokens.dark["color-bg-selected"]).toBe("#222935");
+  expect(mixSrgb("#0050d7", "#161b21", 0.8)).toBe("#0445b3");
+  expect(tokens.light["color-accent-hover"]).toBe("#0445b3");
+  expect(tokens.dark["color-bg-selected"]).toBe("#1c2837");
   // Dark is a full set: the root's light values are overridden, not left behind.
   expect(tokens.dark["color-bg-page"]).toBe("#0d1116");
   expect(tokens.light["color-bg-page"]).toBe("#f9fafc");
@@ -160,6 +162,53 @@ test("every status colour stays at least 40 degrees in hue from the accent in bo
   const hues = checkDistinctness(tokens);
   expect(hues).toHaveLength(DISTINCT_FROM_ACCENT.length * 2);
   expect(hues.filter((h) => !h.ok)).toEqual([]);
+});
+
+describe("accent B, the brighter blue (user, 2026-12-28)", () => {
+  const css = readFileSync("src/ds/tokens.css", "utf8");
+  const more = parseTokens(css, "more");
+
+  test("the accent is #0050d7 light, #5fa7ff dark, and #0044be light with increased contrast", () => {
+    expect(tokens.light["color-accent"]).toBe("#0050d7");
+    expect(tokens.dark["color-accent"]).toBe("#5fa7ff");
+    expect(more.light["color-accent"]).toBe("#0044be");
+    expect(more.dark["color-accent"]).toBe("#5fa7ff");
+  });
+
+  test("every accent pair passes in both themes of both variants", () => {
+    const accentPair = (r: { fg: string; bg: string }) => [r.fg, r.bg].some((t) => /^color-(accent|focus|fg-on-accent)/.test(t) || t === "color-bg-selected");
+    for (const [set, variant] of [[tokens, "standard"], [more, "more"]] as const) {
+      const pairs = checkContrast(set, variant).filter(accentPair);
+      expect(pairs.length, variant).toBeGreaterThan(20);
+      expect(pairs.filter((r) => !r.ok), variant).toEqual([]);
+      for (const theme of ["light", "dark"] as const) {
+        // Accent text on the selected fill is the tightest pair (30% light, 20% dark with increased contrast).
+        expect(contrastRatio(set[theme]["color-accent"], set[theme]["color-bg-selected"]), `${variant} ${theme}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(set[theme]["color-fg-on-accent"], set[theme]["color-accent-hover"]), `${variant} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  test("the hue distances from the status tones are the ones of the decision note", () => {
+    const at = (theme: "light" | "dark", token: string) =>
+      Math.round(checkDistinctness(tokens).find((h) => h.theme === theme && h.token === `color-${token}`)!.degrees);
+    expect([at("light", "activity"), at("light", "needs-you"), at("light", "info"), at("light", "success"), at("light", "danger"), at("light", "warning")]).toEqual([
+      85, 48, 48, 111, 127, 165,
+    ]);
+    expect([at("dark", "activity"), at("dark", "needs-you"), at("dark", "info"), at("dark", "success"), at("dark", "danger"), at("dark", "warning")]).toEqual([
+      86, 46, 46, 99, 132, 176,
+    ]);
+    // The reference's dark blue sits 32 degrees from the dark teal (Needs you, info): an override with it fails.
+    const reference = parseTokens(`${css}\n:root { --oaf-brand-accent-dark: #4bb2f6; }`);
+    expect(checkDistinctness(reference).filter((h) => !h.ok).map((h) => `${h.theme} ${h.token}`)).toEqual(["dark color-needs-you", "dark color-info"]);
+  });
+
+  test("an installation's accent is not replaced by the increased-contrast blue", () => {
+    // The override is a plain `:root` rule read after tokens.css: it wins with increased contrast too.
+    const branded = parseTokens(`${css}\n:root { --oaf-brand-accent: #1d6b3a; --oaf-brand-accent-dark: #7fd6a0; }`, "more");
+    expect(branded.light["color-accent"]).toBe("#1d6b3a");
+    expect(branded.dark["color-accent"]).toBe("#7fd6a0");
+  });
 });
 
 test("a brand accent too close to a status colour is reported", () => {
@@ -252,7 +301,10 @@ describe("increased contrast (prefers-contrast: more)", () => {
   });
 
   test("the light and dark blocks of the variant name the same tokens", () => {
-    const block = /@media \(prefers-contrast: more\) \{([\s\S]*?)\n\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""))![1];
+    // The theme block (the brand's own increased-contrast accent has a block of its own, on :root only).
+    const blocks = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/@media \(prefers-contrast: more\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+    const block = blocks.find((b) => b.includes(".dark {"))!;
+    expect(block).toBeDefined();
     const names = (selector: string) =>
       new Set([...(new RegExp(`\\n  ${selector}\\s*\\{([^}]*)\\}`).exec(block)?.[1] ?? "").matchAll(/--oaf-([\w-]+)\s*:/g)].map((m) => m[1]));
     const light = names(":root");
@@ -307,8 +359,16 @@ describe("neutrals N1: a cool cast, never violet", () => {
       }
   });
 
-  test("the N1 ramp sits at hue 248 to 265 with chroma 0.015 at most", () => {
-    for (const r of checkNeutrals(tokens.light).filter((r) => r.chroma > 0.001)) {
+  test("the N1 ramp sits at hue 248 to 265 with chroma 0.015 at most, and steps 75 to 950 are tinted", () => {
+    const steps = checkNeutrals(tokens.light);
+    const mid = steps.filter((r) => {
+      const n = Number(r.token.replace("ref-gray-", ""));
+      return n >= 75 && n <= 950;
+    });
+    expect(mid.length).toBeGreaterThanOrEqual(15);
+    // Pure greys (chroma 0) fail here: the cast is the decision.
+    for (const r of mid) expect(r.chroma, r.token).toBeGreaterThanOrEqual(0.004);
+    for (const r of steps.filter((r) => r.chroma > 0.001)) {
       expect(r.chroma, r.token).toBeLessThanOrEqual(NEUTRAL_MAX_CHROMA);
       expect(r.hue, r.token).toBeGreaterThanOrEqual(248);
       expect(r.hue, r.token).toBeLessThan(VIOLET_HUES[0]);
@@ -329,6 +389,16 @@ describe("neutrals N1: a cool cast, never violet", () => {
     expect(blue.chroma).toBeGreaterThan(NEUTRAL_MAX_CHROMA);
     expect(blue.ok).toBe(false);
     expect(violet.ok).toBe(false);
+  });
+
+  test("a faint lilac under chroma 0.01 fails, from a brand file too", () => {
+    // #646268: OKLCH hue 301, chroma 0.0097, about as visible as the approved cast.
+    const [faint] = checkNeutrals({ "ref-gray-500": "#646268" });
+    expect(faint.chroma).toBeLessThan(0.01);
+    expect(faint.chroma).toBeGreaterThanOrEqual(NEUTRAL_TINT_CHROMA);
+    expect(faint.ok).toBe(false);
+    const branded = parseTokens(`${readFileSync("src/ds/tokens.css", "utf8")}\n:root { --oaf-ref-gray-500: #646268; }`);
+    expect(checkNeutrals(branded.light).filter((r) => !r.ok).map((r) => r.token)).toEqual(["ref-gray-500"]);
   });
 
   test("only ref-gray tokens are checked", () => {

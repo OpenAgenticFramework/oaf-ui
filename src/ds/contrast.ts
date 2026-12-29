@@ -320,7 +320,7 @@ export function checkDistinctness(tokens: TokenSets, contrast: Contrast = "stand
  * reads a hue near 264 at chroma 0.003, pass.
  */
 export const NEUTRAL_MAX_CHROMA = 0.015;
-export const NEUTRAL_TINT_CHROMA = 0.01;
+export const NEUTRAL_TINT_CHROMA = 0.005;
 export const VIOLET_HUES: readonly [from: number, to: number] = [265, 345];
 
 export interface NeutralResult {

@@ -36,6 +36,10 @@ for (const contrast of CONTRASTS) {
   console.log(
     `check:contrast ${contrast} — ${hues.length - close.length} of ${hues.length} status colours stay ≥ ${hues[0]?.min}° in hue from the accent (both themes)`,
   );
+  const degrees = (theme: "light" | "dark") =>
+    hues.filter((h) => h.theme === theme).map((h) => `${h.token.replace("color-", "")} ${Math.round(h.degrees)}°`).join(", ");
+  console.log(`check:contrast ${contrast} — accent light ${tokens.light["color-accent"]}: ${degrees("light")}`);
+  console.log(`check:contrast ${contrast} — accent dark ${tokens.dark["color-accent"]}: ${degrees("dark")}`);
   const greys = (["light", "dark"] as const).flatMap((theme) => checkNeutrals(tokens[theme]).map((g) => ({ ...g, theme })));
   const tinted = greys.filter((g) => !g.ok);
   for (const g of tinted)
