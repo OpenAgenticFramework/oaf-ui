@@ -2,19 +2,23 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The robots people already know, pinned.** `robot.golden.json` holds, for a fixed sample of ids, the six
- * features and a hash of every shape (full drawing at 32 px, small drawing at 16 px) as `robot.ts` drew them
- * before any trait was appended to the stream. A trait added later must leave all of it byte-identical: it may
- * only add its own shapes in front (`robot.ts`, "FROZEN").
+ * **The robots people already know, pinned.** `robot.golden.json` holds, for a fixed sample of ids, the seven
+ * features and hashes of the drawings as `robot.ts` drew them before the expressions (brows and mouth
+ * expression) were appended: the full drawing at 32 px, the same without its mouth (`face`), and the small
+ * drawing at 16 px. Main was pinned the same way before corners; this pin is main + corners.
  *
- * Regenerate ONLY from the commit that introduced this file, never to make a change pass:
- * `ROBOT_GOLDEN_WRITE=1 npx vitest run src/ds/avatar/robot.golden.test.ts`.
+ * A trait added later must leave all of it byte-identical, except what the trait is allowed to change: the
+ * expressions add brows at the end and may only swap the mouth of the robots that draw an expression.
+ *
+ * Regenerate ONLY in a commit of its own, before a trait lands, never to make a change pass. The writer is
+ * off here (the test throws when `ROBOT_GOLDEN_WRITE=1`); the next trait's pin commit restores it: write
+ * `{ id: pinned(id) }` for every id to `src/ds/avatar/robot.golden.json` with the drawings as they are before that
+ * trait, then run `ROBOT_GOLDEN_WRITE=1 npx vitest run src/ds/avatar/robot.golden.test.ts`.
  */
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import golden from "./robot.golden.json";
-import { cornerPieces, robot, robotFeatures, type RobotShape } from "./robot";
+import { browShapes, mouthShapes, robot, robotFeatures, type RobotShape } from "./robot";
 
 /** The fixed sample: odd ids, the fake API's, and 200 real-looking ones (`agt_` and 32 hex) from a fixed seed. */
 function goldenIds(): string[] {
@@ -24,22 +28,34 @@ function goldenIds(): string[] {
   return ["", "agt_1", "agt_2", "agt_missing", "AGT_X", "agt_ä", "agt_8c86d1cc91a672a9187d792294af484d", "agt_0190f6a1b2c3d4e5f60718293a4b5c6d", ...real];
 }
 
-const SIX = ["hue", "head", "eyes", "mouth", "antenna", "ears"] as const;
+const SEVEN = ["hue", "head", "eyes", "mouth", "antenna", "ears", "corners"] as const;
 const hash = (shapes: RobotShape[]) => createHash("sha256").update(JSON.stringify(shapes)).digest("hex");
 
-/** The six features, and the full and small drawings' shapes without the corner pieces drawn in front of them. */
+/**
+ * The seven features; the full drawing, the same without its mouth, and the small drawing, with what the
+ * expressions add taken off by content: the brows at the end, and the mouth when an expression swapped it
+ * (then `full` cannot match and is left out; `face`, everything else, must).
+ */
 function pinned(id: string) {
   const f = robotFeatures(id);
-  const features = Object.fromEntries(SIX.map((k) => [k, f[k]]));
-  const lead = cornerPieces(f.corners, f.head, f.antenna).length;
-  // Strip by content, not only by count: what is in front must be exactly the corner pieces.
-  expect(robot(id, 32).shapes.slice(0, lead)).toEqual(cornerPieces(f.corners, f.head, f.antenna));
-  return { features, full: hash(robot(id, 32).shapes.slice(lead)), small: hash(robot(id, 16).shapes.slice(lead)) };
+  const features = Object.fromEntries(SEVEN.map((k) => [k, f[k]]));
+  const drawn = robot(id, 32).shapes;
+  const brows = browShapes(f.brows, f.head, f.eyes, f.expression);
+  expect(drawn.slice(drawn.length - brows.length)).toEqual(brows);
+  const full = drawn.slice(0, drawn.length - brows.length);
+  const mouth = mouthShapes(f.mouth, f.expression);
+  expect(full.slice(full.length - mouth.length)).toEqual(mouth);
+  const swapped = f.mouth > 0 && f.expression > 0;
+  return { features, full: swapped ? undefined : hash(full), face: hash(full.slice(0, full.length - mouth.length)), small: hash(robot(id, 16).shapes) };
 }
 
-test("the six current features and their shapes are byte-identical to the pinned robots", () => {
+test("the seven current features and their shapes are byte-identical to the pinned robots", () => {
   const now = Object.fromEntries(goldenIds().map((id) => [id, pinned(id)]));
-  if (process.env.ROBOT_GOLDEN_WRITE === "1") writeFileSync(`${process.cwd()}/src/ds/avatar/robot.golden.json`, `{\n${Object.entries(now).map(([id, v]) => `${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`);
+  if (process.env.ROBOT_GOLDEN_WRITE === "1") throw new Error("Pin in a commit of its own, before a trait lands (see the notes above).");
   expect(Object.keys(golden)).toHaveLength(208);
-  expect(now).toEqual(golden);
+  const pins = golden as Record<string, { full: string }>;
+  const expected = Object.fromEntries(Object.entries(pins).map(([id, pin]) => [id, now[id]?.full === undefined ? { ...pin, full: undefined } : pin]));
+  expect(now).toEqual(expected);
+  // Most robots keep their whole drawing: only those with an expression swap their mouth.
+  expect(Object.values(now).filter((p) => p.full === undefined).length).toBeLessThan(208 * 0.35);
 });
