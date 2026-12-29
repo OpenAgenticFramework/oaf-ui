@@ -74,8 +74,6 @@ export function DraftRunSteps({ run, events, pollMs }: { run: Run; events: reado
               "px-inline-md py-stack-sm",
               // A step that arrived while the person watched enters (fade, 4 px rise; nothing under reduced motion).
               !first.has(step.id) && "fb-enter",
-              // A tool still running is marked in the activity tone at its start edge, beside its turning badge.
-              step.kind === "tool" && step.state === "running" && "border-s-2 border-s-activity",
             )}
           >
             {step.kind === "llm" && <LlmCallRow call={step} />}

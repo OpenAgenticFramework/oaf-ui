@@ -69,7 +69,7 @@ function ManageGate() {
     return (
       <section className="grid gap-3">
         {notice && (
-          <p role="alert" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+          <p role="alert" className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger">
             {t(notice.key, notice.vars)}
           </p>
         )}

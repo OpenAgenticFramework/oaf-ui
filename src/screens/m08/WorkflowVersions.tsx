@@ -148,7 +148,7 @@ export function WorkflowVersions({
           variant="secondary"
           aria-label={t("versions.view_label", { version })}
           aria-pressed={viewing === version}
-          className={cn(viewing === version && "border-accent bg-accent-subtle hover:bg-accent-subtle")}
+          className={cn(viewing === version && "border-border-strong bg-accent-subtle hover:bg-accent-subtle")}
           onClick={() => onView(viewing === version ? null : version)}
           data-testid={`version-view-${version}`}
         >

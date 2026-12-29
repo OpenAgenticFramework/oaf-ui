@@ -8,7 +8,11 @@
  *   oaf/no-raw-colours      components use tokens, never a colour value or a palette class
  *   oaf/control-target      a standalone button or link has a 44 px target (TOKENS.md "Sizes")
  *   oaf/no-raw-font-family  components use the family tokens, never a font name (TOKENS.md "Display face")
+ *   oaf/no-colour-borders   no border, outline, ring or side stripe in a colour (TOKENS.md "No coloured borders")
  */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const LETTER = /\p{L}/u;
 // Attributes whose text a person reads or hears.
@@ -105,7 +109,7 @@ const noRawColours = {
   meta: {
     type: "problem",
     docs: { description: "Components use design tokens, never raw colours" },
-    messages: { colour: "Raw colour {{text}}: use a token (bg-surface, text-fg, border-status-failed, ...)." },
+    messages: { colour: "Raw colour {{text}}: use a token (bg-surface, text-fg, border-border, ...)." },
     schema: [],
   },
   create(context) {
@@ -313,6 +317,109 @@ const noRawFontFamily = {
   },
 };
 
+// ---------- no coloured borders (TOKENS.md "No coloured borders") ----------
+
+/** src/index.css beside this folder; under a test runner that serves modules over http, from the repository root. */
+function themeFile() {
+  const url = new URL("../src/index.css", import.meta.url);
+  return url.protocol === "file:" ? url : join(process.cwd(), "src/index.css");
+}
+
+// Every colour name the Tailwind theme knows (`--color-*` in src/index.css). A border, outline, ring or divider class
+// is a colour class only when its value is one of these, so a test id such as `outline-meta` is never read as one.
+const THEME_COLOURS = new Set(
+  [...readFileSync(themeFile(), "utf8").matchAll(/^\s*--color-([a-z0-9_-]+)\s*:/gm)].map((m) => m[1]),
+);
+// The neutral ones a line may take: the grounds (a gap the colour of what is under it), the ink and the two line greys.
+const NEUTRAL_LINE = new Set(["transparent", "page", "surface", "subtle", "surface-muted", "canvas", "inset", "fg", "fg-muted", "border", "border-strong", "diagram-link"]);
+// The tokens a line drawn in CSS or an arbitrary class may read (`var(--oaf-…)`), and the focus ring's.
+const NEUTRAL_VAR = /^--oaf-(?:color-(?:bg-page|bg-surface|bg-subtle|bg-canvas|bg-inset|fg|fg-muted|border|border-strong)|input-border|material-border|diagram-link-color|illustration-border)$/;
+// Windows contrast themes: system colours, for `forced-colors:` variants.
+const SYSTEM_COLOUR = /^(?:Canvas|CanvasText|LinkText|VisitedText|ActiveText|ButtonFace|ButtonText|ButtonBorder|Field|FieldText|Highlight|HighlightText|SelectedItem|SelectedItemText|Mark|MarkText|GrayText|AccentColor|AccentColorText)$/;
+const FOCUS_VARIANT = /^(?:(?:group|peer|has|in)-)?focus(?:-visible|-within)?$/;
+const LINE_UTILITY = /^-?(border|outline|ring|divide)(?:-(?:x|y|s|e|t|r|b|l))?-(.+)$/;
+
+/** A class's variants (`hover`, `aria-[current=true]`) and its utility, split on the colons outside brackets. */
+function splitVariants(token) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < token.length; i++) {
+    const ch = token[i];
+    if (ch === "[" || ch === "(") depth++;
+    else if (ch === "]" || ch === ")") depth--;
+    else if (ch === ":" && depth === 0) {
+      parts.push(token.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return { variants: parts, utility: token.slice(start).replace(/^!/, "") };
+}
+
+/** Why a class draws a coloured line, or null. Exported for the unit test. */
+export function colouredLine(token) {
+  const { variants, utility } = splitVariants(token);
+  const focus = variants.some((v) => FOCUS_VARIANT.test(v));
+  // An arbitrary shadow that reads a colour token: an inset bar at the start edge or a ring in a tone.
+  if (/^shadow-\[/.test(utility)) {
+    for (const m of utility.matchAll(/var\((--[a-z0-9-]+)\)/g)) if (!/^--oaf-shadow-/.test(m[1]) && !NEUTRAL_VAR.test(m[1])) return "shadow";
+    return null;
+  }
+  // A bar drawn by a pseudo-element (`after:bg-accent` on a 2 px `after:w-0.5`): only the ink or a ground.
+  if (variants.some((v) => v === "before" || v === "after")) {
+    const bg = /^bg-([a-z0-9_-]+?)(?:\/\d+)?$/.exec(utility);
+    return bg && THEME_COLOURS.has(bg[1]) && !NEUTRAL_LINE.has(bg[1]) ? "bar" : null;
+  }
+  const m = LINE_UTILITY.exec(utility);
+  if (!m) return null;
+  const [, kind, raw] = m;
+  const value = raw.replace(/\/\d+$/, "");
+  if (value.startsWith("[")) {
+    const inner = value.slice(1, -1).replace(/^color:/, "");
+    if (SYSTEM_COLOUR.test(inner)) return null;
+    const v = /^var\((--[a-z0-9-]+)\)$/.exec(inner);
+    if (v) return NEUTRAL_VAR.test(v[1]) || (focus && v[1] === "--oaf-color-focus") ? null : "line";
+    return null; // a width or a length
+  }
+  if (NEUTRAL_LINE.has(value)) return null;
+  // A tone's edge (`danger-border`, `needs-you-border`): the theme no longer maps them, so they would draw nothing.
+  if (!THEME_COLOURS.has(value) && !/-border$/.test(value)) return null;
+  // The focus ring stays: the outline or ring of a focus variant, in the focus colour or the accent it derives from.
+  if (focus && (kind === "outline" || kind === "ring") && (value === "accent" || value === "focus")) return null;
+  return "line";
+}
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noColourBorders = {
+  meta: {
+    type: "problem",
+    docs: { description: "No border, outline, ring or side stripe in a colour: status is an icon and a word" },
+    messages: {
+      line: "Coloured line {{text}}: use border-border, border-border-strong or none; say the state with an icon and a word (TOKENS.md \"No coloured borders\"). Focus rings use the focus variant.",
+      shadow: "Coloured shadow {{text}}: no bar or ring in a tone (TOKENS.md \"No coloured borders\").",
+      bar: "Coloured bar {{text}}: a pseudo-element bar or stripe takes the ink (bg-fg) or nothing (TOKENS.md \"No coloured borders\").",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      for (const token of text.split(/\s+/)) {
+        if (!token) continue;
+        const why = colouredLine(token);
+        if (why) context.report({ node, messageId: why, data: { text: JSON.stringify(token) } });
+      }
+    };
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? "");
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "oaf" },
   rules: {
@@ -321,5 +428,6 @@ export default {
     "no-raw-colours": noRawColours,
     "control-target": controlTarget,
     "no-raw-font-family": noRawFontFamily,
+    "no-colour-borders": noColourBorders,
   },
 };

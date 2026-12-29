@@ -66,8 +66,9 @@
 
 .oaf-canvas .react-flow__handle.connectingto.valid,
 .oaf-canvas .react-flow__handle:hover {
+  /* the whole dot fills with the accent (its border goes clear over the fill, never a coloured ring) */
   background: var(--oaf-color-accent);
-  border-color: var(--oaf-color-accent);
+  border-color: transparent;
 }
 
 /* Zoom, fit and the reading size: one island of compact buttons (`control-sm`, 44 on touch). Each has a 44 px hit

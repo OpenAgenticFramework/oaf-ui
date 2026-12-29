@@ -68,7 +68,7 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
   };
 
   return (
-    <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
+    <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border border-border-strong bg-surface p-3">
       <h3 id={`connection-${action.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
         <Plug aria-hidden className="size-4" />
         {t("connection_form.title")}

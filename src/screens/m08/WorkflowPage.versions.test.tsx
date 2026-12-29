@@ -220,7 +220,8 @@ test("the row's button says it is pressed while its version is open, with the sa
   // Only the state and the style change: the words and the name stay, and the name holds the words.
   expect(pressed).toHaveAccessibleName("View version 1");
   expect(pressed).toHaveTextContent(/^View$/);
-  expect(pressed).toHaveClass("bg-accent-subtle", "border-accent");
+  expect(pressed).toHaveClass("bg-accent-subtle", "border-border-strong");
+  expect(pressed.className).not.toMatch(/\bborder-accent\b/);
   expect(screen.queryByRole("button", { name: /Viewing/ })).toBeNull();
   // Another version's button is not pressed.
   expect(screen.getByTestId("version-view-2")).toHaveAttribute("aria-pressed", "false");

@@ -95,7 +95,7 @@ export function SecretOnce({ secret, onClose }: { secret: string; onClose(): voi
   const id = useId();
   const [copied, copy] = useCopy();
   return (
-    <div role="alert" data-tone="warning" className="fb-enter grid gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm text-fg">
+    <div role="alert" data-tone="warning" className="fb-enter grid gap-2 rounded-md border border-transparent bg-warning-bg p-3 text-sm text-fg">
       <p className="flex items-center gap-2 font-medium">
         <KeyRound aria-hidden className="size-4 shrink-0 text-warning" />
         {t("agents.entry.secret_once")}

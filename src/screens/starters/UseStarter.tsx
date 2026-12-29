@@ -185,7 +185,7 @@ function ReadOnly() {
 function NoModel() {
   const t = useT();
   return (
-    <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+    <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger">
       <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
       <p>
         {t("starters.no_model")}{" "}

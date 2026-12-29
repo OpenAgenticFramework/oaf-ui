@@ -93,7 +93,7 @@ export function StepRow({ event, reveal, target, children }: { event: Pick<RunEv
       className={cn(
         "flex flex-wrap items-baseline gap-x-3 gap-y-stack-xs border-b border-border pb-2 wrap-anywhere last:border-0 last:pb-0",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        marked && "border-s-2 border-s-accent bg-accent-subtle ps-2",
+        marked && "bg-accent-subtle ps-2",
       )}
     >
       {children}

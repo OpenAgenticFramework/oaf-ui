@@ -144,7 +144,7 @@ test("the feedback pairs of the design notes are measured", () => {
   }
   expect(has(NON_TEXT_PAIRS, "color-activity", "activity-track")).toBe(true);
   expect(has(NON_TEXT_PAIRS, "canvas-node-ring-needs-you", "color-bg-canvas")).toBe(true);
-  // Every stripe tone on every ground and on its own tint.
+  // Every tone icon on every ground and on its own tint.
   for (const tone of ["success", "warning", "danger", "info", "activity", "needs-you", "empty", "blocked", "offline", "online"])
     for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-bg-canvas", `color-${tone}-bg`])
       expect(has(NON_TEXT_PAIRS, `color-${tone}`, bg), `${tone} on ${bg}`).toBe(true);

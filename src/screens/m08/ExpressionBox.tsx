@@ -133,7 +133,7 @@ export function ExpressionBox({
           className={cn(
             box,
             "absolute inset-0 resize-none overflow-hidden border border-border-strong bg-transparent text-transparent caret-fg selection:bg-accent-subtle selection:text-fg disabled:opacity-60",
-            problemRange && "border-danger",
+            problemRange && "border-fg",
           )}
           spellCheck={false}
           autoComplete="off"

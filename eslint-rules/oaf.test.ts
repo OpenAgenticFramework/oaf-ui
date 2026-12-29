@@ -53,7 +53,7 @@ describe("test_no_raw_fetch_outside_api_module", () => {
 describe("no raw colours", () => {
     tester.run("no-raw-colours", oaf.rules["no-raw-colours"], {
       valid: [
-        "const c = 'bg-surface text-fg border-status-failed';",
+        "const c = 'bg-surface text-fg border-border';",
         "const c = 'text-sm bg-accent hover:bg-accent-hover';",
       ],
       invalid: [
@@ -147,6 +147,42 @@ describe("no raw font family", () => {
         { code: "const c = 'font-[Inter] text-sm';", errors: [{ messageId: "arbitrary" }] },
         { code: "const c = `md:font-['IBM_Plex_Sans'] p-2`;", errors: [{ messageId: "arbitrary" }] },
         { code: "const c = 'p-2 !font-[var(--x)]';", errors: [{ messageId: "arbitrary" }] },
+      ],
+    });
+  });
+
+describe("no coloured borders", () => {
+    tester.run("no-colour-borders", oaf.rules["no-colour-borders"], {
+      valid: [
+        "const c = 'rounded-md border border-border bg-surface';",
+        "const c = 'border-b-2 border-transparent data-[state=active]:border-fg';",
+        "const c = 'border border-border-strong bg-selected border-dashed border-s-2 divide-y divide-border';",
+        "const c = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';",
+        "const c = 'has-focus-visible:outline-accent focus:ring-focus';",
+        "const c = 'forced-colors:aria-[current=true]:border-[Highlight] forced-colors:border-[LinkText]';",
+        "const c = 'border-[var(--oaf-color-border-strong)] border-[3px] shadow-[var(--oaf-shadow-popover)]';",
+        // A test id or a class of another kind that only looks like a line utility.
+        "const a = <div data-testid='outline-meta' className='oaf-ad__outline-stage fb-ring-once' />;",
+        "const c = 'bg-danger-bg text-danger';",
+        "const c = 'after:h-0.5 after:bg-transparent aria-[current=page]:after:bg-fg';",
+      ],
+      invalid: [
+        // The banner of a failed run: a tone edge on its tint.
+        { code: "const c = 'border border-danger-border bg-danger-bg';", errors: [{ messageId: "line" }] },
+        // The marked step's bar at its start edge.
+        { code: "const c = cn(marked && 'border-s-2 border-s-accent bg-accent-subtle');", errors: [{ messageId: "line" }] },
+        { code: "const c = 'hover:border-accent aria-[current=true]:border-accent';", errors: [{ messageId: "line" }, { messageId: "line" }] },
+        { code: "const c = 'border-2 border-status-waiting_for_person';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'rounded-full border border-run-timed-out bg-run-timed-out-bg';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'border-needs-you/40';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'ring-2 ring-danger outline-activity divide-warning';", errors: [{ messageId: "line" }, { messageId: "line" }, { messageId: "line" }] },
+        // Outside a focus variant the accent is not a focus ring.
+        { code: "const c = 'outline-accent';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'border-[var(--oaf-color-danger)]';", errors: [{ messageId: "line" }] },
+        { code: "const c = 'aria-[current=true]:shadow-[inset_3px_0_0_var(--oaf-color-accent)]';", errors: [{ messageId: "shadow" }] },
+        { code: "const c = `p-2 ${x} border-l-4 border-l-info`;", errors: [{ messageId: "line" }] },
+        // The open section link's accent bar at its start edge.
+        { code: "const c = cn(open && 'text-fg after:bg-accent', 'desktop:after:w-0.5');", errors: [{ messageId: "bar" }] },
       ],
     });
   });

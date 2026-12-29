@@ -41,7 +41,7 @@ export const buttonVariants = cva(
 );
 
 /** Busy (saving A, approved 7d): the activity tint replaces the fill of every variant; dashed edge under reduced motion. */
-const BUSY = "relative cursor-progress border border-activity-border bg-activity-bg text-activity hover:bg-activity-bg active:bg-activity-bg motion-reduce:border-dashed";
+const BUSY = "relative cursor-progress border border-transparent bg-activity-bg text-activity hover:bg-activity-bg active:bg-activity-bg motion-reduce:border-dashed motion-reduce:border-border-strong";
 
 /** Blocked with a reason: focusable, so the same disabled look is drawn from `aria-disabled`. */
 const BLOCKED_FILL = "cursor-not-allowed border-border bg-disabled text-fg-disabled hover:bg-disabled active:bg-disabled";

@@ -40,8 +40,8 @@ const ROLES = ["activity", "needs-you"] as const;
 const ROLE_FILLS = ROLES.map((r) => c(`${r}-bg`));
 /** Aliases of the tones (empty = info, blocked and offline = warning, online = success), each with its tint. */
 const ALIASES = ["empty", "blocked", "offline", "online"] as const;
-/** Every tone a banner or toast stripe (--oaf-feedback-stripe-width) is drawn in. */
-const STRIPE_TONES = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
+/** Every tone a banner or toast icon is drawn in (banners and toasts have no stripe: TOKENS.md "No coloured borders"). */
+const TONE_ICONS = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
 
 /**
  * The floating layer's material (tokens.css `--oaf-material-*`) is a tint at `material-opacity` over a blurred
@@ -112,19 +112,21 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ...on(c("fg"), MATERIAL_GROUNDS),
   ...on(c("fg-muted"), MATERIAL_GROUNDS),
   ...on(c("focus"), MATERIAL_GROUNDS),
-  // Feedback (src/ds/feedback.css): the activity ring, spinner, bar and dots, on every ground and on its track.
+  // Feedback (src/ds/feedback.css): the activity spinner, bar and dots, on every ground and on its track.
   ...on(c("activity"), [...BASE_SURFACES, c("bg-canvas"), c("activity-bg"), "activity-track"]),
-  ...on("activity-sheen", [c("activity-border")]),
+  // The working ring's darker head on its neutral track, and the attention ring on every ground.
+  ...on("activity-sheen", ["activity-ring-track"]),
+  ...on("attention-ring-color", [...BASE_SURFACES, c("bg-canvas")]),
   // Needs you: its icon and ring, and the solid fill's edge against the ground it sits on.
   ...on(c("needs-you"), [...BASE_SURFACES, c("bg-canvas"), c("needs-you-bg")]),
   ...on("run-status-waiting-fill", [...BASE_SURFACES, c("bg-canvas")]),
   ...on("run-status-waiting-ring", [...BASE_SURFACES, c("bg-canvas")]),
   ...on("canvas-node-ring-needs-you", [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
-  // The tone stripe of a banner (on its tint) or a toast (on the surface), wherever it is drawn.
-  ...STRIPE_TONES.flatMap((t) => on(c(t), [...BASE_SURFACES, c("bg-canvas"), c(`${t}-bg`)])),
+  // The tone icon of a banner (on its tint) or a toast (on the surface or its tile), wherever it is drawn.
+  ...TONE_ICONS.flatMap((t) => on(c(t), [...BASE_SURFACES, c("bg-canvas"), c(`${t}-bg`)])),
   // A blocked control's lock icon on the disabled fill.
   [c("blocked"), c("bg-disabled")],
-  // A field's invalid border and error icon.
+  // A field's invalid edge (neutral ink) and error icon.
   ...on("field-error-border", [...BASE_SURFACES]),
   // Illustrations (src/ds/illustration): each drawing's tint (white-grey, electric blue, Needs you teal) on its
   // own solid panel. Decorative, but drawn to the non-text minimum anyway; full ink with increased contrast.

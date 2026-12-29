@@ -39,7 +39,7 @@ function BootFailure({ insecure }: { insecure: boolean }) {
       <div
         role="alert"
         data-tone={insecure ? "danger" : "offline"}
-        className={`oaf-notice flex max-w-prose items-start gap-inline-sm rounded-lg border p-inset-md text-ui ${insecure ? "border-danger-border bg-danger-bg" : "border-offline-border bg-offline-bg"}`}
+        className={`oaf-notice flex max-w-prose items-start gap-inline-sm rounded-lg border p-inset-md text-ui ${insecure ? "border-transparent bg-danger-bg" : "border-transparent bg-offline-bg"}`}
       >
         <Icon aria-hidden className={`fb-pop mt-0.5 size-icon-sm shrink-0 ${insecure ? "text-danger" : "text-offline"}`} />
         <div className="grid min-w-0 flex-1 gap-stack-xs">
