@@ -57,12 +57,16 @@ export const MATERIAL_WORDS = ["success", "warning", "danger", "activity", "offl
 /** Text on a background: WCAG 2.2 AA 1.4.3, at least 4.5:1. */
 export const TEXT_PAIRS: Pair[] = [
   ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
-  ...on(c("fg-muted"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
+  // fg-muted on bg-active: a card that is one control (a template card) keeps its secondary words while pressed.
+  ...on(c("fg-muted"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
   ...on(c("fg-subtle"), [...BASE_SURFACES, c("bg-canvas")]),
   // Inverted chip and tooltip: page or surface colour on an fg fill.
   [c("bg-surface"), c("fg")],
   [c("bg-page"), c("fg")],
   ...on(c("accent"), [...BASE_SURFACES, c("bg-selected")]), // links, the current item
+  // A card's title link or button while its card is hovered, focused (bg-hover) or pressed (bg-active): LinkCard,
+  // the template card.
+  ...on(c("accent"), [c("bg-hover"), c("bg-active")]),
   ...on(c("fg-on-accent"), [c("accent"), c("accent-hover")]),
   ...on(c("fg-on-danger"), [c("danger"), c("danger-hover")]),
   ...FEEDBACK.flatMap((f) => on(c(f), [...BASE_SURFACES, c(`${f}-bg`)])),

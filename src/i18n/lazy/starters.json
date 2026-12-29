@@ -2,8 +2,7 @@
   "en": {
     "starters": {
       "read_only": "Someone who can edit both agents and workflows here can use them",
-      "use": "Use",
-      "use_named": "Use {name}",
+      "can_ask_approval": "can ask for approval",
       "meta_what": "Ready-made agents and workflows",
       "meta_draft": "Each one starts as a draft you can change",
       "show": "Show",
@@ -72,8 +71,7 @@
   "es": {
     "starters": {
       "read_only": "Puede usarlas quien pueda editar agentes y flujos de trabajo aquí",
-      "use": "Usar",
-      "use_named": "Usar {name}",
+      "can_ask_approval": "puede pedir aprobación",
       "meta_what": "Agentes y flujos de trabajo listos",
       "meta_draft": "Cada uno empieza como un borrador que puedes cambiar",
       "show": "Mostrar",

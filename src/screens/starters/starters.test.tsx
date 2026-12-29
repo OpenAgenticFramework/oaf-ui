@@ -39,13 +39,24 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
 }
 
-test("lists the templates, each with its kind and one way to use it", async () => {
+test("lists the templates, each with its kind, and the whole card is one way to use it", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
   expect(within(card).getByText("Reads your RSS feeds daily and emails you an issue.")).toBeVisible();
-  expect(within(card).getByText("Workflow")).toBeVisible();
-  // A workflow template opens its own form.
-  expect(within(card).getByRole("link", { name: "Use Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
+  expect(within(card).getByText(/^Workflow/)).toBeVisible();
+  // A workflow template opens its own form: its title is the card's one control, named by the template alone.
+  expect(within(card).getByRole("link", { name: "Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
+  // No "Use" button any more, and nothing else in the card takes the focus (the strip adds no stop).
+  expect(within(card).queryByRole("button")).toBeNull();
+  expect(card.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
+  // Its note, said in the card's last line too, since a tap on the strip opens the card.
+  expect(within(card).getByText((_, el) => el?.tagName === "P" && el.textContent === "Workflow · can ask for approval")).toBeVisible();
+  // Seen, not read twice: the strip's name already says it.
+  expect(within(card).getByText("· can ask for approval", { exact: false, selector: "span" })).toHaveAttribute("aria-hidden", "true");
+  const agent = screen.getByRole("article", { name: "Answers from my documents" });
+  const choose = within(agent).getByRole("button", { name: "Answers from my documents" });
+  expect(choose).toHaveAttribute("aria-haspopup", "dialog");
+  expect(agent.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
   expect(within(screen.getByRole("article", { name: "Lead finder" })).getByText("Workflow · needs your own Maps key")).toBeVisible();
   expect(within(screen.getByRole("article", { name: "Answers from my documents" })).getByText("Agent")).toBeVisible();
 });
@@ -68,7 +79,8 @@ test("an agent template opens New agent with it chosen and its name filled in", 
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Answers from my documents" }, SLOW)) as HTMLElement;
-  await user.click(within(card).getByRole("button", { name: "Use Answers from my documents" }));
+  // Anywhere on the card: the control's box covers it (a click lands on the control).
+  await user.click(within(card).getByRole("button", { name: "Answers from my documents" }));
   const dialog = await screen.findByRole("dialog", {}, SLOW);
   expect(within(dialog).getByRole("radio", { name: "From a template" })).toBeChecked();
   expect(within(dialog).getByRole("textbox", { name: /Name/ })).toHaveValue("Answers from my documents");
@@ -85,8 +97,11 @@ test("somebody who cannot edit workflows sees the templates and is not offered t
   await renderSignedIn(fake, () => <Templates path="/templates" />);
   expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
   expect(screen.getByText(/Someone who can edit both/)).toBeVisible();
-  expect(screen.queryByRole("link", { name: /^Use / })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+  // Text only: no link or button in any card, and no hover answer.
+  for (const card of screen.getAllByRole("article")) {
+    expect(card.querySelectorAll("a, button")).toHaveLength(0);
+    expect(card.className).not.toMatch(/hover:/);
+  }
 });
 
 test("somebody who cannot edit workflows gets no form from its address either", async () => {
@@ -335,8 +350,9 @@ test("a workflow template's card shows what it takes, does and gives; an agent t
   expect(within(newsletter).getByRole("img", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
   const leads = screen.getByRole("article", { name: "Lead finder" });
   expect(within(leads).getByRole("img", { name: "Manual start, then Agent, then Document." })).toBeVisible();
-  // Only a header with a note is a stop of the keyboard.
+  // On a card that can be used, no header is a stop of the keyboard, not even one with a note.
   expect(within(leads).getByRole("img")).not.toHaveAttribute("tabindex");
+  expect(within(newsletter).getByRole("img")).not.toHaveAttribute("tabindex");
   // Agent templates wait for a decision (morph plan Q5): their card is as it was.
   const agent = screen.getByRole("article", { name: "Answers from my documents" });
   expect(within(agent).queryByRole("img")).toBeNull();
@@ -380,10 +396,10 @@ test("a template that can send without asking says, on its header, that it can a
   unmount();
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  const header = within(card).getByRole("img", { name: /Can ask for approval\.$/ });
-  // A stop of the keyboard (the note), whose focus shows the whole sentence with the note.
-  // Tab to it: the keyboard reaches it, and its focus is a keyboard one.
-  for (let i = 0; i < 40 && document.activeElement !== header; i++) await user.tab();
-  expect(header).toHaveFocus();
+  expect(within(card).getByRole("img", { name: /Can ask for approval\.$/ })).toBeVisible();
+  // The card's one control: its keyboard focus shows the whole sentence with the note.
+  const open = within(card).getByRole("link", { name: "Newsletter" });
+  for (let i = 0; i < 40 && document.activeElement !== open; i++) await user.tab();
+  expect(open).toHaveFocus();
   expect((await screen.findAllByText(/Can ask for approval\./, {}, SLOW)).length).toBeGreaterThan(0);
 });

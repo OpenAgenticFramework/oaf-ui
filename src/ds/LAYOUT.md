@@ -171,8 +171,11 @@ Agents, workflows and templates use it.
   the item, Tab stops once per card, a screen reader reads the link by the item's name and then the status and the
   facts. The card draws the link's focus ring around itself and darkens its border on hover. The title is an `h2`
   (`level={3}` under a section heading) and wraps on up to two lines. **Nothing else interactive inside**: a second
-  link or a button would sit under the stretched link. A card that needs its own button (a template's Use) keeps
-  its own markup inside `CardGrid`'s `li`, as Templates does.
+  link or a button would sit under the stretched link. A card whose one control is a button (an agent template opens
+  New agent) keeps its own markup inside `CardGrid`'s `li`, as Templates does, with the same rule: its title is the
+  only control (a link or a `button`), stretched over the card, named by the item; the card answers hover and press
+  with its surface (`bg-surface-hover`, `bg-surface-active`), never a coloured border, and shows the control's focus
+  ring around itself. No separate "Use" button (user, 2026-12-29).
 - **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
   to say, rather than an empty line.
 - **Loading:** `CardGridLoading` waits 300 ms (`LOADING_DELAY_MS`), then draws the 3 px activity bar on its top
