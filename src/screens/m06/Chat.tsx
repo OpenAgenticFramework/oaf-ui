@@ -59,7 +59,7 @@
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, MessageSquarePlus, RotateCcw, TimerOff } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { fileNames, readStoredTurn, withFiles, type FileRef } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -73,7 +73,7 @@ import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AttachFiles } from "../../ds/patterns/AttachFiles";
-import { useAttachments } from "../../ds/patterns/useAttachments";
+import { useAttachments, type Attachments } from "../../ds/patterns/useAttachments";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -101,6 +101,19 @@ import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 addCatalogue(feedbackWords);
 
 export { TURNS_WAIT, type TurnsWait };
+
+/**
+ * The composer's words and files kept above the conversation (oaf-ui#340), so they survive when the agent
+ * page puts another conversation in its place; `held` is a message sent before the panel knew which
+ * conversation it is, to go once it does.
+ */
+export interface SharedComposer {
+  text: string;
+  onTextChange: Dispatch<SetStateAction<string>>;
+  attachments: Attachments;
+  held: boolean;
+  onHeld(held: boolean): void;
+}
 
 /** `listThreads` a page at a time: the newest first, older ones on request. */
 const THREADS_PAGE = 20;
@@ -381,8 +394,14 @@ export function Chat({
   turnsWait = TURNS_WAIT,
   context,
   trace,
+  composer: shared,
+  hold = false,
 }: {
   agent: Agent;
+  /** The composer's words and files kept by the agent page's panel, so they outlive this conversation. */
+  composer?: SharedComposer;
+  /** The panel does not yet know whether this is the conversation to send to: a message is held. */
+  hold?: boolean;
   pollMs?: number;
   openThreadId?: string | null;
   turnsWait?: TurnsWait;
@@ -482,8 +501,12 @@ export function Chat({
     bound: turnsWait,
   });
 
-  const [question, setQuestion] = useState("");
-  const attachments = useAttachments({ kind: "agent", id: agent.id });
+  const [ownQuestion, setOwnQuestion] = useState("");
+  const question = shared?.text ?? ownQuestion;
+  const setQuestion = shared?.onTextChange ?? setOwnQuestion;
+  const ownAttachments = useAttachments({ kind: "agent", id: agent.id });
+  const attachments = shared?.attachments ?? ownAttachments;
+  const held = shared?.held === true;
   const [sending, setSending] = useState(false);
   /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
   const [outgoing, setOutgoing] = useState<string | null>(null);
@@ -537,6 +560,11 @@ export function Chat({
   /** Sends `text` and the attached files (or, for a turn that timed out and is tried again, its own: `given`). */
   const send = async (text: string = question, given?: readonly FileRef[]) => {
     if (!canAsk || busy || text.trim() === "") return;
+    // Not yet known to be the conversation that answers (oaf-ui#340): the message waits, words and all.
+    if (hold && shared) {
+      shared.onHeld(true);
+      return;
+    }
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
     follow();
     setSending(true);
@@ -583,6 +611,22 @@ export function Chat({
       setOutgoing(null);
     }
   };
+
+  // A message held while the panel read the version goes once it turned out to be this conversation's,
+  // after the commit; StrictMode's second run of the effect cancels the first one's send.
+  const sendNow = useRef(send);
+  useLayoutEffect(() => {
+    sendNow.current = send;
+  });
+  const onHeld = shared?.onHeld;
+  useEffect(() => {
+    if (!held || hold) return;
+    const timer = setTimeout(() => {
+      onHeld?.(false);
+      void sendNow.current();
+    });
+    return () => clearTimeout(timer);
+  }, [held, hold, onHeld]);
 
   /** A poll stopped without a terminal status: not an ending. Poll again later, a bounded number of times. */
   const onLost = (pollError: ApiErrorBody | null) => {
@@ -829,7 +873,7 @@ export function Chat({
           onSend={() => void send()}
           disabled={!decided}
           busy={busy}
-          sending={sending}
+          sending={sending || held}
           context={context}
           attach={<AttachFiles attachments={attachments} disabled={!decided || busy} />}
         />
