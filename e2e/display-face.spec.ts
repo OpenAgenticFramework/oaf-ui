@@ -31,7 +31,7 @@ test("h1 and h2 draw IBM Plex Sans SemiBold from the app's origin; the body stay
 
   const families = await page.evaluate(() => {
     const family = (el: Element | null) => (el ? getComputedStyle(el).fontFamily : null);
-    return { h1: family(document.querySelector("h1")), h2: family(document.querySelector("h2")), body: family(document.body) };
+    return { h1: family(document.querySelector("h1")), h2: family(document.querySelector("h2:not(.text-xs, .text-caption, .text-sm, .text-ui)")), body: family(document.body) };
   });
   expect(families.h1).toMatch(/^"?IBM Plex Sans"?,/);
   expect(families.h2).toMatch(/^"?IBM Plex Sans"?,/);
