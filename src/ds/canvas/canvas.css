@@ -24,7 +24,6 @@
   --xy-controls-button-color-hover: var(--oaf-color-fg);
   --xy-controls-button-border-color: var(--oaf-color-border-strong);
   --xy-controls-box-shadow: var(--oaf-shadow-popover);
-  --xy-attribution-background-color: var(--oaf-color-bg-surface);
   font-family: inherit;
 }
 
@@ -104,17 +103,6 @@
   max-width: var(--oaf-size-icon-sm);
   max-height: var(--oaf-size-icon-sm);
   fill: currentColor;
-}
-
-/* The attribution stays visible (ADR 0008 point 8), in readable text. */
-.oaf-canvas .react-flow__attribution {
-  padding: 0 var(--oaf-space-inline-xs);
-  font-size: var(--oaf-text-caption-size);
-  line-height: var(--oaf-text-caption-line);
-}
-
-.oaf-canvas .react-flow__attribution a {
-  color: var(--oaf-color-fg-muted);
 }
 
 /* A node the builder's assistant added fades and grows in once, as it mounts. */

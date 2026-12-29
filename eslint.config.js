@@ -7,6 +7,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import oaf from "./eslint-rules/oaf.js";
 
+const LAZY_IMPORT = { name: "react", importNames: ["lazy"], message: "Use lazyRoute from src/lazyRoute.ts." };
+
 export default tseslint.config(
   // `.vite` is Vite's dependency cache (bundled third-party code) when it lands beside the sources.
   { ignores: ["dist", "dist-csp", "coverage", "playwright-report", "test-results", ".vite", "src/api/schema.d.ts", "docs/design"] },
@@ -27,7 +29,8 @@ export default tseslint.config(
       "oaf/no-raw-font-family": "error",
       // A lazy screen loads through `lazyRoute`, which reloads once when an upgrade removed its chunk
       // (oaf-ui#126). A bare `React.lazy` would crash an open tab on its next visit after an upgrade.
-      "no-restricted-imports": ["error", { paths: [{ name: "react", importNames: ["lazy"], message: "Use lazyRoute from src/lazyRoute.ts." }] }],
+      // Every canvas renders through the design system's `Canvas`, which carries the shared React Flow options.
+      "no-restricted-imports": ["error", { paths: [LAZY_IMPORT, { name: "@xyflow/react", importNames: ["ReactFlow"], message: "Render a canvas with Canvas from src/ds/canvas." }] }],
       "no-restricted-syntax": ["error", { selector: "MemberExpression[object.name='React'][property.name='lazy']", message: "Use lazyRoute from src/lazyRoute.ts." }],
     },
   },
@@ -54,6 +57,11 @@ export default tseslint.config(
   {
     files: ["src/lazyRoute.ts"],
     rules: { "no-restricted-imports": "off" },
+  },
+  {
+    // The one place that renders `<ReactFlow>`, with the shared options.
+    files: ["src/ds/canvas/Canvas.tsx"],
+    rules: { "no-restricted-imports": ["error", { paths: [LAZY_IMPORT] }] },
   },
   {
     // Tests and the development-only gallery show sample text; the token parser reads colour values.
