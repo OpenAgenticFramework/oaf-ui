@@ -531,9 +531,13 @@ test("on a phone the builder is a sheet over the diagram, and its request is pin
   await expect(pinned).toBeVisible();
   // Pinned: out of the conversation's scroll, right above the box, both on screen.
   await expect(chat(page).getByTestId("sticky-scroll").getByTestId("approval-card")).toHaveCount(0);
-  const [dock, box] = [(await panel(page).getByTestId("builder-requests").boundingBox())!, (await chat(page).getByLabel("Message the assistant").boundingBox())!];
-  expect(dock.y + dock.height).toBeLessThanOrEqual(box.y);
-  expect(dock.y).toBeGreaterThanOrEqual(0);
+  // The sheet is still rising just after the click, so two boxes read one after the other are from different
+  // moments: measure until it rests.
+  await expect(async () => {
+    const [dock, box] = [(await panel(page).getByTestId("builder-requests").boundingBox())!, (await chat(page).getByLabel("Message the assistant").boundingBox())!];
+    expect(dock.y + dock.height).toBeLessThanOrEqual(box.y);
+    expect(dock.y).toBeGreaterThanOrEqual(0);
+  }).toPass({ timeout: 5_000 });
   // Its Approve and Reject stay in view however long the card is.
   await expect(pinned.getByRole("button", { name: "Approve" })).toBeInViewport();
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
