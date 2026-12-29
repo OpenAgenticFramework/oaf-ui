@@ -453,7 +453,8 @@ test("setup_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
 
 test("the setup link survives the reload that recovers a wizard file that failed to load", async ({ page }) => {
   // The wizard's file fails once, as it does on an install that is still coming up. The app then
-  // reloads the page itself (`lazyRoute.ts`), after the token has already left the address.
+  // reloads the page itself (`lazyRoute.ts`), after the token has already left the address. The
+  // harness turns that reload off unless asked (`chunk_reload`, oaf-ui#329), and here it is tested.
   let failures = 0;
   await page.route("**/screens/setup/SetupWizard.tsx*", async (route) => {
     failures += 1;
@@ -464,10 +465,10 @@ test("the setup link survives the reload that recovers a wizard file that failed
   const reloads: string[] = [];
   await page.route(/\/setup$/, async (route) => {
     reloads.push(route.request().url());
-    await route.fulfill({ status: 302, headers: { location: `${HARNESS}?setup=1&at=${encodeURIComponent("/setup")}` } });
+    await route.fulfill({ status: 302, headers: { location: `${HARNESS}?setup=1&chunk_reload&at=${encodeURIComponent("/setup")}` } });
   });
 
-  await page.goto(`${HARNESS}?setup=1&at=${encodeURIComponent(`/setup#${LINK}`)}`);
+  await page.goto(`${HARNESS}?setup=1&chunk_reload&at=${encodeURIComponent(`/setup#${LINK}`)}`);
 
   // Two page loads, not one, so the wait is wider than the default.
   await expect(page.getByTestId("setup-step")).toBeVisible({ timeout: 20_000 });
