@@ -445,7 +445,11 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   grid, no glow, no wash. Forced colours: solid 2 px lines in `CanvasText` on `Canvas`, no dots, grid, glow or wash.
   Reduced transparency: no glow, no wash (the dots stay).
 - **Motion.** One draw-in, left to right, over `duration-illustrate` (640 ms, `ease-out`): a mask that opens by
-  `transform`. Never loops; nothing moves under reduced motion. `draw={false}` skips it.
+  `transform`. Never loops; nothing moves under reduced motion. `draw={false}` skips it where it would repeat often
+  (`motion.md` › Providing feedback): `NoMatch`, which comes and goes while a person types, and Home's example cards.
+- **Phones.** `hideOnPhone` leaves a drawing out under 600 px where it would push the task down: the onboarding
+  questions and Home's folded example cards (`layout.md` › Size classes: "you can change the amount of
+  functionality that's visible onscreen as the amount of space changes").
 - **Meaning.** Always decoration: the panel is `aria-hidden`, never a control, a link or a state. The words beside it
   carry the meaning; a status stays on the status tokens and is written in words (the blocked page's "Can't open",
   in the blocked tone with its icon, under a neutral drawing).

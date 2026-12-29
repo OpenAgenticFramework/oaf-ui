@@ -18,8 +18,9 @@ import "./illustration.css";
  * words next to it carry the meaning (a status stays on the status tokens, in words).
  *
  * `draw={false}` skips the draw-in (a drawing that is redrawn in place, or a list of cards that would all move).
+ * `hideOnPhone` leaves it out under 600 px, where it would push the task below the fold.
  */
-export function Illustration({ name, draw = true, className }: { name: IllustrationName; draw?: boolean; className?: string }) {
+export function Illustration({ name, draw = true, hideOnPhone = false, className }: { name: IllustrationName; draw?: boolean; hideOnPhone?: boolean; className?: string }) {
   // useId may hold characters a `url(#…)` reference does not take (colons, guillemets): letters, digits, _ and - only.
   const id = `oaf-ill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const drawing = DRAWINGS[name];
@@ -30,7 +31,7 @@ export function Illustration({ name, draw = true, className }: { name: Illustrat
   return (
     <span
       aria-hidden="true"
-      className={cn("oaf-illustration", className)}
+      className={cn("oaf-illustration", hideOnPhone && "oaf-illustration--wide-only", className)}
       data-illustration={name}
       data-tint={drawing.tint}
       data-size={drawing.size}

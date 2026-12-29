@@ -90,6 +90,8 @@
 .home-example:disabled { cursor: not-allowed; border-color: var(--oaf-color-border); }
 .home-example:disabled > * { color: var(--oaf-color-fg-disabled); }
 .home-example__drawing { margin-bottom: var(--oaf-space-stack-xs); }
+/* The card is the one container: the drawing's panel keeps its fill, not a second edge (forced colours keep it). */
+@media (forced-colors: none) { .home-example__drawing { border-color: transparent; } }
 .home-example__kind { margin-top: auto; padding-top: var(--oaf-space-stack-xs); }
 
 /* ---- since your last visit: quiet, grouped, at most 5 rows */
@@ -141,6 +143,6 @@
   .home-row__action { grid-column: 2; justify-self: start; }
   /* Examples fold to one line each (title and kind), so the list is not pushed screens down. */
   .home-example { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--oaf-space-inline-md); padding-block: var(--oaf-space-inset-sm); }
-  .home-example__text, .home-example .home-example__drawing { display: none; }
+  .home-example__text { display: none; }
   .home-example__kind { margin-top: 0; padding-top: 0; }
 }

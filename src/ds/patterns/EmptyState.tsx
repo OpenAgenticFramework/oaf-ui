@@ -104,7 +104,7 @@ export function NoMatch({
   const t = useT();
   return (
     <section className={EMPTY_BOX} {...rest}>
-      <Illustration name={illustration} />
+      <Illustration name={illustration} draw={false} />
       <h2 className="text-title font-semibold text-fg">{title}</h2>
       <p className={EMPTY_BODY}>{body}</p>
       {(action || onClearSearch) && (

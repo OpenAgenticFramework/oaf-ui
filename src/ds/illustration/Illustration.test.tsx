@@ -79,6 +79,14 @@ describe("Illustration", () => {
     expect(still.querySelector("svg > g")).not.toHaveAttribute("mask");
   });
 
+  test("hideOnPhone leaves the drawing out under 600 px, and only then", () => {
+    const shown = render(<Illustration name="onboardingAsk" />).container.firstElementChild;
+    expect(shown).not.toHaveClass("oaf-illustration--wide-only");
+    const wide = render(<Illustration name="onboardingAsk" hideOnPhone />).container.firstElementChild;
+    expect(wide).toHaveClass("oaf-illustration--wide-only");
+    expect(mediaBlock("(max-width: 599px)")).toMatch(/\.oaf-illustration--wide-only\s*\{\s*display:\s*none/);
+  });
+
   test("Home example drawings are bands; the rest are panels", () => {
     const bands = ILLUSTRATION_NAMES.filter((n) => DRAWINGS[n].size === "band").sort();
     expect(bands).toEqual(["exampleEmail", "exampleNews", "exampleNotes", "exampleTriage"]);

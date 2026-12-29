@@ -29,6 +29,8 @@ describe("empty and no-match drawings", () => {
     const clear = vi.fn();
     wrap(<NoMatch title="No agent matches" body="Try another word." onClearSearch={clear} />);
     expect(document.querySelector("[data-illustration]")).toHaveAttribute("data-illustration", "noMatch");
+    // It comes and goes while a person types: no draw-in each time (motion.md › Providing feedback).
+    expect(document.querySelector("[data-illustration] mask")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(clear).toHaveBeenCalledOnce();
   });

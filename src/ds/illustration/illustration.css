@@ -25,6 +25,10 @@
     ),
     var(--oaf-illustration-panel);
 }
+/* Left out on phones where it would push the task down (`hideOnPhone`). */
+@media (max-width: 599px) {
+  .oaf-illustration--wide-only { display: none; }
+}
 .oaf-illustration[data-tint="blue"] {
   --oaf-illustration-tone: var(--oaf-illustration-blue);
 }

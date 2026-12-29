@@ -24,7 +24,7 @@
  *   thinking…" for good (oaf-api#599).
  * - **A drawing heads it** (TOKENS.md "Illustrations", electric blue, decoration): while it starts, describe the
  *   job, the assistant builds the steps, an agent comes out (`onboarding`); during the questions, a question and
- *   its answer, one at a time (`onboardingAsk`). It goes once Home's start is shown: its example cards carry
+ *   its answer, one at a time (`onboardingAsk`, left out on phones so the question and the answer field lead). It goes once Home's start is shown: its example cards carry
  *   their own drawings, and one kind of drawing at a time is enough.
  */
 import { useQueryClient } from "@tanstack/react-query";
@@ -195,7 +195,7 @@ export default function OnboardingWizard() {
 
   return (
     <section aria-labelledby="onboarding-title" className="grid gap-4">
-      {phase !== "done" && <Illustration key={phase} name={phase === "ask" ? "onboardingAsk" : "onboarding"} />}
+      {phase !== "done" && <Illustration key={phase} name={phase === "ask" ? "onboardingAsk" : "onboarding"} hideOnPhone={phase === "ask"} />}
       <div className="grid gap-1">
         <h2 id="onboarding-title" className="text-lg font-semibold">
           {t("assistant.onboarding.title")}

@@ -248,7 +248,7 @@ export const DRAWINGS = {
       </>
     ),
   },
-  /** Onboarding questions: the assistant asks, the person answers, one question at a time (at most five). */
+  /** Onboarding questions: the assistant asks, the person answers, one question at a time, and a reply being written. */
   onboardingAsk: {
     tint: "blue",
     size: "panel",
@@ -261,12 +261,11 @@ export const DRAWINGS = {
         <circle className="nd" cx={70} cy={25} r={1.3} />
         <path d="M92 40h50a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-7v6l-7-6H92a4 4 0 0 1-4-4V44a4 4 0 0 1 4-4z" />
         <path d="M96 47h36M96 53h22" />
-        {/* five alike: the drawing never stands for the counter (which question this is is said in words) */}
-        <circle cx={14} cy={66} r={2.2} />
-        <circle cx={24} cy={66} r={2.2} />
-        <circle cx={34} cy={66} r={2.2} />
-        <circle cx={44} cy={66} r={2.2} />
-        <circle cx={54} cy={66} r={2.2} />
+        {/* a reply being written: a small bubble with three dots, never a row that could be read as the counter */}
+        <path d="M14 54h18a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" />
+        <circle className="nd" cx={17} cy={60} r={1.3} />
+        <circle className="nd" cx={23} cy={60} r={1.3} />
+        <circle className="nd" cx={29} cy={60} r={1.3} />
       </>
     ),
   },
