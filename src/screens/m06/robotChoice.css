@@ -1,0 +1,28 @@
+/* The robot row (RobotChoice.tsx). Tokens only. */
+
+/* A new robot comes in: a short scale and fade, once per change. Under reduced motion the duration token is 0 and the
+   global rule cuts the animation: the robot is simply there. */
+.oaf-robot-swap {
+  animation: oaf-robot-swap var(--oaf-motion-duration-slow) var(--oaf-motion-ease-out) both;
+}
+@keyframes oaf-robot-swap {
+  from {
+    transform: scale(0.82);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* The first robot's place while it is read: the avatar's tile, empty and neutral. */
+.oaf-robot-blank {
+  border-radius: 22%;
+  background: var(--oaf-color-bg-subtle);
+}
+@media (prefers-reduced-motion: reduce) {
+  .oaf-robot-swap {
+    animation: none;
+  }
+}

@@ -122,7 +122,14 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
             />
           )}
         </Field>
-        <AgentAvatar agentId={agent.id} robotSeed={agent.avatar_seed} fileId={values.avatarFileId} editable={editable} onChange={(avatarFileId) => setValues((v) => ({ ...v, avatarFileId }))} />
+        <AgentAvatar
+          agentId={agent.id}
+          robotSeed={values.avatarSeed}
+          fileId={values.avatarFileId}
+          editable={editable}
+          onChange={(avatarFileId) => setValues((v) => ({ ...v, avatarFileId }))}
+          onRobot={(avatarSeed) => setValues((v) => ({ ...v, avatarSeed }))}
+        />
       </section>
 
       {agent.state === "published" && (shown.length > 0 || examples.length > 0) && (

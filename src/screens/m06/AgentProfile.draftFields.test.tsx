@@ -114,7 +114,7 @@ test("a_picture_is_uploaded_under_the_agent_and_named_by_the_id_the_upload_answe
   const agent = await openDraft(fake);
 
   const png = new File(["\x89PNG face"], "face.png", { type: "image/png" });
-  await user.upload(screen.getByLabelText("Picture"), png);
+  await user.upload(screen.getByTestId("agent-picture-input"), png);
   await screen.findByText(/face\.png is ready/);
 
   const created = fake.requestsTo("/v1/files", "POST");
@@ -178,15 +178,57 @@ test("a_picture_is_removed_by_clearing_the_field", async () => {
 
   expect(screen.getByText("A picture is set.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Remove the picture" }));
-  expect(screen.getByText("No picture.")).toBeVisible();
+  expect(screen.getByText("Picture removed. Its robot is back.")).toBeVisible();
   expect(await saved(fake, agent.id)).toEqual({ avatar_file_id: null });
+});
+
+test("another_robot_is_saved_with_the_draft_and_marks_the_reads_elsewhere_stale", async () => {
+  const fake = new FakeApi();
+  const client = createQueryClient();
+  provideQueryClient(fake, client);
+  client.setQueryData(READABLE_KEY, []);
+  const user = userEvent.setup();
+  const agent = await openDraft(fake);
+  const another = screen.getByRole("button", { name: "Another robot" });
+  await waitFor(() => expect(another).not.toHaveAttribute("aria-busy"));
+  await user.click(another);
+  const picked = screen.getByTestId("robot-row-robot").getAttribute("data-seed")!;
+  expect(picked).not.toBe(agent.id);
+  // Not draft content, but saved with it: the body names only the seed.
+  expect(await saved(fake, agent.id)).toEqual({ avatar_seed: picked });
+  expect(fake.agents.find((a) => a.id === agent.id)!.avatar_seed).toBe(picked);
+  await waitFor(() => expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(true));
+  // The history survives the save.
+  await user.click(screen.getByRole("button", { name: "Back to the previous one" }));
+  expect(await saved(fake, agent.id)).toEqual({ avatar_seed: agent.id });
+});
+
+test("a_robot_another_agent_took_just_before_is_replaced_by_a_free_one_and_the_field_says_so", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  const agent = await openDraft(fake);
+  const another = screen.getByRole("button", { name: "Another robot" });
+  await waitFor(() => expect(another).not.toHaveAttribute("aria-busy"));
+  fake.robotTakenNext = true;
+  await user.click(another);
+  const sent = screen.getByTestId("robot-row-robot").getAttribute("data-seed")!;
+  await allSaved();
+  const stored = fake.agents.find((a) => a.id === agent.id)!.avatar_seed;
+  expect(stored).not.toBe(sent);
+  expect(stored).not.toBe(agent.id);
+  // The stored robot shows, with the note; the way back is to the robot before the one sent.
+  await waitFor(() => expect(screen.getByTestId("robot-row-robot")).toHaveAttribute("data-seed", stored));
+  expect(screen.getByTestId("robot-taken")).toHaveTextContent("Another agent took that robot just before. This free one was saved instead.");
+  await user.click(screen.getByRole("button", { name: "Back to the previous one" }));
+  expect(screen.queryByTestId("robot-taken")).toBeNull();
+  await waitFor(() => expect(screen.getByTestId("robot-row-robot")).toHaveAttribute("data-seed", agent.id));
 });
 
 test("a_file_that_is_not_an_image_is_never_uploaded", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup({ applyAccept: false });
   await openDraft(fake);
-  await user.upload(screen.getByLabelText("Picture"), new File(["%PDF"], "handbook.pdf", { type: "application/pdf" }));
+  await user.upload(screen.getByTestId("agent-picture-input"), new File(["%PDF"], "handbook.pdf", { type: "application/pdf" }));
   expect(screen.getByText("Choose a PNG, JPEG, WebP or GIF image.")).toBeVisible();
   expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(0);
 });

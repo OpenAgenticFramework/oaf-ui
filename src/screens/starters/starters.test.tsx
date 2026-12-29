@@ -88,7 +88,7 @@ test("an agent template opens New agent with it chosen and its name filled in", 
   expect(within(templates).getByRole("radio", { name: /Answers from my documents/ })).toBeChecked();
   await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
   await waitFor(() => expect(window.location.pathname).toBe(`/agents/${fake.agents.at(-1)!.id}`));
-  expect(fake.requestsTo("/v1/starters/answers-from-documents/use", "POST")[0].body).toEqual({ values: { name: "Answers from my documents" } });
+  expect(fake.requestsTo("/v1/starters/answers-from-documents/use", "POST")[0].body).toEqual({ values: { name: "Answers from my documents" }, avatar_seed: expect.any(String) });
 });
 
 test("somebody who cannot edit workflows sees the templates and is not offered to use one", async () => {

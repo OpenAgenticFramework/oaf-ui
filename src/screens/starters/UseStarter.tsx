@@ -7,8 +7,9 @@
  * sentence, then "Make it yours" with its fields and one primary. The service checks every value; a
  * refusal is shown under the field it names.
  *
- * An agent template shows its own robot (`templateRobotId`) before its name, and the form says the agent will get its
- * own robot: the agent's id, which its robot is drawn from, exists only once the service has made it.
+ * An agent template shows its own robot (`templateRobotId`) before its name, and the form shows the robot the agent
+ * will have, a free one of the workspace, with Another robot and Back to the previous one (`RobotRow`); the chosen
+ * seed goes with `useStarter` (`avatar_seed`, a template that makes one agent).
  *
  * The page ends on what was made and the step that is left (`MadeStarter`). `?name=` fills the name
  * in: New agent and New workflow send a template here with the name they were given.
@@ -34,6 +35,8 @@ import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { KeyEntry } from "./KeyEntry";
 import { MadeStarter } from "./MadeStarter";
+import { RobotRow } from "../m06/RobotChoice";
+import { useNewRobot } from "../m06/robotSeeds";
 import { firstDraft, isComplete, isList, KIND_ICON, local, makesAgents, refusalOf, startersQuery, TEMPLATES_PATH, templateRobotId, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
@@ -89,7 +92,19 @@ function StarterForm({ starter }: { starter: Starter }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [made, setMade] = useState<UsedStarter | null>(null);
-  if (made) return <MadeStarter made={made} starter={starter} name={typeof draft.name === "string" && draft.name.trim() !== "" ? draft.name.trim() : local(starter.title, i18n.language)} />;
+  const oneAgent = starter.kind === "agent";
+  const robot = useNewRobot(oneAgent);
+  const sentSeed = oneAgent ? (robot.seed ?? undefined) : undefined;
+  const robotLabel = useId();
+  if (made)
+    return (
+      <MadeStarter
+        made={made}
+        starter={starter}
+        sentSeed={sentSeed}
+        name={typeof draft.name === "string" && draft.name.trim() !== "" ? draft.name.trim() : local(starter.title, i18n.language)}
+      />
+    );
 
   const refusal = error && refusalOf(error);
   const onField = refusal && starter.fields.some((f) => f.name === refusal.field);
@@ -99,7 +114,7 @@ function StarterForm({ starter }: { starter: Starter }) {
     try {
       const { data, error: refused } = await client.POST("/v1/starters/{slug}/use", {
         params: { path: { slug: starter.slug } },
-        body: { values: valuesOf(starter, draft) },
+        body: { values: valuesOf(starter, draft), avatar_seed: sentSeed },
         // The agents are written in the language of the page, which may not be the browser's.
         headers: { "Accept-Language": i18n.language },
       });
@@ -140,9 +155,15 @@ function StarterForm({ starter }: { starter: Starter }) {
         />
       ))}
       {error && !onField && (refusal?.field === "model" ? <NoModel /> : <ApiErrorMessage error={error} />)}
-      {/* What creating adds that the form does not show: the agent's own robot, drawn once it exists (MadeStarter). */}
-      {starter.kind === "agent" ? (
-        <p className="text-sm text-fg">{t("starters.own_robot")}</p>
+      {/* What creating adds that the fields do not show: the agent's own robot, changeable here; a workflow's agents get
+          theirs when they are made (MadeStarter). */}
+      {oneAgent ? (
+        <div className="grid gap-stack-sm">
+          <span id={robotLabel} className="text-sm font-medium text-fg">
+            {t("agents.new_agent.robot")}
+          </span>
+          <RobotRow agentId="" labelledBy={robotLabel} disabled={busy} idle={t("agents.new_agent.robot_hint")} {...robot} />
+        </div>
       ) : (
         makesAgents(starter) && <p className="text-sm text-fg">{t("starters.own_robots")}</p>
       )}

@@ -33,6 +33,11 @@
  * role may not use is disabled with its reason too; the service decides either way. Errors show inline
  * (`ApiErrorMessage`); a missing name or choice is a field error, and focus goes to it.
  *
+ * **The robot** (mockup `robot-reroll-1229` section 1): under the name, Blank, a template and a copy show the robot the
+ * agent will have, a free one of the workspace (`suggestAgentRobots`), with Another robot and Back to the previous
+ * one; the chosen seed goes with the create (`avatar_seed`). The assistant makes the agent itself, so it shows a line
+ * instead. If another agent took the robot just before, the API stores a free one and the agent's page says so.
+ *
  * Publishing never requires a run first: every way lands on a draft the person can publish when ready.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +67,8 @@ import { MODEL_DEFAULTS_KEY } from "../m04/modelOptions";
 import { ASSISTANT_CONVERSE, PROFILE_KEY, agentBuilderPath, rememberUnstored } from "../m15/assistant";
 import { firstDraft, isComplete, local, startersQuery, TEMPLATES_PATH, templateRobotId, useMayUse, valuesOf, type Starter } from "../starters/starters";
 import { AGENT_COPY } from "./profile";
+import { RobotRow } from "./RobotChoice";
+import { noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
 
 addCatalogue(words);
 
@@ -150,6 +157,13 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   const [source, setSource] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  const robot = useNewRobot();
+  // Sent with the create; left out while none is in (the API then picks a free one).
+  const robotSeed = robot.seed ?? undefined;
+  /** The made agent's robot is not the one sent: its page says another agent took it just before. */
+  const tookAnother = (agentId: string, stored: string | undefined) => {
+    if (stored !== undefined && robotWasTaken(robotSeed, stored)) noteRobotTaken(agentId);
+  };
   // What the last Create found missing (validation B: all of it at once, on submit): the name, and the
   // template or agent to copy. With both, the error summary says them and takes focus.
   const [nameMissing, setNameMissing] = useState(false);
@@ -223,8 +237,9 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   };
 
   const createBlank = async () => {
-    const { data, error: refused, response } = await client.POST("/v1/agents", { body: { name: trimmed }, headers: { "Accept-Language": i18n.language } });
+    const { data, error: refused, response } = await client.POST("/v1/agents", { body: { name: trimmed, avatar_seed: robotSeed }, headers: { "Accept-Language": i18n.language } });
     if (!data) throw refused;
+    tookAnother(data.id, data.avatar_seed);
     await keepPurpose(data.id, response.headers.get("etag"));
     return agentPage(data.id);
   };
@@ -234,17 +249,20 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
     const draft = { ...firstDraft(chosen, i18n.language), name: trimmed };
     const { data, error: refused } = await client.POST("/v1/starters/{slug}/use", {
       params: { path: { slug: chosen.slug } },
-      body: { values: valuesOf(chosen, draft) },
+      body: { values: valuesOf(chosen, draft), avatar_seed: robotSeed },
       headers: { "Accept-Language": i18n.language },
     });
     if (!data) throw refused;
+    if (data.agents.length === 1) tookAnother(data.agents[0].id, data.agents[0].avatar_seed);
     void queryClient.invalidateQueries({ queryKey: ["workflows"] });
     return data.workflow_id ? `/workflows/${encodeURIComponent(data.workflow_id)}` : agentPage(data.agent_ids[0]);
   };
 
   const copy = async (from: { id: string }) => {
-    const { data, error: refused, response } = await client.POST("/v1/agents/{agent_id}/copy", { params: { path: { agent_id: from.id } }, body: { name: trimmed } });
+    // The copy gets a robot of its own (user decision 2026-12-29), the one shown here.
+    const { data, error: refused, response } = await client.POST("/v1/agents/{agent_id}/copy", { params: { path: { agent_id: from.id } }, body: { name: trimmed, avatar_seed: robotSeed } });
     if (!data) throw refused;
+    tookAnother(data.id, data.avatar_seed);
     await keepPurpose(data.id, response.headers.get("etag"));
     return agentPage(data.id);
   };
@@ -359,6 +377,16 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
           />
         )}
       </Field>
+      {way === "assistant" ? (
+        <p className="text-sm text-fg-muted">{t("agents.new_agent.assistant_robot")}</p>
+      ) : (
+        <div className="grid gap-stack-sm">
+          <span id={`${ids}-robot`} className="text-sm font-medium text-fg">
+            {t("agents.new_agent.robot")}
+          </span>
+          <RobotRow agentId="" labelledBy={`${ids}-robot`} disabled={busy} idle={t("agents.new_agent.robot_hint")} {...robot} />
+        </div>
+      )}
       <Field
         label={t("agents.new_agent.description")}
         mark={t("agents.new_agent.optional")}
@@ -502,8 +530,6 @@ function TemplateChoice({
       )}
       {missing && <ChoiceError id={`${ids}-err`} announce={announce} text={t("agents.new_agent.template_missing")} />}
       {formFirst && <p className="text-sm text-fg-muted">{t("agents.new_agent.template_form")}</p>}
-      {/* The template's robot is the template's: the agent gets its own, from the id it is given when it is made. */}
-      {chosen && <p className="text-sm text-fg">{t("agents.new_agent.template_robot")}</p>}
     </fieldset>
   );
 }

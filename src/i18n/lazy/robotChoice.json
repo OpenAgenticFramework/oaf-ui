@@ -1,0 +1,34 @@
+{
+  "en": {
+    "agents": {
+      "new_agent": {
+        "robot": "Robot",
+        "robot_hint": "This is how it shows in lists, chat and runs. No other agent in the workspace has this robot. You can upload a picture later, on its page."
+      },
+      "avatar": {
+        "another": "Another robot",
+        "previous": "Back to the previous one",
+        "before": "Before:",
+        "picked": "You picked another robot.",
+        "back": "Back to the previous robot.",
+        "taken": "Another agent took that robot just before. This free one was saved instead."
+      }
+    }
+  },
+  "es": {
+    "agents": {
+      "new_agent": {
+        "robot": "Robot",
+        "robot_hint": "Así se verá en listas, conversación y ejecuciones. Ningún otro agente del espacio de trabajo tiene este robot. Una imagen propia se puede subir después, en su página."
+      },
+      "avatar": {
+        "another": "Otro robot",
+        "previous": "Volver al anterior",
+        "before": "Antes:",
+        "picked": "Elegiste otro robot.",
+        "back": "Volviste al robot anterior.",
+        "taken": "Otro agente tomó ese robot justo antes. Se guardó este, que está libre."
+      }
+    }
+  }
+}

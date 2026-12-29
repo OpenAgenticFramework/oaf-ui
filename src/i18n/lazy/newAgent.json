@@ -35,7 +35,6 @@
         "no_templates": "There are no agent templates here yet.",
         "template_missing": "Choose a template.",
         "template_form": "This template asks for a few more things. Its form opens with the name filled in.",
-        "template_robot": "Your agent gets its own robot.",
         "copy_from": "Agent to copy",
         "copy_search": "Search agents",
         "copy_none": "No agent matches.",
@@ -51,7 +50,8 @@
         "creating": "Creating…",
         "copying": "Copying…",
         "assistant_message": "Build an agent called “{name}”.",
-        "assistant_message_described": "Build an agent called “{name}”.\n\n{description}"
+        "assistant_message_described": "Build an agent called “{name}”.\n\n{description}",
+        "assistant_robot": "The assistant creates the agent; you will see its robot as soon as it exists and can change it on its page."
       }
     }
   },
@@ -91,7 +91,6 @@
         "no_templates": "Aún no hay plantillas de agentes.",
         "template_missing": "Elige una plantilla.",
         "template_form": "Esta plantilla pide algunas cosas más. Su formulario se abre con el nombre ya escrito.",
-        "template_robot": "Tu agente tendrá su propio robot.",
         "copy_from": "Agente que copiar",
         "copy_search": "Buscar agentes",
         "copy_none": "Ningún agente coincide.",
@@ -107,7 +106,8 @@
         "creating": "Creando…",
         "copying": "Copiando…",
         "assistant_message": "Construye un agente llamado «{name}».",
-        "assistant_message_described": "Construye un agente llamado «{name}».\n\n{description}"
+        "assistant_message_described": "Construye un agente llamado «{name}».\n\n{description}",
+        "assistant_robot": "El asistente crea el agente; verás su robot apenas exista y podrás cambiarlo en su página."
       }
     }
   }

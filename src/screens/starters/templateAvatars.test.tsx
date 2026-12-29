@@ -6,7 +6,7 @@
  * template surface; the agent made from it gets its own, from the seed the service stores for it, shown once it exists.
  * Workflow templates draw no robot for the workflow. No generic bot glyph where an agent template is shown.
  */
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -64,7 +64,7 @@ test("an agent template's card shows its own robot at the card size; a workflow 
   }
 });
 
-test("the agent template's form shows the same robot, a template badge and the notice above Create", async () => {
+test("the agent template's form shows the same robot, a template badge and the agent's own robot above Create", async () => {
   await renderSignedIn(new FakeApi(), () => <UseStarter slug={DOCS} />);
   const create = await screen.findByRole("button", { name: "Create agent" }, SLOW);
   const head = screen.getByRole("heading", { level: 1, name: "Answers from my documents" }).parentElement!;
@@ -72,8 +72,14 @@ test("the agent template's form shows the same robot, a template badge and the n
   expect(within(head).getByText("Agent template")).toBeVisible();
   expect(head.querySelector("svg.lucide-layout-template")).not.toBeNull();
   expect(bots(document.body)).toHaveLength(0);
-  expect(screen.getByText("Your agent gets its own robot.")).toBeVisible();
-  expect(screen.getByText("Your agent gets its own robot.").compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The agent's own robot, a free one, changeable before it is made: not the template's.
+  const row = screen.getByRole("group", { name: "Robot" });
+  await waitFor(() => expect(within(row).getByTestId("robot-row-robot").getAttribute("data-seed")).not.toBe(""));
+  const seed = within(row).getByTestId("robot-row-robot").getAttribute("data-seed")!;
+  expect(avatars(row)).toEqual([robotOf("", 48, seed)]);
+  expect(avatars(row)[0]).not.toBe(robotOf(DOCS, 48));
+  expect(within(row).getByRole("button", { name: "Another robot" })).toBeVisible();
+  expect(row.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("a workflow template's form draws no robot, and promises one per agent only when it makes agents", async () => {
@@ -81,7 +87,7 @@ test("a workflow template's form draws no robot, and promises one per agent only
   await screen.findByRole("button", { name: "Create workflow" }, SLOW);
   expect(avatars(document.body)).toHaveLength(0);
   expect(screen.getByText("Each new agent in this workflow gets its own robot.")).toBeVisible();
-  expect(screen.queryByText("Your agent gets its own robot.")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Robot" })).toBeNull();
 });
 
 test("a workflow template that makes no agent promises no robot", async () => {
@@ -94,9 +100,17 @@ test("once made, the new agent's own robot is presented, and its row and Open bu
   const user = userEvent.setup();
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <UseStarter slug={DOCS} />);
-  await user.click(await screen.findByRole("button", { name: "Create agent" }, SLOW));
+  const create = await screen.findByRole("button", { name: "Create agent" }, SLOW);
+  const shown = screen.getByTestId("robot-row-robot");
+  await waitFor(() => expect(shown.getAttribute("data-seed")).not.toBe(""));
+  const seed = shown.getAttribute("data-seed")!;
+  await user.click(create);
   const next = (await screen.findByRole("region", { name: "What was made" })) as HTMLElement;
   const made = fake.agents.at(-1)!;
+  // The robot the form showed is the one sent and stored, and no note says otherwise.
+  expect(made.avatar_seed).toBe(seed);
+  expect(fake.starters.lastSeed).toBe(seed);
+  expect(screen.queryByTestId("robot-taken")).toBeNull();
   const presented = screen.getByTestId("new-agent-robot");
   expect(avatars(presented)).toHaveLength(1);
   // The agent's robot, at 48, from the seed it was given: not the template's.
@@ -157,16 +171,16 @@ test("a workflow that made a new agent says it has its own robot", async () => {
   expect(within(next).queryByText(/already had keeps/)).toBeNull();
 });
 
-test("New agent's template choices show each template's robot, and a chosen one says the agent gets its own", async () => {
+test("New agent's template choices show each template's robot, and the agent's own robot is shown apart", async () => {
   const user = userEvent.setup();
   await renderSignedIn(new FakeApi(), () => <NewAgentDialog onClose={() => undefined} initialWay="template" />);
   const dialog = await screen.findByRole("dialog", {}, SLOW);
   const group = within(dialog).getByRole("group", { name: "Template" });
   const choice = (await within(group).findByRole("radio", { name: /Answers from my documents/ }, SLOW)).closest("label")!;
   expect(avatars(choice)).toEqual([robotOf(DOCS, 24)]);
-  expect(within(dialog).queryByText("Your agent gets its own robot.")).toBeNull();
   await user.click(within(group).getByRole("radio", { name: /Answers from my documents/ }));
-  expect(within(dialog).getByText("Your agent gets its own robot.")).toBeVisible();
+  const row = within(dialog).getByRole("group", { name: "Robot" });
+  expect(avatars(row)[0]).not.toBe(robotOf(DOCS, 48));
   expect(bots(group)).toHaveLength(0);
 });
 
@@ -175,9 +189,25 @@ test("the notices follow the language chosen here", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <UseStarter slug={DOCS} />);
-  expect(await screen.findByText("Tu agente tendrá su propio robot.", {}, SLOW)).toBeVisible();
+  expect(await screen.findByText(/Ningún otro agente del espacio de trabajo tiene este robot\./, {}, SLOW)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Crear agente" }));
   const presented = await screen.findByTestId("new-agent-robot");
   expect(within(presented).getByText(`Este es el robot de ${fake.agents.at(-1)!.name}.`)).toBeVisible();
   expect(within(presented).getByText("Lo verás en cada pantalla donde aparezca: tarjetas, conversación, ejecuciones y flujos.")).toBeVisible();
+});
+
+test("a robot another agent took just before is replaced, and the made screen says so beside the new robot", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <UseStarter slug={DOCS} />);
+  const create = await screen.findByRole("button", { name: "Create agent" }, SLOW);
+  await waitFor(() => expect(screen.getByTestId("robot-row-robot").getAttribute("data-seed")).not.toBe(""));
+  const sent = screen.getByTestId("robot-row-robot").getAttribute("data-seed")!;
+  fake.robotTakenNext = true;
+  await user.click(create);
+  const presented = await screen.findByTestId("new-agent-robot");
+  const made = fake.agents.at(-1)!;
+  expect(made.avatar_seed).not.toBe(sent);
+  expect(avatars(presented)).toEqual([robotOf(made.id, 48, made.avatar_seed)]);
+  expect(within(presented).getByTestId("robot-taken")).toHaveTextContent("Another agent took that robot just before. This free one was saved instead.");
 });

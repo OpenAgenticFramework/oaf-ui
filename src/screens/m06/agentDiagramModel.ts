@@ -287,7 +287,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       facets,
       target: { section: "configuration", find: t("agents.profile.name") },
       agentId: agent.id,
-      robotSeed: agent.avatar_seed,
+      robotSeed: values.avatarSeed,
       pictureFileId: values.avatarFileId,
     },
     capabilities,

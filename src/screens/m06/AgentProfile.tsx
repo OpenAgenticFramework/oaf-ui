@@ -85,6 +85,7 @@ import { useEngines, useGitConnections } from "./engineGit";
 import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
+import { noteRobotTaken, robotWasTaken } from "./robotSeeds";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
 import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
 import { createRunTraceStore } from "./runTrace";
@@ -422,6 +423,8 @@ export default function AgentProfile({
       });
       if (data) {
         store(data, response.headers.get("etag"));
+        // Another agent took the robot just before: the stored, free one shows, and the Picture field says so.
+        if (robotWasTaken(body.avatar_seed, data.avatar_seed)) noteRobotTaken(agentId);
         setHeld((h) => ({ ...h, edits: h.edits ? editsSince(h.edits, sent) : null }));
         // Typed while it was out: not "All changes saved" yet, the next write is coming.
         const left = heldRef.current.edits ? editsSince(heldRef.current.edits, sent) : null;
@@ -541,6 +544,7 @@ export default function AgentProfile({
       });
       if (!data) throw refused;
       store(data, response.headers.get("etag"));
+      if (robotWasTaken(change.avatar_seed, data.avatar_seed)) noteRobotTaken(agentId);
       dropEdit();
     } catch (thrown) {
       const body = asErrorBody(thrown);
