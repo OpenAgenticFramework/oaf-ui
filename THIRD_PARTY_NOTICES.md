@@ -837,3 +837,24 @@ Licence: MIT
 Home: https://github.com/pmndrs/zustand
 
 > Copyright (c) 2019 Paul Henschel
+
+# Bundled assets
+
+Files the bundle carries that are not npm dependencies, listed from the manifest beside them. Each ships
+unmodified; `pnpm check:notices` fails when a file's sha256 is not the manifest's.
+
+## IBM Plex Sans SemiBold 2.0.0
+
+Licence: OFL-1.1
+Home: https://github.com/ibm/plex
+From: @ibm/plex-sans 2.0.0, npm registry tarball, fonts/split/woff2, unmodified
+Licence text: `src/ds/fonts/IBMPlexSans-LICENSE.txt`
+
+> Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+
+| File | sha256 |
+|---|---|
+| `IBMPlexSans-SemiBold-Latin1.woff2` | `8251b7fc61b580c2f52550fa69b3c49fb94fc333815ad301ca6b1f6d15420f85` |
+| `IBMPlexSans-SemiBold-Latin2.woff2` | `d32864469edfe58b5f5b5b4d8a31a80779a93a26fddb545b60a0774291a98df5` |
+| `IBMPlexSans-SemiBold-Latin3.woff2` | `747963ba7905ecafa3b7d232e04b089d016a99ca9f3fcfa1ab1bdf96ce6f4238` |
+| `IBMPlexSans-LICENSE.txt` | `91c25c350d3cac39da2736d74f7ba37ef648f5237a4e330a240615bc8d8c4360` |
