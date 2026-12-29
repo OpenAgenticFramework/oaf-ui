@@ -1,8 +1,8 @@
 /*
  * Node shapes (`NodeShape.tsx`; LAYOUT.md "Canvas: node shapes and legend"). The outline is an SVG behind the
  * node's content: the host is `position: relative` and isolates its stacking, the SVG sits at z-index -1, so
- * it paints above the host's (transparent) background and below its words. Stroke colours are the ones
- * `check:contrast` holds to 3:1 on the canvas (`border-strong`, `danger`, the run status icons, `focus`).
+ * it paints above the host's (transparent) background and below its words. Strokes are neutral (`border-strong`,
+ * the ink for the selected ring) or the focus ring, held to 3:1 on the canvas by `check:contrast`.
  */
 .oaf-shape,
 .oaf-shape__svg {
@@ -31,9 +31,10 @@
   stroke: currentColor;
   stroke-width: var(--oaf-border-width);
 }
+/* the selected ring: the ink, thicker than the outline (no accent ring) */
 .oaf-shape__ring {
   fill: none;
-  stroke: var(--oaf-color-accent);
+  stroke: var(--oaf-color-fg);
   stroke-width: var(--oaf-focus-ring-width);
   stroke-linejoin: round;
 }
@@ -51,18 +52,12 @@
   visibility: visible;
 }
 
-.oaf-shape[data-tone="problem"] { color: var(--oaf-color-danger); }
-/* Unused: the same `border-strong` as an idle step (3:1 on the canvas, `check:contrast`), told apart by its dashes and its page-coloured fill. */
+/* Every tone draws the neutral `border-strong` outline (TOKENS.md "No coloured borders"): the node's badge says its
+   state in an icon and a word, a running or failed step draws a 2 px stroke (NodeShape `stroke`), and a problem writes
+   its note. Unused keeps its dashes and its page-coloured fill; skipped its dimmed fill. */
 .oaf-shape[data-tone="unused"] { --_fill: var(--oaf-color-bg-page); color: var(--oaf-color-border-strong); }
 .oaf-shape[data-tone="unused"] .oaf-shape__outline { stroke-dasharray: 6 4; }
-/* Waiting here is a step the run has not reached yet: the neutral `pending` look, not the activity of a queued run. */
-.oaf-shape[data-tone="waiting"] { color: var(--oaf-run-status-pending-icon); }
-.oaf-shape[data-tone="running"] { color: var(--oaf-run-status-running-icon); }
-.oaf-shape[data-tone="done"] { color: var(--oaf-run-status-succeeded-icon); }
-.oaf-shape[data-tone="failed"] { color: var(--oaf-run-status-failed-icon); }
-.oaf-shape[data-tone="skipped"] { --_fill: var(--oaf-run-status-skipped-bg); color: var(--oaf-run-status-skipped-icon); }
-.oaf-shape[data-tone="waiting_for_person"] { color: var(--oaf-run-status-waiting-icon); }
-.oaf-shape[data-tone="timed_out"] { color: var(--oaf-run-status-timed-out-icon); }
+.oaf-shape[data-tone="skipped"] { --_fill: var(--oaf-run-status-skipped-bg); }
 
 /*
  * A run state's ring, in the node's shape, outside its outline (NodeShape; feedback.css has the keyframes and
@@ -91,7 +86,7 @@
   stroke-width: var(--oaf-activity-ring-width);
 }
 .oaf-shape__sweep .oaf-shape__sweep-track {
-  stroke: var(--oaf-color-activity-border);
+  stroke: var(--oaf-activity-ring-track);
 }
 .oaf-shape__sweep .oaf-shape__sweep-head {
   stroke: var(--oaf-activity-sheen);
@@ -116,13 +111,12 @@
   stroke-width: var(--oaf-border-width);
 }
 
-/* Done or failed, as it lands: one ring in the outcome's colour, then nothing. */
+/* Done or failed, as it lands: one neutral ring, then nothing (the badge draws its check or X). */
 .oaf-shape__once {
   --fb-ring-scale: var(--oaf-attention-ring-scale-to-large);
   animation: fb-ring-once var(--oaf-motion-duration-cue) var(--oaf-motion-ease-out) var(--oaf-motion-duration-fast) both;
 }
-.oaf-shape__once[data-tone="done"] { color: var(--oaf-run-status-succeeded-icon); }
-.oaf-shape__once[data-tone="failed"] { color: var(--oaf-run-status-failed-icon); }
+.oaf-shape__once { color: var(--oaf-attention-ring-color); }
 .oaf-shape__once path {
   stroke-width: var(--oaf-attention-ring-width);
 }
@@ -147,10 +141,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-shape__outline { transition: none; }
-  /* sweeping ring -> a dashed activity ring, still (as fb-sweep-ring's twin) */
+  /* sweeping ring -> a dashed neutral ring, still (as fb-sweep-ring's twin) */
   .oaf-shape__sweep .oaf-shape__sweep-head { display: none; }
   .oaf-shape__sweep .oaf-shape__sweep-track {
-    stroke: var(--oaf-color-activity);
+    stroke: var(--oaf-color-border-strong);
     stroke-dasharray: var(--oaf-diagram-edge-dash) var(--oaf-diagram-edge-dash);
   }
   /* Needs you's slow ring -> a 3 px static ring, seen or not, until answered */

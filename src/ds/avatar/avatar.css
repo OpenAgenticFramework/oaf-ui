@@ -17,6 +17,8 @@
 .oaf-avatar[data-hue="5"] { --oaf-avatar-ink: var(--oaf-avatar-5-ink); --oaf-avatar-tint: var(--oaf-avatar-5-tint); }
 .oaf-avatar[data-hue="6"] { --oaf-avatar-ink: var(--oaf-avatar-6-ink); --oaf-avatar-tint: var(--oaf-avatar-6-tint); }
 .oaf-avatar[data-hue="7"] { --oaf-avatar-ink: var(--oaf-avatar-7-ink); --oaf-avatar-tint: var(--oaf-avatar-7-tint); }
+/* While the agent's robot is not known yet: the tile, empty and neutral, so no robot shows and then changes. */
+.oaf-avatar--pending { background: var(--oaf-avatar-pending-tint); }
 .oaf-avatar__robot {
   display: block;
   inline-size: 100%;

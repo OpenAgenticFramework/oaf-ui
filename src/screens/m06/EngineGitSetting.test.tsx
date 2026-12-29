@@ -19,7 +19,7 @@ import { draftValues, type DraftValues } from "./draft";
 import type { Agent } from "./agents";
 
 const agent: Agent = {
-  id: "agt_1", name: "Bot", prompt: "Be useful.", guidelines: null, state: "draft", unpublished_changes: false, revision: 1,
+  id: "agt_1", avatar_seed: "agt_1", name: "Bot", prompt: "Be useful.", guidelines: null, state: "draft", unpublished_changes: false, revision: 1,
   created_at: "2026-11-21T00:00:00Z", created_by: "usr_1", updated_at: "2026-11-21T00:00:00Z",
   current_version: null, model: { provider_id: "prv_1", model_name: "m" },
   memory: { conversation: false, notes: false, notes_scope: "agent" },

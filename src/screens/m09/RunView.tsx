@@ -74,7 +74,7 @@ import { usePaneKeys } from "./RunWorkbench";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { LiveReadState, RunTimedOut } from "./LiveRun";
-import { mayOpen, readablePicture, useReadable } from "./readable";
+import { mayOpen, readablePicture, readableSeed, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, useRunName, useRunHeading } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
@@ -183,11 +183,13 @@ function RunMeta({ run, name, fromStep }: { run: Run; name: string | undefined; 
   const starter = useStarterLabel(run);
   const { kind, version } = run.definition;
   const href = useDefinitionLinks(run).meta;
-  // The uploaded picture, from the readable list the page already reads for the name.
-  const picture = readablePicture(useReadable(), run.definition.id);
+  // The robot's seed and the uploaded picture, from the readable list the page already reads for the name.
+  const readable = useReadable();
+  const seed = readableSeed(readable, run.definition.id);
+  const picture = readablePicture(readable, run.definition.id);
   const items: ReactNode[] = [];
   // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
-  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
+  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} pending={readable === undefined} size={20} className="me-inline-xs align-bottom" /> : null;
   items.push(
     href ? (
       // eslint-disable-next-line oaf/control-target -- a name inside the meta line, read as words of that line (MetaLine)
@@ -412,7 +414,9 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
   const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
   // Who answered: an agent's run puts its avatar before the heading, as Chat does before each answer.
-  const picture = readablePicture(useReadable(), run?.definition.id ?? "");
+  const readable = useReadable();
+  const seed = readableSeed(readable, run?.definition.id ?? "");
+  const picture = readablePicture(readable, run?.definition.id ?? "");
   if (answer === null && pullRequest === null && structured === undefined) {
     return (
       <>
@@ -425,7 +429,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles, step }: {
   return (
     <section aria-labelledby={ANSWER_HEADING} data-testid="run-answer" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} />}
+        {run?.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} robotSeed={seed} pictureFileId={picture} pending={readable === undefined} size={20} />}
         <h2 id={ANSWER_HEADING} tabIndex={-1} className="scroll-mt-16 text-lg font-semibold text-fg">
           {t("runs.run.answer")}
         </h2>

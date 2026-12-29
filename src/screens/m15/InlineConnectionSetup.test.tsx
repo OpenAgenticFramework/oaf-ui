@@ -29,6 +29,8 @@ test("a connection request shows the account set-up and no approve or submit, an
   const setup = await screen.findByTestId("inline-connection-setup");
   expect(within(setup).getByRole("heading", { name: "Connect an account" })).toBeInTheDocument();
   expect(within(setup).getByText("To read the mail.")).toBeInTheDocument();
+  // It waits on the person: the Needs you pill says so, never a coloured edge.
+  expect(within(within(setup).getByTestId("connection-waiting")).getByText("Needs you")).toBeInTheDocument();
   await within(setup).findByRole("button", { name: "Sign in" });
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();

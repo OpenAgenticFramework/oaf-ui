@@ -15,6 +15,7 @@
  * **Permission-gated.** Both writes need `provider.manage` (M04 section 3). Anybody `listRoles` does
  * not give it is told, plainly, to ask an admin, and is shown no form they would only be refused.
  */
+import { TriangleAlert } from "lucide-react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { walkPages } from "../../api/paging";
@@ -69,7 +70,8 @@ function ManageGate() {
     return (
       <section className="grid gap-3">
         {notice && (
-          <p role="alert" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+          <p role="alert" className="flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger">
+            <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm flex-none" />
             {t(notice.key, notice.vars)}
           </p>
         )}

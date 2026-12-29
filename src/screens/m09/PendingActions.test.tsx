@@ -9,6 +9,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { errorResponse, FakeApi } from "../../api/fake";
+import { robotFeatures } from "../../ds/avatar";
 import { i18n } from "../../i18n";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import { markupOf, renderSignedIn } from "../harness";
@@ -409,6 +410,8 @@ test("a request held by an agent the person may not read names it in words with 
   const { unmount } = await renderSignedIn(fake, () => <PendingActions />);
   const row = within(await screen.findByRole("table", { name: "Requests" })).getAllByRole("row")[1];
   await waitFor(() => expect(within(row).getByTestId("pending-what")).toHaveTextContent("An agent you can't see"));
+  // Its robot, from the robot lookup (the empty tile until it answers).
+  await waitFor(() => expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(fake.agents[0].avatar_seed).hue)));
   expect(within(row).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(row).not.toHaveTextContent("Agent run");
   expect(row).not.toHaveTextContent(agentId);

@@ -24,7 +24,7 @@ afterEach(() => {
 test("with no picture the preview is the agent's robot at 48 px", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Email replies");
-  await renderSignedIn(fake, () => <AgentAvatar agentId={agent.id} fileId="" editable onChange={() => undefined} />);
+  await renderSignedIn(fake, () => <AgentAvatar agentId={agent.id} robotSeed={agent.avatar_seed} fileId="" editable onChange={() => undefined} />);
   const avatar = screen.getByTestId("agent-picture-field").querySelector("[data-testid=agent-avatar]")!;
   expect(avatar).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
   expect(avatar).toHaveClass("size-12");
@@ -36,7 +36,7 @@ test("with the draft's picture the preview shows it, still decorative", async ()
   const fake = new FakeApi();
   const agent = fake.draftAgent("Email replies");
   const file = fake.plantAgentPicture(agent.id);
-  await renderSignedIn(fake, () => <AgentAvatar agentId={agent.id} fileId={file} editable onChange={() => undefined} />);
+  await renderSignedIn(fake, () => <AgentAvatar agentId={agent.id} robotSeed={agent.avatar_seed} fileId={file} editable onChange={() => undefined} />);
   const picture = await screen.findByTestId("agent-avatar-picture", undefined, { timeout: 8_000 });
   expect(picture).toHaveAttribute("src", "blob:picture");
   expect(picture).toHaveAttribute("alt", "");

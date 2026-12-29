@@ -257,7 +257,7 @@ function WillMake({ preview, bundle }: { preview: ImportPreview; bundle: Definit
       {secrets.length > 0 && (
         // A warning (F-048): the warning tone with its stripe and its triangle, which tilts once as it
         // arrives; no longer the Needs you teal.
-        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4 text-fg">
+        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-transparent bg-warning-bg p-4 text-fg">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <TriangleAlert aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
             {t("portability.secrets_title")}
@@ -282,7 +282,7 @@ function Missing({ preview }: { preview: ImportPreview }) {
   return (
     // Blocked, not failed (F-091): nothing went wrong, this server lacks a part. The blocked tone, its
     // stripe and a lock that settles.
-    <section role="alert" data-tone="blocked" className="oaf-notice grid gap-2 rounded-lg border border-blocked-border bg-blocked-bg p-4">
+    <section role="alert" data-tone="blocked" className="oaf-notice grid gap-2 rounded-lg border border-transparent bg-blocked-bg p-4">
       <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
         <Lock aria-hidden className="fb-settle size-4 shrink-0 text-blocked" />
         {t("portability.missing_title")}
@@ -403,7 +403,7 @@ function Made({ made, onAgain }: { made: ImportedDefinitions; onAgain(): void })
   const t = useT();
   return (
     // Done (success B): the success tone and its stripe, the check drawn once.
-    <section role="status" data-tone="success" className="oaf-notice grid gap-3 rounded-lg border border-success-border bg-success-bg p-4">
+    <section role="status" data-tone="success" className="oaf-notice grid gap-3 rounded-lg border border-transparent bg-success-bg p-4">
       <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
         <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
         {t("portability.done_title")}

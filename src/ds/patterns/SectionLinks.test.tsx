@@ -47,6 +47,11 @@ describe("SectionLinks", () => {
     expect(nav).toHaveClass("desktop:sticky");
     expect(within(nav).getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getAllByRole("link")).toHaveLength(3);
+    // The open section is never the tint alone: its label is semibold, the others are not.
+    expect(within(nav).getByRole("link", { name: "General" })).toHaveClass("desktop:font-semibold", "desktop:bg-selected");
+    for (const other of within(nav).getAllByRole("link").filter((l) => !l.hasAttribute("aria-current"))) {
+      expect(other).not.toHaveClass("desktop:font-semibold");
+    }
   });
 
   test("PageHeader reserves a control's height with or without an action", () => {

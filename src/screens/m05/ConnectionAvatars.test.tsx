@@ -5,7 +5,7 @@
  * A connection's agents start with their own avatar (TOKENS.md "Agent avatars"): in "What uses it" and in
  * "Who may use this", with the uploaded picture when the agent has one, and never the generic agent glyph.
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -40,7 +40,7 @@ test("What uses it names each agent after its avatar, with its picture, and no g
     [rows.find((r) => r.textContent === "Forecaster")!, forecaster],
     [rows.find((r) => r.textContent === "Pictured")!, pictured],
   ] as const) {
-    expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(agent.id));
+    await waitFor(() => expect(within(row).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(agent.avatar_seed)));
     expect(within(row).getByRole("link")).toHaveAccessibleName(agent.name);
   }
   expect(await within(rows.find((r) => r.textContent === "Pictured")!).findByTestId("agent-avatar-picture", undefined, { timeout: 8_000 })).toHaveAttribute("alt", "");

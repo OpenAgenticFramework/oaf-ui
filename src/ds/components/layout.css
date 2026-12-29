@@ -230,7 +230,8 @@
   inset-inline: 0;
   inset-block-end: 0;
   height: var(--oaf-border-width-strong);
-  background: var(--oaf-color-accent);
+  /* the open tab's bar is in the ink, never the accent (TOKENS.md "No coloured borders") */
+  background: var(--oaf-color-fg);
 }
 /* Forced colours drop box shadows and paint fills as the ground: the row's rule comes back as a border and the
    selected tab's bar as the system highlight (forced-colors.css, TOKENS.md "Themes"). */

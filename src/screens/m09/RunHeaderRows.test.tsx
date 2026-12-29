@@ -58,6 +58,8 @@ test("a header link chooses its step in place on the Output tab, marks itself cu
   expect(within(panel).getByRole("heading", { level: 2, name: "intake" })).toHaveFocus();
   expect(within(panel).getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByTestId("run-io-input-link")).toHaveAttribute("aria-current", "true");
+  // The current one is never the tint alone: a 2 px edge in the ink.
+  expect(screen.getByTestId("run-io-input-link")).toHaveClass("aria-[current=true]:border-fg", "aria-[current=true]:shadow-[inset_0_0_0_1px_var(--oaf-color-fg)]");
   // A click asking for a new tab keeps the address for the browser to open.
   const before = window.location.search;
   fireEvent.click(screen.getByTestId("run-io-input-link"), { button: 0, ctrlKey: true });

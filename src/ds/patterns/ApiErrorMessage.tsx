@@ -131,8 +131,8 @@ export function ApiErrorMessage({ error, nextStep = "try_again", children }: { e
       role="alert"
       data-tone={offline ? "offline" : "danger"}
       className={cn(
-        "fb-enter flex items-start gap-2 rounded-md border bg-surface px-3 py-2 text-sm",
-        offline ? "border-warning text-fg" : "border-danger text-danger",
+        "fb-enter flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm",
+        offline ? "text-fg" : "text-danger",
       )}
     >
       <Icon aria-hidden className={cn("fb-pop mt-0.5 size-4 shrink-0", offline && "text-offline")} />

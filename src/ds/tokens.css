@@ -306,8 +306,8 @@
   --oaf-composer-radius: var(--oaf-radius-lg);
 
   /* component: feedback (src/ds/feedback.css). Activity: the run card's sweeping ring, spinner, loading bar and
-     thinking dots. Attention: the ring of an outcome that just arrived and of Needs you. Feedback: the tone
-     stripe and the enter of banners and toasts, the empty and blocked tile. */
+     thinking dots. Attention: the ring of an outcome that just arrived and of Needs you. Feedback: the enter of
+     banners and toasts, the empty and blocked tile. */
   --oaf-activity-ring-width: 2px;
   --oaf-activity-spinner-size: var(--oaf-ref-size-20);
   --oaf-activity-bar-height: 3px;
@@ -317,7 +317,6 @@
   --oaf-attention-ring-offset: 2px;
   --oaf-attention-ring-scale-to: 1.45;
   --oaf-attention-ring-scale-to-large: 1.12;
-  --oaf-feedback-stripe-width: 3px;
   --oaf-feedback-enter-distance: var(--oaf-motion-distance-md);
   --oaf-feedback-tile: var(--oaf-ref-size-56);
   --oaf-toast-icon-tile: var(--oaf-ref-size-28);
@@ -490,6 +489,8 @@
   --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-light);
   --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-light);
   --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-light);
+  /* The avatar's empty tile while the agent's robot is not known yet (both themes follow bg-subtle). */
+  --oaf-avatar-pending-tint: var(--oaf-color-bg-subtle);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-light);
@@ -554,6 +555,7 @@
   --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-dark);
   --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-dark);
   --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-dark);
+  --oaf-avatar-pending-tint: var(--oaf-color-bg-subtle);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-dark);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-dark-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-dark);
@@ -574,39 +576,34 @@
   --oaf-color-accent-hover: color-mix(in srgb, var(--oaf-color-accent) 80%, var(--oaf-color-fg));
   --oaf-color-focus: var(--oaf-color-accent);
   --oaf-color-selection: color-mix(in srgb, var(--oaf-color-accent) 30%, var(--oaf-color-bg-surface));
-  --oaf-color-success-border: color-mix(in srgb, var(--oaf-color-success) 40%, var(--oaf-color-bg-surface));
-  --oaf-color-warning-border: color-mix(in srgb, var(--oaf-color-warning) 40%, var(--oaf-color-bg-surface));
   --oaf-color-danger-hover: color-mix(in srgb, var(--oaf-color-danger) 80%, var(--oaf-color-fg));
-  --oaf-color-danger-border: color-mix(in srgb, var(--oaf-color-danger) 40%, var(--oaf-color-bg-surface));
-  --oaf-color-info-border: color-mix(in srgb, var(--oaf-color-info) 40%, var(--oaf-color-bg-surface));
-  /* activity: the system is busy for you (working, starting, queued, loading, saving, progress). Never the accent. */
-  --oaf-color-activity-border: color-mix(in srgb, var(--oaf-color-activity) 40%, var(--oaf-color-bg-surface));
-  /* needs you: a person must act. Teal like info today, its own role so info can move without it. */
-  --oaf-color-needs-you-border: color-mix(in srgb, var(--oaf-color-needs-you) 40%, var(--oaf-color-bg-surface));
   /* aliases of existing tones: empty = info; blocked and offline = warning; back online = success */
   --oaf-color-empty: var(--oaf-color-info);
   --oaf-color-empty-bg: var(--oaf-color-info-bg);
   --oaf-color-blocked: var(--oaf-color-warning);
   --oaf-color-blocked-bg: var(--oaf-color-warning-bg);
-  --oaf-color-blocked-border: var(--oaf-color-warning-border);
   --oaf-color-offline: var(--oaf-color-warning);
   --oaf-color-offline-bg: var(--oaf-color-warning-bg);
-  --oaf-color-offline-border: var(--oaf-color-warning-border);
   --oaf-color-online: var(--oaf-color-success);
   --oaf-color-online-bg: var(--oaf-color-success-bg);
   --oaf-input-border: var(--oaf-color-border-strong);
-  --oaf-composer-border-draft: var(--oaf-color-warning);
+  /* the draft's frame: dashed and 2 px, in the neutral strong line; the bar says "To: Draft" (no coloured borders) */
+  --oaf-composer-border-draft: var(--oaf-color-border-strong);
 
   /* activity components: the sheen head, the bar's track, the neutral skeleton and its sheen */
-  --oaf-activity-sheen: var(--oaf-color-activity);
+  /* the working ring: a neutral track with a darker head sweeping round it (no coloured ring: TOKENS.md "No coloured borders") */
+  --oaf-activity-ring-track: var(--oaf-color-border);
+  --oaf-activity-sheen: var(--oaf-color-fg-muted);
+  /* the attention ring (Needs you, an outcome that lands): neutral, the badge's icon and word carry the state */
+  --oaf-attention-ring-color: var(--oaf-color-border-strong);
   --oaf-activity-track: var(--oaf-color-bg-active);
   --oaf-activity-skeleton: var(--oaf-color-bg-subtle);
   --oaf-activity-skeleton-sheen: var(--oaf-color-bg-active);
-  /* a field's error message, icon and invalid border */
+  /* a field's error message and icon (danger), and its invalid edge: 2 px in the neutral ink, never a coloured border */
   --oaf-field-error-color: var(--oaf-color-danger);
-  --oaf-field-error-border: var(--oaf-color-danger);
+  --oaf-field-error-border: var(--oaf-color-fg);
   /* a canvas node waiting for a person */
-  --oaf-canvas-node-ring-needs-you: var(--oaf-color-needs-you);
+  --oaf-canvas-node-ring-needs-you: var(--oaf-attention-ring-color);
 
   /* run status (proposal §2, TOKENS.md §5): fg = text on bg, icon = icon and line (≥ 3:1) */
   /* queued, starting and running: the activity tone (the system is busy), told apart by icon and word */
@@ -625,7 +622,7 @@
   --oaf-run-status-waiting-icon: var(--oaf-color-needs-you);
   --oaf-run-status-waiting-fill: var(--oaf-color-needs-you);
   --oaf-run-status-waiting-on-fill: var(--oaf-color-fg-on-needs-you);
-  --oaf-run-status-waiting-ring: var(--oaf-color-needs-you);
+  --oaf-run-status-waiting-ring: var(--oaf-attention-ring-color);
   --oaf-run-status-succeeded-fg: var(--oaf-color-success);
   --oaf-run-status-succeeded-bg: var(--oaf-color-success-bg);
   --oaf-run-status-succeeded-icon: var(--oaf-color-success);
@@ -738,7 +735,7 @@
    macOS and iOS, a high contrast setting elsewhere), in either theme. Decorative lines take the control line's
    value and control lines get stronger; fg-subtle takes fg-muted's value and the text steps darken (light) or
    lighten (dark); the page steps away from the surface; hover, pressed and selected fills step further apart;
-   the focus ring is wider; a tinted banner's edge is its tone. The two theme blocks name the same tokens (the
+   the focus ring is wider; the working ring's track is `border-strong`. The two theme blocks name the same tokens (the
    light one also applies under `.dark`, so the dark one must override every value it sets). Checked by
    check:contrast as the "more" variant of both themes. Not forced colours: that is its own mode (forced-colors.css). */
 @media (prefers-contrast: more) {
@@ -786,14 +783,9 @@
 
   :root,
   .dark {
-    --oaf-color-success-border: var(--oaf-color-success);
-    --oaf-color-warning-border: var(--oaf-color-warning);
-    --oaf-color-danger-border: var(--oaf-color-danger);
-    --oaf-color-info-border: var(--oaf-color-info);
-    --oaf-color-needs-you-border: var(--oaf-color-needs-you);
-    --oaf-color-activity-border: var(--oaf-color-activity);
-    /* the working ring's track is now the full tone, so its sweeping head is a gap of the ground instead */
+    /* the working ring's track is border-strong here, so its sweeping head is a gap of the ground instead */
     --oaf-activity-sheen: var(--oaf-color-bg-surface);
+    --oaf-activity-ring-track: var(--oaf-color-border-strong);
     /* the material is solid here (the block above); said again as its opacity so check:contrast measures it so */
     --oaf-material-opacity: 100%;
     --oaf-focus-ring-width: 3px;

@@ -186,8 +186,8 @@ test("approve_is_busy_while_the_answer_is_on_its_way_and_reject_says_why_it_wait
   await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
   const user = userEvent.setup();
   const inline = await screen.findByTestId("pending-inline");
-  // Open, in the Needs you look: its edge and the solid pill.
-  expect(inline).toHaveClass("border-needs-you");
+  // Open, in the Needs you look: the strong neutral edge and the solid pill.
+  expect(inline).toHaveClass("border-border-strong");
   const approve = within(inline).getByRole("button", { name: "Approve" });
   await user.click(approve);
   await waitFor(() => expect(approve).toHaveAttribute("aria-busy", "true"));
