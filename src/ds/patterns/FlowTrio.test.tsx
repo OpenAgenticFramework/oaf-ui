@@ -262,6 +262,23 @@ test("Escape hides the name under the pointer, wherever the focus is, until the 
   expect(screen.getByRole("tooltip", { name: "Manual start" })).toBeInTheDocument();
 });
 
+test("a quick pass over a symbol leaves no stale wait: a later Escape elsewhere does not mute the names (review 322b P2-1)", async () => {
+  const host = hoverCard();
+  // The pointer sweeps across the card: over a symbol for less than the wait, then out and away.
+  point(host, 130);
+  await act(async () => vi.advanceTimersByTime(NAME_DELAY_MS / 4));
+  point(host, 130, 80);
+  fireEvent.pointerLeave(host, { pointerType: "mouse" });
+  await settle();
+  // Escape for something else (a menu, a dialog, a field).
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await settle();
+  // Back on the strip from above or the side: the name shows after the usual wait.
+  point(host, 30);
+  await wait();
+  expect(screen.getByRole("tooltip", { name: "Manual start" })).toBeInTheDocument();
+});
+
 test("the process symbol's name carries the note on hover", async () => {
   const host = hoverCard("Can ask for approval");
   point(host, 130);
