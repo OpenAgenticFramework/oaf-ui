@@ -420,7 +420,7 @@ function gateProblems(file: string, text: string): string[] {
 
   const changes = blocks["changes"];
   const body = changes.filter((l) => !l.trimStart().startsWith("#")).join("\n");
-  if ((key4(changes, "runs-on") ?? "").includes("heavy")) {
+  if (key4(changes, "runs-on") !== "ubuntu-latest") {
     problems.push(`${file}: \`changes\` runs on the heavy host it is deciding for`);
   }
   if (!body.includes(FROM_BASE) || !body.includes(RUN_COPY)) {
@@ -475,7 +475,7 @@ test("the parser sees the workflows", () => {
   // The positive control. Every assertion below is worthless if these files read as empty.
   expect(Object.keys(jobBlocks(workflow("test.yml"))).sort()).toEqual(["changes", "test"]);
   expect(Object.keys(jobBlocks(workflow("image.yml"))).sort()).toEqual(["changes", "image"]);
-  expect(key4(jobBlocks(workflow("test.yml"))["test"], "runs-on")).toBe("[self-hosted, heavy]");
+  expect(key4(jobBlocks(workflow("test.yml"))["test"], "runs-on")).toBe("[self-hosted, ui-test]");
 });
 
 test("both expensive workflows read the decision, and read it safely", () => {

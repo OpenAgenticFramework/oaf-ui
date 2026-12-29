@@ -239,16 +239,17 @@ test("approving a request the draft has moved past is refused, and nothing is pu
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
   const wf = fake.workflowAssistant.workflowOf(id)!;
-  const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} gatePollMs={50} />);
   await answer(await screen.findByTestId("approval-card"), "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
   // Once the screen has read the test's result, Approve is offered (#779).
   await waitFor(() => expect(within(publish).getByRole("button", { name: "Approve" })).toBeEnabled(), { timeout: 5_000 });
   // Somebody saves the draft behind the screen just before the person approves: the race the screen cannot
-  // see, so the service's refusal is what holds, said on the card itself.
+  // see, so the service's refusal is what holds, said on the card itself. In one step: a poll between the
+  // save and the press would show the screen the change, and it would no longer offer Approve.
+  const approve = within(publish).getByRole("button", { name: "Approve" });
   fake.workflows.saveAsHolder(wf, { ...graphOf(fake, id), edges: [] });
-  await user.click(within(publish).getByRole("button", { name: "Approve" }));
+  fireEvent.click(approve);
   expect(await within(publish).findByText("This changed since it was approved. Ask for a new confirmation.")).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(fake.workflows.row(wf)!.state).toBe("draft");
