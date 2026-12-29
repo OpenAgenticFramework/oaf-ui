@@ -45,9 +45,22 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  scrollPageTo(0);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+
+/** Where the page is scrolled to, as a scroll event finds it. */
+function scrollPageTo(y: number) {
+  Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+}
+
+/** The row's list is a pane of its own that scrolls, this far down the screen. */
+function paneOf(top: number, bottom: number) {
+  const pane = row.parentElement!;
+  pane.style.overflowY = "auto";
+  pane.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+}
 
 /** Something above the row grows and pushes it below the screen. */
 function pushOffScreen() {
@@ -72,8 +85,26 @@ for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) {
   });
 }
 
+test("a pane that shrinks and cuts the row off scrolls back to it, though the row is still inside the window", () => {
+  paneOf(0, window.innerHeight);
+  keepInView(row);
+  paneOf(0, rowTop + 10);
+  resized?.();
+  expect(scrolls).toBe(1);
+});
+
+test("the row's own scroll, told late, does not stop it when the page has not moved since", () => {
+  keepInView(row);
+  // The panel above grew before the browser told of the scroll: the row moved, the page did not.
+  rowTop += 49;
+  window.dispatchEvent(new Event("scroll"));
+  pushOffScreen();
+  expect(scrolls).toBe(1);
+});
+
 test("a scroll that takes the row away from the middle (the scrollbar dragged) stops it", () => {
   keepInView(row);
+  scrollPageTo(300);
   rowTop -= 300;
   window.dispatchEvent(new Event("scroll"));
   pushOffScreen();
@@ -83,6 +114,7 @@ test("a scroll that takes the row away from the middle (the scrollbar dragged) s
 test("a scroll that brings the row nearer (its own, smooth) does not stop it", () => {
   rowTop = window.innerHeight + 100;
   keepInView(row);
+  scrollPageTo(150);
   rowTop = window.innerHeight - 50;
   window.dispatchEvent(new Event("scroll"));
   pushOffScreen();
