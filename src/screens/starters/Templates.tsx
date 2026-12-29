@@ -4,7 +4,7 @@
 /**
  * **Templates** (`/templates`, oaf-ui#68; drawn in mockup `templates.html`, oaf-ui#136): the ready-made
  * agents and workflows the platform ships, one card each in the shared `CardGrid`, filtered by kind. A card says what the
- * template is, in one sentence, and has one secondary "Use" (no primary on the list):
+ * template is, in one sentence, and the whole card uses it (one control per card, no "Use" button):
  *
  * An agent template shows its own robot, drawn from its slug (`templateRobotId`); a workflow template keeps its icon.
  *
@@ -21,7 +21,6 @@ import { Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
-import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
@@ -106,7 +105,7 @@ function TemplateList() {
             <p className="oaf-plate w-fit text-sm text-fg-muted">{t(show === "agent" ? "starters.none_agents" : "starters.none_workflows")}</p>
           ) : (
             // The shared grid's columns (auto-fill at the least card width), so a wide screen shows more
-            // templates side by side. Each card keeps its own "Use" button, so it is not a `LinkCard`.
+            // templates side by side. Not a `LinkCard`: an agent template's card is a button (it opens New agent).
             <CardGrid label={t("nav.templates")}>
               {shown.map((starter) => (
                 <li key={starter.slug} className="grid">
@@ -147,7 +146,18 @@ function mayAskApproval(starter: Starter, trio: Trio): boolean {
   return trio.process === "approval" && starter.fields.some((field) => field.name === "auto_send");
 }
 
-/** `keepSpace`: another card shown has a strip, so a card without one keeps its space, empty (titles line up). */
+/**
+ * `keepSpace`: another card shown has a strip, so a card without one keeps its space, empty (titles line up).
+ *
+ * **One card, one control** (user, 2026-12-29): no "Use" button. For whoever may use templates the title is the card's
+ * only control, its box stretched over the card (`after:inset-0`, as `LinkCard`), so a click or tap anywhere on the card
+ * uses the template, Tab stops once per card and a screen reader reads the control by the template's name. An agent
+ * template's is a button that opens New agent (`aria-haspopup="dialog"`); a workflow template's is a link to its form.
+ * The card answers the pointer and the keyboard with its surface (hover, pressed, focus) and shows the control's focus
+ * ring around itself: no coloured border (TOKENS.md). The strip adds no stop of its own (`stop={false}`); its note is
+ * also said in the card's last line, so a tap, which opens the card, does not hide it. For anybody else the card is
+ * text only.
+ */
 function TemplateCard({
   starter,
   mayUse,
@@ -165,16 +175,22 @@ function TemplateCard({
   const id = useId();
   const title = local(starter.title, language);
   const WorkflowIcon = KIND_ICON.workflow;
-  // "Use" on every card: the name says which, and starts with the word that is seen.
-  const named = t("starters.use_named", { name: title });
   // What a workflow template takes, does and gives (fixed per slug); none for an agent template or an unknown one.
   const trio = trioOf(starter.slug);
+  const note = trio && mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined;
+  // The whole card is this control's target (its `after:` covers the card).
+  const stretched =
+    "cursor-pointer text-left text-accent underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none";
   return (
     <article
       aria-labelledby={id}
-      className={cn("flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md", trio && FLOW_HOST)}
+      className={cn(
+        "flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md",
+        mayUse && "relative transition-colors duration-fast hover:bg-surface-hover active:bg-surface-active has-[[data-card-action]:focus-visible]:bg-surface-hover has-[[data-card-action]:focus-visible]:focus-ring",
+        trio && FLOW_HOST,
+      )}
     >
-      {trio ? <FlowTrio trio={trio} note={mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined} /> : keepSpace && <FlowTrioSpace />}
+      {trio ? <FlowTrio trio={trio} note={note} stop={!mayUse} /> : keepSpace && <FlowTrioSpace />}
       <div className="flex items-center gap-inline-sm">
         {/* An agent template shows its own robot (32, the card size); a workflow template is no agent: its icon. */}
         {starter.kind === "agent" ? (
@@ -186,26 +202,25 @@ function TemplateCard({
           </span>
         )}
         <h3 id={id} className="text-base font-semibold text-fg">
-          {title}
+          {!mayUse ? (
+            title
+          ) : starter.kind === "agent" ? (
+            <button type="button" data-card-action="" aria-haspopup="dialog" className={stretched} onClick={onChoose}>
+              {title}
+            </button>
+          ) : (
+            <Link href={`${TEMPLATES_PATH}/${encodeURIComponent(starter.slug)}`} data-card-action="" className={stretched}>
+              {title}
+            </Link>
+          )}
         </h3>
       </div>
       <p className="text-sm text-fg-muted">{local(starter.summary, language)}</p>
-      <p className="text-caption text-fg-muted">{metaOf(starter, t).join(" · ")}</p>
-      {mayUse && (
-        <div className="mt-auto pt-stack-xs">
-          {starter.kind === "agent" ? (
-            <Button variant="secondary" size="sm" aria-label={named} onClick={onChoose}>
-              {t("starters.use")}
-            </Button>
-          ) : (
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={`${TEMPLATES_PATH}/${encodeURIComponent(starter.slug)}`} aria-label={named}>
-                {t("starters.use")}
-              </Link>
-            </Button>
-          )}
-        </div>
-      )}
+      <p className="text-caption text-fg-muted">
+        {metaOf(starter, t).join(" · ")}
+        {/* Seen, not read: the strip's name already says it (no second reading in browse mode). */}
+        {note && mayUse && <span aria-hidden="true">{` · ${t("starters.can_ask_approval")}`}</span>}
+      </p>
     </article>
   );
 }

@@ -44,6 +44,12 @@
     color: inherit;
   }
 
+  /* A card's one control (a template card's title): a button draws as ButtonText, like plain text, while the
+     link of the card next to it draws as LinkText. Both open something, so both read as links. */
+  [data-card-action] {
+    color: LinkText;
+  }
+
   /* Tabs: a transparent line is painted in forced colours, so every tab would show one. Unselected tabs paint
      theirs as the ground (and stop overlapping the list's rule), the selected tab's line is Highlight. */
   [role="tab"] {

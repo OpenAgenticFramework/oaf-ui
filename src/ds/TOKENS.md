@@ -163,8 +163,8 @@ Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one
 | On | Text | Icons, control edges (≥ 3:1) |
 |---|---|---|
 | `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info`, `activity`, `needs-you`, the aliases (not on canvas) | `border-strong`, `accent`, `focus`, status colours, `activity`, `needs-you`, every tone stripe |
-| `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected`) | `border-strong` (not on `selected`), `focus` |
-| `surface-active` | `fg` only | `focus` |
+| `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected` and `surface-hover`: a card's title link or button while the card is hovered or focused) | `border-strong` (not on `selected`), `focus` |
+| `surface-active` | `fg`, plus `fg-muted` and `accent` on a pressed card that is one control (template card) | `focus` |
 | `accent`, `accent-hover` | `fg-on-accent` | — |
 | `danger`, `danger-hover` | `fg-on-danger` | — |
 | `success-bg` … `info-bg`, `activity-bg`, `needs-you-bg`, the alias tints | `fg`, `fg-muted`, the matching tone | the matching tone |

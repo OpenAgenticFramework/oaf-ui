@@ -17,7 +17,7 @@
  *   named in one sentence ("Manual start, then Agent, then Document."), one stop for a screen reader. Each step's
  *   name shows as a tooltip while the pointer rests on its symbol, and the whole sentence while its card holds the
  *   keyboard focus (the card's own link or button: the header adds no stop of its own, except for a
- *   `note`). Arrows are hidden from assistive technology.
+ *   `note` where the card has no control of its own). Arrows are hidden from assistive technology.
  * - **Motion** (`flowTrio.css`): still at rest. While its card is hovered or holds the focus (the card carries
  *   `FLOW_HOST`), each symbol lifts in turn and a dot travels each arrow, input to output: transform and opacity only.
  *   Under reduced motion nothing moves; the arrows are always drawn, so the direction is never lost.
@@ -276,14 +276,28 @@ function useCardAttention(header: RefObject<HTMLDivElement | null>) {
  *
  * `note` qualifies the process symbol (a template that may skip its approval step: "Can ask for approval"). It is
  * said in the header's name and in its tooltips, and the header becomes a stop of the keyboard with the note in its
- * tooltip, so a pointer, the keyboard and a tap all reach it.
+ * tooltip, so a pointer, the keyboard and a tap all reach it. `stop={false}` keeps it out of the keyboard order for a
+ * card whose own link or button is its only stop (a template card): that focus shows the whole sentence, note and all.
  *
- * A tap on the header (where nothing lies over it: a template card) opens the whole sentence, and a second tap, or one
- * elsewhere, closes it: the tooltip itself ignores touch. On a workflow card a tap opens the card.
+ * A tap on the header (where nothing lies over it: a template card for somebody who may not use it) opens the whole
+ * sentence, and a second tap, or one elsewhere, closes it: the tooltip itself ignores touch. On a card whose link or
+ * button is stretched over it (a workflow card, a template card) a tap opens the card.
  *
  * `incomplete` marks an incomplete draft (`isIncompleteDraft`): its unclassified slots are drawn under construction.
  */
-export function FlowTrio({ trio, note, incomplete = false, className }: { trio: Trio; note?: string; incomplete?: boolean; className?: string }) {
+export function FlowTrio({
+  trio,
+  note,
+  incomplete = false,
+  stop = true,
+  className,
+}: {
+  trio: Trio;
+  note?: string;
+  incomplete?: boolean;
+  stop?: boolean;
+  className?: string;
+}) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const { hovered, focused } = useCardAttention(ref);
@@ -345,10 +359,10 @@ export function FlowTrio({ trio, note, incomplete = false, className }: { trio: 
         role="img"
         aria-label={label}
         data-flow-state={incomplete ? "incomplete" : undefined}
-        tabIndex={note ? 0 : undefined}
+        tabIndex={note && stop ? 0 : undefined}
         onPointerDown={onPointerDown}
         onClick={onClick}
-        className={cn("oaf-flow-trio bg-subtle text-fg", note && "cursor-help", className)}
+        className={cn("oaf-flow-trio bg-subtle text-fg", note && stop && "cursor-help", className)}
       >
         {step("input")}
         {link}
