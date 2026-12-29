@@ -10,6 +10,7 @@
  * direction. At 390 px the agent diagram's stacked stages keep one directed connector between each pair (DS-8).
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
+import { dashTravel } from "./helpers";
 
 interface Flow {
   name: string;
@@ -24,24 +25,21 @@ interface Flow {
 
 /** How each matched line is drawn: its animation, dashes, arrowhead and which way the dashes travel. */
 async function flows(lines: Locator): Promise<Flow[]> {
-  return lines.evaluateAll((paths) =>
+  const drawn = await lines.evaluateAll((paths) =>
     paths.map((path) => {
       const style = getComputedStyle(path);
-      // The keyframe animation, not a colour transition running beside it.
-      const animation = path.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
-      const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
-      const offset = (i: number) => (frames[i] ? parseFloat(String(frames[i].strokeDashoffset)) : null);
       return {
         name: style.animationName,
         iterations: style.animationIterationCount,
         dash: style.strokeDasharray,
         marker: path.getAttribute("marker-end"),
-        from: offset(0),
-        to: offset(frames.length - 1),
         duration: parseFloat(style.animationDuration) * (style.animationDuration.endsWith("ms") ? 1 : 1000),
       };
     }),
   );
+  const travel = await dashTravel(lines);
+  expect(travel.length, "the lines did not change between the two reads").toBe(drawn.length);
+  return drawn.map((line, i) => ({ ...line, ...travel[i] }));
 }
 
 function expectFlowing(all: Flow[]) {
@@ -74,12 +72,11 @@ function expectStill(all: Flow[]) {
  * keeps the check true on a loaded machine where timers fire late.
  */
 async function expectMovesTowardsTarget(line: Locator) {
-  const { running, span, first, second } = await line.evaluate((p) => {
+  const span = (await dashTravel(line))[0]?.from ?? 0;
+  const { running, first, second } = await line.evaluate((p) => {
     const animation = p.getAnimations().find((a): a is CSSAnimation => "animationName" in a);
-    if (!animation) return { running: false, span: 0, first: 0, second: 0 };
+    if (!animation) return { running: false, first: 0, second: 0 };
     const running = animation.playState === "running";
-    const frames = (animation.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
-    const span = frames[0] ? parseFloat(String(frames[0].strokeDashoffset)) : 0;
     const cycle = Number(animation.effect?.getTiming().duration ?? 0);
     const read = () => parseFloat(getComputedStyle(p).strokeDashoffset);
     const was = animation.currentTime;
@@ -90,7 +87,7 @@ async function expectMovesTowardsTarget(line: Locator) {
     const second = read();
     animation.currentTime = was;
     animation.play();
-    return { running, span, first, second };
+    return { running, first, second };
   });
   expect(running).toBe(true);
   expect(span).toBeGreaterThan(0);

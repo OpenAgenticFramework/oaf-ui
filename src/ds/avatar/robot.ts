@@ -15,22 +15,27 @@
  *    `rbt_` and 16 hex, or the fake API's `agt_1`): no trimming, no case folding. A stored seed is ASCII
  *    only (`^[A-Za-z0-9_-]+$`), so oaf-api's copy of this hash gives the same number.
  * 2. A splitmix32 stream seeded with the hash gives one 32-bit word per feature, in this FIXED order:
- *    hue, head, eyes, mouth, antenna, ears, corners. A new feature is only ever appended (a later word), so
- *    every robot keeps the features it had; `corners` (2026-12-29) was appended this way and draws its
- *    pieces under the rest, so the earlier shapes are unchanged too (`robot.golden.test.ts`).
- * 3. Each feature is `word % options` (corners: 0 on the pairs in NO_CORNERS). The option lists below are frozen:
- *    appending one changes every robot after it. A new look is a new style, not an edit of this one.
+ *    hue, head, eyes, mouth, antenna, ears, corners, brows, expression. A new feature is only ever appended
+ *    (a later word), so every robot keeps the features it had (`robot.golden.test.ts`). `corners`
+ *    (2026-12-29) draws its pieces under the rest, so the earlier shapes are unchanged too. `brows` and
+ *    `expression` (2026-12-29) only draw from 24 px: brows are added at the end, and an expression swaps the
+ *    mouth for a tilted one, an "o" or a triangle. Most robots draw neither (see 3), so most keep their face.
+ * 3. Each feature is `word % options`, except: corners is 0 on the pairs in NO_CORNERS, and brows and
+ *    expression take `word % 10`, one of ten slots of which 6 (brows) or 7 (expression) mean none. The option
+ *    lists below are frozen: appending one changes every robot after it. A new look is a new style, not an
+ *    edit of this one.
  * 4. Colour is by class only (`oaf-avatar__ink`, `oaf-avatar__cut`, the tile) and the hue number; the
  *    stylesheet maps them onto the `--oaf-avatar-<hue>-*` tokens, so a theme change needs no new drawing
  *    and nothing is written inline.
- * 5. Below 24 px (`small`) the mouth and ears are left out, the eyes grow by a quarter and the drawing
- *    is scaled by 1.1, so the face still reads at 16 px. The corner pieces stay: they change the outline,
- *    which is what still reads at 16 and 20 px.
+ * 5. Below 24 px (`small`) the mouth, ears, brows and expression are left out, the eyes grow by a quarter
+ *    and the drawing is scaled by 1.1, so the face still reads at 16 px. The corner pieces stay: they
+ *    change the outline, which is what still reads at 16 and 20 px.
  *
  * The drawing is on a 32 x 32 grid; the tile is the whole square. Measures behind the choices (8 hues,
  * 15,360 robots before corners, contrast in both themes): `.ux-redesign/avatars/report.md` (phase 1 of the
  * work). With corners: 167,424 combinations at full size, 20,928 small (without mouth and ears); the square,
- * tv and tall heads with two antennas draw no corners.
+ * tv and tall heads with two antennas draw no corners. With brows and expressions: 1,481,696 at full size,
+ * 20,928 small (unchanged).
  */
 
 /** The number of avatar hues (`--oaf-avatar-0-*` … `--oaf-avatar-7-*` in tokens.css). */
@@ -48,6 +53,10 @@ export interface RobotFeatures {
   ears: number;
   /** What sits on the head's two top corners (`CORNERS`); 0 is nothing. */
   corners: number;
+  /** The brows (`BROWS`); 0 is none, drawn from 24 px. */
+  brows: number;
+  /** The mouth's expression (`EXPRESSIONS`); 0 keeps the mouth as it is, drawn from 24 px. */
+  expression: number;
 }
 
 /** One shape of the drawing: `ink` is the robot, `cut` is drawn in the tile's colour over it. */
@@ -142,6 +151,15 @@ const CORNER_CLEARANCE: Readonly<Record<string, { dx: number; dy: number; scale:
  */
 const NO_CORNERS: ReadonlySet<string> = new Set(["0-2", "2-2", "4-2"]);
 
+/** Brows: none, flat, arched, short, leaning. */
+export const BROWS = 5;
+/** Mouth expressions: none, tilted, surprise (a small "o"), triangle. */
+export const EXPRESSIONS = 4;
+/** Of the ten slots a brows or expression word picks from, how many mean none; each other slot is one option. */
+const BROWS_NONE = 6;
+const EXPRESSIONS_NONE = 7;
+const slot = (word: number, none: number) => Math.max(0, (word % 10) - none + 1);
+
 /** The robot's features: the whole contract between an id and its picture. */
 export function robotFeatures(id: string): RobotFeatures {
   const next = splitmix32(fnv1a(id));
@@ -152,7 +170,10 @@ export function robotFeatures(id: string): RobotFeatures {
   const antenna = next() % ANTENNAS;
   const ears = next() % EARS;
   const word = next(); // always taken, so the words after it stay where they are
-  return { hue, head, eyes, mouth, antenna, ears, corners: NO_CORNERS.has(`${head}-${antenna}`) ? 0 : word % CORNERS };
+  const corners = NO_CORNERS.has(`${head}-${antenna}`) ? 0 : word % CORNERS;
+  const brows = slot(next(), BROWS_NONE);
+  const said = slot(next(), EXPRESSIONS_NONE); // always taken; a robot without a mouth has no expression
+  return { hue, head, eyes, mouth, antenna, ears, corners, brows, expression: mouth ? said : 0 };
 }
 
 const r = (n: number) => Math.round(n * 1000) / 1000;
@@ -203,6 +224,82 @@ function mouth(kind: number): RobotShape[] {
       return [rect("cut", 11, 22.6, 2, 2.6, 0.4), rect("cut", 15, 22.6, 2, 2.6, 0.4), rect("cut", 19, 22.6, 2, 2.6, 0.4)];
     default:
       return [path("cut", "M11.5 22.5a4.5 3 0 0 0 9 0h-1.8a2.7 1.6 0 0 1-5.4 0z")];
+  }
+}
+
+/** A brow: a bar from (x1, y1) to (x2, y2), `w` thick, bulging `bend` up in the middle. */
+function bar(x1: number, y1: number, x2: number, y2: number, bend = 0, w = 1.6): RobotShape {
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2 - bend;
+  const h = w / 2;
+  return path("cut", `M${r(x1)} ${r(y1 - h)}Q${r(mx)} ${r(my - h)} ${r(x2)} ${r(y2 - h)}L${r(x2)} ${r(y2 + h)}Q${r(mx)} ${r(my + h)} ${r(x1)} ${r(y1 + h)}z`);
+}
+
+/** The top of each eye kind at full size, and how far each brow kind reaches above and below its line. */
+const EYE_TOP = [15.6, 15.8, 16, 14.4, 17, 15, 14.9, 15.5] as const;
+const BROW_UP = [0, 0.8, 1, 0.9, 1.2] as const;
+const BROW_DOWN = [0, 0.8, 1.4, 0.9, 1.4] as const;
+const SURPRISE = 2;
+/**
+ * How low each head's top edge comes over the brows' ends (x 9.6 and 22.4); the dome's arc is lower and slanted
+ * there, so its value is the one that keeps BROW_AIR on every brow (`robot.test.ts` measures every case).
+ */
+const BROW_ROOF = [11, 10.2, 12, 10.8, 9.1, 10] as const;
+/** Brows keep this much air (grid units) from the eyes and from the head's top edge. */
+const BROW_AIR = 1.05;
+
+/**
+ * The brows, above the eyes: their line is at 13.4 (or 2 below the head's top), always BROW_AIR (about 1 unit,
+ * 0.75 px at 24 px) clear of the top edge and of the eyes, so they never merge with them. Where there is no such
+ * room (50 of the 192 head x eyes x brows, most on the low tv head and the dome) there are no brows. A surprised
+ * mouth never gets arched brows, the face closest to alarm: it gets flat ones.
+ */
+export function browShapes(kind: number, head: number, eyes: number, expression: number): RobotShape[] {
+  const k = kind === 2 && expression === SURPRISE ? 1 : kind;
+  if (!k) return [];
+  const lo = BROW_ROOF[head] + BROW_AIR + BROW_UP[k];
+  const hi = EYE_TOP[eyes] - BROW_AIR - BROW_DOWN[k];
+  if (lo > hi) return [];
+  const y = Math.min(Math.max(13.4, HEAD_TOP[head] + 2, lo), hi);
+  switch (k) {
+    case 1: // flat
+      return [bar(9.6, y, 14.2, y), bar(17.8, y, 22.4, y)];
+    case 2: // arched
+      return [bar(9.6, y + 0.6, 14.2, y + 0.6, 1.6), bar(17.8, y + 0.6, 22.4, y + 0.6, 1.6)];
+    case 3: // short and thick, over the eyes' centres
+      return [bar(10.8, y, 13.2, y, 0, 1.8), bar(18.8, y, 21.2, y, 0, 1.8)];
+    default: // leaning, both the same way. Never inner ends lower (angry) or higher (worried).
+      return [bar(9.6, y - 0.4, 14.2, y + 0.6), bar(17.8, y - 0.4, 22.4, y + 0.6)];
+  }
+}
+
+/**
+ * The tilt: 10 degrees about (16, 24), right end up, 0.15 down and at 90 % of the size, which keeps about 1
+ * unit from the eyes and from the bottom of the low tv head (`robot.test.ts` measures every case).
+ */
+const TILT = (-10 * Math.PI) / 180;
+const TILT_SCALE = 0.9;
+const [tc, ts] = [Math.cos(TILT) * TILT_SCALE, Math.sin(TILT) * TILT_SCALE];
+const turn = (x: number, y: number) => `${r(16 + (x - 16) * tc - (y - 24) * ts)} ${r(24.15 + (x - 16) * ts + (y - 24) * tc)}`;
+const vec = (dx: number, dy: number) => `${r(dx * tc - dy * ts)} ${r(dx * ts + dy * tc)}`;
+/** A rounded rect, tilted: four sides and four quarter circles. */
+function tiltedRect(x: number, y: number, w: number, h: number, q: number): RobotShape {
+  const a = (dx: number, dy: number) => `a${r(q * TILT_SCALE)} ${r(q * TILT_SCALE)} 0 0 1 ${vec(dx, dy)}`;
+  return path("cut", `M${turn(x + q, y)}L${turn(x + w - q, y)}${a(q, q)}L${turn(x + w, y + h - q)}${a(-q, q)}L${turn(x + q, y + h)}${a(-q, -q)}L${turn(x, y + q)}${a(q, -q)}z`);
+}
+
+/** The mouth as drawn: as it is, or as its expression changes it. A robot without a mouth gets no expression. */
+export function mouthShapes(kind: number, expression: number): RobotShape[] {
+  if (!kind || !expression) return mouth(kind);
+  switch (expression) {
+    case 1: // tilted: the same mouth, turned
+      if (kind === 1) return [tiltedRect(12, 23.2, 8, 1.6, 0.8)];
+      if (kind === 2) return [tiltedRect(11, 22.6, 2, 2.6, 0.4), tiltedRect(15, 22.6, 2, 2.6, 0.4), tiltedRect(19, 22.6, 2, 2.6, 0.4)];
+      return [path("cut", `M${turn(11.5, 22.5)}a${r(4.5 * TILT_SCALE)} ${r(3 * TILT_SCALE)} -10 0 0 ${vec(9, 0)}l${vec(-1.8, 0)}a${r(2.7 * TILT_SCALE)} ${r(1.6 * TILT_SCALE)} -10 0 1 ${vec(-5.4, 0)}z`)];
+    case SURPRISE: // a small "o", narrower than any mouth: an "oh", not a shout
+      return [path("cut", "M14.5 24.2a1.5 1.6 0 1 0 3 0a1.5 1.6 0 1 0-3 0z")];
+    default: // a triangle, open and pointing down
+      return [path("cut", "M12.4 22.6L19.6 22.6L16 25.8z")];
   }
 }
 
@@ -309,7 +406,8 @@ export function robot(id: string, size: number): Robot {
     ...antenna(features.antenna, HEAD_TOP[features.head]),
     path("ink", HEADS[features.head]),
     ...eyes(features.eyes, small),
-    ...(small ? [] : mouth(features.mouth)),
+    ...(small ? [] : mouthShapes(features.mouth, features.expression)),
+    ...(small ? [] : browShapes(features.brows, features.head, features.eyes, features.expression)),
   ];
   return { features, shapes, small };
 }

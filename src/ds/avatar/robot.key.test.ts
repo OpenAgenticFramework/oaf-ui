@@ -16,8 +16,9 @@ test("every golden vector has the same features and key", () => {
   expect(golden.formula).toBe("(((hue*6+head)*8+eyes)*5+antenna)*12+corners");
   expect(golden.vectors.length).toBeGreaterThan(300);
   for (const { valid_seed, ...v } of golden.vectors) {
-    const f = robotFeatures(v.seed);
-    expect({ seed: v.seed, ...f, robot_key: robotKey(v.seed) }).toEqual(v);
+    // The traits the vectors carry (traits appended later, brows and expression, never change those).
+    const { hue, head, eyes, mouth, antenna, ears, corners } = robotFeatures(v.seed);
+    expect({ seed: v.seed, hue, head, eyes, mouth, antenna, ears, corners, robot_key: robotKey(v.seed) }).toEqual(v);
     // `valid_seed`: whether the API would store it (`avatar_seed`'s pattern). The others are hash cases only
     // (non-ASCII text, which the UI never draws from a stored seed), and still key the same on both sides.
     expect(/^[A-Za-z0-9_-]{1,64}$/.test(v.seed), v.seed).toBe(valid_seed);

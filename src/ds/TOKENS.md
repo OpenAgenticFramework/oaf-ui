@@ -282,9 +282,10 @@ seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). 
   has none. The agent made from a template gets its own robot, a seed the service stores for it (template robots
   are not agents and do not count for uniqueness), and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
-- **Traits.** Seven, each one word of the seed's stream in this order: hue (8), head (6), eyes (8), mouth (4),
-  antenna (5), ears (2), corners (12): 167,424 combinations. Below 24 px the mouth and ears are left out, so 20,928
-  combinations at 16 and 20 px (combinations, not a promise that each one can be told apart at a glance).
+- **Traits.** Nine, each one word of the seed's stream in this order: hue (8), head (6), eyes (8), mouth (4),
+  antenna (5), ears (2), corners (12), brows (5), expression (4): 1,481,696 combinations at 24 px and up. Below
+  24 px the mouth, ears, brows and expression are left out, so 20,928 combinations at 16 and 20 px
+  (combinations, not a promise that each one can be told apart at a glance).
   **Corners** (added 2026-12-29) are ink pieces on the head's two top corners (round, pointed or long ears, horns,
   lugs, bolts, double spikes, four with a single piece, or none), drawn under the robot: they change its outline,
   which is what still reads at 16 px (HIG `icons.md`: "Create a recognizable, highly simplified design"), so they
@@ -293,9 +294,22 @@ seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). 
   (`CORNER_CLEARANCE` in `robot.ts`, measured for every head, antenna and corners option by `robot.test.ts`). The
   square, tv and tall heads with two antennas draw no corners at all (pieces small enough to clear the antennas
   did not read at 16 px), and their `corners` feature is none, so telling robots apart counts them as none.
+  **Brows and expression** (added 2026-12-29) are cuts in the tile's colour on the face, drawn only from 24 px
+  (at 20 and 16 px a brow is under 1 px and merges with the eyes; HIG `icons.md`: "Consider reducing
+  complexity in the small versions"). Brows: none, flat, arched, short, leaning; they keep about 1 unit (0.75 px
+  at 24 px) from the eyes and from the head's top edge, and are left out where there is no such room (50 of the
+  192 head, eyes and brows combinations, most on the low tv head and the dome). Expression: none, tilted (the
+  same mouth, turned 10 degrees), surprise (a small "o") and triangle; it changes the mouth's shape, and a robot
+  without a mouth has none (its `expression` is 0). Both are mostly none (6 in 10 without brows, 7 in 10 keep
+  their mouth), so 45 % of the existing robots look different at 24 px and up and none at 16 and 20 px. Only
+  calm faces: no frowning or sad brows, no alarm; a surprised mouth never gets arched brows. The face never
+  stands for a run's status, which keeps its own icon and words (HIG `feedback.md`: "display status information
+  in a passive way"). Every mouth keeps about 1 unit from the eyes and the head's edge (`robot.test.ts`).
 - **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
   agent's face. A new look is a new style. A new trait is only ever appended as a later word of the stream and
-  must leave every earlier feature and shape byte-identical (`robot.golden.test.ts` pins 208 ids).
+  must leave every earlier feature and shape byte-identical, except what the trait itself is allowed to change
+  (the expression swaps the mouth); `robot.golden.test.ts` pins 208 ids, in a commit of its own before each
+  trait.
 
 ## Space (4 px base)
 
@@ -516,14 +530,18 @@ HIG (apple-design skill, `references/hig/`):
 
 ## Page ground
 
-**Page ground (user, 2026-12-28).** Every page shows the diagram canvas's dot grid (`--oaf-page-dot-*`: 1 px every
+**Page ground (user, 2026-12-28).** Every page shows the diagram canvas's dot grid (`--oaf-page-dot-*`: 2 px every
 24 px in `border`), decided by the user on 2026-12-28. Texture only: text never sits on a dot (loose text on a plate of
 `bg-page`, the rest on surfaces). Off under increased contrast, forced colours and print.
 
 - Tokens (`tokens.css`): `--oaf-page-dot-color` = `--oaf-diagram-dot-color` (= `border`), `--oaf-page-dot-gap` 24 px,
-  `--oaf-page-dot-size` 1 px, `--oaf-page-ground-image` (the gradient built from them) and `--oaf-plate-spread` 8 px.
-  The same token, size and pitch as the canvas's own grid (React Flow's `Background`, gap 24, size 1), so at zoom 1 the
-  two read as one. Dot on page: 1.21:1 light, 1.31:1 dark (computed in the design review): texture, not information.
+  `--oaf-page-dot-size` 2 px, `--oaf-page-ground-image` (the gradient built from them) and `--oaf-plate-spread` 8 px.
+  The same colour, size, edge and pitch as the agent page's canvas (`agentPage.css`: a 2 px full-colour core, a half
+  pixel soft edge, every 24 px), so the two read as one: the same ink per dot, measured in Chromium and WebKit at 1x
+  and 2x (`measurements/page-ground.md` "Dot strength"; `e2e/page-ground.spec.ts` fails below 0.8 of the canvas). The
+  first grid (1 px, after React Flow's `Background` size 1) drew a fifth to a quarter of that ink and all but
+  vanished on a dark 2x display (bug of 2026-12-29). Dot core on page: 1.17:1 light, 1.31:1 dark (measured): texture,
+  not information.
 - Where it is drawn: the root's background (`index.css`), which covers the whole document and **scrolls with it**.
   Never a fixed layer (on phone WebKit it cost 2.2 to 2.8 times the median frame time) and never a React Flow
   `Background` outside a canvas. The body, the app shell and the page are transparent so nothing hides it; the canvas

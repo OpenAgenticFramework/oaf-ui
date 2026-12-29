@@ -28,10 +28,10 @@ function block(css: string, head: string): string {
 }
 
 describe("page ground tokens", () => {
-  test("the page grid is the diagram's dot: its colour, 1 px every 24 px", () => {
+  test("the page grid is the agent canvas dot: its colour, 2 px every 24 px", () => {
     expect(tokens).toMatch(/--oaf-page-dot-color: var\(--oaf-diagram-dot-color\);/);
     expect(tokens).toMatch(/--oaf-page-dot-gap: 24px;/);
-    expect(tokens).toMatch(/--oaf-page-dot-size: 1px;/);
+    expect(tokens).toMatch(/--oaf-page-dot-size: 2px;/);
     expect(tokens).toMatch(/--oaf-plate-spread: 8px;/);
     expect(tokens).toMatch(/--oaf-page-ground-image: radial-gradient\(/);
   });

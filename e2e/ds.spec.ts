@@ -215,9 +215,10 @@ test("type: the phone step, field text and 200 % text", async ({ page }) => {
       document.getElementById("type-probe")?.remove();
       const box = document.createElement("div");
       box.id = "type-probe";
-      // A view passing a smaller class to a DS field: the floor still holds on a phone.
+      // A view passing a smaller class to a DS field: the floor still holds on a phone. The field is a textarea because
+      // Firefox never draws a one-line input's line under the font's own height (23 px here), whatever the rule says.
       box.innerHTML = `<p class="text-caption">c</p><p class="text-ui">u</p><p class="text-body">b</p><p class="text-title">t</p>
-        <p class="text-heading">h</p><p class="text-display">d</p><input aria-label="probe" class="oaf-field-text text-caption">`;
+        <p class="text-heading">h</p><p class="text-display">d</p><textarea aria-label="probe" class="oaf-field-text text-caption"></textarea>`;
       document.body.append(box);
       const px = (el: Element) => [parseFloat(getComputedStyle(el).fontSize), parseFloat(getComputedStyle(el).lineHeight)];
       return [...box.children].map(px);

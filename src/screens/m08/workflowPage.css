@@ -45,8 +45,6 @@
 }
 /* React Flow's zoom controls go to the end, so the start keeps the page's own toolbar */
 .oaf-wf-page__canvas .react-flow__controls { inset-inline-start: auto; inset-inline-end: var(--oaf-space-inline-sm); left: auto; bottom: var(--oaf-size-control-md); }
-/* …above the attribution (kept visible, ADR 0008 point 8), whose link is a full 24 px target (WCAG 2.5.8) */
-.oaf-wf-page__canvas .react-flow__attribution a { display: inline-block; min-height: 24px; line-height: 24px; }
 
 /* the list of steps ("View as list", and the first view on a phone): it scrolls inside the stage */
 .oaf-wf-page__list {

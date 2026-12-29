@@ -288,6 +288,12 @@ const NODE_TYPES = { oaf: FrameNode };
  */
 const ZOOM_KEYS = ["Control", "Meta"];
 const FIT_VIEW = { maxZoom: 1 };
+/**
+ * React Flow's corner link is off on every canvas. This component is the only place that renders `<ReactFlow>` (the
+ * lint config refuses the import elsewhere), so a new canvas gets this setting by using `Canvas`. React Flow's MIT
+ * licence stays in THIRD_PARTY_NOTICES.md with @xyflow/react and @xyflow/system.
+ */
+const PRO_OPTIONS = { hideAttribution: true };
 /** The fit in a narrow panel: no smaller than a step can still be read at (`readableZoom`). */
 const FIT_VIEW_READABLE = { maxZoom: 1, minZoom: 0.6 };
 
@@ -898,6 +904,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               zoomOnPinch
               zoomActivationKeyCode={ZOOM_KEYS}
               minZoom={0.2}
+              proOptions={PRO_OPTIONS}
             >
               <ViewportStart startReadable={startReadable} target={attention} follow={follow} run={props.attend ? props.attendKey : undefined} />
               {props.refit && !startReadable && <RefitOnResize options={fitOptions} follow={follow} />}

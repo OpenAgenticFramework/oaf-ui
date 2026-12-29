@@ -68,17 +68,23 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("the operator copies an invite's link and code on a server that sends email", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("the operator copies an invite's link and code on a server that sends email", async ({ page }) => {
+  // What the app hands to the clipboard, noted on the way: only Chromium lets a test read the clipboard back.
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    Object.assign(window, { __copied: copied });
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
+  });
+  const lastCopied = () => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.at(-1));
   await page.goto(`${HARNESS}?screens&operator&at=${encodeURIComponent("/settings/people")}&theme=light`);
   await page.getByLabel("Email").fill("nina@example.test");
   await page.getByRole("button", { name: "Send invite" }).click();
   await expect(page.getByText(/^Invite sent to nina@example\.test\./)).toBeVisible();
   const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();
   await page.getByRole("button", { name: "Copy link" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await expect.poll(lastCopied).toBe(link);
   await page.getByRole("button", { name: "Copy code" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  await expect.poll(lastCopied).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
   await settled(page);
   expect(await axe(page), "/settings/people as the operator").toEqual([]);
   await expect(page.getByRole("region", { name: "What each role can do" }).getByRole("rowheader")).toHaveCount(15);
