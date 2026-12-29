@@ -30,7 +30,7 @@
  * The drawing is on a 32 x 32 grid; the tile is the whole square. Measures behind the choices (8 hues,
  * 15,360 robots before corners, contrast in both themes): `.ux-redesign/avatars/report.md` (phase 1 of the
  * work). With corners: 167,424 combinations at full size, 20,928 small (without mouth and ears); the square,
- * tv and tall heads with two antennas draw no corners. With brows and expressions: 1,773,456 at full size,
+ * tv and tall heads with two antennas draw no corners. With brows and expressions: 1,481,696 at full size,
  * 20,928 small (unchanged).
  */
 
@@ -167,7 +167,9 @@ export function robotFeatures(id: string): RobotFeatures {
   const ears = next() % EARS;
   const word = next(); // always taken, so the words after it stay where they are
   const corners = NO_CORNERS.has(`${head}-${antenna}`) ? 0 : word % CORNERS;
-  return { hue, head, eyes, mouth, antenna, ears, corners, brows: slot(next(), BROWS_NONE), expression: slot(next(), EXPRESSIONS_NONE) };
+  const brows = slot(next(), BROWS_NONE);
+  const said = slot(next(), EXPRESSIONS_NONE); // always taken; a robot without a mouth has no expression
+  return { hue, head, eyes, mouth, antenna, ears, corners, brows, expression: mouth ? said : 0 };
 }
 
 const r = (n: number) => Math.round(n * 1000) / 1000;
@@ -234,17 +236,25 @@ const EYE_TOP = [15.6, 15.8, 16, 14.4, 17, 15, 14.9, 15.5] as const;
 const BROW_UP = [0, 0.8, 1, 0.9, 1.2] as const;
 const BROW_DOWN = [0, 0.8, 1.4, 0.9, 1.4] as const;
 const SURPRISE = 2;
+/**
+ * How low each head's top edge comes over the brows' ends (x 9.6 and 22.4); the dome's arc is lower and slanted
+ * there, so its value is the one that keeps BROW_AIR on every brow (`robot.test.ts` measures every case).
+ */
+const BROW_ROOF = [11, 10.2, 12, 10.8, 9.1, 10] as const;
+/** Brows keep this much air (grid units) from the eyes and from the head's top edge. */
+const BROW_AIR = 1.05;
 
 /**
- * The brows, above the eyes: their line is at 13.4 (or 2 below the head's top), always 0.6 clear of the top
- * edge and 0.4 clear of the eyes. Where there is no such room (10 of the 192 head x eyes x brows) there are no
- * brows. A surprised mouth never gets arched brows, the face closest to alarm: it gets flat ones.
+ * The brows, above the eyes: their line is at 13.4 (or 2 below the head's top), always BROW_AIR (about 1 unit,
+ * 0.75 px at 24 px) clear of the top edge and of the eyes, so they never merge with them. Where there is no such
+ * room (50 of the 192 head x eyes x brows, most on the low tv head and the dome) there are no brows. A surprised
+ * mouth never gets arched brows, the face closest to alarm: it gets flat ones.
  */
 export function browShapes(kind: number, head: number, eyes: number, expression: number): RobotShape[] {
   const k = kind === 2 && expression === SURPRISE ? 1 : kind;
   if (!k) return [];
-  const lo = HEAD_TOP[head] + 0.6 + BROW_UP[k];
-  const hi = EYE_TOP[eyes] - 0.4 - BROW_DOWN[k];
+  const lo = BROW_ROOF[head] + BROW_AIR + BROW_UP[k];
+  const hi = EYE_TOP[eyes] - BROW_AIR - BROW_DOWN[k];
   if (lo > hi) return [];
   const y = Math.min(Math.max(13.4, HEAD_TOP[head] + 2, lo), hi);
   switch (k) {

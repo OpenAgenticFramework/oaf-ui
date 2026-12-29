@@ -10,8 +10,10 @@
  * A trait added later must leave all of it byte-identical, except what the trait is allowed to change: the
  * expressions add brows at the end and may only swap the mouth of the robots that draw an expression.
  *
- * Regenerate ONLY in a commit of its own, before a trait lands, never to make a change pass:
- * `ROBOT_GOLDEN_WRITE=1 npx vitest run src/ds/avatar/robot.golden.test.ts`.
+ * Regenerate ONLY in a commit of its own, before a trait lands, never to make a change pass. The writer is
+ * off here (the test throws when `ROBOT_GOLDEN_WRITE=1`); the next trait's pin commit restores it: write
+ * `{ id: pinned(id) }` for every id to `src/ds/avatar/robot.golden.json` with the drawings as they are before that
+ * trait, then run `ROBOT_GOLDEN_WRITE=1 npx vitest run src/ds/avatar/robot.golden.test.ts`.
  */
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";

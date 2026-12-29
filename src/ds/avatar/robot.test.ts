@@ -17,7 +17,7 @@ test("known ids keep their robots (the approved mockups, .ux-redesign/avatars)",
   expect(fnv1a("")).toBe(0x811c9dc5);
   expect(fnv1a("agt_1")).toBe(fnv1a("agt_1"));
   // `corners`, `brows` and `expression` were appended later (words 7 to 9): the six before them are the approved ones.
-  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4, brows: 4, expression: 3 });
+  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4, brows: 4, expression: 0 });
   expect(robotFeatures("agt_1")).toEqual({ hue: 4, head: 3, eyes: 7, mouth: 0, antenna: 3, ears: 0, corners: 9, brows: 0, expression: 0 });
   expect(robotFeatures("agt_0190f6a1b2c3d4e5f60718293a4b5c6d")).toEqual({ hue: 7, head: 5, eyes: 2, mouth: 1, antenna: 3, ears: 1, corners: 9, brows: 1, expression: 0 });
   // The snapshot is the approved drawing: the corner pieces come in front of it, its flat brows after it.
@@ -339,15 +339,21 @@ test("brows and expressions are none for most robots: 6 in 10 without brows, 7 i
   const brows = Array<number>(BROWS).fill(0);
   const expressions = Array<number>(EXPRESSIONS).fill(0);
   const n = 20000;
+  let mouths = 0;
   for (const id of sampleIds(n)) {
     const f = robotFeatures(id);
     brows[f.brows] += 1;
+    if (!f.mouth) {
+      expect(f.expression).toBe(0); // no mouth, no expression (so the surprise rule follows a drawn "o")
+      continue;
+    }
+    mouths += 1;
     expressions[f.expression] += 1;
   }
   expect(brows[0] / n).toBeCloseTo(0.6, 1);
   for (let k = 1; k < BROWS; k += 1) expect(brows[k] / n).toBeCloseTo(0.1, 1);
-  expect(expressions[0] / n).toBeCloseTo(0.7, 1);
-  for (let k = 1; k < EXPRESSIONS; k += 1) expect(expressions[k] / n).toBeCloseTo(0.1, 1);
+  expect(expressions[0] / mouths).toBeCloseTo(0.7, 1);
+  for (let k = 1; k < EXPRESSIONS; k += 1) expect(expressions[k] / mouths).toBeCloseTo(0.1, 1);
 });
 
 test("from 24 px the expression replaces the mouth and the brows come last; below 24 px neither is drawn", () => {
@@ -411,7 +417,9 @@ test("every mouth expression keeps about 1 unit from the eyes and the head's edg
   expect(close).toEqual([]);
 });
 
-test("brows sit inside the head, clear of its top edge and of the eyes, or are left out", () => {
+// Review rev-335 (P1-1): brows keep at least 1 unit (0.75 px at 24 px) from the eyes and from the head's top
+// edge, the same rule as the mouths and the corner pieces; at 0.4 they merged with the ring eyes at 24 px.
+test("brows keep at least 1 unit from the eyes and the head's edge on every head, eyes and brows, or are left out", () => {
   const close: string[] = [];
   let missing = 0;
   for (const { head, eyes, mouth, headShape, eyeShapes } of faces()) {
@@ -424,14 +432,14 @@ test("brows sit inside the head, clear of its top edge and of the eyes, or are l
       }
       const toEyes = shapeGap(shapes, eyeShapes);
       const toEdge = edgeGap(shapes, headShape);
-      if (toEyes < 0.35 || toEdge < 0.5) close.push(`head ${head} eyes ${eyes} brows ${kind}: ${toEyes.toFixed(2)} ${toEdge.toFixed(2)}`);
+      if (toEyes < 1 || toEdge < 1) close.push(`head ${head} eyes ${eyes} brows ${kind}: ${toEyes.toFixed(2)} ${toEdge.toFixed(2)}`);
     }
   }
   expect(close).toEqual([]);
-  expect(missing).toBe(10); // of 192: mostly the low tv head with big eyes
+  expect(missing).toBe(50); // of 192: most on the low tv head and the dome, and with the tall cyclops eye
 });
 
-test("expressions add combinations at 24 px and up (1,773,456) and none below", () => {
+test("expressions add combinations at 24 px and up (1,481,696) and none below", () => {
   let total = 0;
   for (let head = 0; head < 6; head += 1) {
     let faces24 = 0;
@@ -439,7 +447,8 @@ test("expressions add combinations at 24 px and up (1,773,456) and none below", 
       const seen = new Set<string>();
       for (let mouth = 0; mouth < 4; mouth += 1)
         for (let expression = 0; expression < EXPRESSIONS; expression += 1)
-          for (let brows = 0; brows < BROWS; brows += 1) seen.add(JSON.stringify([mouthShapes(mouth, expression), browShapes(brows, head, eyes, expression)]));
+          for (let brows = 0; brows < BROWS; brows += 1)
+            if (mouth || !expression) seen.add(JSON.stringify([mouthShapes(mouth, expression), browShapes(brows, head, eyes, expression)]));
       faces24 += seen.size;
     }
     // Corners options over the 5 antennas: 12 each, 1 where the pair draws no corners.
@@ -448,5 +457,5 @@ test("expressions add combinations at 24 px and up (1,773,456) and none below", 
     total += faces24 * antennaCorners;
   }
   // hue x ears (8 x 2), times the faces and corners of every head.
-  expect(16 * total).toBe(1773456);
+  expect(16 * total).toBe(1481696);
 });

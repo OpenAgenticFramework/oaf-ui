@@ -268,7 +268,7 @@ one by hand.
   once the agent is made: the form says so first, and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
 - **Traits.** Nine, each one word of the id's stream in this order: hue (8), head (6), eyes (8), mouth (4),
-  antenna (5), ears (2), corners (12), brows (5), expression (4): 1,773,456 combinations at 24 px and up. Below
+  antenna (5), ears (2), corners (12), brows (5), expression (4): 1,481,696 combinations at 24 px and up. Below
   24 px the mouth, ears, brows and expression are left out, so 20,928 combinations at 16 and 20 px
   (combinations, not a promise that each one can be told apart at a glance).
   **Corners** (added 2026-12-29) are ink pieces on the head's two top corners (round, pointed or long ears, horns,
@@ -281,14 +281,15 @@ one by hand.
   did not read at 16 px), and their `corners` feature is none, so telling robots apart counts them as none.
   **Brows and expression** (added 2026-12-29) are cuts in the tile's colour on the face, drawn only from 24 px
   (at 20 and 16 px a brow is under 1 px and merges with the eyes; HIG `icons.md`: "Consider reducing
-  complexity in the small versions"). Brows: none, flat, arched, short, leaning; they sit between the head's
-  top and the eyes, or are left out where there is no room. Expression: none, tilted (the same mouth, turned
-  10 degrees), surprise (a small "o") and triangle; it changes the mouth's shape, and a robot without a mouth
-  gets none. Both are mostly none (6 in 10 without brows, 7 in 10 keep their mouth), so about half of the
-  existing robots (52 %) look different at 24 px and up and none at 16 and 20 px. Only calm faces: no
-  frowning or sad brows, no alarm; a surprised mouth never gets arched brows. The face never stands for a
-  run's status, which keeps its own icon and words (HIG `feedback.md`: "display status information in a
-  passive way"). Every mouth keeps about 1 unit from the eyes and the head's edge (`robot.test.ts`).
+  complexity in the small versions"). Brows: none, flat, arched, short, leaning; they keep about 1 unit (0.75 px
+  at 24 px) from the eyes and from the head's top edge, and are left out where there is no such room (50 of the
+  192 head, eyes and brows combinations, most on the low tv head and the dome). Expression: none, tilted (the
+  same mouth, turned 10 degrees), surprise (a small "o") and triangle; it changes the mouth's shape, and a robot
+  without a mouth has none (its `expression` is 0). Both are mostly none (6 in 10 without brows, 7 in 10 keep
+  their mouth), so 45 % of the existing robots look different at 24 px and up and none at 16 and 20 px. Only
+  calm faces: no frowning or sad brows, no alarm; a surprised mouth never gets arched brows. The face never
+  stands for a run's status, which keeps its own icon and words (HIG `feedback.md`: "display status information
+  in a passive way"). Every mouth keeps about 1 unit from the eyes and the head's edge (`robot.test.ts`).
 - **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
   agent's face. A new look is a new style. A new trait is only ever appended as a later word of the stream and
   must leave every earlier feature and shape byte-identical, except what the trait itself is allowed to change
