@@ -239,7 +239,6 @@ test("approving a request the draft has moved past is refused, and nothing is pu
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
   const wf = fake.workflowAssistant.workflowOf(id)!;
-  const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} gatePollMs={50} />);
   await answer(await screen.findByTestId("approval-card"), "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
