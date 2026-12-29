@@ -1,11 +1,13 @@
 /*
- * Notices (feedback states, d-state "system" and d-outcome "validation"): the banner's tone stripe, its arrival
- * and its exit, the invalid field's 2 px edge, and the feedback tile of an empty or blocked state. Values come
+ * Notices (feedback states, d-state "system" and d-outcome "validation"): the banner's tone (its tint and icon
+ * colour), its arrival and its exit, the invalid field's 2 px edge, and the feedback tile of an empty or blocked
+ * state. No stripe and no coloured edge: the tone is the icon and the words, on a tint (TOKENS.md "No coloured
+ * borders"). Values come
  * from tokens.css only (var(--oaf-*)); the shared gestures (fb-enter, fb-pop, fb-draw, fb-tilt-once, fb-spin...)
  * live in src/ds/feedback.css. The base style is the end state: with no animation the final picture remains.
  */
 
-/* ---------- tone: one stripe colour (and tile tint) per data-tone (banner, page banner, toast) ---------- */
+/* ---------- tone: one icon colour (and tile tint) per data-tone (banner, page banner, toast) ---------- */
 .oaf-notice[data-tone="info"],
 .oaf-notice[data-tone="empty"],
 .oaf-toast[data-tone="info"] {
@@ -39,25 +41,12 @@
   --notice-tone: var(--oaf-color-activity);
   --notice-tint: var(--oaf-color-activity-bg);
 }
-/* a plain toast: the stripe in the strong border colour (3:1 on the surface), no tone icon */
-.oaf-toast[data-tone="neutral"] {
-  --notice-tone: var(--oaf-color-border-strong);
-}
 
-/* ---------- banner: the stripe on the start edge, an 8 px slide down on arrival, a fade on exit ---------- */
+/* ---------- banner: an 8 px slide down on arrival, a fade on exit ---------- */
 .oaf-notice {
   position: relative;
   overflow: hidden;
-  padding-inline-start: calc(var(--oaf-space-inset-md) + var(--oaf-feedback-stripe-width));
   animation: oaf-notice-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
-}
-.oaf-notice::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: var(--oaf-feedback-stripe-width);
-  background: var(--notice-tone, var(--oaf-color-info));
 }
 .oaf-notice[data-state="closed"] {
   animation: oaf-notice-exit var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) both;
@@ -74,20 +63,11 @@
   }
 }
 
-/* ---------- toast: the same stripe on the surface, an 8 px slide in from the end edge, a fade on exit ---------- */
+/* ---------- toast: on the surface, its tone in the icon tile; an 8 px slide in from the end edge, a fade on exit ---------- */
 .oaf-toast {
   position: relative;
   overflow: hidden;
-  padding-inline-start: calc(var(--oaf-space-inset-md) + var(--oaf-feedback-stripe-width));
   animation: oaf-toast-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
-}
-.oaf-toast::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: var(--oaf-feedback-stripe-width);
-  background: var(--notice-tone);
 }
 .oaf-toast[data-state="closed"] {
   animation: oaf-notice-exit var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) both;
@@ -110,7 +90,7 @@
   }
 }
 
-/* ---------- field error: a 2 px edge in the field-error colour, the padding one pixel in so the text stays put ---------- */
+/* ---------- field error: a 2 px edge in the neutral ink (the message and its icon say why), the padding one pixel in so the text stays put ---------- */
 .oaf-field-control[aria-invalid="true"] {
   border-width: 2px;
   border-color: var(--oaf-field-error-border);

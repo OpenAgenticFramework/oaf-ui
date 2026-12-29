@@ -48,10 +48,12 @@ test("the first steps are there at once; one that arrives later enters, said by 
   expect(document.querySelectorAll('[role="status"], [aria-live]')).toHaveLength(0);
 });
 
-test("a running tool is marked in the activity tone; a waiting request is the solid Needs you badge", async () => {
+test("a running tool is its turning badge, with no stripe; a waiting request is the solid Needs you badge", async () => {
   await renderSignedIn(new FakeApi(), () => <DraftRunSteps run={run} events={[toolStarted, approval]} pollMs={1000} />);
   const [tool, request] = await screen.findAllByTestId("draft-step");
-  expect(tool).toHaveClass("border-s-activity");
+  // No coloured bar at its start edge (TOKENS.md "No coloured borders"): the badge's icon and word say it runs.
+  expect(tool.className).not.toMatch(/border-s/);
+  expect(tool.querySelector("[data-state='running']")).not.toBeNull();
   const badge = request.querySelector("[data-state='waiting_for_person']")!;
   expect(badge).toHaveTextContent("Needs you");
   expect(badge).toHaveClass("bg-needs-you", "text-fg-on-needs-you", "fb-ring-attention");

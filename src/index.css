@@ -48,38 +48,30 @@
   /* colour: feedback */
   --color-success: var(--oaf-color-success);
   --color-success-bg: var(--oaf-color-success-bg);
-  --color-success-border: var(--oaf-color-success-border);
   --color-warning: var(--oaf-color-warning);
   --color-warning-bg: var(--oaf-color-warning-bg);
-  --color-warning-border: var(--oaf-color-warning-border);
   --color-danger: var(--oaf-color-danger);
   --color-danger-hover: var(--oaf-color-danger-hover);
   --color-danger-bg: var(--oaf-color-danger-bg);
-  --color-danger-border: var(--oaf-color-danger-border);
   --color-info: var(--oaf-color-info);
   --color-info-bg: var(--oaf-color-info-bg);
-  --color-info-border: var(--oaf-color-info-border);
   /* colour: activity (the system is busy for you: working, starting, queued, loading, saving, progress) */
   --color-activity: var(--oaf-color-activity);
   --color-activity-bg: var(--oaf-color-activity-bg);
-  --color-activity-border: var(--oaf-color-activity-border);
   --color-activity-track: var(--oaf-activity-track);
   --color-skeleton: var(--oaf-activity-skeleton);
   --color-skeleton-sheen: var(--oaf-activity-skeleton-sheen);
   /* colour: needs you (a person must act; the solid fill is the one solid status) */
   --color-needs-you: var(--oaf-color-needs-you);
   --color-needs-you-bg: var(--oaf-color-needs-you-bg);
-  --color-needs-you-border: var(--oaf-color-needs-you-border);
   --color-fg-on-needs-you: var(--oaf-color-fg-on-needs-you);
   /* colour: aliases of the tones above (empty = info, blocked and offline = warning, online = success) */
   --color-empty: var(--oaf-color-empty);
   --color-empty-bg: var(--oaf-color-empty-bg);
   --color-blocked: var(--oaf-color-blocked);
   --color-blocked-bg: var(--oaf-color-blocked-bg);
-  --color-blocked-border: var(--oaf-color-blocked-border);
   --color-offline: var(--oaf-color-offline);
   --color-offline-bg: var(--oaf-color-offline-bg);
-  --color-offline-border: var(--oaf-color-offline-border);
   --color-online: var(--oaf-color-online);
   --color-online-bg: var(--oaf-color-online-bg);
   --color-qr-light: var(--oaf-color-qr-light);

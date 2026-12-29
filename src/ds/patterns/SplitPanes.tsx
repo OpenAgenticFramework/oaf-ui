@@ -106,7 +106,7 @@ export function SplitPanes({
           >
             <span className="min-w-0">{labels[name]}</span>
             {name === "main" && badge && (
-              <span data-testid="split-tab-badge" className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border border-status-waiting_for_person bg-status-waiting_for_person-bg px-inline-xs text-xs font-semibold text-status-waiting_for_person-fg">
+              <span data-testid="split-tab-badge" className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border border-transparent bg-status-waiting_for_person-bg px-inline-xs text-xs font-semibold text-status-waiting_for_person-fg">
                 <span aria-hidden>{badge.count}</span>
                 <span className="sr-only">{badge.label}</span>
               </span>

@@ -17,6 +17,7 @@
     "check:catalogue-words": "tsx scripts/catalogue-words.ts",
     "check:module-case": "tsx scripts/module-case.ts",
     "check:font-family": "tsx scripts/font-family.ts",
+    "check:border-colour": "tsx scripts/border-colour.ts",
     "check:bundle-size": "tsx scripts/bundle-size.ts",
     "check:csp": "tsx scripts/csp.ts",
     "e2e": "playwright test",

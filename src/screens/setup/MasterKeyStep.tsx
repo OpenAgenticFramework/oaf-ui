@@ -163,7 +163,7 @@ export default function MasterKeyStep() {
       {/* The part nobody expects, before the button that acts on it. */}
       {/* A warning, not a failure: the warning tone's stripe, triangle (tilts once) and tint, kept a
           note (read in place, not announced). */}
-      <div role="note" data-tone="warning" className="oaf-notice flex items-start gap-inline-sm rounded-lg border border-warning-border bg-warning-bg p-inset-md text-ui text-fg">
+      <div role="note" data-tone="warning" className="oaf-notice flex items-start gap-inline-sm rounded-lg border border-transparent bg-warning-bg p-inset-md text-ui text-fg">
         <TriangleAlert aria-hidden className="fb-tilt-once mt-0.5 size-icon-sm shrink-0 text-warning" />
         <p>{t("setup.master_key.warning")}</p>
       </div>

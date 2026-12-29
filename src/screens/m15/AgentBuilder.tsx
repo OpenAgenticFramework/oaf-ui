@@ -403,7 +403,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           pinned={pinned || undefined}
           footer={
             publishing && built ? (
-              <AssistantWorking gerund={false} data-testid="builder-publishing" className="rounded-md border border-activity-border bg-activity-bg p-3">
+              <AssistantWorking gerund={false} data-testid="builder-publishing" className="rounded-md border border-transparent bg-activity-bg p-3">
                 {t("ds.busy.publishing")}
                 <ThinkingDots /> <span className="font-normal text-fg">{t("builder_canvas.publishing_body", { name: built.name })}</span>
               </AssistantWorking>

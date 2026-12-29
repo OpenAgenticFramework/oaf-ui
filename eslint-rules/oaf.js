@@ -8,7 +8,11 @@
  *   oaf/no-raw-colours      components use tokens, never a colour value or a palette class
  *   oaf/control-target      a standalone button or link has a 44 px target (TOKENS.md "Sizes")
  *   oaf/no-raw-font-family  components use the family tokens, never a font name (TOKENS.md "Display face")
+ *   oaf/no-colour-borders   no border, outline, ring or side stripe in a colour (TOKENS.md "No coloured borders")
  */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const LETTER = /\p{L}/u;
 // Attributes whose text a person reads or hears.
@@ -105,7 +109,7 @@ const noRawColours = {
   meta: {
     type: "problem",
     docs: { description: "Components use design tokens, never raw colours" },
-    messages: { colour: "Raw colour {{text}}: use a token (bg-surface, text-fg, border-status-failed, ...)." },
+    messages: { colour: "Raw colour {{text}}: use a token (bg-surface, text-fg, border-border, ...)." },
     schema: [],
   },
   create(context) {
@@ -313,6 +317,195 @@ const noRawFontFamily = {
   },
 };
 
+// ---------- no coloured borders (TOKENS.md "No coloured borders") ----------
+
+/** src/index.css beside this folder; under a test runner that serves modules over http, from the repository root. */
+function themeFile() {
+  const url = new URL("../src/index.css", import.meta.url);
+  return url.protocol === "file:" ? url : join(process.cwd(), "src/index.css");
+}
+
+// Every colour name the Tailwind theme knows (`--color-*` in src/index.css). A border, outline, ring or divider class
+// is a colour class only when its value is one of these, so a test id such as `outline-meta` is never read as one.
+const THEME_COLOURS = new Set(
+  [...readFileSync(themeFile(), "utf8").matchAll(/^\s*--color-([a-z0-9_-]+)\s*:/gm)].map((m) => m[1]),
+);
+// The neutral ones a line may take: the grounds (a gap the colour of what is under it), the ink and the two line greys.
+const NEUTRAL_LINE = new Set(["transparent", "page", "surface", "subtle", "surface-muted", "canvas", "inset", "fg", "fg-muted", "border", "border-strong", "diagram-link"]);
+// The tokens a line drawn in CSS or an arbitrary class may read (`var(--oaf-…)`), and the focus ring's.
+const NEUTRAL_VAR = /^--oaf-(?:color-(?:bg-page|bg-surface|bg-subtle|bg-canvas|bg-inset|fg|fg-muted|border|border-strong)|input-border|material-border|diagram-link-color|illustration-border|field-error-border|attention-ring-color|activity-ring-track)$/;
+// Windows contrast themes: system colours, for `forced-colors:` variants.
+const SYSTEM_COLOUR = /^(?:Canvas|CanvasText|LinkText|VisitedText|ActiveText|ButtonFace|ButtonText|ButtonBorder|Field|FieldText|Highlight|HighlightText|SelectedItem|SelectedItemText|Mark|MarkText|GrayText|AccentColor|AccentColorText)$/;
+// The focus ring stays, and only for keyboard focus: `focus:` alone would draw it on a mouse click too.
+const FOCUS_VARIANT = /^(?:(?:group|peer|has|in)-)?focus-visible$/;
+// The utilities that draw a line, with every side Tailwind 4 knows (physical, logical and block/inline).
+const LINE_UTILITY = /^-?(border|outline|ring-offset|ring|inset-ring|divide)(?:-(?:x|y|s|e|t|r|b|l|bs|be|is|ie))?-(.+)$/;
+const SHADOW_UTILITY = /^-?(shadow|inset-shadow|drop-shadow)-(.+)$/;
+// A CSS property that draws a line, in an arbitrary property class (`[border-left:…]`) or in a style object.
+const LINE_PROPERTY = /^(?:-webkit-)?(?:border|outline|box-shadow|column-rule)(?:-|$)/;
+// Variables that hold a length, never a colour (`--oaf-border-width`).
+const LENGTH_VAR = /-(?:width|offset|size|radius|distance|spread|blur|x|y)(?:-|$)/;
+// A colour written out: hex, a colour function, or a CSS colour name (the common ones; any other is caught by
+// no-raw-colours' hex and function checks).
+const LITERAL_COLOUR =
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color|color-mix)\(|\b(?:red|green|blue|orange|yellow|purple|pink|teal|cyan|magenta|lime|navy|maroon|olive|aqua|fuchsia|crimson|coral|gold|indigo|violet|tomato|salmon|turquoise|black|white|gray|grey|silver)\b/i;
+
+/** A class's variants (`hover`, `aria-[current=true]`) and its utility, split on the colons outside brackets. */
+function splitVariants(token) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < token.length; i++) {
+    const ch = token[i];
+    if (ch === "[" || ch === "(") depth++;
+    else if (ch === "]" || ch === ")") depth--;
+    else if (ch === ":" && depth === 0) {
+      parts.push(token.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return { variants: parts, utility: token.slice(start).replace(/^!/, "") };
+}
+
+/**
+ * Whether a CSS value (`var(--oaf-color-danger)`, `3px solid red`, `inset 0 0 0 1px var(--oaf-color-fg)`) carries a
+ * colour that is not neutral. `focus`: the value belongs to a keyboard focus ring, which may take the focus colour.
+ */
+export function colouredValue(value, focus = false) {
+  const text = value.replace(/_/g, " ");
+  for (const m of text.matchAll(/(--[a-z0-9-]+)/g)) {
+    const name = m[1];
+    if (NEUTRAL_VAR.test(name) || LENGTH_VAR.test(name) || /^--oaf-shadow-/.test(name)) continue;
+    if (focus && name === "--oaf-color-focus") continue;
+    return true;
+  }
+  // The colours written out, outside variable names (`--oaf-color-red-ish` is a name, not red).
+  const bare = text.replace(/--[a-z0-9-]+/g, "").replace(/\b(?:transparent|currentcolor|inherit|initial|unset|none)\b/gi, "");
+  if (bare.split(/[\s,()]+/).some((w) => SYSTEM_COLOUR.test(w))) return false;
+  return LITERAL_COLOUR.test(bare);
+}
+
+/** Why a class draws a coloured line, or null. Exported for the unit test. */
+export function colouredLine(token) {
+  const { variants, utility } = splitVariants(token);
+  const focus = variants.some((v) => FOCUS_VARIANT.test(v));
+  // An arbitrary property class: `[border-left:3px_solid_var(--oaf-color-danger)]`, `[box-shadow:…]`.
+  const prop = /^\[([a-z-]+):(.+)\]$/.exec(utility);
+  if (prop) {
+    if (!LINE_PROPERTY.test(prop[1])) return null;
+    return colouredValue(prop[2], focus) ? (prop[1].includes("shadow") ? "shadow" : "line") : null;
+  }
+  // A bar drawn by a pseudo-element (`after:bg-accent` on a 2 px `after:w-0.5`): only the ink or a ground.
+  if (variants.some((v) => v === "before" || v === "after")) {
+    const bg = /^bg-(.+?)(?:\/\d+)?$/.exec(utility);
+    if (bg) {
+      const v = bg[1];
+      if (v.startsWith("[") || v.startsWith("(")) return colouredValue(v.slice(1, -1)) ? "bar" : null;
+      if (THEME_COLOURS.has(v) && !NEUTRAL_LINE.has(v)) return "bar";
+      return null;
+    }
+  }
+  const sh = SHADOW_UTILITY.exec(utility);
+  if (sh) {
+    const value = sh[2].replace(/\/\d+$/, "");
+    if (value.startsWith("[") || value.startsWith("(")) return colouredValue(value.slice(1, -1)) ? "shadow" : null;
+    return THEME_COLOURS.has(value) && !NEUTRAL_LINE.has(value) ? "shadow" : null;
+  }
+  const m = LINE_UTILITY.exec(utility);
+  if (!m) return null;
+  const [, kind, raw] = m;
+  const value = raw.replace(/\/\d+$/, "");
+  // `border-[…]` and `border-(…)`: a colour, a variable or a length. A length or a width never carries a colour.
+  if (value.startsWith("[") || value.startsWith("(")) {
+    if (/^[[(](?:length|line-width|number|percentage):/.test(value)) return null;
+    const inner = value.slice(1, -1).replace(/^color:/, "");
+    if (SYSTEM_COLOUR.test(inner)) return null;
+    return colouredValue(inner, focus && (kind === "outline" || kind === "ring")) ? "line" : null;
+  }
+  if (NEUTRAL_LINE.has(value)) return null;
+  // A tone's edge (`danger-border`, `needs-you-border`): the theme no longer maps them, so they would draw nothing.
+  if (!THEME_COLOURS.has(value) && !/-border$/.test(value)) return null;
+  // The focus ring stays: the outline or ring of a focus variant, in the focus colour or the accent it derives from.
+  if (focus && (kind === "outline" || kind === "ring") && (value === "accent" || value === "focus")) return null;
+  return "line";
+}
+
+// The start of a line class whose colour comes from an expression: `border-${tone}`, `ring-${look}/40`.
+const DYNAMIC_LINE = /(?:^|\s)(?:[\w[\]=-]+:)*!?-?(?:border|outline|ring-offset|ring|inset-ring|divide|shadow|inset-shadow|drop-shadow)(?:-(?:x|y|s|e|t|r|b|l|bs|be|is|ie))?-$/;
+
+/** A style object's key in kebab case (`borderLeftColor` → `border-left-color`). */
+const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noColourBorders = {
+  meta: {
+    type: "problem",
+    docs: { description: "No border, outline, ring or side stripe in a colour: status is an icon and a word" },
+    messages: {
+      line: "Coloured line {{text}}: use border-border, border-border-strong or none; say the state with an icon and a word (TOKENS.md \"No coloured borders\"). Focus rings use the focus-visible variant.",
+      shadow: "Coloured shadow {{text}}: no bar or ring in a tone (TOKENS.md \"No coloured borders\").",
+      bar: "Coloured bar {{text}}: a pseudo-element bar or stripe takes the ink (bg-fg) or nothing (TOKENS.md \"No coloured borders\").",
+      dynamic: "Line class built from an expression {{text}}: write the class out so the colour can be checked (TOKENS.md \"No coloured borders\").",
+      style: "Coloured line in a style {{text}}: use a neutral line or none (TOKENS.md \"No coloured borders\").",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      for (const token of text.split(/\s+/)) {
+        if (!token) continue;
+        const why = colouredLine(token);
+        if (why) context.report({ node, messageId: why, data: { text: JSON.stringify(token) } });
+      }
+    };
+    /** A style value: a string, or a template whose fixed parts are checked. */
+    const styleText = (node) => {
+      if (node.type === "Literal" && typeof node.value === "string") return node.value;
+      if (node.type === "TemplateLiteral") return node.quasis.map((q) => q.value.cooked ?? "").join(" ");
+      return null;
+    };
+    const checkStyle = (node, property, valueNode) => {
+      if (!LINE_PROPERTY.test(property)) return;
+      const text = styleText(valueNode);
+      if (text !== null && colouredValue(text)) context.report({ node, messageId: "style", data: { text: JSON.stringify(`${property}: ${text}`) } });
+    };
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? "");
+      },
+      TemplateLiteral(node) {
+        node.quasis.slice(0, -1).forEach((q) => {
+          const text = q.value.cooked ?? "";
+          if (DYNAMIC_LINE.test(text)) context.report({ node: q, messageId: "dynamic", data: { text: JSON.stringify(text.trim().split(/\s+/).pop() + "${…}") } });
+        });
+      },
+      // `style={{ borderLeft: "3px solid var(--oaf-color-danger)" }}` and any object with a line property.
+      Property(node) {
+        if (node.computed) return;
+        const key = node.key.type === "Identifier" ? node.key.name : node.key.type === "Literal" ? String(node.key.value) : null;
+        if (key) checkStyle(node, kebab(key), node.value);
+      },
+      // `el.style.borderColor = …`
+      AssignmentExpression(node) {
+        const t = node.left;
+        if (t.type === "MemberExpression" && !t.computed && t.property.type === "Identifier" && t.object.type === "MemberExpression" && t.object.property.type === "Identifier" && t.object.property.name === "style") {
+          checkStyle(node, kebab(t.property.name), node.right);
+        }
+      },
+      // `el.style.setProperty("border-color", …)`
+      CallExpression(node) {
+        const c = node.callee;
+        const [prop, value] = node.arguments;
+        if (c.type !== "MemberExpression" || c.property.type !== "Identifier" || c.property.name !== "setProperty" || !value) return;
+        if (prop && prop.type === "Literal" && typeof prop.value === "string") checkStyle(node, prop.value, value);
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "oaf" },
   rules: {
@@ -321,5 +514,6 @@ export default {
     "no-raw-colours": noRawColours,
     "control-target": controlTarget,
     "no-raw-font-family": noRawFontFamily,
+    "no-colour-borders": noColourBorders,
   },
 };
