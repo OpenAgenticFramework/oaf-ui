@@ -1716,6 +1716,7 @@
       "comment_add": "Añadir un comentario",
       "site": {
         "subject": "{agent} quiere abrir {site}",
+        "subject_pending": "Un agente quiere abrir {site}",
         "why": "El agente encontró esta dirección por su cuenta mientras trabajaba. Tú no la pediste por su nombre.",
         "allow_once": "Permitir una vez",
         "allow_always": "Siempre para este agente",

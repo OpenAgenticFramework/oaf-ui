@@ -56,19 +56,30 @@ export function siteAskOf(action: Pick<PendingAction, "kind" | "subject">): Site
   return { of: m[1] === "Agent" ? "agent" : "workflow", definitionId: m[2], host: m[3] };
 }
 
-/** The site card's ask with the agent's or workflow's name once read (its id until then, or when it cannot be). */
+/**
+ * The site card's ask with the agent's or workflow's name once read. An agent is never named by its id
+ * (TOKENS.md "Agent avatars"): its name is empty while it is read, and "An agent you can't see" once the
+ * read is refused. A workflow keeps its id until its name is read, or when it cannot be.
+ */
 export function useSiteAsk(action: Pick<PendingAction, "kind" | "subject">): (SiteAsk & { name: string }) | null {
+  const t = useT();
   const ask = siteAskOf(action);
   const agent = useAgent(ask?.of === "agent" ? ask.definitionId : null);
   const workflow = useWorkflowName(ask?.of === "workflow" ? ask.definitionId : null);
   if (!ask) return null;
-  return { ...ask, name: (ask.of === "agent" ? agent.data?.name : workflow) ?? ask.definitionId };
+  if (ask.of === "agent") return { ...ask, name: agent.data?.name ?? (agent.isPending ? "" : t("runs.trace.agent_unnamed")) };
+  return { ...ask, name: workflow ?? ask.definitionId };
 }
 
-/** One action's subject in the reader's language: a site card names the agent and the site. */
+/**
+ * One action's subject in the reader's language: a site card names the agent and the site. While the
+ * agent's name is read, the subject says "An agent" (no id).
+ */
 export function useSubject(action: PendingActionWithTool): string {
   const t = useT();
   const subjectOf = useActionSubject();
   const site = useSiteAsk(action);
-  return site ? t("runs.pending.site.subject", { agent: site.name, site: site.host }) : subjectOf(action);
+  if (!site) return subjectOf(action);
+  if (!site.name) return t("runs.pending.site.subject_pending", { site: site.host });
+  return t("runs.pending.site.subject", { agent: site.name, site: site.host });
 }
