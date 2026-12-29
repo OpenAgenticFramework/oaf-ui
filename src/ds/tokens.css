@@ -327,7 +327,8 @@
   /* component: illustration (src/ds/illustration, TOKENS.md "Illustrations"). LED style: rows of dot-size dots every
      dot-pitch along each line, over a faint solid trace (stroke at trace-opacity); the faint dot grid inside one or two
      shapes at fill-opacity; a tint wash behind the drawing. The panel: empty states, onboarding and the blocked page
-     (panel-width by panel-height, smaller on a phone, below); a Home example card's band (band-height). */
+     (panel-width by panel-height, smaller on a phone, below); a Home example card's band (band-height), on a phone a
+     thumbnail (thumb-*). In pixels: each holds a picture of a fixed size, so larger text never leaves an empty panel. */
   --oaf-illustration-stroke: 1px;
   --oaf-illustration-stroke-more: 2px;
   --oaf-illustration-dot-size: 1.7px;
@@ -335,9 +336,13 @@
   --oaf-illustration-trace-opacity: 0.22;
   --oaf-illustration-fill-opacity: 0.45;
   --oaf-illustration-wash: 7%;
-  --oaf-illustration-panel-width: 11rem;
-  --oaf-illustration-panel-height: 6.5rem;
-  --oaf-illustration-band-height: 4rem;
+  --oaf-illustration-panel-width: 176px;
+  --oaf-illustration-panel-height: 104px;
+  --oaf-illustration-band-height: 84px;
+  --oaf-illustration-thumb-width: 76px;
+  --oaf-illustration-thumb-height: 44px;
+  --oaf-illustration-thumb-drawing-width: 72px;
+  --oaf-illustration-thumb-drawing-height: 34px;
   --oaf-illustration-radius: var(--oaf-radius-lg);
 
   /* component: diagram (the agent diagram and the edit canvas) */
@@ -850,9 +855,9 @@
     --oaf-text-heading-line: var(--oaf-ref-line-height-28);
     --oaf-text-display-size: var(--oaf-ref-font-size-28);
     --oaf-text-display-line: var(--oaf-ref-line-height-34);
-    /* an illustration's panel on a phone: 160 by 96 (the drawing scales down with it) */
-    --oaf-illustration-panel-width: 10rem;
-    --oaf-illustration-panel-height: 6rem;
+    /* an illustration's panel on a phone: 160 by 96 (the 152 by 80 drawing still fits at 1x) */
+    --oaf-illustration-panel-width: 160px;
+    --oaf-illustration-panel-height: 96px;
   }
 }
 

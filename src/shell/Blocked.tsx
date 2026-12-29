@@ -17,7 +17,7 @@
 import { ArrowLeft, Check, Copy, House, Lock, MapPinOff, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../ds/components/button";
-import { Illustration } from "../ds/illustration";
+import { Illustration, type IllustrationName } from "../ds/illustration";
 import { drawIconRef } from "../ds/patterns/Banner";
 import { useCopy } from "../ds/patterns/copy";
 import { Page, PageHeader } from "../ds/patterns/Page";
@@ -31,6 +31,7 @@ addCatalogue(words);
 
 export function BlockedState({
   icon: Icon = Lock,
+  illustration = "blocked",
   word,
   title,
   hint,
@@ -38,8 +39,10 @@ export function BlockedState({
   className,
   ...rest
 }: {
-  /** The word's mark: a lock (can't open, the default; drawing `blocked`), a crossed-out pin (not found; drawing `notFound`). */
+  /** The word's mark: a lock (can't open, the default), a crossed-out pin (not found). */
   icon?: LucideIcon;
+  /** The drawing above the word: `blocked` (the steps reach a lock, the default) or `notFound` (the edge breaks off). */
+  illustration?: Extract<IllustrationName, "blocked" | "notFound">;
   /** The short word beside the tone's icon, above the title ("Can't open"). */
   word: string;
   title: string;
@@ -51,7 +54,7 @@ export function BlockedState({
 }) {
   return (
     <div data-blocked="" className={cn("grid justify-items-start gap-stack-md", className)} {...rest}>
-      <Illustration name={Icon === MapPinOff ? "notFound" : "blocked"} />
+      <Illustration name={illustration} />
       <span className="inline-flex items-center gap-inline-xs text-caption font-medium text-blocked">
         <Icon aria-hidden className="size-icon-sm shrink-0" />
         {word}
@@ -90,6 +93,7 @@ export default function NotFoundPage({ path }: { path: string }) {
       <BlockedState
         data-testid="not-found"
         icon={MapPinOff}
+        illustration="notFound"
         word={t("blocked.not_found")}
         title={t("ds.not_found.title")}
         hint={t("ds.not_found.body", { path })}

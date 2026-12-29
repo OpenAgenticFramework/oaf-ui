@@ -31,7 +31,7 @@ const LIST = {
 } as const;
 
 /**
- * The blocked look (feedback states, blocked B): the amber tile whose lock closes, the word "Can't open",
+ * The blocked look (feedback states, blocked B): the `blocked` drawing (the steps reach a lock), the word "Can't open",
  * the same heading and hint as before, and two ways out: back to the list, and Copy link (for whoever
  * shared it). Still one text for both causes (PO decision 2026-12-21).
  */

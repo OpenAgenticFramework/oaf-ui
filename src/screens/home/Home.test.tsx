@@ -54,9 +54,10 @@ test("the start leads: heading, line, New agent (primary) then New workflow, fou
   expect(examples.map((b) => b.querySelector("[data-illustration]")?.getAttribute("data-tint"))).toEqual(["blue", "blue", "line", "line"]);
   for (const b of examples) {
     expect(b.querySelector("[data-illustration]")).toHaveAttribute("aria-hidden", "true");
-    // Home is seen often: the four never draw in, and phones leave them out.
+    // Home is seen often: the four never draw in; phones keep them as a thumbnail (the approved mockup).
     expect(b.querySelector("[data-illustration] mask")).toBeNull();
-    expect(b.querySelector("[data-illustration]")).toHaveClass("oaf-illustration--wide-only");
+    expect(b.querySelector("[data-illustration]")).not.toHaveClass("oaf-illustration--wide-only");
+    expect(b.querySelector("[data-illustration]")).toHaveAttribute("data-size", "band");
   }
   expect(examples[0]).toHaveAccessibleName(/^Summarize the news/);
   // The old hero's soft accent glow and the accent-filled icon tiles are gone (TOKENS.md rule 5).

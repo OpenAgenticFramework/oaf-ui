@@ -20,7 +20,7 @@
  * - **Each example card leads with its drawing** (decision 7, "Drawings, full scope"): a band-sized
  *   `Illustration`, blue for an agent and white-grey for a workflow, decorative and `aria-hidden`; the card's
  *   words carry the meaning (TOKENS.md "Illustrations"). Still: Home is seen often, so the four never draw in.
- *   Phones fold the cards to one line and leave it out.
+ *   Phones fold the cards to one line with the drawing as a 76 by 44 thumbnail beside the title.
  * - `level` 2 when the page already has its h1 (the onboarding wizard's end, inside Home's own page).
  * - **The document title is Home's** (WCAG 2.4.2): at level 1 this draws the page's h1, so it sets the title
  *   (`HomeTitle`), as `PageHeader` did before Home's heading became the start's own.
@@ -154,7 +154,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
             {examples.map((example) => (
               <li key={example.key}>
                 <button type="button" aria-haspopup="dialog" disabled={busy} className="home-example" onClick={() => openExample(example)}>
-                  <Illustration name={example.drawing} draw={false} hideOnPhone className="home-example__drawing" />
+                  <Illustration name={example.drawing} draw={false} className="home-example__drawing" />
                   <span className="home-example__title text-body font-medium text-fg">{t(`home.start.example.${example.key}.title`)}</span>
                   <span className="home-example__text text-ui text-fg-muted">{t(`home.start.example.${example.key}.text`)}</span>
                   <span className="home-example__kind text-caption text-fg-muted">{t(example.kind === "agent" ? "home.start.kind_agent" : "home.start.kind_workflow")}</span>

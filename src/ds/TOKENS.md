@@ -424,14 +424,20 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   list). No people, scenes, logos or isometric views. Each drawing says something true about its screen.
 - **Rendering.** Each shape is drawn twice: a faint solid trace (`--oaf-illustration-stroke` 1 px at
   `--oaf-illustration-trace-opacity` 22 %) and rows of round dots over it (`--oaf-illustration-dot-size` 1.7 px every
-  `--oaf-illustration-dot-pitch` 3.2 user units). Node dots are solid. One or two shapes may hold a faint dot grid
+  `--oaf-illustration-dot-pitch` 3.2 user units). Node dots are solid: `fill="currentColor" stroke="none"` are
+  attributes on each `nd` circle in `drawings.tsx`, because a stylesheet rule does not reach the copies inside
+  `<use>` (they would show as a ring of dots). One or two shapes may hold a faint dot grid
   (`--oaf-illustration-fill-opacity` 45 %). One tint per drawing.
 - **Panel.** Its own solid panel (`--oaf-illustration-panel`: `bg-subtle` in light; in dark the near-black page colour
   inside the raised card, `bg-surface`, of an empty state), with the card radius (`--oaf-illustration-radius`) and a
   decorative hairline (`--oaf-illustration-border`, `border`; `CanvasText` in forced colours), so no page dot falls
-  inside a drawing and the panel holds its shape on any ground. Sizes: `--oaf-illustration-panel-width` by `-height`, 176 by 104 (160 by 96 under
-  600 px) for empty states, onboarding and the blocked page; `--oaf-illustration-band-height` 64, as wide as the card,
-  for Home's example cards.
+  inside a drawing and the panel holds its shape on any ground. Sizes, in pixels (the panel holds a picture of a
+  fixed size, so larger text grows the words around it, never an empty panel): `--oaf-illustration-panel-width` by
+  `-height`, 176 by 104 (160 by 96 under 600 px) for empty states, onboarding and the blocked page, the 152 by 80
+  drawing at 1x on both, so the dots fall on whole pixels; `--oaf-illustration-band-height` 84, as wide as the card,
+  for Home's example cards, the 120 by 56 drawing at 1.25x (150 by 70, the approved mockup); under 600 px the band is
+  a thumbnail, `--oaf-illustration-thumb-width` by `-height` 76 by 44 with the drawing at
+  `--oaf-illustration-thumb-drawing-width` by `-height` 72 by 34.
 - **Tints** (`data-tint`, fixed per drawing, never chosen by the caller): white-grey `--oaf-illustration-line`
   (`gray-600` light, `gray-150` dark) for workflow examples, no match and every other empty state; electric blue
   `--oaf-illustration-blue` (= `accent`) for agent examples, the agents empty state and onboarding; teal
@@ -446,18 +452,25 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   Reduced transparency: no glow, no wash (the dots stay).
 - **Motion.** One draw-in, left to right, over `duration-illustrate` (640 ms, `ease-out`): a mask that opens by
   `transform`. Never loops; nothing moves under reduced motion. `draw={false}` skips it where it would repeat often
-  (`motion.md` › Providing feedback): `NoMatch`, which comes and goes while a person types, and Home's example cards.
+  (`motion.md` › Providing feedback): `NoMatch`, which comes and goes while a person types, Home's example cards, and
+  the empty states seen most often, the Needs you inbox and Runs (`EmptyState draw={false}`; `motion.md` › Best
+  practices: "In apps, generally avoid adding motion to UI interactions that occur frequently").
 - **Phones.** `hideOnPhone` leaves a drawing out under 600 px where it would push the task down: the onboarding
-  questions and Home's folded example cards (`layout.md` › Size classes: "you can change the amount of
-  functionality that's visible onscreen as the amount of space changes").
+  questions (`layout.md` › Size classes: "you can change the amount of functionality that's visible onscreen as the
+  amount of space changes"). Home's folded example cards keep the drawing as a 76 by 44 thumbnail beside the title
+  (the approved mockup). A narrow card stacks: the kind goes under the title when the card is narrower than 22 rem
+  (a 360 px phone, or larger text), and the thumbnail goes above the words under 11 rem (a phone at 200 % text), so no
+  word is cut
+  (`typography.md` › Supporting Dynamic Type: "consider using a stacked layout where text appears above secondary
+  items").
 - **Meaning.** Always decoration: the panel is `aria-hidden`, never a control, a link or a state. The words beside it
   carry the meaning; a status stays on the status tokens and is written in words (the blocked page's "Can't open",
   in the blocked tone with its icon, under a neutral drawing).
 - **Where** (the names in `drawings.tsx`): every `EmptyState` (the area's own drawing, `runs`, `agents`, `workflows`,
   `connections`, `templates`, `needsYou`; otherwise `empty`), every `NoMatch` (`noMatch`), the blocked page
   (`blocked`, `notFound`), onboarding (`onboarding`, then `onboardingAsk` during the questions) and Home's four example
-  cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`; the cards are raised, `bg-surface`, so the dark panel reads inside them, and on
-  phones, where the cards fold to one line, the drawing is hidden). Not on list rows, toolbars, the canvas (the
+  cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`; the cards are raised, `bg-surface`, so the
+  dark panel reads inside them, and on phones, where the cards fold to one line, the drawing is a thumbnail). Not on list rows, toolbars, the canvas (the
   empty canvas keeps its 56 px tile, `--oaf-feedback-tile`) or next to an agent's avatar in its place: drawings never
   replace avatars.
 
@@ -468,7 +481,9 @@ HIG (apple-design skill, `references/hig/`):
 | Glow and dots | `branding.md` › Best practices: "Ensure branding always defers to content" | Only inside decorative, aria-hidden drawings on their own panel |
 | Increased contrast | `color.md` › Best practices: "Make sure all your app's colors work well in light, dark, and increased contrast contexts" | Solid 2 px lines in full ink, no dots, no glow, no wash |
 | Reduced transparency | `dark-mode.md` › Best practices: test "with Increase Contrast and Reduce Transparency turned on (both separately and together)" | No glow, no wash |
-| Motion | `motion.md` › Best practices: "Don't add motion for the sake of adding motion" | One 640 ms draw-in, no loop, none under reduced motion |
+| Frequent screens | `motion.md` › Providing feedback: "In apps, generally avoid adding motion to UI interactions that occur frequently" | No draw-in on Home, `NoMatch`, the Needs you inbox and Runs |
+| Larger text | `typography.md` › Supporting Dynamic Type: "consider using a stacked layout where text appears above secondary items" | Panels in pixels; Home's phone cards stack the kind, then the thumbnail, as text grows |
+| Motion | `motion.md` › Providing feedback: "Don't add motion for the sake of adding motion" | One 640 ms draw-in, no loop, none under reduced motion |
 | Colour meaning | `color.md` › Best practices: "Avoid using the same color to mean different things" | Teal only on the Needs you screen; a status never by a drawing's colour |
 | Forced colours | No HIG page: a web-only mode (our judgment) | `CanvasText` solid lines |
 

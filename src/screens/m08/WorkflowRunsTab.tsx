@@ -102,7 +102,7 @@ export function WorkflowRunsTab({
       {items && items.length === 0 && Boolean(runs.data?.next_cursor) && <NothingHereYet />}
       {runs.data && listIsEmpty(runs.data) && !pager.hasPrevious && (
         <div data-testid="workflow-runs-empty">
-          <EmptyState illustration="runs" titleKey="workflowPage.runs.empty_title" bodyKey="workflowPage.runs.empty_body" />
+          <EmptyState illustration="runs" draw={false} titleKey="workflowPage.runs.empty_title" bodyKey="workflowPage.runs.empty_body" />
         </div>
       )}
       {items && items.length > 0 && (

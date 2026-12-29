@@ -117,8 +117,8 @@ canvas's card; a new page does not draw its own (a few older boxes remain: the R
 empty boxes, Alert rules, Upgrade check). Above the title sits a line drawing on its own panel (`Illustration`, 176
 by 104, 160 by 96 on a phone; TOKENS.md "Illustrations"): the area's own (`illustration`: `runs`, `agents`, `workflows`,
 `connections`, `templates`, `needsYou` on the Needs you inbox), else `empty`; `NoMatch` draws `noMatch`. It is
-decoration (`aria-hidden`), the box's first part, centred, `stack-md` above the title, and draws in once; the
-words carry the meaning. In dark the box is the slightly raised card (`bg-surface`) and the drawing's panel the
+decoration (`aria-hidden`), the box's first part, centred, `stack-md` above the title, and draws in once (still on
+the often seen Needs you inbox and Runs, `draw={false}`); the words carry the meaning. In dark the box is the slightly raised card (`bg-surface`) and the drawing's panel the
 near-black page colour. The empty canvas's card keeps its 56 px icon tile (no drawing on the canvas). On a page wider than
 reading width (`grid`, and a `list` page such as Connections) wrap it in `CardGridEmpty`, which keeps it at 760 and centred.
 

@@ -10,7 +10,9 @@ import type { ReactNode } from "react";
  *
  * Each drawing is its shapes once, in user units of its view box. `Illustration` draws them twice: a faint
  * solid trace and the rows of dots over it. In a drawing:
- * - `className="nd"`: a solid node dot (filled, never dotted);
+ * - `className="nd"` with `fill="currentColor" stroke="none"`: a solid node dot (filled, never dotted). The fill and
+ *   stroke are attributes, not CSS: a stylesheet rule does not reach the copies inside `<use>`, so without them the
+ *   dot would take the `use` element's `fill: none` and dotted stroke and show as a ring of dots;
  * - `fill={grid}` (with `className="gr"`): the faint dot grid inside a shape, at most one or two per drawing.
  *
  * The tint is the drawing's, not the caller's: white-grey (`line`) for workflow examples, no match and
@@ -19,7 +21,10 @@ import type { ReactNode } from "react";
  */
 export type IllustrationTint = "line" | "blue" | "teal";
 
-/** `panel`: an empty state, onboarding or the blocked page (152 by 80). `band`: a Home example card (120 by 56). */
+/**
+ * `panel`: an empty state, onboarding or the blocked page (view box 152 by 80, drawn at 1x). `band`: a Home example
+ * card (view box 120 by 56, drawn at 1.25x, 150 by 70; on a phone a 72 by 34 thumbnail, illustration.css).
+ */
 export type IllustrationSize = "panel" | "band";
 
 export interface Drawing {
@@ -31,8 +36,17 @@ export interface Drawing {
 
 const VIEW: Record<IllustrationSize, readonly [width: number, height: number]> = { panel: [152, 80], band: [120, 56] };
 
+/** How large each size is drawn: whole pixels for the panel, the approved mockup's 1.25x for the band. */
+const SCALE: Record<IllustrationSize, number> = { panel: 1, band: 1.25 };
+
 export function viewOf(size: IllustrationSize): readonly [number, number] {
   return VIEW[size];
+}
+
+/** The drawn width and height in CSS pixels: the view box times the size's scale. */
+export function drawnSizeOf(size: IllustrationSize): readonly [number, number] {
+  const [width, height] = VIEW[size];
+  return [width * SCALE[size], height * SCALE[size]];
 }
 
 /** An edge from (x1, y) to (x2, y): its start dot and, unless `open`, the chevron at its end. */
@@ -41,7 +55,7 @@ function edge(x1: number, x2: number, y: number, open = false): ReactNode {
     <>
       <path d={`M${x1} ${y}H${x2}`} />
       {!open && <path d={`M${x2 - 3} ${y - 3}l3 3-3 3`} />}
-      <circle className="nd" cx={x1} cy={y} r={1.3} />
+      <circle className="nd" fill="currentColor" stroke="none" cx={x1} cy={y} r={1.3} />
     </>
   );
 }
@@ -59,7 +73,7 @@ export const DRAWINGS = {
         {edge(72, 90, 40)}
         <path d="M98 30h36l6 16v12a3 3 0 0 1-3 3H97a3 3 0 0 1-3-3V46z" />
         <path d="M94 46h12l4 6h18l4-6h8" />
-        <circle className="nd" cx={118} cy={20} r={2.4} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={118} cy={20} r={2.4} />
       </>
     ),
   },
@@ -70,7 +84,7 @@ export const DRAWINGS = {
     shapes: (grid) => (
       <>
         <circle cx={16} cy={40} r={7} />
-        <circle className="nd" cx={16} cy={40} r={2.4} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={16} cy={40} r={2.4} />
         {edge(26, 40, 40)}
         <rect className="gr" fill={grid} x={44} y={30} width={22} height={20} rx={5} />
         {edge(70, 84, 40)}
@@ -94,7 +108,7 @@ export const DRAWINGS = {
         <path d="M10 33h18M10 39h12" />
         {edge(40, 52, 38)}
         <rect className="gr" fill={grid} x={56} y={22} width={36} height={32} rx={8} />
-        <circle className="nd" cx={74} cy={38} r={2.6} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={74} cy={38} r={2.6} />
         <circle cx={74} cy={9} r={4} />
         <path d="M74 13v9" />
         <circle cx={74} cy={67} r={4} />
@@ -116,7 +130,7 @@ export const DRAWINGS = {
         <rect x={34} y={31} width={20} height={18} rx={5} />
         <path d="M54 40h10" />
         <path d="M74 30l10 10-10 10-10-10z" />
-        <circle className="nd" cx={74} cy={40} r={1.8} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={74} cy={40} r={1.8} />
         <path d="M84 40l8-16h8M84 40l8 16h8" />
         <path d="M97 21l3 3-3 3M97 53l3 3-3 3" />
         <rect className="gr" fill={grid} x={104} y={15} width={20} height={18} rx={5} />
@@ -133,7 +147,7 @@ export const DRAWINGS = {
     shapes: (grid) => (
       <>
         <rect className="gr" fill={grid} x={8} y={28} width={24} height={24} rx={6} />
-        <circle className="nd" cx={20} cy={40} r={2.2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={20} cy={40} r={2.2} />
         {edge(36, 50, 40, true)}
         <rect x={50} y={30} width={14} height={20} rx={3} />
         <path d="M64 36h8M64 44h8" />
@@ -153,13 +167,13 @@ export const DRAWINGS = {
       <>
         <path d="M20 18v-3a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v38a3 3 0 0 1-3 3h-3" />
         <rect className="gr" fill={grid} x={14} y={18} width={34} height={44} rx={3} />
-        <circle className="nd" cx={21} cy={30} r={1.5} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={21} cy={30} r={1.5} />
         <path d="M23 30h6" />
         <rect x={29} y={26} width={8} height={8} rx={2} />
         <path d="M20 44h22M20 50h16" />
         {edge(54, 70, 40)}
         <rect x={74} y={22} width={36} height={36} rx={6} />
-        <circle className="nd" cx={92} cy={40} r={2.4} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={92} cy={40} r={2.4} />
         {edge(114, 126, 40)}
         <circle cx={136} cy={40} r={6} />
       </>
@@ -206,7 +220,7 @@ export const DRAWINGS = {
         {edge(74, 90, 40, true)}
         <path d="M96 34v-6a8 8 0 0 1 16 0v6" />
         <rect x={92} y={34} width={24} height={20} rx={3} />
-        <circle className="nd" cx={104} cy={43} r={2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={104} cy={43} r={2} />
         <path d="M104 45v4" />
         <rect x={124} y={24} width={20} height={32} rx={2} />
         <path d="M128 32h12M128 38h8" />
@@ -243,7 +257,7 @@ export const DRAWINGS = {
         <path d="M74 32h8M86 32h6M74 38h18M74 44h10" />
         {edge(102, 114, 38)}
         <rect className="gr" fill={grid} x={118} y={22} width={26} height={32} rx={4} />
-        <circle className="nd" cx={131} cy={32} r={2.4} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={131} cy={32} r={2.4} />
         <path d="M123 42h16M123 47h10" />
       </>
     ),
@@ -258,14 +272,14 @@ export const DRAWINGS = {
         <path d="M14 22h40M14 28h26" />
         <path d="M70 25h8v25h6" />
         <path d="M81 47l3 3-3 3" />
-        <circle className="nd" cx={70} cy={25} r={1.3} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={70} cy={25} r={1.3} />
         <path d="M92 40h50a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-7v6l-7-6H92a4 4 0 0 1-4-4V44a4 4 0 0 1 4-4z" />
         <path d="M96 47h36M96 53h22" />
         {/* a reply being written: a small bubble with three dots, never a row that could be read as the counter */}
         <path d="M14 54h18a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" />
-        <circle className="nd" cx={17} cy={60} r={1.3} />
-        <circle className="nd" cx={23} cy={60} r={1.3} />
-        <circle className="nd" cx={29} cy={60} r={1.3} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={17} cy={60} r={1.3} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={23} cy={60} r={1.3} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={29} cy={60} r={1.3} />
       </>
     ),
   },
@@ -280,7 +294,7 @@ export const DRAWINGS = {
         <path d="M19 15h13M19 20h13M19 25h9" />
         {edge(40, 54, 22)}
         <rect x={58} y={12} width={20} height={20} rx={5} />
-        <circle className="nd" cx={68} cy={22} r={2.2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={68} cy={22} r={2.2} />
         {edge(82, 92, 22)}
         <rect className="gr" fill={grid} x={96} y={12} width={18} height={22} rx={2} />
         <path d="M100 19h10M100 24h7" />
@@ -297,7 +311,7 @@ export const DRAWINGS = {
         <path d="M6 15l15 10 15-10" />
         {edge(40, 52, 23)}
         <rect x={56} y={13} width={20} height={20} rx={5} />
-        <circle className="nd" cx={66} cy={23} r={2.2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={66} cy={23} r={2.2} />
         {edge(80, 88, 23)}
         <path
           className="gr"
@@ -319,7 +333,7 @@ export const DRAWINGS = {
         <path className="gr" fill={grid} d="M6 16h26v6a3 3 0 0 0 0 6v6H6v-6a3 3 0 0 0 0-6z" />
         {edge(36, 48, 25)}
         <path d="M60 13l12 12-12 12-12-12z" />
-        <circle className="nd" cx={60} cy={25} r={2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={60} cy={25} r={2} />
         <path d="M72 25l14-14M72 25h14M72 25l14 14" />
         <rect x={90} y={6} width={22} height={10} rx={5} />
         <rect className="gr" fill={grid} x={90} y={20} width={22} height={10} rx={5} />
@@ -337,7 +351,7 @@ export const DRAWINGS = {
         <path d="M15 13h14M15 18h14M15 23h14M15 28h8" />
         {edge(38, 50, 23)}
         <rect x={54} y={13} width={20} height={20} rx={5} />
-        <circle className="nd" cx={64} cy={23} r={2.2} />
+        <circle className="nd" fill="currentColor" stroke="none" cx={64} cy={23} r={2.2} />
         {edge(78, 86, 23)}
         <rect x={90} y={8} width={7} height={7} rx={1.5} />
         <path d="M101 11.5h12" />

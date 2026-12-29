@@ -141,8 +141,33 @@
   /* Each row: icon, the text, then its action under the text. */
   .home-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
   .home-row__action { grid-column: 2; justify-self: start; }
-  /* Examples fold to one line each (title and kind), so the list is not pushed screens down. */
-  .home-example { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--oaf-space-inline-md); padding-block: var(--oaf-space-inset-sm); }
+  /* Examples fold to one line each (the drawing's thumbnail, the title, the kind), so the list is not pushed screens
+     down; the thumbnail is 76 by 44 (TOKENS.md "Illustrations", the approved mockup). */
+  .home-example {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--oaf-space-inline-md);
+    padding: var(--oaf-space-inset-sm) var(--oaf-space-inline-md) var(--oaf-space-inset-sm) var(--oaf-space-inset-sm);
+  }
+  .home-example__drawing { margin-bottom: 0; }
+  .home-example__title { flex: 1; min-width: 0; }
   .home-example__text { display: none; }
   .home-example__kind { margin-top: 0; padding-top: 0; }
+  .home-examples__list > li { container: home-example / inline-size; }
+}
+/* A narrow card for its text (under 22 rem: a 360 px phone, or larger text): the kind goes under the title, so the
+   title keeps the width beside the thumbnail and no word is cut (typography.md › Supporting Dynamic Type: "consider
+   using a stacked layout where text appears above secondary items"). */
+@container home-example (width < 22rem) {
+  .home-example { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+  .home-example__drawing { grid-row: 1 / span 2; }
+  .home-example__title { align-self: end; }
+  .home-example__kind { grid-column: 2; align-self: start; }
+}
+/* Larger still (a phone at 200 % text): the thumbnail goes above the words, which take the card's width. */
+@container home-example (width < 11rem) {
+  .home-example { grid-template-columns: minmax(0, 1fr); row-gap: var(--oaf-space-stack-xs); }
+  .home-example__drawing { grid-row: auto; }
+  .home-example__title { align-self: auto; }
+  .home-example__kind { grid-column: 1; }
 }
