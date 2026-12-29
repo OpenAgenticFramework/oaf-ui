@@ -13,7 +13,7 @@
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, openSection } from "./helpers";
-import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestReadable, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";
 const INBOX = "Sort the support inbox by urgency.";
@@ -538,8 +538,8 @@ test("on a phone the builder is a sheet over the diagram, and its request is pin
   expect(dock.y + dock.height).toBeLessThanOrEqual(box.y);
   expect(dock.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(844);
-  // Its Approve and Reject stay in view however long the card is.
-  await expect(pinned.getByRole("button", { name: "Approve" })).toBeInViewport();
+  // Its words can be read and its Approve and Reject are whole, however long the card is (oaf-ui#326).
+  await expectRequestReadable(page);
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways).toBeLessThanOrEqual(0);
   await approve(page, pinned);

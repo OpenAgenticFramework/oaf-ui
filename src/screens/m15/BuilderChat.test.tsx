@@ -133,6 +133,11 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
     const card = within(chat).getByTestId("approval-card");
     // Pinned: out of the conversation's scroll, just above the box.
     expect(within(chat).getByRole("region", { name: "Messages" })).not.toContainElement(card);
+    // The request comes first (oaf-ui#326): the conversation gives up its room to it, and the box, which
+    // cannot send until the person answers, gives it two of its rows.
+    expect(within(chat).getByRole("region", { name: "Messages" }).parentElement).toHaveClass("min-h-0");
+    expect(within(chat).getByRole("region", { name: "Messages" }).parentElement).not.toHaveClass("min-h-32");
+    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
     // Scrolled to and focused, so a keyboard user is there too.
     const scrolled = vi.spyOn(card, "scrollIntoView").mockImplementation(() => undefined);
     await user.click(within(waiting).getByRole("button", { name: /^Test / }));

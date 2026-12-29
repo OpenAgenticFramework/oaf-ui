@@ -308,7 +308,11 @@ export function AssistantChat({
         else onSend();
       }}
     >
-      <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={boxRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
+      {/* While a request docked above it waits, the box cannot send ("answer first"), so it gives the request
+          two of its four rows (oaf-ui#326); it can still be written in, and its handle still enlarges it. */}
+      <Field label={t("assistant.chat.message")}>
+        {(p) => <Textarea {...p} ref={boxRef} rows={pinned && heldByPerson ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
+      </Field>
       <div className="flex flex-wrap items-center gap-4">
         <Button
           type="submit"
@@ -328,7 +332,7 @@ export function AssistantChat({
   return (
     <section aria-label={t("assistant.chat.history")} className={onShowSteps ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-3"}>
       {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
-      <History scroll={!!onShowSteps} count={shown.length + (unsent ? 1 : 0)}>
+      <History scroll={!!onShowSteps} count={shown.length + (unsent ? 1 : 0)} yieldTo={!!pinned}>
       {items.length === 0 && unsent === null && !turns.isPending ? (
         // A change conversation is about something that exists (#643): its words load with the builder.
         <p className="text-sm text-fg-muted">{t(conversation.mode.startsWith("change_") ? "builder_words.empty_change" : "assistant.chat.empty")}</p>
@@ -386,13 +390,14 @@ export function AssistantChat({
  * In a builder the history scrolls inside its panel and sticks to the newest message, with the
  * answer box always below it (OpenAgenticFramework#600); elsewhere it is part of the page.
  */
-function History({ scroll, count, children }: { scroll: boolean; count: number; children: ReactNode }) {
+function History({ scroll, count, yieldTo, children }: { scroll: boolean; count: number; yieldTo: boolean; children: ReactNode }) {
   const t = useT();
   if (!scroll) return <>{children}</>;
   return (
-    // The conversation keeps some height of its own (oaf-ui#134): a request docked above the box scrolls
-    // inside its dock rather than squeezing the conversation to nothing on a short window.
-    <StickyScroll className="min-h-32" count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
+    // The conversation keeps some height of its own (oaf-ui#134), except to a request docked above the box:
+    // the request is what the person must act on, so on a short window (a phone's sheet) the conversation
+    // gives up its room first and the request keeps its words and its Approve and Reject (oaf-ui#326).
+    <StickyScroll className={yieldTo ? "min-h-0" : "min-h-32"} count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
       <div className="grid grid-cols-1 gap-3 pr-1">{children}</div>
     </StickyScroll>
   );

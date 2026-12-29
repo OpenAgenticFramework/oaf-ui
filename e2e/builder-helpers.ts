@@ -59,3 +59,32 @@ export async function expectLogMatchesCalls(lines: Locator, calls: () => Promise
     )
     .toBe(same);
 }
+
+/**
+ * The request docked above the box can be read and answered where it stands (oaf-ui#326): the dock has the
+ * room for its title and the start of its words above Approve and Reject, and both buttons are whole, inside
+ * the dock and on screen, with no scrolling. "Approve is in view" alone passed on a 38 px strip that showed
+ * only the buttons' top edges. Measure once the sheet has stopped moving.
+ */
+export async function expectRequestReadable(page: Page) {
+  const dock = builderPanel(page).getByTestId("builder-requests");
+  const card = dock.getByTestId("approval-card");
+  const [box, approve, reject, title] = await Promise.all([
+    dock.boundingBox(),
+    card.getByRole("button", { name: "Approve" }).boundingBox(),
+    card.getByRole("button", { name: "Reject" }).boundingBox(),
+    card.getByRole("heading").first().boundingBox(),
+  ]);
+  const view = page.viewportSize()!;
+  expect(box && approve && reject && title, "the dock, its title and both buttons are drawn").toBeTruthy();
+  // Room to read: at least 140 px of the card above its actions (its title, the Needs you line and the
+  // first lines of its words), and the dock at least a quarter of the screen.
+  expect(box!.height, "the dock's height").toBeGreaterThanOrEqual(Math.min(200, view.height / 4));
+  expect(approve!.y - box!.y, "the room above Approve and Reject").toBeGreaterThanOrEqual(140);
+  expect(title!.y, "the title starts inside the dock").toBeGreaterThanOrEqual(box!.y);
+  for (const [name, b] of [["Approve", approve!], ["Reject", reject!]] as const) {
+    expect(b.y, `${name} starts inside the dock`).toBeGreaterThanOrEqual(box!.y);
+    expect(b.y + b.height, `${name} ends inside the dock`).toBeLessThanOrEqual(box!.y + box!.height + 0.5);
+    expect(b.y + b.height, `${name} ends on screen`).toBeLessThanOrEqual(view.height);
+  }
+}
