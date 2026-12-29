@@ -18,7 +18,7 @@ function Grid() {
 }
 
 describe("CardGrid", () => {
-  test("a card's own action sits above the stretched link, after it in Tab order", async () => {
+  test("a card's own action sits above the stretched link, after it in Tab order when it is focusable", async () => {
     render(
       <CardGrid label="Agents">
         <LinkCard href="/agents/a1" title="Support bot" action={<a href="/agents/a1?start=run">Run</a>} />

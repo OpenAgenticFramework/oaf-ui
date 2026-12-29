@@ -234,11 +234,15 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                     action={
                       // Run (the user's ask, 2026-12-29): a published agent the role may run opens its page on Chat, the
                       // message box focused (or its input form). A draft has nothing to run, so no Run.
+                      // A pointer shortcut only: the card stays one control and one Tab stop (oaf-ui#334), so it is out of
+                      // the Tab order and the accessibility tree. By keyboard or screen reader the card opens the agent,
+                      // whose head has Run as its first action.
                       canRun && agent.state === "published" && agent.current_version != null ? (
                         <Link
                           href={`/agents/${encodeURIComponent(agent.id)}?tab=chat&start=run`}
                           className={buttonVariants({ variant: "secondary", size: "sm" })}
-                          aria-label={t("agents.profile.run_title", { name: agent.name })}
+                          tabIndex={-1}
+                          aria-hidden
                           data-testid="agent-card-run"
                         >
                           <Play aria-hidden />

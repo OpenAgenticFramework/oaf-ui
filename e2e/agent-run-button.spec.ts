@@ -10,8 +10,8 @@
  *   saying a message runs it; with a form it says "Run…" and opens the form, and Cancel gives focus back to Run.
  * - A role without `agent.run` has no Run; a never-published draft has no Run but Try (Chat on the draft) beside
  *   Publish, and the line says what Try does. Never a dead button.
- * - The agents list has Run on published cards, and Home's runs rows "Run again": both open the agent's page as Run
- *   does there.
+ * - The agents list has Run on published cards (a pointer shortcut: the card stays one control and one Tab stop,
+ *   oaf-ui#334), and Home's runs rows "Run again": both open the agent's page as Run does there.
  * - On a phone Run spans the sheet's peek at the 44 px touch size.
  * - oaf-ui#344: the Edit section list does not move while the head's late buttons load.
  */
@@ -89,16 +89,18 @@ test("a never-published draft: no Run, Try beside Publish, and Try opens Chat on
   await expect(head(page).getByRole("button", { name: "Probar el borrador de Open draft", exact: true })).toHaveText("Probar");
 });
 
-test("the agents list: Run on published cards only, and it opens the agent as Run does on its page", async ({ page }) => {
+test("the agents list: Run on published cards only, a pointer shortcut that keeps the card one Tab stop (oaf-ui#334)", async ({ page }) => {
   await visit(page, "profile&theme=light");
   const card = (name: string) => page.locator("#main li").filter({ has: page.getByRole("link", { name, exact: true }) });
-  await expect(card("Triage bot").getByRole("link", { name: "Run Triage bot", exact: true })).toHaveText("Run");
-  for (const draft of ["Open draft", "Invoice reader"]) await expect(card(draft).getByRole("link", { name: /^Run/ })).toHaveCount(0);
-  // Its own Tab stop after the card's link, above the stretched link.
-  await card("Triage bot").getByRole("link", { name: "Triage bot", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  await expect(card("Triage bot").getByRole("link", { name: "Run Triage bot" })).toBeFocused();
-  await page.keyboard.press("Enter");
+  const run = (name: string) => card(name).getByTestId("agent-card-run");
+  await expect(run("Triage bot")).toHaveText("Run");
+  for (const draft of ["Open draft", "Invoice reader"]) await expect(run(draft)).toHaveCount(0);
+  // One control per card: Run is out of the Tab order and the accessibility tree; Tab goes card to card.
+  await expect(card("Triage bot").getByRole("link")).toHaveCount(1);
+  await expect(run("Triage bot")).toHaveAttribute("tabindex", "-1");
+  const box = (await run("Triage bot").boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  await run("Triage bot").click();
   await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeVisible();
   await expect(publishedBox(page)).toBeFocused();
   // Read once: a reload does not run it again.
@@ -106,12 +108,12 @@ test("the agents list: Run on published cards only, and it opens the agent as Ru
 
   // An agent with a form: its form opens.
   await visit(page, "run&theme=light");
-  await card("Feed reader").getByRole("link", { name: "Run Feed reader" }).click();
+  await run("Feed reader").click();
   await expect(page.getByRole("dialog", { name: "Run Feed reader" })).toBeVisible();
 
   await visit(page, "profile&role=viewer&theme=light");
   await expect(card("Triage bot")).toBeVisible();
-  await expect(page.locator("#main").getByRole("link", { name: /^Run / })).toHaveCount(0);
+  await expect(page.getByTestId("agent-card-run")).toHaveCount(0);
 });
 
 test("Home: Run again on an agent's runs row opens its page as Run does", async ({ page }) => {
