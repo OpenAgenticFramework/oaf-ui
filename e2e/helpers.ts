@@ -157,7 +157,7 @@ export async function openSection(page: Page, name: string): Promise<void> {
   const back = page.getByRole("button", { name: "Sections", exact: true });
   if (!(await list.isVisible()) && !(await back.isVisible())) await page.getByRole("tab", { name: "Edit", exact: true }).click();
   if (!(await list.isVisible())) await back.click();
-  // Pressed again if the press did not land: what loads above the list moves the rows under the pointer.
+  // Pressed again if the press did not land: what loads above the list moves the rows under the pointer (oaf-ui#344).
   await expect(async () => {
     if (!(await title.isVisible())) await list.getByRole("button", { name, exact: true }).click({ timeout: 2_000 });
     await expect(title).toBeVisible({ timeout: 2_000 });
