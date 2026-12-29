@@ -332,9 +332,9 @@ test("a template's form opened by the New agent modal has the name it was given 
 test("a workflow template's card shows what it takes, does and gives; an agent template's card does not", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const newsletter = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  expect(within(newsletter).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice. Can ask for approval." })).toBeVisible();
+  expect(within(newsletter).getByRole("img", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
   const leads = screen.getByRole("article", { name: "Lead finder" });
-  expect(within(leads).getByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toBeVisible();
+  expect(within(leads).getByRole("img", { name: "Manual start, then Agent, then Document." })).toBeVisible();
   // Only a header with a note is a stop of the keyboard.
   expect(within(leads).getByRole("img")).not.toHaveAttribute("tabindex");
   // Agent templates wait for a decision (morph plan Q5): their card is as it was.
@@ -361,7 +361,7 @@ test("the fixed trios cover the six workflow templates the service ships, and th
   await i18n.changeLanguage("es");
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Boletín" }, SLOW)) as HTMLElement;
-  expect(within(card).getByRole("img", { name: "Entrada: Horario. Proceso: Aprobación humana. Salida: Aviso. Puede pedir aprobación." })).toBeVisible();
+  expect(within(card).getByRole("img", { name: "Horario, luego Aprobación humana, luego Aviso. Puede pedir aprobación." })).toBeVisible();
 });
 
 test("a template that can send without asking says, on its header, that it can ask for approval", async () => {
@@ -371,11 +371,14 @@ test("a template that can send without asking says, on its header, that it can a
   fake.starters.items = [{ ...FAKE_NEWSLETTER, fields: FAKE_NEWSLETTER.fields.filter((f) => f.name !== "auto_send") }];
   const { unmount } = await renderSignedIn(fake, () => <Templates path="/templates" />);
   const plain = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  expect(within(plain).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice." })).toBeVisible();
+  expect(within(plain).getByRole("img", { name: "Schedule, then Human approval, then Notice." })).toBeVisible();
   unmount();
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
   const header = within(card).getByRole("img", { name: /Can ask for approval\.$/ });
-  await user.hover(header);
-  expect((await screen.findAllByText("Can ask for approval", {}, SLOW)).length).toBeGreaterThan(0);
+  // A stop of the keyboard (the note), whose focus shows the whole sentence with the note.
+  // Tab to it: the keyboard reaches it, and its focus is a keyboard one.
+  for (let i = 0; i < 40 && document.activeElement !== header; i++) await user.tab();
+  expect(header).toHaveFocus();
+  expect((await screen.findAllByText(/Can ask for approval\./, {}, SLOW)).length).toBeGreaterThan(0);
 });

@@ -1,7 +1,7 @@
 {
   "en": {
     "flowTrio": {
-      "label": "Input: {input}. Process: {process}. Output: {output}.",
+      "label": "{input}, then {process}, then {output}.",
       "unclassified": "Not classified",
       "incomplete": "Under construction",
       "incomplete_label": "Incomplete draft. {trio}",
@@ -39,7 +39,7 @@
   },
   "es": {
     "flowTrio": {
-      "label": "Entrada: {input}. Proceso: {process}. Salida: {output}.",
+      "label": "{input}, luego {process}, luego {output}.",
       "unclassified": "Sin clasificar",
       "incomplete": "En construcción",
       "incomplete_label": "Borrador incompleto. {trio}",

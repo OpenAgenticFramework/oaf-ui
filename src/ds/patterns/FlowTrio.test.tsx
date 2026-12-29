@@ -2,14 +2,15 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** The flow trio: three symbols from its own sprite, with arrows, words in both languages, and motion on hover only. */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { i18n } from "../../i18n";
 import { TooltipProvider } from "../components/tooltip";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, INCOMPLETE_ID, isIncompleteDraft, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
-import { FlowSprite, FlowTrio } from "./FlowTrio";
+import { ARROW_ID, FLOW_HOST, INCOMPLETE_ID, isIncompleteDraft, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
+import { FlowSprite, FlowTrio, NAME_DELAY_MS } from "./FlowTrio";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
@@ -18,8 +19,8 @@ afterEach(async () => {
 const hrefs = (root: Element) => [...root.querySelectorAll("use")].map((u) => u.getAttribute("href"));
 
 test("draws input, process and output in that order with an arrow between each, named in one sentence", () => {
-  render(<FlowTrio trio={{ input: "schedule", process: "approval", output: "notify" }} />);
-  const trio = screen.getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice." });
+  render(<TooltipProvider><FlowTrio trio={{ input: "schedule", process: "approval", output: "notify" }} /></TooltipProvider>);
+  const trio = screen.getByRole("img", { name: "Schedule, then Human approval, then Notice." });
   expect(hrefs(trio)).toEqual([
     "#oaf-flow-input-schedule",
     `#${ARROW_ID}`,
@@ -27,40 +28,40 @@ test("draws input, process and output in that order with an arrow between each, 
     `#${ARROW_ID}`,
     "#oaf-flow-output-notify",
   ]);
-  // Each symbol has its word in sight (the legend), not only in the name.
-  expect([...trio.querySelectorAll("[data-flow-word]")].map((w) => w.textContent)).toEqual(["Schedule", "Human approval", "Notice"]);
+  // Symbols only: no word in sight (the names are the header's name and its tooltips); the arrows are hidden.
+  expect(trio.textContent).toBe("");
+  for (const arrow of trio.querySelectorAll(".oaf-flow-link")) expect(arrow).toHaveAttribute("aria-hidden", "true");
 });
 
 test("says it in Spanish", async () => {
   await i18n.changeLanguage("es");
-  render(<FlowTrio trio={{ input: "manual", process: "agent", output: "document" }} />);
-  expect(screen.getByRole("img", { name: "Entrada: Inicio manual. Proceso: Agente. Salida: Documento." })).toBeVisible();
+  render(<TooltipProvider><FlowTrio trio={{ input: "manual", process: "agent", output: "document" }} /></TooltipProvider>);
+  expect(screen.getByRole("img", { name: "Inicio manual, luego Agente, luego Documento." })).toBeVisible();
 });
 
 test("a slot nothing says is drawn as unclassified", () => {
-  render(<FlowTrio trio={{ input: "api", process: "unclassified", output: "unclassified" }} />);
-  const trio = screen.getByRole("img", { name: "Input: API call. Process: Not classified. Output: Not classified." });
+  render(<TooltipProvider><FlowTrio trio={{ input: "api", process: "unclassified", output: "unclassified" }} /></TooltipProvider>);
+  const trio = screen.getByRole("img", { name: "API call, then Not classified, then Not classified." });
   expect(hrefs(trio).filter((h) => h === "#oaf-flow-unclassified")).toHaveLength(2);
 });
 
 test("an incomplete draft draws its unclassified slots as under construction and says it is an incomplete draft", () => {
-  render(<FlowTrio trio={{ input: "manual", process: "unclassified", output: "unclassified" }} incomplete />);
+  render(<TooltipProvider><FlowTrio trio={{ input: "manual", process: "unclassified", output: "unclassified" }} incomplete /></TooltipProvider>);
   const trio = screen.getByRole("img", {
-    name: "Incomplete draft. Input: Manual start. Process: Under construction. Output: Under construction.",
+    name: "Incomplete draft. Manual start, then Under construction, then Under construction.",
   });
   expect(trio).toHaveAttribute("data-flow-state", "incomplete");
   expect(hrefs(trio)).toEqual(["#oaf-flow-input-manual", `#${ARROW_ID}`, `#${INCOMPLETE_ID}`, `#${ARROW_ID}`, `#${INCOMPLETE_ID}`]);
   expect(hrefs(trio)).not.toContain("#oaf-flow-unclassified");
-  // The word is in sight too, not only in the name.
-  expect([...trio.querySelectorAll("[data-flow-word]")].map((w) => w.textContent)).toEqual(["Manual start", "Under construction", "Under construction"]);
+  expect(trio.textContent).toBe("");
   expect(trio.querySelectorAll("[data-flow-step][data-flow-incomplete]")).toHaveLength(2);
 });
 
 test("an incomplete draft says it in Spanish", async () => {
   await i18n.changeLanguage("es");
-  render(<FlowTrio trio={{ input: "unclassified", process: "agent", output: "unclassified" }} incomplete />);
+  render(<TooltipProvider><FlowTrio trio={{ input: "unclassified", process: "agent", output: "unclassified" }} incomplete /></TooltipProvider>);
   expect(
-    screen.getByRole("img", { name: "Borrador incompleto. Entrada: En construcción. Proceso: Agente. Salida: En construcción." }),
+    screen.getByRole("img", { name: "Borrador incompleto. En construcción, luego Agente, luego En construcción." }),
   ).toBeVisible();
 });
 
@@ -145,7 +146,72 @@ test("a tap opens the note and a second tap closes it (the tooltip by itself ign
     fireEvent.click(trio);
   };
   tap();
-  expect(await screen.findByRole("tooltip", { name: "Can ask for approval" })).toBeInTheDocument();
+  expect(await screen.findByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeInTheDocument();
   tap();
   expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
+/** A card the way the list draws one: the header, then the card's own link, the only stop of the keyboard. */
+function Card({ note }: { note?: string }) {
+  return (
+    <TooltipProvider>
+      <div className={FLOW_HOST}>
+        <FlowTrio trio={{ input: "manual", process: "agent", output: "document" }} note={note} />
+        <a href="/workflows/wf_1">Lead finder</a>
+      </div>
+    </TooltipProvider>
+  );
+}
+
+test("the header adds no stop of the keyboard to a card (without a note)", () => {
+  render(<Card />);
+  expect(screen.getByRole("img", { name: "Manual start, then Agent, then Document." })).not.toHaveAttribute("tabindex");
+});
+
+test("the card's keyboard focus shows the whole sentence as a tooltip, and leaving the card or Escape hides it", async () => {
+  const user = userEvent.setup();
+  render(<Card />);
+  const link = screen.getByRole("link", { name: "Lead finder" });
+  await user.tab();
+  expect(link).toHaveFocus();
+  expect(await screen.findByRole("tooltip", { name: "Manual start, then Agent, then Document." })).toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  await user.tab({ shift: true });
+  await user.tab();
+  expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+  await user.tab();
+  await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+});
+
+test("resting the pointer on a symbol names that step after a moment, even with the card's link over it", async () => {
+  vi.useFakeTimers();
+  try {
+    render(<Card />);
+    const host = screen.getByRole("link", { name: "Lead finder" }).parentElement!;
+    const steps = [...host.querySelectorAll<HTMLElement>("[data-flow-step]")];
+    // jsdom has no layout: give each step a box, side by side.
+    steps.forEach((step, i) => {
+      step.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 60, top: 0, bottom: 46, width: 60, height: 46, x: i * 100, y: 0, toJSON: () => ({}) });
+    });
+    fireEvent.pointerMove(host, { pointerType: "mouse", clientX: 130, clientY: 20 });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await act(async () => vi.advanceTimersByTime(NAME_DELAY_MS));
+    expect(screen.getByRole("tooltip", { name: "Agent" })).toBeInTheDocument();
+    // On to the next symbol: at once.
+    fireEvent.pointerMove(host, { pointerType: "mouse", clientX: 230, clientY: 20 });
+    await act(async () => undefined);
+    expect(screen.getByRole("tooltip", { name: "Document" })).toBeInTheDocument();
+    fireEvent.pointerLeave(host, { pointerType: "mouse" });
+    await act(async () => undefined);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the names are said in Spanish too", async () => {
+  await i18n.changeLanguage("es");
+  render(<Card note="Puede pedir aprobación" />);
+  expect(screen.getByRole("img", { name: "Inicio manual, luego Agente, luego Documento. Puede pedir aprobación." })).toBeVisible();
 });

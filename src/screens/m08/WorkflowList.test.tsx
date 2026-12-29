@@ -173,7 +173,7 @@ test("a card shows its summary's trio as its header, above the title, and moves 
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Morning digest");
-  const trio = within(card).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice." });
+  const trio = within(card).getByRole("img", { name: "Schedule, then Human approval, then Notice." });
   // The same header Templates draws (`FlowTrio`), first in the card, and its card is the one that moves it.
   expect(card.firstElementChild).toBe(trio);
   expect(card).toHaveClass(FLOW_HOST);
@@ -219,7 +219,7 @@ test("the trio comes with the list: no read per card beyond its last run", async
   for (const name of names) fake.workflows.plantTrio(fake.workflows.draft(name).id, { input: "manual", process: "agent", output: "document" });
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
-  await waitFor(() => expect(within(list).getAllByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toHaveLength(3));
+  await waitFor(() => expect(within(list).getAllByRole("img", { name: "Manual start, then Agent, then Document." })).toHaveLength(3));
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET")).toHaveLength(names.length));
   expect(fake.requestsTo("/v1/workflows", "GET")).toHaveLength(1);
   expect(fake.requests.filter((r) => r.path.startsWith("/v1/workflows/"))).toEqual([]);
@@ -236,7 +236,7 @@ test("a published workflow shows the trio its live version was published with, n
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Order sync");
   expect(within(card).getByText("Published")).toBeVisible();
-  expect(within(card).getByRole("img", { name: "Input: API call. Process: Tool. Output: Record." })).toBeVisible();
+  expect(within(card).getByRole("img", { name: "API call, then Tool, then Record." })).toBeVisible();
 });
 
 test("a draft whose trio has an unclassified slot shows the incomplete draft state, not the generic symbol", async () => {
@@ -246,7 +246,7 @@ test("a draft whose trio has an unclassified slot shows the incomplete draft sta
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Blank hooks");
   const trio = within(card).getByRole("img", {
-    name: "Incomplete draft. Input: Manual start. Process: Under construction. Output: Under construction.",
+    name: "Incomplete draft. Manual start, then Under construction, then Under construction.",
   });
   expect(trio).toHaveAttribute("data-flow-state", "incomplete");
   const used = [...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"));
@@ -261,7 +261,7 @@ test("a published workflow whose stored trio still holds unclassified (old data)
   fake.workflows.publishAsSomebody(old.id);
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
-  const trio = within(cardOf(list, "Old import")).getByRole("img", { name: "Input: API call. Process: Tool. Output: Not classified." });
+  const trio = within(cardOf(list, "Old import")).getByRole("img", { name: "API call, then Tool, then Not classified." });
   expect(trio).not.toHaveAttribute("data-flow-state");
   expect([...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"))).toContain("#oaf-flow-unclassified");
 });
@@ -274,7 +274,7 @@ test("the trio is said in Spanish too", async () => {
     fake.workflows.plantTrio(digest.id, { input: "schedule", process: "approval", output: "notify" });
     await renderSignedIn(fake, () => <WorkflowList />);
     const list = await screen.findByRole("list", { name: "Flujos de trabajo" }, { timeout: 5_000 });
-    expect(within(cardOf(list, "Resumen")).getByRole("img", { name: "Entrada: Horario. Proceso: Aprobación humana. Salida: Aviso." })).toBeVisible();
+    expect(within(cardOf(list, "Resumen")).getByRole("img", { name: "Horario, luego Aprobación humana, luego Aviso." })).toBeVisible();
   } finally {
     await i18n.changeLanguage("en");
   }
