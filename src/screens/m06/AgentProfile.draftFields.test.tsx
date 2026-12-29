@@ -34,6 +34,7 @@ async function openDraft(fake: FakeApi, name = "Open draft") {
 
 async function open(fake: FakeApi, agent: ReturnType<FakeApi["draftAgent"]>) {
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: agent.name });
   return agent;
 }
@@ -98,6 +99,7 @@ test("specialisation_stays_read_only_because_the_draft_change_does_not_take_it",
   // The frozen version is what shows while the draft cannot be typed in: here, while someone else holds it.
   fake.plantLock(published.id, "usr_2");
   await renderSignedIn(fake, () => <AgentProfile agentId={published.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await openSection(userEvent.setup(), "Configuration");
 
   expect(await screen.findByText("Billing")).toBeVisible();
@@ -324,6 +326,7 @@ test("every_new_field_is_read_only_while_somebody_else_holds_the_draft", async (
   const agent = fake.draftAgent("Invoice reader");
   fake.plantLock(agent.id, "usr_2");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByText(/is editing/);
   // Read-only, so typing could not even begin to take the lock.
   for (const label of ["Purpose", "Role", "Background knowledge"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly");

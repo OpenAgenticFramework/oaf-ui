@@ -1,0 +1,66 @@
+/*
+ * PushList and PushedHead (PushList.tsx; LAYOUT.md "PushList"). Tokens only (TOKENS.md rule 2): one grouped
+ * list with hairlines between 44 px rows, as the Edit sections of the agent page.
+ */
+.oaf-pushlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-lg);
+  background: var(--oaf-color-bg-surface);
+  overflow: hidden;
+}
+.oaf-pushlist > li + li { border-block-start: var(--oaf-border-width) solid var(--oaf-color-border); }
+.oaf-pushlist__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-md);
+  min-height: var(--oaf-size-target-min);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inset-md);
+}
+.oaf-pushlist__item:has(.oaf-pushlist__row:hover) { background: var(--oaf-color-bg-hover); }
+/* the ring inside the row: the list clips its corners */
+.oaf-pushlist__item:has(.oaf-pushlist__row:focus-visible) { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: calc(-1 * var(--oaf-focus-ring-width)); }
+.oaf-pushlist__row {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--oaf-color-fg);
+  font: inherit;
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  text-align: start;
+  cursor: pointer;
+}
+.oaf-pushlist__row::after { content: ""; position: absolute; inset: 0; }
+.oaf-pushlist__row:focus-visible { outline: none; }
+.oaf-pushlist__icon { flex: none; width: var(--oaf-size-icon-md); height: var(--oaf-size-icon-md); color: var(--oaf-color-fg-muted); }
+.oaf-pushlist__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.oaf-pushlist__summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--oaf-color-fg-muted);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+}
+.oaf-pushlist__chevron { flex: none; width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); color: var(--oaf-color-fg-muted); }
+@media (forced-colors: active) {
+  .oaf-pushlist__item:has(.oaf-pushlist__row:focus-visible) { outline-color: Highlight; }
+}
+
+.oaf-pushed-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--oaf-space-stack-xs); }
+.oaf-pushed-head__back { margin-inline-start: calc(-1 * var(--oaf-space-inline-sm)); }
+.oaf-pushed-head__title {
+  margin: 0;
+  font-size: var(--oaf-text-title-size);
+  line-height: var(--oaf-text-title-line);
+  font-weight: var(--oaf-font-weight-semibold);
+}
+.oaf-pushed-head__title:focus { outline: none; }
+.oaf-pushed-head__title:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }

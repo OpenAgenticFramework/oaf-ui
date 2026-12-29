@@ -138,6 +138,7 @@ test("a message to the draft first writes the change still waiting for its pause
   const fake = new FakeApi();
   const draft = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} autosaveMs={60_000} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Instructions"), "Try me.");

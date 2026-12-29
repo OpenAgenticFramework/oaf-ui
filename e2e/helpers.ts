@@ -141,13 +141,24 @@ export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void
  * `src/screens/m06/agentPageTest.ts`.
  *
  * Opens a tab of the panel (Chat, Edit, Runs, Versions) or a section of the Edit tab, choosing Edit
- * first when the section's tab is not on screen.
+ * first when the list of sections is not on screen and going Back from another section.
  */
 export async function openSection(page: Page, name: string): Promise<void> {
   const tab = page.getByRole("tab", { name, exact: true });
-  if ((await tab.count()) === 0) await page.getByRole("tab", { name: "Edit", exact: true }).click();
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if ((await tab.count()) > 0) {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    return;
+  }
+  // A section of Edit (agent-detail-4): one grouped list whose rows push the section in the panel, under Back.
+  const title = page.locator(".oaf-pushed-head").getByRole("heading", { level: 2, name, exact: true });
+  if (await title.isVisible()) return;
+  const list = page.getByRole("list", { name: "Edit sections" });
+  const back = page.getByRole("button", { name: "Sections", exact: true });
+  if (!(await list.isVisible()) && !(await back.isVisible())) await page.getByRole("tab", { name: "Edit", exact: true }).click();
+  if (!(await list.isVisible())) await back.click();
+  await list.getByRole("button", { name, exact: true }).click();
+  await expect(title).toBeVisible();
 }
 
 /** Chooses an action of the ⋯ menu ("Copy", "Unpublish", "Delete", "Export"). */

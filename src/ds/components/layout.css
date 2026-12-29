@@ -128,7 +128,9 @@
   min-width: 0;
   padding: var(--oaf-shell-ribbon-top) var(--oaf-space-inline-sm) var(--oaf-space-stack-sm) var(--oaf-space-inset-md);
 }
-.oaf-panel-head__row { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
+/* The row wraps when the heading's floor and the actions do not fit (large text): the actions go to a second line, at
+   its end, and stay on screen rather than past the panel's edge (review 313 P1-3, 313b P2-1). */
+.oaf-panel-head__row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
 .oaf-panel-head__heading {
   flex: 1 0 var(--oaf-canvas-name-min);
   min-width: var(--oaf-canvas-name-min);
@@ -141,7 +143,8 @@
 .oaf-panel-head__heading > .oaf-panel-head__title { flex: 1 1 auto; min-width: 0; }
 /* The agent's avatar before the heading (decorative), centred on the first row's control height. It
    takes room from the heading's box, never from the actions'; when that box is narrower than the
-   name's floor plus the avatar (96 + 32 + 8 px at the default text size, in rem), the avatar steps aside and the name keeps its room. */
+   name's floor plus the avatar (96 + 32 + 8 px at the default text size, in rem), the avatar shrinks to 20 px and the
+   name keeps the rest. It never leaves: the user's rule (2026-12-28), the agent's avatar is never lost. */
 .oaf-panel-head__leading {
   display: flex;
   flex: none;
@@ -150,7 +153,7 @@
   margin-block-start: calc((var(--oaf-text-title-line) - var(--oaf-size-control-md)) / 2);
 }
 @container (max-width: 8.4999rem) {
-  .oaf-panel-head__leading { display: none; }
+  .oaf-panel-head__leading .oaf-avatar { inline-size: 1.25rem; block-size: 1.25rem; }
 }
 .oaf-panel-head__title {
   margin: 0;
@@ -175,7 +178,7 @@
   justify-content: center;
 }
 /* `hit-gap-md` between its 36 px icon buttons: their 44 px regions touch, never overlap (TOKENS.md "Sizes"). */
-.oaf-panel-head__actions { flex: none; display: flex; align-items: center; gap: var(--oaf-space-hit-gap-md); min-height: var(--oaf-size-control-md); }
+.oaf-panel-head__actions { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--oaf-space-hit-gap-md); min-height: var(--oaf-size-control-md); }
 .oaf-panel-head__below {
   display: flex;
   align-items: center;
@@ -305,14 +308,30 @@
   backdrop-filter: var(--oaf-material-filter);
   border-block-start-color: var(--oaf-material-border);
 }
-.oaf-bsheet__peek { flex: none; display: flex; align-items: flex-start; min-width: 0; }
-.oaf-bsheet__peek .oaf-panel-head { padding-inline-end: 0; }
+.oaf-bsheet__peek { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.oaf-bsheet__peek-row { display: flex; align-items: flex-start; min-width: 0; }
+/*
+ * The grabber (sheet.tsx): a 36 x 5 bar centred in a full-width strip on top, the drag and tap zone. The strip
+ * stands in for the head's top padding (none here), so the sheet's head is hardly taller than without it.
+ */
+.oaf-bsheet__grabber {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--oaf-space-stack-md);
+  touch-action: none;
+  cursor: grab;
+}
+.oaf-bsheet__grabber-bar { width: 2.25rem; height: 0.3125rem; border-radius: var(--oaf-radius-pill); background: var(--oaf-color-border-strong); }
+@media (forced-colors: active) {
+  .oaf-bsheet__grabber-bar { background: CanvasText; }
+}
+.oaf-bsheet__peek .oaf-panel-head { padding-block-start: 0; padding-inline-end: 0; }
 .oaf-bsheet__toggle {
   flex: none;
   display: flex;
   align-items: center;
   min-height: var(--oaf-size-control-md);
-  margin-block-start: var(--oaf-shell-ribbon-top);
   padding-inline: var(--oaf-space-inline-xs) var(--oaf-space-inline-sm);
 }
 .oaf-bsheet__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transition: visibility 0s; }
@@ -320,8 +339,40 @@
   visibility: hidden;
   transition: visibility 0s linear var(--oaf-motion-duration-exit);
 }
-.oaf-bsheet .oaf-panel-tabs { gap: 0; overflow-x: auto; padding-inline: var(--oaf-space-inline-sm); }
-.oaf-bsheet .oaf-panel-tab { flex: 1 1 auto; justify-content: center; }
+/*
+ * On the phone the views are a segmented control (HIG segmented-controls.md, "no more than about five segments on
+ * iPhone"): words only, equal segments on an inset track, the chosen one raised on the surface with a strong edge
+ * and semibold (never colour alone). Still a real tablist (Radix): arrows, Home / End.
+ */
+.oaf-bsheet .oaf-panel-tabs {
+  gap: var(--oaf-space-inline-xs);
+  margin: 0 var(--oaf-space-inset-md) var(--oaf-space-stack-xs);
+  padding: var(--oaf-space-inline-xs);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-inset);
+  box-shadow: none;
+}
+.oaf-bsheet .oaf-panel-tab {
+  flex: 1 1 0;
+  justify-content: center;
+  height: auto;
+  min-height: var(--oaf-size-control-sm);
+  padding-inline: var(--oaf-space-inline-sm);
+  border-radius: var(--oaf-radius-sm);
+}
+.oaf-bsheet .oaf-panel-tab__icon { display: none; }
+.oaf-bsheet .oaf-panel-tab:hover { background: var(--oaf-color-bg-hover); }
+.oaf-bsheet .oaf-panel-tab[data-state="active"] {
+  background: var(--oaf-color-bg-surface);
+  font-weight: var(--oaf-font-weight-semibold);
+  box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
+}
+.oaf-bsheet .oaf-panel-tab[data-state="active"]::after { content: none; }
+@media (forced-colors: active) {
+  .oaf-bsheet .oaf-panel-tabs { border-block-end: var(--oaf-border-width) solid CanvasText; }
+  .oaf-bsheet .oaf-panel-tab[data-state="active"] { outline: var(--oaf-border-width-strong) solid Highlight; outline-offset: calc(-1 * var(--oaf-border-width-strong)); }
+}
 
 /* ---------- NavDrawer: docked in the page flow, or an overlay from the left edge over a scrim */
 .oaf-navdrawer {

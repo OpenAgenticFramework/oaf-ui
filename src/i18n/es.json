@@ -2147,6 +2147,7 @@
     "legend": {
       "button": "Leyenda",
       "title": "Qué muestra el diagrama",
+      "close": "Cerrar la leyenda",
       "shapes": "Formas",
       "states": "Estados de la ejecución",
       "edges": "Conexiones",

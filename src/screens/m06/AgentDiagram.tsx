@@ -24,12 +24,20 @@
  *   when the node is not the moment, and a result that came back failed is red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
  *   Chat's (the run's status and what it is doing); the lines only show where.
  * - **Each node is drawn in its role's shape** (`NodeShape`, the canvas's roles: inputs start, the agent and
- *   sub-agents agent, tools and hosts tool, knowledge data, outputs end), and the "Legend" in the tools
- *   island says what each shape means. Keyboard focus follows the shape.
+ *   sub-agents agent, tools and hosts tool, knowledge data, outputs end), and the "Legend" says what each
+ *   shape means: at the end of the tools row, or, on a phone, opened from the page's More menu
+ *   (`legendInMenu`). Keyboard focus follows the shape.
+ * - **The tools are one row above the diagram, in the page's flow** (agent-detail-2): the page's run
+ *   picker and the Diagram | List switch, then the Legend. Nothing floats over the diagram; the diagram
+ *   scrolls below the row (`.oaf-ad__scroll`).
  * - **A run's marks in each node** (`run.nodes`): its state's badge and timing ("Done · 16 s", "Working · 12 s"
  *   ticking each second); once the run is over, a node it provably did not use reads "Not used" and is drawn
  *   quiet. A node the events cannot speak for (a sub-agent, the hosts) stays unmarked.
- * - **Below 960 px** the stages stack top to bottom without lines; below 600 px the list is first.
+ * - **Below 960 px** the stages stack top to bottom with ONE directed connector between each pair of
+ *   stages (DS-8: inputs → agent → capabilities → output), drawn by the same rule as every edge: still with an
+ *   arrowhead at rest, lit while a node of either stage is pointed at or focused, flowing only while the run
+ *   is on it; a connector the run has passed is marked taken and still. Under reduced motion a mid chevron
+ *   points down. The diagram is the first view at every width.
  */
 import {
   Bot,
@@ -99,6 +107,44 @@ interface Edge {
   d: string;
   /** Which edge of a called node's pair this is (`pairPaths`); left out on a line with no return. */
   pair?: "call" | "result";
+  /**
+   * A stacked connector (below 960 px) joins two stages, not two nodes: the nodes of both stages (pointing at
+   * one lights it) and the node edges it stands for (the run's marks on them mark it).
+   */
+  joins?: { nodes: string[]; keys: string[]; /** Of `keys`, those that run against the stack (a result back up): never what makes it flow. */ up?: string[] };
+}
+
+/** The stages in their order, and the node edges a stacked connector into each stands for. */
+const STACK: readonly ("inputs" | "agent" | "capabilities" | "output")[] = ["inputs", "agent", "capabilities", "output"];
+
+/** The strongest mark among a stacked connector's node edges: failed, then live, then taken. */
+/**
+ * A stacked connector's mark from the node edges it stands for. Between the agent and its capabilities it stands for
+ * edges both ways (calls go down, results come up, `up`): it is live, and flows down, only for a live call; a live
+ * result alone draws it taken (lit and still), so its dashes never run against the data (review 313 P2-3).
+ */
+export function connectorRun(joins: { keys: string[]; up?: string[] }, edges: Readonly<Record<string, EdgeRun | undefined>>): EdgeRun | undefined {
+  const mark = strongestRun(joins.keys.map((k) => edges[k]));
+  if (mark !== "live") return mark;
+  const up = new Set(joins.up ?? []);
+  return joins.keys.some((k) => !up.has(k) && edges[k] === "live") ? "live" : "run";
+}
+
+export function strongestRun(marks: readonly (EdgeRun | undefined)[]): EdgeRun | undefined {
+  if (marks.includes("failed")) return "failed";
+  if (marks.includes("live")) return "live";
+  return marks.includes("run") ? "run" : undefined;
+}
+
+/**
+ * The run's mark on each stacked connector, in stage order. A connector with no mark of its own before one that
+ * has a mark is taken: the run passed that way to get further down (the pair to a called node is only marked
+ * while it is the moment, so the capabilities connector would otherwise go blank once the call is back).
+ */
+export function stackedRuns(own: readonly (EdgeRun | undefined)[]): (EdgeRun | undefined)[] {
+  const out = [...own];
+  for (let i = out.length - 2; i >= 0; i--) if (out[i] === undefined && out[i + 1] !== undefined) out[i] = "run";
+  return out;
 }
 
 /** A duration as a person says it: under a second, seconds, minutes and seconds, then hours and minutes. */
@@ -186,6 +232,8 @@ export const AgentDiagram = memo(
     a.idPrefix === b.idPrefix &&
     a.onOpen === b.onOpen &&
     a.runStatus === b.runStatus &&
+    a.legendInMenu === b.legendInMenu &&
+    a.legendOpen === b.legendOpen &&
     JSON.stringify(a.run ?? null) === JSON.stringify(b.run ?? null) &&
     JSON.stringify(a.data) === JSON.stringify(b.data),
 );
@@ -199,6 +247,10 @@ function AgentDiagramView({
   toolbar,
   run = null,
   runStatus,
+  legendInMenu = false,
+  legendOpen,
+  onLegendOpenChange,
+  legendReturnFocus,
 }: {
   data: AgentDiagramData;
   /** Prefix of every node's element id, so focus can be sent back to the node that opened the panel. */
@@ -206,8 +258,14 @@ function AgentDiagramView({
   selected: string | null;
   listView: boolean;
   onOpen(open: OpenNode): void;
-  /** The "View as list" switch, drawn in the floating island at the bottom start. */
+  /** The page's tools (the run picker, Diagram | List), first in the tools row above the diagram. */
   toolbar: ReactNode;
+  /** On a phone the Legend is an item of the page's More menu: no Legend button in the row, opened by `legendOpen`. */
+  legendInMenu?: boolean;
+  legendOpen?: boolean;
+  onLegendOpenChange?(open: boolean): void;
+  /** Where focus goes when the Legend opened from the menu closes (the More button). Stable. */
+  legendReturnFocus?(): HTMLElement | null;
   /** Where the latest draft run is, from Chat (`runHighlight`). */
   run?: RunHighlight | null;
   /** That run's own status, for the agent node's finer look (Queued, Starting, Timed out). */
@@ -232,7 +290,8 @@ function AgentDiagramView({
     const data = dataRef.current;
     const root = graphRef.current;
     if (!root) return;
-    if (window.getComputedStyle(root).getPropertyValue("--oaf-ad-lines").trim() === "none") {
+    const lines = window.getComputedStyle(root).getPropertyValue("--oaf-ad-lines").trim();
+    if (lines === "none") {
       setEdges((e) => (e.list.length === 0 ? e : { width: 0, height: 0, list: [] }));
       return;
     }
@@ -243,6 +302,36 @@ function AgentDiagramView({
       return { left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top, mid: (r.top + r.bottom) / 2 - origin.top };
     };
     const nodeBox = (id: string) => box(root.querySelector(`[data-node-id="${CSS.escape(id)}"]`));
+    if (lines === "stacked") {
+      // One straight connector down the middle, from the end of a stage to the heading of the next, a little
+      // short of both so the arrowhead does not touch the heading.
+      const stageBox = (id: string) => box(root.querySelector(`[data-stage="${id}"]`));
+      const x = Math.round(root.getBoundingClientRect().width / 2);
+      const nodesOf = (id: (typeof STACK)[number]) => (id === "agent" ? ["agent"] : (id === "inputs" ? data.inputs : id === "capabilities" ? data.capabilities : data.outputs).map((n) => n.id));
+      const keysInto = (id: (typeof STACK)[number]) =>
+        id === "agent"
+          ? data.inputs.map((n) => edgeKey(n.id, "agent"))
+          : id === "capabilities"
+            ? data.capabilities.flatMap((n) => [edgeKey("agent", n.id), edgeKey(n.id, "agent")])
+            : data.outputs.map((n) => edgeKey("agent", n.id));
+      const list: Edge[] = [];
+      for (let i = 1; i < STACK.length; i++) {
+        const above = stageBox(STACK[i - 1]);
+        const below = stageBox(STACK[i]);
+        if (!above || !below) continue;
+        const y1 = Math.round(above.bottom + 4);
+        const y2 = Math.round(below.top - 4);
+        if (y2 - y1 < 8) continue;
+        const nodes = [...nodesOf(STACK[i - 1]), ...nodesOf(STACK[i])];
+        // The keys that run against the stack (a tool's result back to the agent): never what makes it flow.
+        const up = STACK[i] === "capabilities" ? data.capabilities.map((n) => edgeKey(n.id, "agent")) : [];
+        list.push({ from: `stage-${STACK[i - 1]}`, to: `stage-${STACK[i]}`, d: `M${x},${y1} V${y2}`, joins: { nodes, keys: keysInto(STACK[i]), up } });
+      }
+      const stages = box(root.querySelector(".oaf-ad__stages"));
+      const next = { width: Math.ceil(stages?.right ?? 0), height: Math.ceil(stages?.bottom ?? 0), list };
+      setEdges((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+      return;
+    }
     const agent = nodeBox("agent");
     if (!agent) return;
     const capColumn = box(root.querySelector('[data-stage="capabilities"]'));
@@ -308,8 +397,16 @@ function AgentDiagramView({
     return () => observer.disconnect();
   }, [measure, listView]);
 
-  const active = (edge: Edge) => hover !== null && (edge.from === hover || edge.to === hover || (hover.startsWith("facet-") && edge.from === "agent"));
-  const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
+  const active = (edge: Edge) => {
+    if (hover === null) return false;
+    const node = hover.startsWith("facet-") ? "agent" : hover;
+    if (edge.joins) return edge.joins.nodes.includes(node);
+    return edge.from === hover || edge.to === hover || (node === "agent" && edge.from === "agent");
+  };
+  // The stacked connectors' marks, worked out together (a connector before a marked one is taken).
+  const stacked = edges.list.filter((e) => e.joins);
+  const stackedMarks = run ? stackedRuns(stacked.map((e) => connectorRun(e.joins!, run.edges))) : [];
+  const runOf = (edge: Edge): EdgeRun | undefined => (edge.joins ? stackedMarks[stacked.indexOf(edge)] : run?.edges[edgeKey(edge.from, edge.to)]);
   /** The run's current moment is this edge: a call in flight, or a result the agent has not taken in yet. */
   const momentOf = (edge: Edge) => edge.pair !== undefined && run?.moments[edge.pair === "call" ? edge.to : edge.from] === edge.pair;
   /** A pair edge a run is shown on but that is not its moment (nor a result that failed): dim, with its still dashes. */
@@ -516,88 +613,10 @@ function AgentDiagramView({
 
   return (
     <section aria-label={t("agent_page.diagram")} className="oaf-ad" data-view={listView ? "list" : "diagram"}>
-      {listView ? (
-        <div className="oaf-ad__outline">
-          <p className="oaf-ad__order">{t("agent_page.flow_order")}</p>
-          {stages.map((stage) => (
-            <section key={stage.id} aria-labelledby={`${idPrefix}-list-${stage.id}`} className="oaf-ad__outline-stage">
-              <h2 id={`${idPrefix}-list-${stage.id}`} className="oaf-ad__stage-title">
-                {stage.title}
-                {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
-              </h2>
-              <ul className="oaf-ad__nodes">{stage.body}</ul>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="oaf-ad__graph" ref={graphRef}>
-          <svg className="oaf-ad__lines" aria-hidden width={edges.width} height={edges.height} focusable="false">
-            <defs>
-              <marker id={`${idPrefix}-head`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark" />
-              </marker>
-              <marker id={`${idPrefix}-head-active`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--active" />
-              </marker>
-              <marker id={`${idPrefix}-head-failed`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--failed" />
-              </marker>
-            </defs>
-            {/* The run's lines last, so a live or failed one is drawn over the quiet lines it shares a trunk with. */}
-            {[...edges.list.filter((e) => runOf(e) === undefined), ...edges.list.filter((e) => runOf(e) !== undefined)].map((edge) => {
-              const taken = runOf(edge);
-              const now = momentOf(edge);
-              const lit = active(edge) || taken === "run" || taken === "live";
-              const head = taken === "failed" ? "-failed" : lit ? "-active" : "";
-              const mid = midChevron(edge.d);
-              const dim = (!active(edge) && ((hover !== null && taken === undefined) || quiet(edge))) || undefined;
-              return (
-                <g key={edgeKey(edge.from, edge.to)} data-edge={edgeKey(edge.from, edge.to)} data-pair={edge.pair}>
-                  <path
-                    d={edge.d}
-                    className="oaf-ad__line"
-                    data-active={active(edge) || undefined}
-                    data-run={taken}
-                    data-moment={now || undefined}
-                    data-dim={dim}
-                    markerEnd={`url(#${idPrefix}-head${head})`}
-                  />
-                  {/* The run is on this edge now: dashes travel along it, in the data's direction (red for a result
-                      that came back failed). */}
-                  {(taken === "live" || (now && taken === "failed")) && <path d={edge.d} className="oaf-ad__flow" data-run={taken} data-testid="edge-flow" />}
-                  {/* Under reduced motion the dashes stand still and this chevron, at the middle of the line's longest
-                      run, points the data's way (approved; agentPage.css shows it only then). */}
-                  {mid && (
-                    <path
-                      d="M-3,-4 L1,0 L-3,4"
-                      className="oaf-ad__mid"
-                      data-testid="edge-mid"
-                      transform={`translate(${mid.x} ${mid.y}) rotate(${mid.angle})`}
-                      data-active={active(edge) || undefined}
-                      data-run={taken}
-                      data-dim={dim}
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-          <ol className="oaf-ad__stages">
-            {stages.map((stage) => (
-              <li key={stage.id} className="oaf-ad__stage" data-stage={stage.id}>
-                <h2 className="oaf-ad__stage-title">
-                  {stage.title}
-                  {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
-                </h2>
-                <ul className="oaf-ad__nodes">{stage.body}</ul>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      <div className="oaf-ad__tools">
+      <div className="oaf-ad__tools" role="group" aria-label={t("agent_page.tools")} data-legend-in-menu={legendInMenu || undefined}>
         {toolbar}
         <CanvasLegend
+          className="oaf-ad__legend"
           roles={legendRoles}
           // A stopped node's badge says "Stopped", not its state's word: the legend lists the states as the nodes say them.
           states={run ? Object.values(run.nodes).filter((m) => !m.stopped).map((m) => m.state) : undefined}
@@ -605,9 +624,94 @@ function AgentDiagramView({
           // Queued, Starting and Timed out as the agent node draws them (feedback states, run mode).
           looks={run ? [lookOf("agent")].filter((look): look is StatusLook => look !== undefined) : undefined}
           edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined}
-          align="start"
-          placement="up"
+          align="end"
+          placement="down"
+          toggle={!legendInMenu}
+          open={legendOpen}
+          onOpenChange={onLegendOpenChange}
+          returnFocus={legendReturnFocus}
         />
+      </div>
+      <div className="oaf-ad__scroll">
+        {listView ? (
+          <div className="oaf-ad__outline">
+            <p className="oaf-ad__order">{t("agent_page.flow_order")}</p>
+            {stages.map((stage) => (
+              <section key={stage.id} aria-labelledby={`${idPrefix}-list-${stage.id}`} className="oaf-ad__outline-stage">
+                <h2 id={`${idPrefix}-list-${stage.id}`} className="oaf-ad__stage-title">
+                  {stage.title}
+                  {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
+                </h2>
+                <ul className="oaf-ad__nodes">{stage.body}</ul>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="oaf-ad__graph" ref={graphRef}>
+            <svg className="oaf-ad__lines" aria-hidden width={edges.width} height={edges.height} focusable="false">
+              <defs>
+                <marker id={`${idPrefix}-head`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark" />
+                </marker>
+                <marker id={`${idPrefix}-head-active`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--active" />
+                </marker>
+                <marker id={`${idPrefix}-head-failed`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--failed" />
+                </marker>
+              </defs>
+              {/* The run's lines last, so a live or failed one is drawn over the quiet lines it shares a trunk with. */}
+              {[...edges.list.filter((e) => runOf(e) === undefined), ...edges.list.filter((e) => runOf(e) !== undefined)].map((edge) => {
+                const taken = runOf(edge);
+                const now = momentOf(edge);
+                const lit = active(edge) || taken === "run" || taken === "live";
+                const head = taken === "failed" ? "-failed" : lit ? "-active" : "";
+                const mid = midChevron(edge.d);
+                const dim = (!active(edge) && ((hover !== null && taken === undefined) || quiet(edge))) || undefined;
+                return (
+                  <g key={edgeKey(edge.from, edge.to)} data-edge={edgeKey(edge.from, edge.to)} data-pair={edge.pair} data-stacked={edge.joins ? "" : undefined}>
+                    <path
+                      d={edge.d}
+                      className="oaf-ad__line"
+                      data-active={active(edge) || undefined}
+                      data-run={taken}
+                      data-moment={now || undefined}
+                      data-dim={dim}
+                      markerEnd={`url(#${idPrefix}-head${head})`}
+                    />
+                    {/* The run is on this edge now: dashes travel along it, in the data's direction (red for a result
+                        that came back failed). */}
+                    {(taken === "live" || (now && taken === "failed")) && <path d={edge.d} className="oaf-ad__flow" data-run={taken} data-testid="edge-flow" />}
+                    {/* Under reduced motion the dashes stand still and this chevron, at the middle of the line's longest
+                        run, points the data's way (approved; agentPage.css shows it only then). */}
+                    {mid && (
+                      <path
+                        d="M-3,-4 L1,0 L-3,4"
+                        className="oaf-ad__mid"
+                        data-testid="edge-mid"
+                        transform={`translate(${mid.x} ${mid.y}) rotate(${mid.angle})`}
+                        data-active={active(edge) || undefined}
+                        data-run={taken}
+                        data-dim={dim}
+                      />
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            <ol className="oaf-ad__stages">
+              {stages.map((stage) => (
+                <li key={stage.id} className="oaf-ad__stage" data-stage={stage.id}>
+                  <h2 className="oaf-ad__stage-title">
+                    {stage.title}
+                    {stage.count !== undefined && <span className="oaf-ad__stage-count">{stage.count}</span>}
+                  </h2>
+                  <ul className="oaf-ad__nodes">{stage.body}</ul>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
     </section>
   );

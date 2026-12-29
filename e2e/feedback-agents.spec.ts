@@ -14,7 +14,7 @@
  * `FEEDBACK_SHOTS` (a folder) saves the screenshots the report links.
  */
 import { expect, test, type Page } from "./fixtures";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, inTheme, settled, openSection } from "./helpers";
 import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const SHOTS = process.env.FEEDBACK_SHOTS;
@@ -104,6 +104,7 @@ test("the agent page's autosave: Saving in the activity tone, then saved in succ
   await page.goto(`/ds-gallery.html?screens&providers&profile&theme=light&at=${encodeURIComponent("/agents")}`);
   await page.locator("#main").getByRole("link", { name: "Open draft" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Open draft" })).toBeVisible();
+  await openSection(page, "Configuration");
   const state = page.getByTestId("save-state");
   // The 800 ms pause before a save is long enough to see Saving.
   await page.getByLabel("Instructions").fill("Answer briefly.");

@@ -255,7 +255,10 @@ function BuilderCanvas({
     refetchInterval: (query) => (publishAsked && query.state.data !== undefined && testGateOf(query.state.data.workflow) !== null ? gatePollMs : false),
   });
   const kinds = useQuery({ queryKey: NODE_KINDS_KEY, staleTime: Infinity, enabled: workflowId !== null, queryFn: () => listAllNodeKinds(client) });
-  const workflow = loaded.data?.workflow;
+  // A read that says the workflow is gone wins over the last good copy, which TanStack Query keeps when a
+  // refetch fails: once it is deleted (Discard, even with its conversation's close refused) it no longer shows.
+  const workflowGone = loaded.isError && asErrorBody(loaded.error).error.code === "workflow.not_found";
+  const workflow = workflowGone ? undefined : loaded.data?.workflow;
   const store = useCallback(
     (next: Workflow, etag: string | null) => {
       queryClient.setQueryData<Loaded>(workflowKey(next.id), (old) => ({ workflow: next, etag: etag ?? old?.etag ?? null }));
@@ -573,13 +576,12 @@ function BuilderCanvas({
   // Discard: a true draft goes and its conversation ends (DiscardBuild, `discardOffer`). Nothing is offered
   // until the builder knows what it builds; a published or stopped workflow is never a draft here.
   const closeConversation = maySend && !ended;
-  const workflowGone = loaded.isError && asErrorBody(loaded.error).error.code === "workflow.not_found";
   const discardTarget = discardOffer({
     kind: "workflow",
     changesKnown: changes.data !== undefined,
     changesFailed: changes.isError,
     id: workflowId,
-    item: workflow ?? (workflowGone ? null : undefined),
+    item: workflowGone ? null : workflow,
     readFailed: loaded.isError,
     mayDelete: actions.has(WORKFLOW_DELETE),
     mayClose: closeConversation,

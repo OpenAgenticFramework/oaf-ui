@@ -25,6 +25,16 @@ export type Draft = Record<string, string | boolean>;
 
 export const TEMPLATES_PATH = "/templates";
 
+/**
+ * The id an agent template's robot is drawn from: its slug, so the same template shows the same robot on every
+ * template surface (`AgentRobotAvatar`, TOKENS.md "Agent avatars"). A slug never looks like an agent id (`agt_…`).
+ * The agent made from it gets its own robot, from the id the service gives it (`UsedStarter.agents[].id`): that id
+ * exists only once the agent is made, so its robot is shown after creation, never before.
+ */
+export function templateRobotId(starter: Pick<Starter, "slug">): string {
+  return starter.slug;
+}
+
 /** What a template makes, drawn as the drawer draws Agents and Workflows. */
 export const KIND_ICON: Record<Starter["kind"], LucideIcon> = { agent: Bot, workflow: Workflow };
 
@@ -44,6 +54,18 @@ export const TEMPLATE_TRIOS: Readonly<Record<string, Trio>> = {
   "lead-finder": { input: "manual", process: "agent", output: "document" },
   "lead-research": { input: "manual", process: "agent", output: "document" },
 };
+
+/**
+ * The workflow templates that make at least one agent, read from oaf-api `src/oaf_api/starters/<module>.py` (the
+ * `agents` each builds; `lead-finder` and `market-research` build none). `GET /v1/starters` does not say, so the
+ * form's "gets its own robot" line reads it here; a slug not listed says nothing, rather than promise a robot.
+ */
+const WORKFLOWS_WITH_AGENTS: ReadonlySet<string> = new Set(["newsletter", "competitor-watch", "website-to-csv", "lead-research"]);
+
+/** Whether using `starter` makes an agent: every agent template does; a workflow template only when listed above. */
+export function makesAgents(starter: Pick<Starter, "slug" | "kind">): boolean {
+  return starter.kind === "agent" || WORKFLOWS_WITH_AGENTS.has(starter.slug);
+}
 
 /** The trio of the template `slug`, or null when the table has none. */
 export function trioOf(slug: string): Trio | null {

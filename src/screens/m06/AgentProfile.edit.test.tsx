@@ -42,6 +42,7 @@ const patches = (fake: FakeApi, agentId: string) => fake.requestsTo(`/v1/agents/
 
 /** Opening a draft takes no lock (oaf-ui#112): the person's first change does, and then it is theirs. */
 async function takeTheLock(fake: FakeApi, agentId: string) {
+  await openSection(userEvent.setup(), "Configuration");
   await fillIn(userEvent.setup(), await screen.findByLabelText("Instructions"), "Mine now.");
   await waitFor(() => expect(fake.agentLocks.get(agentId)?.holder).toBe(fake.me.user_id));
   await allSaved();
@@ -53,6 +54,7 @@ test("second_editor_sees_ana_is_editing_and_live_updates", async () => {
   const agent = fake.draftAgent("Invoice reader");
   fake.plantLock(agent.id, "usr_2");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
 
   // The holder is named, by name and not by id, and the view is read-only.
   expect(await screen.findByText("Bruno Díaz is editing. You're seeing a read-only copy that updates as they work.")).toBeVisible();
@@ -71,6 +73,7 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async () => {
   const agent = fake.draftAgent("Invoice reader");
   fake.plantLock(agent.id, "usr_2");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByText(/Bruno Díaz is editing/);
 
   const first = fake.agentRevisions.get(agent.id)!;
@@ -92,6 +95,7 @@ test("opening_a_draft_takes_no_lock_the_first_change_takes_it_and_a_quiet_while_
   const agent = fake.draftAgent("Open draft");
   const idle = controlledLockIdle((lockIdleMs) => <AgentProfile agentId={agent.id} {...FAST} lockIdleMs={lockIdleMs} />);
   const { unmount } = await renderSignedIn(fake, idle.ui);
+  await openSection(userEvent.setup(), "Configuration");
   // Viewing: current, and nothing taken, however long it stays open (oaf-ui#112: the assistant's own
   // lock call failed while the person only watched the builder). No Edit, Save or Done to choose.
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
@@ -153,6 +157,7 @@ test("an_admin_takes_over_and_a_builder_is_not_offered_it", async () => {
   // A fresh cache: the first render's holds the builder's `listRoles` answer.
   provideQueryClient(fake, createQueryClient());
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Take over editing" }));
   await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
@@ -166,6 +171,7 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   const agent = fake.draftAgent("Open draft");
   // A pause long enough that only leaving the field writes it.
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} autosaveMs={60_000} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   const before = fake.agentRevisions.get(agent.id);
@@ -393,6 +399,7 @@ test("a_free_draft_opens_for_typing_and_is_never_taken_unasked", { timeout: 15_0
   // Renewed 118 s ago: its 120 s lease ends in two seconds, and nobody renews it (a closed tab).
   fake.plantLock(agent.id, "usr_2", 118_000);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByText(/Bruno Díaz is editing/);
   expect(instructions()).toHaveAttribute("readonly");
   // No save happened, so every conditional poll answers 304: the lease's end is what frees it.
@@ -415,6 +422,7 @@ test("a_lock_granted_after_the_profile_closed_is_released", async () => {
   let grant: (r: Response) => void = () => undefined;
   fake.on("POST", `/v1/agents/${agent.id}/lock`, () => new Promise<Response>((resolve) => (grant = resolve)));
   const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
   await userEvent.setup().type(await screen.findByLabelText("Instructions"), "x");
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(1));
   unmount();
@@ -431,6 +439,7 @@ test("a_profile_closed_while_the_first_change_reads_the_draft_gives_the_lock_bac
   const agent = fake.draftAgent("Open draft");
   // No viewer polls in the way: the only read after taking the lock is its own fresh read.
   const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} lockPollMs={60_000} autosaveMs={60_000} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByLabelText("Instructions");
   // The lock is granted; the fresh read after it hangs until the profile has gone.
   let answer: () => void = () => undefined;
@@ -448,6 +457,7 @@ test("unsaved_changes_are_kept_and_said_so_when_the_lock_is_lost", async () => {
   const agent = fake.draftAgent("Open draft");
   // A pause long enough that the change is still unsaved when the lock goes.
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} autosaveMs={60_000} />);
+  await openSection(userEvent.setup(), "Configuration");
   await userEvent.setup().type(await screen.findByLabelText("Instructions"), "Half typed");
   await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
   // An admin takes it over behind the screen.
@@ -607,6 +617,7 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
  */
 async function openAiTab(fake: FakeApi, agentId: string) {
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...CALM} />);
+  await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { name: "Repository checkout" });
   await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByLabelText("Creativity");
