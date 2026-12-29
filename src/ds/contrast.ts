@@ -40,8 +40,8 @@ const ROLES = ["activity", "needs-you"] as const;
 const ROLE_FILLS = ROLES.map((r) => c(`${r}-bg`));
 /** Aliases of the tones (empty = info, blocked and offline = warning, online = success), each with its tint. */
 const ALIASES = ["empty", "blocked", "offline", "online"] as const;
-/** Every tone a banner or toast stripe (--oaf-feedback-stripe-width) is drawn in. */
-const STRIPE_TONES = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
+/** Every tone a banner or toast icon is drawn in (banners and toasts have no stripe: TOKENS.md "No coloured borders"). */
+const TONE_ICONS = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
 
 /**
  * The floating layer's material (tokens.css `--oaf-material-*`) is a tint at `material-opacity` over a blurred
@@ -67,6 +67,8 @@ export const TEXT_PAIRS: Pair[] = [
   // A card's title link or button while its card is hovered, focused (bg-hover) or pressed (bg-active): LinkCard,
   // the template card.
   ...on(c("accent"), [c("bg-hover"), c("bg-active")]),
+  // A diagram node with a problem: its danger words on the hovered fill (selected, the words turn to the ink).
+  [c("danger"), c("bg-hover")],
   ...on(c("fg-on-accent"), [c("accent"), c("accent-hover")]),
   ...on(c("fg-on-danger"), [c("danger"), c("danger-hover")]),
   ...FEEDBACK.flatMap((f) => on(c(f), [...BASE_SURFACES, c(`${f}-bg`)])),
@@ -94,12 +96,13 @@ export const TEXT_PAIRS: Pair[] = [
  * the diagram's edges, against every surface they are drawn on.
  */
 export const NON_TEXT_PAIRS: Pair[] = [
-  ...on(c("border-strong"), [...BASE_SURFACES, c("bg-hover"), c("bg-inset"), c("bg-canvas")]),
+  ...on(c("border-strong"), [...BASE_SURFACES, c("bg-hover"), c("bg-inset"), c("bg-selected"), c("bg-canvas")]),
   ["input-border", c("bg-surface")],
   ...on(c("accent"), [...BASE_SURFACES, c("bg-hover"), c("bg-canvas")]), // a filled button against its ground
   ...on(c("focus"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c)]),
   ...FEEDBACK.flatMap((f) => on(c(f), [c("bg-page"), c("bg-surface"), c(`${f}-bg`)])),
-  [c("danger"), c("bg-canvas")], // a node with a problem
+  // A node or facet with a problem: its warning icon on the canvas, and on the hovered or selected fill.
+  ...on(c("danger"), [c("bg-canvas"), c("bg-hover"), c("bg-selected")]),
   ...RUN_STATUSES.flatMap((s) =>
     on(`run-status-${s}-icon`, [`run-status-${s}-bg`, c("bg-page"), c("bg-surface"), c("bg-canvas")]),
   ),
@@ -116,19 +119,21 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ...on(c("fg"), MATERIAL_GROUNDS),
   ...on(c("fg-muted"), MATERIAL_GROUNDS),
   ...on(c("focus"), MATERIAL_GROUNDS),
-  // Feedback (src/ds/feedback.css): the activity ring, spinner, bar and dots, on every ground and on its track.
+  // Feedback (src/ds/feedback.css): the activity spinner, bar and dots, on every ground and on its track.
   ...on(c("activity"), [...BASE_SURFACES, c("bg-canvas"), c("activity-bg"), "activity-track"]),
-  ...on("activity-sheen", [c("activity-border")]),
+  // The working ring's darker head on its neutral track, and the attention ring on every ground.
+  ...on("activity-sheen", ["activity-ring-track"]),
+  ...on("attention-ring-color", [...BASE_SURFACES, c("bg-canvas")]),
   // Needs you: its icon and ring, and the solid fill's edge against the ground it sits on.
   ...on(c("needs-you"), [...BASE_SURFACES, c("bg-canvas"), c("needs-you-bg")]),
   ...on("run-status-waiting-fill", [...BASE_SURFACES, c("bg-canvas")]),
   ...on("run-status-waiting-ring", [...BASE_SURFACES, c("bg-canvas")]),
   ...on("canvas-node-ring-needs-you", [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
-  // The tone stripe of a banner (on its tint) or a toast (on the surface), wherever it is drawn.
-  ...STRIPE_TONES.flatMap((t) => on(c(t), [...BASE_SURFACES, c("bg-canvas"), c(`${t}-bg`)])),
+  // The tone icon of a banner (on its tint) or a toast (on the surface or its tile), wherever it is drawn.
+  ...TONE_ICONS.flatMap((t) => on(c(t), [...BASE_SURFACES, c("bg-canvas"), c(`${t}-bg`)])),
   // A blocked control's lock icon on the disabled fill.
   [c("blocked"), c("bg-disabled")],
-  // A field's invalid border and error icon.
+  // A field's invalid edge (neutral ink) and error icon.
   ...on("field-error-border", [...BASE_SURFACES]),
   // Illustrations (src/ds/illustration): each drawing's tint (white-grey, electric blue, Needs you teal) on its
   // own solid panel. Decorative, but drawn to the non-text minimum anyway; full ink with increased contrast.
@@ -165,11 +170,6 @@ export const STEP_MIN = 1.15;
 export const SUBTLE_STEP_PAIRS: Pair[] = on(c("bg-subtle"), [c("bg-page"), c("bg-surface")]);
 export const SUBTLE_STEP_MIN = 1.05;
 
-/**
- * Increased contrast only: a tinted banner's or panel's edge is its tone, so it reads as a line (3:1) on the grounds
- * it is drawn on. The standard theme draws these edges as decorative 40% mixes.
- */
-export const MORE_NON_TEXT_PAIRS: Pair[] = [...FEEDBACK, ...ROLES].flatMap((t) => on(c(`${t}-border`), BASE_SURFACES));
 
 /**
  * Status colours that must stay apart from the accent in hue (OKLCH, at least DISTINCT_MIN_HUE degrees in both
@@ -390,7 +390,7 @@ export function checkContrast(tokens: TokenSets, contrast: Contrast = "standard"
       ["non-text", NON_TEXT_PAIRS, 3],
     ];
     if (contrast === "more")
-      checks.push(["non-text", MORE_NON_TEXT_PAIRS, 3], ["step", STEP_PAIRS, STEP_MIN], ["step", SUBTLE_STEP_PAIRS, SUBTLE_STEP_MIN]);
+      checks.push(["step", STEP_PAIRS, STEP_MIN], ["step", SUBTLE_STEP_PAIRS, SUBTLE_STEP_MIN]);
     for (const [kind, pairs, min] of checks) {
       for (const [fg, bg] of pairs) {
         const ratio = contrastRatio(value(fg), value(bg));

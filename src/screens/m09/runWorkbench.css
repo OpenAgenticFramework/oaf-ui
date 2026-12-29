@@ -81,10 +81,14 @@
   background: var(--oaf-color-border-strong);
   opacity: 0.7;
 }
-.oaf-bench-handle:hover::after,
+/* hover strengthens the grip in the ink; keyboard focus draws it in the focus colour (no accent line at rest or on hover) */
+.oaf-bench-handle:hover::after {
+  opacity: 1;
+  background: var(--oaf-color-fg);
+}
 .oaf-bench-handle:focus-visible::after {
   opacity: 1;
-  background: var(--oaf-color-accent);
+  background: var(--oaf-color-focus);
 }
 .oaf-bench-handle[aria-orientation="vertical"] {
   inset-block: 0;
@@ -114,10 +118,10 @@
   }
 }
 
-/* The chosen step, wherever it is shown (timeline row, log link, trace row): a tint and a bar at its start. */
+/* The chosen step, wherever it is shown (timeline row, log link, trace row): the selection tint, no bar at its start
+   (TOKENS.md "No coloured borders"). */
 .oaf-current[aria-current="true"] {
   background: var(--oaf-color-bg-selected);
-  box-shadow: inset 3px 0 0 var(--oaf-color-accent);
 }
 @media (forced-colors: active) {
   .oaf-current[aria-current="true"] { outline: 2px solid Highlight; }

@@ -11,7 +11,6 @@ import {
   DISTINCT_FROM_ACCENT,
   hueDistance,
   mixSrgb,
-  MORE_NON_TEXT_PAIRS,
   NEUTRAL_MAX_CHROMA,
   NEUTRAL_TINT_CHROMA,
   NODE_STATE_RUN_STATUS,
@@ -144,7 +143,7 @@ test("the feedback pairs of the design notes are measured", () => {
   }
   expect(has(NON_TEXT_PAIRS, "color-activity", "activity-track")).toBe(true);
   expect(has(NON_TEXT_PAIRS, "canvas-node-ring-needs-you", "color-bg-canvas")).toBe(true);
-  // Every stripe tone on every ground and on its own tint.
+  // Every tone icon on every ground and on its own tint.
   for (const tone of ["success", "warning", "danger", "info", "activity", "needs-you", "empty", "blocked", "offline", "online"])
     for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-bg-canvas", `color-${tone}-bg`])
       expect(has(NON_TEXT_PAIRS, `color-${tone}`, bg), `${tone} on ${bg}`).toBe(true);
@@ -261,14 +260,6 @@ describe("increased contrast (prefers-contrast: more)", () => {
     expect(checkDistinctness(more, "more").filter((h) => !h.ok)).toEqual([]);
     // The step check belongs to the increased-contrast variant only.
     expect(checkContrast(tokens).some((r) => r.kind === "step")).toBe(false);
-  });
-
-  test("every tinted edge is its tone and reads as a line, the activity edge included", () => {
-    expect(MORE_NON_TEXT_PAIRS).toContainEqual(["color-activity-border", "color-bg-surface"]);
-    for (const theme of ["light", "dark"] as const) {
-      expect(more[theme]["color-activity-border"], theme).toBe(more[theme]["color-activity"]);
-      expect(ratio(more, theme, "color-activity-border", "color-bg-surface"), theme).toBeGreaterThanOrEqual(3);
-    }
   });
 
   test("the quiet fill keeps a step from the page, and the text selection shows on a selected row", () => {

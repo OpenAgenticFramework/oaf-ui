@@ -121,8 +121,8 @@ function RowLink({ link }: { link: IoRowLink }) {
       data-testid={link.testId}
       className={cn(
         "inline-flex h-control-sm flex-none items-center hit-target gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm text-caption font-semibold whitespace-nowrap text-accent",
-        "hover:border-accent hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        "aria-[current=true]:border-accent aria-[current=true]:bg-selected forced-colors:border-[LinkText] forced-colors:text-[LinkText]",
+        "hover:border-border-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        "aria-[current=true]:border-fg aria-[current=true]:bg-selected aria-[current=true]:shadow-[inset_0_0_0_1px_var(--oaf-color-fg)] forced-colors:border-[LinkText] forced-colors:text-[LinkText]",
       )}
     >
       <span className="underline underline-offset-2">{link.name}</span>

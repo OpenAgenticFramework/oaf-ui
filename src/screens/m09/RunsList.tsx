@@ -519,7 +519,7 @@ function NeedsYouCount({ count, more }: { count: number; more: boolean }) {
     <span
       ref={ref}
       data-testid="needs-you-count"
-      className="fb-ring-attention inline-flex min-w-5 items-center justify-center rounded-full bg-needs-you px-1.5 text-caption font-semibold text-fg-on-needs-you tabular-nums [--fb-tone:var(--oaf-color-needs-you)]"
+      className="fb-ring-attention inline-flex min-w-5 items-center justify-center rounded-full bg-needs-you px-1.5 text-caption font-semibold text-fg-on-needs-you tabular-nums"
     >
       {more ? t("runs.list_v1.needs_you_more", { count }) : count}
       {" "}

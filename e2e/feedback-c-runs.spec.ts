@@ -68,7 +68,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.evaluate((id) => (window as unknown as { __oafRunAsks(id: string): string }).__oafRunAsks(id), runId);
     const inline = card.getByTestId("pending-inline");
     await expect(inline).toBeVisible({ timeout: 30_000 });
-    await expect(inline).toHaveClass(/border-needs-you/);
+    await expect(inline).toHaveClass(/border-border-strong/);
     await inTheme(page, theme);
     await settled(page);
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/c-runs-card-needs-you-${theme}.png`, animations: "disabled" });

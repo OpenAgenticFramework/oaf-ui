@@ -198,7 +198,7 @@ function InFlightTurn({
   useEffect(() => onLine(line), [line, onLine]);
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
-      {/* The run card while the agent works (d-activity in-context agent chat): the activity ring sweeping
+      {/* The run card while the agent works (d-activity in-context agent chat): the neutral ring sweeping
           round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. Never
           busy, and no live region of its own: the chat's one status line says what changes. */}
       <div data-testid="chat-run-card" data-run-status={status} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>

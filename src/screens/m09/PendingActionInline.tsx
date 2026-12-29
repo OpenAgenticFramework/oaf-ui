@@ -35,6 +35,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, type Me } from "../../api/react";
 import type { RunStatus } from "../../api/runs";
+import { cn } from "../../ds/cn";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
@@ -234,8 +235,9 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
       data-testid="pending-inline"
       data-action={action.id}
       data-pending-status={action.status}
-      // Open, it is in the Needs you look: the needs-you edge, and the solid pill with its slow ring.
-      className={open ? "grid gap-2 rounded-md border-2 border-needs-you bg-surface p-3" : "grid gap-2 rounded-md border border-border bg-surface p-3"}
+      // Open, it is in the Needs you look: the strong neutral edge, and the solid pill with its slow ring (never a
+      // coloured border, TOKENS.md "No coloured borders").
+      className={cn("grid gap-2 rounded-md border bg-surface p-3", open ? "border-border-strong" : "border-border")}
     >
       <div className="flex flex-wrap items-center gap-2">
         {open && <StatusBadge state="waiting_for_person" icon={Hand} label={t("runs.pending.status.open")} />}

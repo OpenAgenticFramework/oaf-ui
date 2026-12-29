@@ -308,7 +308,7 @@ function WhatGoesIn({ bundle, picked, onChange }: { bundle: DefinitionBundle; pi
 
       {secrets.length > 0 && (
         // A warning (F-048): the warning tone with its stripe, its triangle tilting once; not the Needs you teal.
-        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4 text-fg">
+        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-transparent bg-warning-bg p-4 text-fg">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <TriangleAlert aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
             {t("portability.secrets_title")}
