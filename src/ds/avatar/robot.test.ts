@@ -17,7 +17,7 @@ test("known ids keep their robots (the approved mockups, .ux-redesign/avatars)",
   expect(fnv1a("")).toBe(0x811c9dc5);
   expect(fnv1a("agt_1")).toBe(fnv1a("agt_1"));
   // `corners`, `brows` and `expression` were appended later (words 7 to 9): the six before them are the approved ones.
-  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4, brows: 4, expression: 0 });
+  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4, brows: 0, expression: 0 }); // leaning brows dealt, no room on this face
   expect(robotFeatures("agt_1")).toEqual({ hue: 4, head: 3, eyes: 7, mouth: 0, antenna: 3, ears: 0, corners: 9, brows: 0, expression: 0 });
   expect(robotFeatures("agt_0190f6a1b2c3d4e5f60718293a4b5c6d")).toEqual({ hue: 7, head: 5, eyes: 2, mouth: 1, antenna: 3, ears: 1, corners: 9, brows: 1, expression: 0 });
   // The snapshot is the approved drawing: the corner pieces come in front of it, its flat brows after it.
@@ -335,7 +335,7 @@ test("the square, tv and tall heads with two antennas draw no corner ink, and th
 // Expressions (2026-12-29): brows (8th word) and the mouth's expression (9th word), only from 24 px. Most robots
 // draw neither, so most keep the face people know (reports/robot-expr-1229, the user's decision).
 
-test("brows and expressions are none for most robots: 6 in 10 without brows, 7 in 10 keep their mouth", () => {
+test("brows and expressions are none for most robots: about 7 in 10 draw no brows, 7 in 10 keep their mouth", () => {
   const brows = Array<number>(BROWS).fill(0);
   const expressions = Array<number>(EXPRESSIONS).fill(0);
   const n = 20000;
@@ -343,6 +343,9 @@ test("brows and expressions are none for most robots: 6 in 10 without brows, 7 i
   for (const id of sampleIds(n)) {
     const f = robotFeatures(id);
     brows[f.brows] += 1;
+    // The feature is the brows drawn: none where they have no room, never arched over a surprised mouth.
+    expect(f.brows === 0).toBe(browShapes(f.brows, f.head, f.eyes, f.expression).length === 0);
+    if (f.expression === 2) expect(f.brows).not.toBe(2);
     if (!f.mouth) {
       expect(f.expression).toBe(0); // no mouth, no expression (so the surprise rule follows a drawn "o")
       continue;
@@ -350,8 +353,12 @@ test("brows and expressions are none for most robots: 6 in 10 without brows, 7 i
     mouths += 1;
     expressions[f.expression] += 1;
   }
-  expect(brows[0] / n).toBeCloseTo(0.6, 1);
-  for (let k = 1; k < BROWS; k += 1) expect(brows[k] / n).toBeCloseTo(0.1, 1);
+  // 6 in 10 are dealt none and about 1 in 10 more are dealt brows with no room (50 of 192 combinations).
+  expect(brows[0] / n).toBeCloseTo(0.7, 1);
+  for (let k = 1; k < BROWS; k += 1) {
+    expect(brows[k] / n).toBeGreaterThan(0.05);
+    expect(brows[k] / n).toBeLessThanOrEqual(0.1);
+  }
   expect(expressions[0] / mouths).toBeCloseTo(0.7, 1);
   for (let k = 1; k < EXPRESSIONS; k += 1) expect(expressions[k] / mouths).toBeCloseTo(0.1, 1);
 });
