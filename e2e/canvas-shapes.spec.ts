@@ -186,11 +186,14 @@ test("on_a_phone_the_agent_tools_row_sits_beside_the_menu_and_the_legend_opens_f
  * Opens "Triage bot" (`agt_3` in `?profile`) at a width, the root text scaled (`scale` %, as a browser's text size
  * does). Straight to its address: a click on the list's link can land before the harness takes over and leave it.
  */
-async function openAgentAt(page: Page, width: number, scale = 100) {
+async function openAgentAt(page: Page, width: number, scale = 100, stageMayBeCovered = false) {
   await page.setViewportSize({ width, height: 844 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents/agt_3")}`);
   await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  // Where the open panel covers the stage (review 313c P2-1) the diagram is drawn but hidden under it.
+  const diagram = page.getByRole("region", { name: "Agent diagram", includeHidden: stageMayBeCovered });
+  if (stageMayBeCovered) await expect(diagram.getByTestId("run-picker-trigger")).toBeAttached({ timeout: FIRST_PAINT_MS });
+  else await expect(diagram).toBeVisible({ timeout: FIRST_PAINT_MS });
   if (scale !== 100) await page.evaluate((s) => (document.documentElement.style.fontSize = `${s}%`), scale);
 }
 
@@ -204,7 +207,8 @@ const pressable = (target: Locator) =>
 
 for (const width of [600, 768, 834]) {
   test(`at ${width} px the agent tools row is clear of both ribbons, the panel closed (review 313 P1-1)`, async ({ page }) => {
-    await openAgentAt(page, width);
+    // At 600 px the open panel covers the stage until it is closed (review 313c P2-1).
+    await openAgentAt(page, width, 100, true);
     // Below 960 px the open panel lies over the stage; closed, its ribbon floats at the stage's end.
     await page.getByRole("button", { name: "Close panel" }).click();
     const region = page.getByRole("region", { name: "Agent panel", includeHidden: true });
@@ -243,6 +247,25 @@ for (const width of [768, 900]) {
     // Closed, focus goes to the row's Legend button (More went with the panel).
     await legend.getByRole("button", { name: "Close the legend" }).click();
     await expect(tools.getByRole("button", { name: "Legend" })).toBeFocused();
+  });
+}
+
+for (const [width, scale] of [[600, 100], [639, 100], [700, 200], [768, 200]]) {
+  test(`at ${width} px and ${scale} % text with the panel open, no control of the tools row is under the panel (review 313c P2-1)`, async ({ page }) => {
+    await openAgentAt(page, width, scale, true);
+    const panel = page.getByRole("region", { name: "Agent panel" });
+    await expect(panel).toHaveAttribute("data-state", "open");
+    const tools = page.getByRole("group", { name: "Diagram tools", includeHidden: true });
+    const controls = [tools.getByTestId("run-picker-trigger"), tools.getByTestId("run-picker-all"), tools.locator(".oaf-segmented__item").first(), tools.locator(".oaf-segmented__item").last()];
+    // Each control is either pressable where it is drawn, or not shown at all (the panel covers the stage then).
+    for (const control of controls) {
+      await expect
+        .poll(async () => (!(await control.isVisible()) ? "not shown" : (await pressable(control)) ? "pressable" : "under something"), { message: `${await control.getAttribute("data-testid") ?? await control.textContent()}` })
+        .not.toBe("under something");
+    }
+    // The panel's own controls and the Menu button stay pressable.
+    await expect.poll(() => pressable(page.getByRole("button", { name: "Close panel" }))).toBe(true);
+    await expect.poll(() => pressable(page.getByRole("button", { name: "Menu", exact: true }))).toBe(true);
   });
 }
 

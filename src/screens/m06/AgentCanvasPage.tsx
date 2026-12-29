@@ -276,6 +276,12 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // The Legend lives in More on a phone, and below 960 px while the panel lies open over the row (or its Legend,
   // opened from there, still shows).
   const legendInMenu = phoneNow || (overlayNow && (open || legendFromMenu));
+  // 600 to 959 px with the panel open: the row ends at the panel's leading edge. When what is left there cannot
+  // hold the row's controls (600 to 639 px, and up to about 768 px at 200 % text: narrower than the run picker),
+  // the panel covers the stage, as the sheet does on a phone, rather than draw controls under it (review 313c P2-1;
+  // HIG split-views.md: a split view wants a regular width). The row's box does not depend on the panel's, so the
+  // check is stable once the stage is hidden.
+  const panelCovers = usePanelCoversRow(toolsRoot, !phoneNow && overlayNow && open, wide);
   const [peek, setPeek] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ target: NodeTarget; at: number } | null>(null);
   // The run picked for the diagram: `undefined` follows the default, `null` is "No run" chosen. A picked
@@ -561,7 +567,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   };
 
   return (
-    <div ref={toolsRoot} className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
+    <div ref={toolsRoot} className="oaf-agent-page" data-canvas-page="" data-panel-covers={panelCovers || undefined} style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
           Publish and ⋯ before the diagram. */}
       <AgentMenuLegendContext.Provider value={legendInMenu ? openLegend : null}>
@@ -616,4 +622,33 @@ export function AgentCanvasPage(props: CanvasPageProps) {
       </div>
     </div>
   );
+}
+
+/** What the tools row holds that a person presses. */
+const ROW_CONTROLS = "button, a[href], input, select, [role=radio], .oaf-segmented__item";
+
+/**
+ * True while the tools row (`.oaf-ad__tools` inside `root`) cannot hold its controls: one of them reaches past
+ * the row's own box (the box ends at the open panel's leading edge below 960 px). Checked again whenever the row or
+ * a control changes size (the text size, the run picked, the panel made wide). `active` false: never.
+ */
+function usePanelCoversRow(root: { current: HTMLElement | null }, active: boolean, wide: boolean): boolean {
+  const [covers, setCovers] = useState(false);
+  useLayoutEffect(() => {
+    const row = active ? root.current?.querySelector<HTMLElement>(".oaf-ad__tools") : null;
+    if (!row || typeof ResizeObserver === "undefined") return;
+    // The controls themselves, not the row's groups: a group (the picker's) shrinks to the row while its buttons spill out.
+    const controls = [...row.querySelectorAll<HTMLElement>(ROW_CONTROLS)];
+    const check = () => {
+      const box = row.getBoundingClientRect();
+      const boxes = controls.map((control) => control.getBoundingClientRect()).filter((r) => r.width > 0);
+      setCovers(box.width < 1 || boxes.some((r) => r.right > box.right + 1 || r.left < box.left - 1));
+    };
+    // An observer reports each box once when it starts watching it: that is the first check.
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    for (const control of controls) observer.observe(control);
+    return () => observer.disconnect();
+  }, [root, active, wide]);
+  return active && covers;
 }

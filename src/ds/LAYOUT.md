@@ -754,7 +754,13 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   Opening the Legend from More folds the sheet to its peek first, so the panel is never behind it. Between 600 and
   959 px, while the panel lies open over the stage, the row ends at the panel's leading edge and the Legend is in the
   panel's More too (opening it closes the panel; on close, focus goes to the row's Legend button); closed, the Legend
-  button is back in the row. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
+  button is back in the row. When the room left of the open panel cannot hold the row's controls (600 to 639 px at
+  100 % text, up to about 768 px at 200 %: narrower than the run picker), the panel covers the stage up to the Menu
+  ribbon's room, as the sheet does on a phone, and the stage is hidden (`data-panel-covers` on `.oaf-agent-page`,
+  measured from the row, so it follows the text size and the run's name): no control is ever drawn under the panel,
+  and Close panel brings the row and the diagram back. HIG `split-views.md › Phone (iOS)`: in a compact width "it's
+  difficult to display multiple panes without wrapping or truncating the content"; `layout.md › Size classes`: "you
+  can change the amount of functionality that's visible onscreen as the amount of space changes". HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
   functions".
 - **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
   page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,
