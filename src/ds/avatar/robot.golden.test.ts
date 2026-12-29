@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import golden from "./robot.golden.json";
-import { robot, robotFeatures, type RobotShape } from "./robot";
+import { cornerPieces, robot, robotFeatures, type RobotShape } from "./robot";
 
 /** The fixed sample: odd ids, the fake API's, and 200 real-looking ones (`agt_` and 32 hex) from a fixed seed. */
 function goldenIds(): string[] {
@@ -27,11 +27,12 @@ function goldenIds(): string[] {
 const SIX = ["hue", "head", "eyes", "mouth", "antenna", "ears"] as const;
 const hash = (shapes: RobotShape[]) => createHash("sha256").update(JSON.stringify(shapes)).digest("hex");
 
-/** What main draws: the six features, and the full and small drawings' shapes. */
+/** The six features, and the full and small drawings' shapes without the corner pieces drawn in front of them. */
 function pinned(id: string) {
   const f = robotFeatures(id);
   const features = Object.fromEntries(SIX.map((k) => [k, f[k]]));
-  return { features, full: hash(robot(id, 32).shapes), small: hash(robot(id, 16).shapes) };
+  const lead = cornerPieces(f.corners, f.head).length;
+  return { features, full: hash(robot(id, 32).shapes.slice(lead)), small: hash(robot(id, 16).shapes.slice(lead)) };
 }
 
 test("the six current features and their shapes are byte-identical to the pinned robots", () => {
