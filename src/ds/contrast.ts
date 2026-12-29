@@ -93,7 +93,7 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ...on(c("border-strong"), [...BASE_SURFACES, c("bg-hover"), c("bg-inset"), c("bg-canvas")]),
   ["input-border", c("bg-surface")],
   ...on(c("accent"), [...BASE_SURFACES, c("bg-hover"), c("bg-canvas")]), // a filled button against its ground
-  ...on(c("focus"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c)]),
+  ...on(c("focus"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c)]),
   ...FEEDBACK.flatMap((f) => on(c(f), [c("bg-page"), c("bg-surface"), c(`${f}-bg`)])),
   [c("danger"), c("bg-canvas")], // a node with a problem
   ...RUN_STATUSES.flatMap((s) =>
@@ -320,7 +320,7 @@ export function checkDistinctness(tokens: TokenSets, contrast: Contrast = "stand
  * reads a hue near 264 at chroma 0.003, pass.
  */
 export const NEUTRAL_MAX_CHROMA = 0.015;
-export const NEUTRAL_TINT_CHROMA = 0.01;
+export const NEUTRAL_TINT_CHROMA = 0.005;
 export const VIOLET_HUES: readonly [from: number, to: number] = [265, 345];
 
 export interface NeutralResult {
