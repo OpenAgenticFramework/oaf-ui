@@ -18,7 +18,7 @@ const HARNESS = "/ds-gallery.html";
 async function openTests(page: Page, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&providers&agent_tests&at=${encodeURIComponent("/agents")}${query}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await page.locator("#main").getByRole("link", { name: "Tested bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Tested bot", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Tested bot" })).toBeVisible();
   // Opening a draft takes no lock (oaf-ui#112): the first change does (slice C3b), and a draft opens on Edit.
   await expect(page.getByTestId("autosave-hint")).toBeVisible();

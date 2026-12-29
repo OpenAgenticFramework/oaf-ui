@@ -71,7 +71,7 @@ test("an owner changes the assistant's model, and the next assistant run uses it
 
 test("Home names the assistant's model, and Change model leads to Settings, Models", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=light&at=%2F`);
-  const change = page.locator("#main").getByRole("link", { name: "Change model" });
+  const change = page.locator("#main").getByRole("link", { name: "Change model", exact: true });
   await expect(change).toHaveAttribute("href", "/settings/models");
   // No second picker on Home once the assistant can work.
   await expect(page.locator("#main").getByRole("combobox")).toHaveCount(0);
@@ -119,7 +119,7 @@ test("the agent's own model on AI & Tools is unchanged by any of this", async ({
 
   // And the agent's own page still shows its own model on AI & Tools.
   await goInApp(page, "/agents");
-  await page.locator("#main").getByRole("link", { name: "Pinned bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Pinned bot", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Pinned bot" })).toBeVisible();
   await openSection(page, "AI & Tools");
   await expect(page.locator("#main").getByText("model-2").first()).toBeVisible();

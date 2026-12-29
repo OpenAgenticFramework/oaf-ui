@@ -124,7 +124,7 @@ test("Home: Run again on an agent's runs row opens its page as Run does", async 
   await expect(publishedBox(page)).toBeFocused();
 
   await visit(page, "assistant=ready&onboarded&home_since=items&lang=es&theme=light", "/");
-  await expect(page.locator("#main").getByRole("link", { name: "Ejecutar de nuevo: Meeting notes" })).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Ejecutar de nuevo: Meeting notes", exact: true })).toBeVisible();
 
   await visit(page, "assistant=ready&onboarded&home_since=items&role=viewer&theme=light", "/");
   await expect(page.locator("#main").getByRole("list", { name: "Runs" })).toBeVisible();

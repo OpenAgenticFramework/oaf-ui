@@ -142,7 +142,7 @@ test("a file this server cannot use is refused in plain words, not as a broken f
 
 test("Export on one agent's page, and on one workflow's, opens the screen with it already ticked", async ({ page }) => {
   await visit(page, "/agents", "&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Reader" }).click();
+  await page.locator("#main").getByRole("link", { name: "Reader", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Reader" })).toBeVisible();
   await chooseAction(page, "Export");
 
@@ -154,7 +154,7 @@ test("Export on one agent's page, and on one workflow's, opens the screen with i
 
   // The same action on a workflow, from its page's ⋯ menu (oaf-ui#114).
   await visit(page, "/workflows", "&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Digest" }).click();
+  await page.locator("#main").getByRole("link", { name: "Digest", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
   await chooseAction(page, "Export");
   await expect(page).toHaveURL(/\/workflows\/export\/wf_/);

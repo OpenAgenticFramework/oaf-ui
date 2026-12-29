@@ -162,7 +162,7 @@ test("on_a_phone_the_agent_tools_row_sits_beside_the_menu_and_the_legend_opens_f
   // Opened at phone size, as a phone does: the panel is the bottom sheet, the tools are in the top bar.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Triage bot", exact: true }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
   const tools = page.getByRole("group", { name: "Diagram tools" });
   await expect(tools.getByRole("radiogroup", { name: "Show the agent as" })).toBeVisible();

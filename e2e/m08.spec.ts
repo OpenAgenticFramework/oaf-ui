@@ -182,7 +182,7 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
     await settled(page);
     expect(await axe(page), `list ${theme}`).toEqual([]);
 
-    await page.locator("#main").getByRole("link", { name: "Support intake" }).click();
+    await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).click();
     await page.getByTestId("empty-canvas").getByRole("button", { name: "Manual start" }).click();
     await expect(page.getByTestId("node-panel")).toBeVisible();
     await settled(page);
@@ -195,7 +195,7 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
 
     await visit(page, "/workflows", "", theme);
     await inTheme(page, theme);
-    await page.locator("#main").getByRole("link", { name: "Invoice review" }).click();
+    await page.locator("#main").getByRole("link", { name: "Invoice review", exact: true }).click();
     await expect(page.getByTestId("workflow-lock")).toBeVisible();
     await settled(page);
     expect(await axe(page), `locked ${theme}`).toEqual([]);

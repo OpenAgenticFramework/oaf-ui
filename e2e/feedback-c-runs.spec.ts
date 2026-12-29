@@ -26,7 +26,7 @@ async function visit(page: Page, at: string, query = "") {
 
 /** Sends a message to Digest bot's published chat; its run card is what it returns. */
 async function sendInChat(page: Page) {
-  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Digest bot", exact: true }).click();
   const chat = page.getByTestId("chat-published");
   await chatReady(chat);
   await chat.getByLabel("Your message").fill("Summarise the week");

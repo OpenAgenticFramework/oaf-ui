@@ -38,7 +38,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ["light", "dark"] as const) {
       await page.goto(`${HARNESS}?screens&providers&knowledge=pages&at=${encodeURIComponent("/agents")}&theme=${theme}`);
-      await page.locator("#main").getByRole("link", { name: "Scan bot" }).click();
+      await page.locator("#main").getByRole("link", { name: "Scan bot", exact: true }).click();
       // On a phone the panel is a sheet, folded at first.
       if (width === 390) await page.getByRole("button", { name: /^Open (Chat|Edit)$/ }).click();
       await openSection(page, "Configuration");
@@ -114,7 +114,7 @@ test("test_knowledge_and_memory_pass_axe_and_the_keyboard", async ({ page }) => 
 
     // Back to the list (the page has no "All agents" link any more: the way out is the drawer or Back).
     await page.goBack();
-    await page.locator("#main").getByRole("link", { name: "Memory bot" }).click();
+    await page.locator("#main").getByRole("link", { name: "Memory bot", exact: true }).click();
     await openSection(page, "Memory");
     await expect(page.getByRole("table", { name: "Conversations" })).toBeVisible();
     await settled(page);

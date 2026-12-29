@@ -13,7 +13,7 @@ const HARNESS = "/ds-gallery.html";
 
 async function openTab(page: Page, agent: string, tab: string, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&providers&entry_points${query}&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: agent }).click();
+  await page.locator("#main").getByRole("link", { name: agent, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: agent })).toBeVisible();
   await openSection(page, tab);
 }

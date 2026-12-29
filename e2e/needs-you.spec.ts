@@ -21,7 +21,7 @@ async function visit(page: Page, at: string, query = "") {
 
 /** Sends a message to Digest bot's published chat and makes its run ask for an approval. */
 async function askInChat(page: Page) {
-  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Digest bot", exact: true }).click();
   const chat = page.getByTestId("chat-published");
   await chatReady(chat);
   await chat.getByLabel("Your message").fill("Email the summary to the team");
@@ -116,7 +116,7 @@ test("needs_you_answered_in_place_passes_axe", async ({ page }) => {
 test("a_run_that_comes_to_need_a_person_says_so_once_on_the_card_line", async ({ page }) => {
   test.setTimeout(90_000);
   await visit(page, "/agents", "&run&run_waits&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Digest bot", exact: true }).click();
   const chat = page.getByTestId("chat-published");
   await chatReady(chat);
   await chat.getByLabel("Your message").fill("Email the summary to the team");
