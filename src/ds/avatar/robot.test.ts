@@ -64,25 +64,32 @@ test("the generator and the tokens agree on the number of hues", () => {
 
 const sampleIds = (n: number) => Array.from({ length: n }, (_, i) => `agt_${(i * 2654435761 >>> 0).toString(16).padStart(8, "0")}${i.toString(16).padStart(24, "0")}`);
 
+/** The square, tv and tall heads with two antennas: no corner pieces (user decision 2026-12-29). */
+const NO_CORNERS = ["0-2", "2-2", "4-2"];
+
 test("corners spread evenly over their 12 options, and add combinations at small sizes", () => {
   const ids = sampleIds(12000);
   const counts = new Array(CORNERS).fill(0);
+  let drawing = 0;
   const looks = { before: new Set<string>(), after: new Set<string>() };
   for (const id of ids) {
     const f = robotFeatures(id);
-    counts[f.corners] += 1;
+    if (!NO_CORNERS.includes(`${f.head}-${f.antenna}`)) {
+      counts[f.corners] += 1;
+      drawing += 1;
+    }
     // The combinations below 24 px: no mouth, no ears.
     const small = [f.hue, f.head, f.eyes, f.antenna];
     looks.before.add(small.join());
     looks.after.add([...small, f.corners].join());
   }
   for (const n of counts) {
-    expect(n).toBeGreaterThan(12000 / CORNERS / 1.3);
-    expect(n).toBeLessThan((12000 / CORNERS) * 1.3);
+    expect(n).toBeGreaterThan(drawing / CORNERS / 1.3);
+    expect(n).toBeLessThan((drawing / CORNERS) * 1.3);
   }
-  // 1,920 small robots before, 23,040 after: 12,000 ids nearly fill the first and spread over the second.
+  // 1,920 small robots before, 20,928 after: 12,000 ids nearly fill the first and spread over the second.
   expect(looks.before.size).toBeLessThanOrEqual(1920);
-  expect(looks.after.size).toBeGreaterThan(9000);
+  expect(looks.after.size).toBeGreaterThan(8000);
 });
 
 test("corner pieces are drawn below 24 px too, first and in ink, so they never cover the face", () => {
@@ -256,13 +263,38 @@ test("corner pieces keep about 1 unit from the antenna on every head, antenna an
   expect(close).toEqual([]);
 });
 
-test("only the 13 head x antenna pairs that touched move their corner pieces; the rest keep the approved ones", () => {
+test("only the 10 head x antenna pairs that touched move their corner pieces; the rest keep the approved ones", () => {
   const moved: string[] = [];
   for (let head = 0; head < 6; head += 1) {
     for (let antenna = 1; antenna < 5; antenna += 1) {
-      if (JSON.stringify(cornerPieces(1, head, antenna)) !== JSON.stringify(cornerPieces(1, head, 0))) moved.push(`${head}-${antenna}`);
-      for (let kind = 0; kind < CORNERS; kind += 1) expect(cornerPieces(kind, head, antenna).length).toBe(cornerPieces(kind, head, 0).length);
+      if (NO_CORNERS.includes(`${head}-${antenna}`)) continue;
+      let differs = false;
+      for (let kind = 0; kind < CORNERS; kind += 1) {
+        const here = cornerPieces(kind, head, antenna);
+        const base = cornerPieces(kind, head, 0);
+        expect(here.length).toBe(base.length);
+        if (JSON.stringify(here) !== JSON.stringify(base)) differs = true;
+      }
+      if (differs) moved.push(`${head}-${antenna}`);
     }
   }
-  expect(moved.sort()).toEqual(["0-2", "0-4", "1-2", "1-4", "2-2", "2-4", "3-2", "3-4", "4-2", "4-3", "4-4", "5-2", "5-4"]);
+  expect(moved.sort()).toEqual(["0-4", "1-2", "1-4", "2-4", "3-2", "3-4", "4-3", "4-4", "5-2", "5-4"]);
+});
+
+test("the square, tv and tall heads with two antennas draw no corner ink, and their corners feature is none", () => {
+  for (const pair of NO_CORNERS) {
+    const [head, antenna] = pair.split("-").map(Number);
+    for (let kind = 0; kind < CORNERS; kind += 1) expect(cornerPieces(kind, head, antenna)).toEqual([]);
+  }
+  let seen = 0;
+  for (const id of sampleIds(6000)) {
+    const f = robotFeatures(id);
+    if (!NO_CORNERS.includes(`${f.head}-${f.antenna}`)) continue;
+    seen += 1;
+    expect(f.corners).toBe(0);
+    // None of the pieces any corners option would draw on this head (with the plain fit) is in the drawing.
+    const pieces = Array.from({ length: CORNERS }, (_, kind) => cornerPieces(kind, f.head, 0)).flat().map((p) => JSON.stringify(p));
+    for (const size of [16, 32]) for (const shape of robot(id, size).shapes) expect(pieces).not.toContain(JSON.stringify(shape));
+  }
+  expect(seen).toBeGreaterThan(400);
 });

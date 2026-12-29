@@ -14,8 +14,8 @@
  *    hue, head, eyes, mouth, antenna, ears, corners. A new feature is only ever appended (a later word), so
  *    every robot keeps the features it had; `corners` (2026-12-29) was appended this way and draws its
  *    pieces under the rest, so the earlier shapes are unchanged too (`robot.golden.test.ts`).
- * 3. Each feature is `word % options`. The option lists below are frozen: appending one changes every
- *    robot after it. A new look is a new style, not an edit of this one.
+ * 3. Each feature is `word % options` (corners: 0 on the pairs in NO_CORNERS). The option lists below are frozen:
+ *    appending one changes every robot after it. A new look is a new style, not an edit of this one.
  * 4. Colour is by class only (`oaf-avatar__ink`, `oaf-avatar__cut`, the tile) and the hue number; the
  *    stylesheet maps them onto the `--oaf-avatar-<hue>-*` tokens, so a theme change needs no new drawing
  *    and nothing is written inline.
@@ -25,7 +25,8 @@
  *
  * The drawing is on a 32 x 32 grid; the tile is the whole square. Measures behind the choices (8 hues,
  * 15,360 robots before corners, contrast in both themes): `.ux-redesign/avatars/report.md` (phase 1 of the
- * work). With corners: 184,320 combinations at full size, 23,040 small (without mouth and ears).
+ * work). With corners: 167,424 combinations at full size, 20,928 small (without mouth and ears); the square,
+ * tv and tall heads with two antennas draw no corners.
  */
 
 /** The number of avatar hues (`--oaf-avatar-0-*` … `--oaf-avatar-7-*` in tokens.css). */
@@ -115,36 +116,39 @@ const PIECE_SCALE = 1.25;
 /**
  * Where an antenna would touch the corner pieces, keyed `head-antenna`: the corner moves `dx` outward and `dy`
  * down and the pieces take `scale`, just enough to keep about 1 unit of air (`robot.test.ts` measures every
- * head x antenna x corners). The other pairs keep the corner and PIECE_SCALE.
+ * head x antenna x corners). The other pairs keep the corner and PIECE_SCALE, except NO_CORNERS.
  */
 const CORNER_CLEARANCE: Readonly<Record<string, { dx: number; dy: number; scale: number }>> = {
-  "0-2": { dx: 1, dy: 1, scale: 0.95 }, // square, two antennas
   "0-4": { dx: 0.5, dy: 0, scale: 1.15 }, // square, cap
   "1-2": { dx: 1, dy: 0.5, scale: 0.95 }, // round, two antennas
   "1-4": { dx: 0.5, dy: 0, scale: 1.15 }, // round, cap
-  "2-2": { dx: 1, dy: 1, scale: 0.85 }, // tv, two antennas
   "2-4": { dx: 0.5, dy: 0.5, scale: 1.15 }, // tv, cap
   "3-2": { dx: 1, dy: 0.5, scale: 1.05 }, // dome, two antennas
   "3-4": { dx: 0.5, dy: 0.5, scale: 1.15 }, // dome, cap
-  "4-2": { dx: 1, dy: 3, scale: 0.85 }, // tall, two antennas
   "4-3": { dx: 1, dy: 0, scale: 1.25 }, // tall, spike
   "4-4": { dx: 1, dy: 2, scale: 0.95 }, // tall, cap
   "5-2": { dx: 0.5, dy: 0.5, scale: 0.95 }, // chamfer, two antennas
   "5-4": { dx: 0, dy: 0, scale: 1.05 }, // chamfer, cap
 };
 
+/**
+ * Head and antenna pairs that never draw corner pieces: the square, tv and tall heads with two antennas. There
+ * the antennas stand over the corners, and pieces small enough to clear them did not read at 16 px (user
+ * decision 2026-12-29). Their `corners` feature is 0, so whatever tells robots apart counts them as none.
+ */
+const NO_CORNERS: ReadonlySet<string> = new Set(["0-2", "2-2", "4-2"]);
+
 /** The robot's features: the whole contract between an id and its picture. */
 export function robotFeatures(id: string): RobotFeatures {
   const next = splitmix32(fnv1a(id));
-  return {
-    hue: next() % ROBOT_HUES,
-    head: next() % HEADS.length,
-    eyes: next() % EYES,
-    mouth: next() % MOUTHS,
-    antenna: next() % ANTENNAS,
-    ears: next() % EARS,
-    corners: next() % CORNERS,
-  };
+  const hue = next() % ROBOT_HUES;
+  const head = next() % HEADS.length;
+  const eyes = next() % EYES;
+  const mouth = next() % MOUTHS;
+  const antenna = next() % ANTENNAS;
+  const ears = next() % EARS;
+  const word = next(); // always taken, so the words after it stay where they are
+  return { hue, head, eyes, mouth, antenna, ears, corners: NO_CORNERS.has(`${head}-${antenna}`) ? 0 : word % CORNERS };
 }
 
 const r = (n: number) => Math.round(n * 1000) / 1000;
@@ -247,6 +251,7 @@ function cornerPiece(kind: number, ax: number, ay: number, s: 1 | -1, k: number)
 
 /** The corner pieces for a head and its antenna, drawn first (under the robot): they only change its outline. */
 export function cornerPieces(kind: number, head: number, antenna: number): RobotShape[] {
+  if (NO_CORNERS.has(`${head}-${antenna}`)) return [];
   const fit = CORNER_CLEARANCE[`${head}-${antenna}`] ?? { dx: 0, dy: 0, scale: PIECE_SCALE };
   const ax = HEAD_CORNER[head][0] - fit.dx;
   const ay = HEAD_CORNER[head][1] + fit.dy;
