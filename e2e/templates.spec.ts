@@ -96,12 +96,12 @@ const moving = (page: Page, name: string) =>
 
 test("a workflow template's card has a still header with arrows; an agent template's card has none", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
-  const trio = card(page, "Newsletter").getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice. Can ask for approval." });
+  const trio = card(page, "Newsletter").getByRole("img", { name: "Schedule, then Human approval, then Notice. Can ask for approval." });
   await expect(trio).toBeVisible();
   await expect(trio.locator(".oaf-flow-symbol")).toHaveCount(3);
   await expect(trio.locator(".oaf-flow-arrow")).toHaveCount(2);
   for (const arrow of await trio.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
-  await expect(card(page, "Lead finder").getByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toBeVisible();
+  await expect(card(page, "Lead finder").getByRole("img", { name: "Manual start, then Agent, then Document." })).toBeVisible();
   await expect(card(page, "Answers from my documents").getByRole("img")).toHaveCount(0);
   // At rest nothing moves.
   await page.mouse.move(0, 0);
@@ -139,12 +139,12 @@ test("under reduced motion nothing moves on hover or focus, and the arrows stay"
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the header's symbols, words and arrows show in the ${theme} theme`, async ({ page }, info) => {
+  test(`the header's symbols and arrows show in the ${theme} theme`, async ({ page }, info) => {
     await visit(page, "/templates", `&theme=${theme}`);
     await inTheme(page, theme);
     const trio = card(page, "Newsletter").getByRole("img");
     await expect(trio).toBeVisible();
-    // Symbols and words in the text colour, arrows in the muted one: never the page colour (both themes).
+    // Symbols in the text colour, arrows in the muted one: never the page colour (both themes).
     const colours = await trio.evaluate((el) => ({
       ground: getComputedStyle(el).backgroundColor,
       symbol: getComputedStyle(el.querySelector(".oaf-flow-symbol")!).stroke,
@@ -160,15 +160,16 @@ for (const theme of ["light", "dark"] as const) {
 test("a template that can send without asking shows 'Can ask for approval' on hover and on keyboard focus", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   const header = card(page, "Newsletter").getByRole("img");
+  // The middle of the header is the process symbol: its name, with the note.
   await header.hover();
-  await expect(page.getByRole("tooltip", { name: "Can ask for approval" })).toBeVisible();
-  // Away from the header and not toward the tooltip above it (Radix keeps it open on the way to it).
+  await expect(page.getByRole("tooltip", { name: "Human approval. Can ask for approval." })).toBeVisible();
+  // Away from the header and not toward the tooltip above it.
   const box = (await header.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200, { steps: 4 });
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await header.focus();
   await expect(header).toBeFocused();
-  await expect(page.getByRole("tooltip", { name: "Can ask for approval" })).toBeVisible();
+  await expect(page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
   // A template that always asks has no note and no extra stop of the keyboard.
   await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
 });
@@ -178,7 +179,7 @@ test("on a touch screen a tap on the header shows 'Can ask for approval', and a 
   const page = await context.newPage();
   await visit(page, "/templates", "&theme=light");
   const header = card(page, "Newsletter").getByRole("img");
-  const note = page.getByRole("tooltip", { name: "Can ask for approval" });
+  const note = page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." });
   await header.tap();
   await expect(note).toBeVisible();
   await header.tap();
@@ -263,5 +264,60 @@ for (const theme of ["light", "dark"] as const) {
     await expect(main(page).getByTestId("new-agent-robot")).toBeVisible();
     await settled(page);
     expect(await axe(page)).toEqual([]);
+  });
+}
+
+test("symbols only: no word in a header, arrows hidden, the name in one sentence (en, es)", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  for (const name of ["Newsletter", "Lead finder"]) {
+    const header = card(page, name).locator(".oaf-flow-trio");
+    expect(await header.innerText(), name).toBe("");
+    for (const arrow of await header.locator(".oaf-flow-link").all()) await expect(arrow).toHaveAttribute("aria-hidden", "true");
+  }
+  await visit(page, "/templates", "&theme=light&lang=es");
+  await expect(main(page).getByRole("img", { name: "Inicio manual, luego Agente, luego Documento." })).toBeVisible();
+});
+
+test("the focus of a card's Use button names its steps in a tooltip, with no stop added", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  await page.mouse.move(0, 0);
+  const use = card(page, "Lead finder").getByRole("link", { name: "Use Lead finder" });
+  await use.focus();
+  await expect(page.getByRole("tooltip", { name: "Manual start, then Agent, then Document." })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+});
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`every template header is the same height, so cards line up (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await visit(page, "/templates", "&theme=light");
+    const heights = await main(page).locator(".oaf-flow-trio").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(1);
+    expect(new Set(heights).size, heights.join(", ")).toBe(1);
+  });
+}
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`a mixed row: an agent template's title lines up with the workflow templates' (${viewport.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await visit(page, "/templates", "&theme=light");
+    const offsets = await main(page)
+      .getByRole("article")
+      .evaluateAll((all) => all.map((c) => Math.round(c.querySelector("h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top)));
+    expect(offsets.length).toBe(3);
+    expect(new Set(offsets).size, offsets.join(", ")).toBe(1);
+    const space = card(page, "Answers from my documents").locator("[data-flow-space]");
+    await expect(space).toHaveAttribute("aria-hidden", "true");
+    // Agents only: no strip on the page, so no space is held.
+    await main(page).getByRole("radiogroup", { name: "Show" }).getByText("Agents").click();
+    await expect(main(page).getByRole("article")).toHaveCount(1);
+    await expect(main(page).locator("[data-flow-space]")).toHaveCount(0);
   });
 }

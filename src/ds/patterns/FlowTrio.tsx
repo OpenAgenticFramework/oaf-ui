@@ -9,24 +9,28 @@
  *   7 processes, 7 outputs, "unclassified", "under construction" and the arrow, all 24 by 24 strokes in
  *   `currentColor`.
  * - **Incomplete draft** (`incomplete`, see `isIncompleteDraft`): a draft whose trio has an unclassified slot draws
- *   each such slot "under construction" (a dashed ring with a pencil, word "Under construction") instead of the
+ *   each such slot "under construction" (a dashed ring with a pencil, named "Under construction") instead of the
  *   generic "unclassified" symbol, and its name starts with "Incomplete draft.". The other slots, the arrows and the
  *   motion are the same as any header.
- * - **Words.** The whole header is one image named in a sentence ("Input: Schedule. Process: Human approval.
- *   Output: Notice."); each symbol also has its word under it, so nobody has to guess what a symbol means.
+ * - **Symbols only** (user, 2026-12-28): no word under a symbol, so every header is the same height whatever the
+ *   language or the words, and cards line up within a card and across a grid row. The whole header is one image
+ *   named in one sentence ("Manual start, then Agent, then Document."), one stop for a screen reader. Each step's
+ *   name shows as a tooltip while the pointer rests on its symbol, and the whole sentence while its card holds the
+ *   keyboard focus (the card's own link or button: the header adds no stop of its own, except for a
+ *   `note`). Arrows are hidden from assistive technology.
  * - **Motion** (`flowTrio.css`): still at rest. While its card is hovered or holds the focus (the card carries
  *   `FLOW_HOST`), each symbol lifts in turn and a dot travels each arrow, input to output: transform and opacity only.
  *   Under reduced motion nothing moves; the arrows are always drawn, so the direction is never lost.
  *
  * Its words load with it (`i18n/lazy/flowTrio.json`), so it costs nothing to a page that does not draw it.
  */
-import { useRef, useState, type PointerEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Tooltip } from "../components/tooltip";
 import { cn } from "../cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, INCOMPLETE_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrioSlugs";
+import { ARROW_ID, FLOW_HOST, INCOMPLETE_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrioSlugs";
 import "./flowTrio.css";
 
 addCatalogue(words);
@@ -164,68 +168,194 @@ function SpriteUse({ id, className }: { id: string; className: string }) {
 }
 
 /**
- * The header itself. Its card adds `FLOW_HOST` to its own classes so it moves on hover or focus.
+ * **The strip's space, empty** (user, 2026-12-29): what a card with no strip shows at the top while other cards on the
+ * same page show one, so every title in a grid row starts at the same height. Nothing in sight (no box, no line) and
+ * nothing for assistive technology: an empty `aria-hidden` block of `--oaf-flow-trio-height`.
+ */
+export function FlowTrioSpace() {
+  return <div aria-hidden="true" data-flow-space="" className="oaf-flow-space" />;
+}
+
+/** How long the pointer rests on a symbol before its name shows (a tooltip, not a flicker across a grid). */
+export const NAME_DELAY_MS = 400;
+
+/**
+ * Which step the pointer is over and whether its card holds the keyboard focus. Read from the card (`FLOW_HOST`), not
+ * from the symbols: on a workflow card the card's stretched link lies over the header, so the symbols never get the
+ * pointer themselves, and a click anywhere still opens the card.
+ */
+function useCardAttention(header: RefObject<HTMLDivElement | null>) {
+  const [hovered, setHovered] = useState<Stage | null>(null);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const own = header.current;
+    if (!own) return;
+    const host = (own.closest(`.${FLOW_HOST}`) as HTMLElement | null) ?? own;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let shown: Stage | null = null;
+    // Escape hid the name under the pointer: none shows again until the pointer leaves the strip (WCAG 1.4.13).
+    let dismissed = false;
+    const show = (stage: Stage | null) => {
+      clearTimeout(timer);
+      if (stage === shown) return;
+      // The first name waits a moment; moving on to the next symbol (across its arrow) switches at once.
+      const apply = () => {
+        shown = stage;
+        setHovered(stage);
+      };
+      if (stage && !shown) timer = setTimeout(apply, NAME_DELAY_MS);
+      else {
+        timer = undefined;
+        apply();
+      }
+    };
+    const inside = (element: Element, event: globalThis.PointerEvent) => {
+      const box = element.getBoundingClientRect();
+      return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    };
+    const onMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      if (!inside(own, event)) {
+        dismissed = false;
+        show(null);
+        return;
+      }
+      if (dismissed) return;
+      const over = [...own.querySelectorAll<HTMLElement>("[data-flow-step]")].find((step) => inside(step, event));
+      // Over an arrow, between two symbols: the name shown (or on its way) stays until the next symbol.
+      if (over) show(over.dataset.flowStep as Stage);
+    };
+    const onLeave = () => {
+      dismissed = false;
+      show(null);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as Element;
+      let visible = true;
+      try {
+        visible = target.matches(":focus-visible");
+      } catch {
+        // A browser without :focus-visible: any focus counts.
+      }
+      setFocused(visible);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!host.contains(event.relatedTarget as Node | null)) setFocused(false);
+    };
+    // Escape, wherever the focus is: hides the name under the pointer (and the one on its way) and the sentence.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (shown || timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+        dismissed = true;
+        shown = null;
+        setHovered(null);
+      }
+      setFocused(false);
+    };
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerleave", onLeave);
+    host.addEventListener("focusin", onFocusIn);
+    host.addEventListener("focusout", onFocusOut);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("focusin", onFocusIn);
+      host.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [header]);
+  return { hovered, focused };
+}
+
+/**
+ * The header itself. Its card adds `FLOW_HOST` to its own classes so it moves, and names its steps, on hover or focus.
  *
  * `note` qualifies the process symbol (a template that may skip its approval step: "Can ask for approval"). It is
- * said in the header's name, the process word is dotted under, and the header becomes a stop of the keyboard with
- * the note as its tooltip, so a pointer, the keyboard and a tap all reach it (a tap opens it and a second tap, or one
- * elsewhere, closes it: the tooltip itself ignores touch).
+ * said in the header's name and in its tooltips, and the header becomes a stop of the keyboard with the note in its
+ * tooltip, so a pointer, the keyboard and a tap all reach it.
+ *
+ * A tap on the header (where nothing lies over it: a template card) opens the whole sentence, and a second tap, or one
+ * elsewhere, closes it: the tooltip itself ignores touch. On a workflow card a tap opens the card.
  *
  * `incomplete` marks an incomplete draft (`isIncompleteDraft`): its unclassified slots are drawn under construction.
  */
 export function FlowTrio({ trio, note, incomplete = false, className }: { trio: Trio; note?: string; incomplete?: boolean; className?: string }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  // Whether the press that ends in this click was a touch, and whether the note was open when it began.
+  const ref = useRef<HTMLDivElement>(null);
+  const { hovered, focused } = useCardAttention(ref);
+  // The tooltip says what the name already says, so the header has no description and a screen reader reads it once.
+  // Radix's trigger adds `aria-describedby` while it is open (and joins any value given to it): take it off after
+  // every render.
+  useLayoutEffect(() => {
+    ref.current?.removeAttribute("aria-describedby");
+  });
+  const [tapped, setTapped] = useState(false);
+  // Whether the press that ends in this click was a touch, and whether the sentence was open when it began.
   const tap = useRef({ touch: false, wasOpen: false });
   const onPointerDown = (event: PointerEvent) => {
-    tap.current = { touch: event.pointerType === "touch", wasOpen: open };
+    tap.current = { touch: event.pointerType === "touch", wasOpen: tapped };
   };
   const onClick = (event: MouseEvent) => {
     if (!tap.current.touch) return;
     event.preventDefault(); // keeps the tooltip's own click handler from closing it again
-    setOpen(!tap.current.wasOpen);
+    setTapped(!tap.current.wasOpen);
   };
   const building = (stage: Stage) => incomplete && trio[stage] === UNCLASSIFIED;
   const word = (stage: Stage) => t(building(stage) ? "flowTrio.incomplete" : wordKey(stage, trio[stage]));
+  const sentence = t("flowTrio.label", { input: word("input"), process: word("process"), output: word("output") });
+  const named = incomplete ? t("flowTrio.incomplete_label", { trio: sentence }) : sentence;
+  const label = note ? `${named} ${note}.` : named;
+  // One tooltip at a time: the step under the pointer, else the whole sentence for the focus or a tap.
+  const whole = !hovered && (focused || tapped);
   const step = (stage: Stage) => (
-    <span className="oaf-flow-step" data-flow-step={stage} data-flow-incomplete={building(stage) || undefined}>
-      <SpriteUse id={building(stage) ? INCOMPLETE_ID : symbolId(stage, trio[stage])} className="oaf-flow-symbol" />
-      <span data-flow-word className={cn("text-caption text-fg", note && stage === "process" && "underline decoration-dotted underline-offset-2")}>
-        {word(stage)}
+    <Tooltip
+      content={note && stage === "process" ? `${word(stage)}. ${note}.` : word(stage)}
+      open={hovered === stage}
+      onOpenChange={() => undefined}
+      side="top"
+    >
+      <span className="oaf-flow-step" data-flow-step={stage} data-flow-incomplete={building(stage) || undefined}>
+        <SpriteUse id={building(stage) ? INCOMPLETE_ID : symbolId(stage, trio[stage])} className="oaf-flow-symbol" />
       </span>
-    </span>
+    </Tooltip>
   );
   const link = (
-    <span className="oaf-flow-link text-fg-muted">
+    <span aria-hidden="true" className="oaf-flow-link text-fg-muted">
       <SpriteUse id={ARROW_ID} className="oaf-flow-arrow" />
       <span className="oaf-flow-pulse" />
     </span>
   );
-  const sentence = t("flowTrio.label", { input: word("input"), process: word("process"), output: word("output") });
-  const label = incomplete ? t("flowTrio.incomplete_label", { trio: sentence }) : sentence;
-  const header = (
-    <div
-      role="img"
-      aria-label={note ? `${label} ${note}.` : label}
-      data-flow-state={incomplete ? "incomplete" : undefined}
-      tabIndex={note ? 0 : undefined}
-      onPointerDown={note ? onPointerDown : undefined}
-      onClick={note ? onClick : undefined}
-      className={cn("oaf-flow-trio bg-subtle text-fg", note && "cursor-help", className)}
+  return (
+    <Tooltip
+      content={label}
+      open={whole}
+      onOpenChange={(open) => {
+        // It opens only for the card's focus or a tap, never by itself; a close (a tap elsewhere, another tooltip)
+        // ends the tap only: the focus's sentence follows the focus and Escape.
+        if (!open) setTapped(false);
+      }}
+      side="top"
     >
-      {step("input")}
-      {link}
-      {step("process")}
-      {link}
-      {step("output")}
-    </div>
-  );
-  return note ? (
-    <Tooltip content={note} open={open} onOpenChange={setOpen}>
-      {header}
+      <div
+        ref={ref}
+        role="img"
+        aria-label={label}
+        data-flow-state={incomplete ? "incomplete" : undefined}
+        tabIndex={note ? 0 : undefined}
+        onPointerDown={onPointerDown}
+        onClick={onClick}
+        className={cn("oaf-flow-trio bg-subtle text-fg", note && "cursor-help", className)}
+      >
+        {step("input")}
+        {link}
+        {step("process")}
+        {link}
+        {step("output")}
+      </div>
     </Tooltip>
-  ) : (
-    header
   );
 }

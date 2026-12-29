@@ -57,7 +57,8 @@ export function LinkCard({
   title: string;
   /**
    * Above the title, across the card: a workflow's flow trio (`FlowTrio`). Not interactive (the stretched link
-   * covers it); with none, the card starts at its title, so nothing is held for it.
+   * covers it); with none, the card starts at its title, unless the page passes the strip's empty space
+   * (`FlowTrioSpace`) so its title lines up with cards that have a strip.
    */
   header?: ReactNode;
   /** Before the title, on its first line: an agent's avatar (decorative, `aria-hidden`). */
