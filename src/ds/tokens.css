@@ -39,8 +39,11 @@
   --oaf-ref-gray-925: #13171c;
   --oaf-ref-gray-950: #0d1116;
   --oaf-ref-gray-1000: #000000;
-  --oaf-ref-ink-300: #8ea9ee;
-  --oaf-ref-ink-600: #2c4a9e;
+  /* blue: the accent (decision B). 300 dark, 600 light, 200 dark and 700 light with increased contrast */
+  --oaf-ref-blue-200: #7db8ff;
+  --oaf-ref-blue-300: #5fa7ff;
+  --oaf-ref-blue-600: #0050d7;
+  --oaf-ref-blue-700: #0044be;
   --oaf-ref-green-300: #5cc98a;
   --oaf-ref-green-700: #1d7a3e;
   --oaf-ref-green-bg-light: #edf6f0;
@@ -57,7 +60,7 @@
   --oaf-ref-teal-700: #0f6a7a;
   --oaf-ref-teal-bg-light: #eaf5f7;
   --oaf-ref-teal-bg-dark: #11262a;
-  /* magenta: the activity tone (OKLCH hue 346 light / 341 dark, 80 / 73 deg from the ink accent) */
+  /* magenta: the activity tone (OKLCH hue 346 light / 341 dark, 85 / 86 deg from the blue accent) */
   --oaf-ref-magenta-300: #fbb0e0;
   --oaf-ref-magenta-700: #a8237a;
   --oaf-ref-magenta-bg-light: #fbeef6;
@@ -142,8 +145,8 @@
   --oaf-ref-size-56: 3.5rem;
 
   /* brand: the only values an installation overrides (proposal §6.5). Re-run check:contrast after. */
-  --oaf-brand-accent: var(--oaf-ref-ink-600);
-  --oaf-brand-accent-dark: var(--oaf-ref-ink-300);
+  --oaf-brand-accent: var(--oaf-ref-blue-600);
+  --oaf-brand-accent-dark: var(--oaf-ref-blue-300);
   --oaf-brand-radius-scale: 1;
   --oaf-brand-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --oaf-brand-font-display: "IBM Plex Sans", "IBM Plex Sans Fallback", var(--oaf-brand-font-sans);
@@ -399,6 +402,18 @@
   --oaf-canvas-name-min: 6rem;
   --oaf-canvas-dot-gap: var(--oaf-space-stack-lg);
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
+}
+
+/* The accent with increased contrast: one step darker in light (accent text holds 4.5:1 on the 30% selected fill) and
+   one step lighter in dark (HIG color.md: an increased contrast option for each light and dark variant). It sets the
+   brand tokens on `:root` inside the media block, so an installation's `:root` override, read after this file, wins
+   here too: its own accent is kept with increased contrast unless its stylesheet brings its own
+   `@media (prefers-contrast: more)` value. */
+@media (prefers-contrast: more) {
+  :root {
+    --oaf-brand-accent: var(--oaf-ref-blue-700);
+    --oaf-brand-accent-dark: var(--oaf-ref-blue-200);
+  }
 }
 
 /* Theme values: light (the root without the `dark` class) */

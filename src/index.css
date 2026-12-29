@@ -216,6 +216,8 @@
   --text-xl--line-height: var(--oaf-text-heading-line);
   --text-2xl: var(--oaf-text-heading-size); /* legacy: heading (page h1) */
   --text-2xl--line-height: var(--oaf-text-heading-line);
+  /* only the three families of TOKENS.md rule 7: no Tailwind default (font-serif) is left */
+  --font-*: initial;
   --font-sans: var(--oaf-font-family-sans);
   --font-display: var(--oaf-font-family-display);
   --font-mono: var(--oaf-font-family-mono);
