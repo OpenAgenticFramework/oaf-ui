@@ -23,6 +23,8 @@ interface ChoiceCardCommon {
   title: ReactNode;
   /** The line under the title (its description); for a disabled option, the reason it is. */
   description: ReactNode;
+  /** A picture before the title, such as an agent's avatar; decorative (`aria-hidden`), the title names the option. */
+  lead?: ReactNode;
   /** A trailing badge or icon, centred on the card's height (`.oaf-choice__side`). */
   side?: ReactNode;
   value?: string;
@@ -54,7 +56,7 @@ export type ChoiceCardProps = InteractiveChoiceCardProps | ReadOnlyChoiceCardPro
 export function ChoiceCard(props: ChoiceCardProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const { title, description, side, value, className } = props;
+  const { title, description, lead, side, value, className } = props;
   if (props.readOnly) {
     return (
       <div
@@ -62,6 +64,7 @@ export function ChoiceCard(props: ChoiceCardProps) {
         data-value={value}
         className={cn("flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-ui", className)}
       >
+        {lead && <span className="shrink-0">{lead}</span>}
         <span className="grid min-w-0 flex-1 gap-stack-xs">
           <span className="font-medium text-fg">{title}</span>
           <span className="text-fg-muted">{description}</span>
@@ -92,6 +95,7 @@ export function ChoiceCard(props: ChoiceCardProps) {
         aria-describedby={descriptionId}
         onChange={onChange}
       />
+      {lead && <span className="shrink-0">{lead}</span>}
       <span className="grid min-w-0 flex-1 gap-stack-xs">
         <span id={titleId} className={cn("font-medium", disabled ? "text-fg-disabled" : "text-fg")}>
           {title}

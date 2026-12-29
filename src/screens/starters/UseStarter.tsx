@@ -7,6 +7,9 @@
  * sentence, then "Make it yours" with its fields and one primary. The service checks every value; a
  * refusal is shown under the field it names.
  *
+ * An agent template shows its own robot (`templateRobotId`) before its name, and the form says the agent will get its
+ * own robot: the agent's id, which its robot is drawn from, exists only once the service has made it.
+ *
  * The page ends on what was made and the step that is left (`MadeStarter`). `?name=` fills the name
  * in: New agent and New workflow send a template here with the name they were given.
  */
@@ -22,6 +25,7 @@ import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { LoadingLabel } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -30,7 +34,7 @@ import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { KeyEntry } from "./KeyEntry";
 import { MadeStarter } from "./MadeStarter";
-import { firstDraft, isComplete, isList, KIND_ICON, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
+import { firstDraft, isComplete, isList, KIND_ICON, local, makesAgents, refusalOf, startersQuery, TEMPLATES_PATH, templateRobotId, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
 
@@ -47,9 +51,16 @@ export function UseStarter({ slug }: { slug: string }) {
           <ArrowLeft aria-hidden />
           {t("nav.templates")}
         </ActionLink>
-        <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")}>
+        <PageHeader
+          title={starter ? local(starter.title, i18n.language) : t("nav.templates")}
+          // An agent template's own robot, the one its card shows; it stays after the agent is made, beside the agent's own.
+          leading={starter?.kind === "agent" ? <AgentRobotAvatar agentId={templateRobotId(starter)} size={32} /> : undefined}
+        >
           {starter && (
-            <Badge icon={KIND_ICON[starter.kind]}>{t(starter.kind === "agent" ? "starters.agent_template" : "starters.workflow_template")}</Badge>
+            // The robot says "agent" already: the agent template's badge carries the template icon, not a generic bot.
+            <Badge icon={starter.kind === "agent" ? LayoutTemplate : KIND_ICON.workflow}>
+              {t(starter.kind === "agent" ? "starters.agent_template" : "starters.workflow_template")}
+            </Badge>
           )}
         </PageHeader>
         {starter && <p className="text-sm text-fg-muted">{local(starter.summary, i18n.language)}</p>}
@@ -129,6 +140,12 @@ function StarterForm({ starter }: { starter: Starter }) {
         />
       ))}
       {error && !onField && (refusal?.field === "model" ? <NoModel /> : <ApiErrorMessage error={error} />)}
+      {/* What creating adds that the form does not show: the agent's own robot, drawn once it exists (MadeStarter). */}
+      {starter.kind === "agent" ? (
+        <p className="text-sm text-fg">{t("starters.own_robot")}</p>
+      ) : (
+        makesAgents(starter) && <p className="text-sm text-fg">{t("starters.own_robots")}</p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="submit"

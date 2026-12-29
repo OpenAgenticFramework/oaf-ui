@@ -26,6 +26,17 @@ function Group() {
 }
 
 describe("ChoiceCard", () => {
+  test("a lead picture sits before the title and leaves the name and description alone", () => {
+    render(
+      <ChoiceCard name="t" checked={false} title="SEO check" description="Reads your pages." lead={<span aria-hidden="true" data-testid="lead" />} onChange={() => undefined} />,
+    );
+    const radio = screen.getByRole("radio", { name: "SEO check" });
+    expect(radio).toHaveAccessibleDescription("Reads your pages.");
+    const lead = screen.getByTestId("lead");
+    expect(radio.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(lead.compareDocumentPosition(screen.getByText("SEO check")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   test("named by its title, described by its line; a disabled one says why", async () => {
     render(<Group />);
     const assistant = screen.getByRole("radio", { name: "With the assistant" });
