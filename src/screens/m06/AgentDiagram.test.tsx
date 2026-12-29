@@ -10,7 +10,7 @@ import type { Run, RunEvent } from "../../api/runs";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
-import { AgentDiagram, agentLook, runDuration, stackedRuns, strongestRun } from "./AgentDiagram";
+import { AgentDiagram, agentLook, connectorRun, runDuration, stackedRuns, strongestRun } from "./AgentDiagram";
 import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
 import { runHighlight, type RunHighlight } from "./runTrace";
 
@@ -243,6 +243,16 @@ describe("stacked connectors (DS-8)", () => {
     // Answering after the call came back (the pair is no longer the moment): the call's connector is taken.
     expect(stackedRuns(["run", undefined, "live"])).toEqual(["run", "run", "live"]);
     expect(stackedRuns([undefined, undefined, undefined])).toEqual([undefined, undefined, undefined]);
+  });
+
+  test("the_capabilities_connector_flows_down_for_a_live_call_and_stays_still_for_a_live_result", () => {
+    const joins = { keys: ["agent>tool", "tool>agent"], up: ["tool>agent"] };
+    // A call in flight goes down, as the connector does: it flows.
+    expect(connectorRun(joins, { "agent>tool": "live" })).toBe("live");
+    // A result coming back goes up: lit and still, never dashes running down against it.
+    expect(connectorRun(joins, { "tool>agent": "live" })).toBe("run");
+    expect(connectorRun(joins, { "tool>agent": "failed" })).toBe("failed");
+    expect(connectorRun({ keys: ["in>agent"] }, { "in>agent": "live" })).toBe("live");
   });
 });
 

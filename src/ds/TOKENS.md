@@ -211,7 +211,8 @@ Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), e
 one by hand.
 
 - **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
-  `alt=""`. It never replaces the name, a status or an action.
+  `alt=""`. It never replaces the name, a status or an action. It is never hidden where its agent is named (the
+  user's rule, 2026-12-28): a panel head too narrow for it at 32 px shows it at 20 px.
 - **Sizes** (`size`): 16 or 20 inline (a meta line, a chat label), 24 in rows and canvas steps, 28 in the agent's
   diagram tile, 32 in cards and headers; 48 and 64 exist for an empty state or a large head.
 - **Colours** are component tokens, read only by `avatar/avatar.css`: `--oaf-avatar-<0..7>-ink` (the robot) and

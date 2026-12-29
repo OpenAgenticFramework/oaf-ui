@@ -102,10 +102,18 @@ export function BottomSheet(props: BottomSheetProps) {
     grab.current = null;
     if (!start || start.id !== e.pointerId) return;
     const dy = e.clientY - start.y;
-    // No focus move for a pointer gesture: the person is looking at the sheet, not tabbing into it.
-    if (Math.abs(dy) <= TAP_SLOP) setExpanded(!expanded);
-    else if (dy <= -GRAB_DISTANCE && !expanded) setExpanded(true);
-    else if (dy >= GRAB_DISTANCE && expanded) setExpanded(false);
+    // No focus move for a pointer gesture: the person is looking at the sheet, not tabbing into it. Except when it folds
+    // with focus inside its body (the Chat composer, say): the body goes inert, so focus moves to the expand button
+    // rather than drop to the page (review 313 P2-4).
+    const fold = () => {
+      if (bodyRef.current?.contains(document.activeElement)) focusAfter.current = "toggle";
+      setExpanded(false);
+    };
+    if (Math.abs(dy) <= TAP_SLOP) {
+      if (expanded) fold();
+      else setExpanded(true);
+    } else if (dy <= -GRAB_DISTANCE && !expanded) setExpanded(true);
+    else if (dy >= GRAB_DISTANCE && expanded) fold();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {

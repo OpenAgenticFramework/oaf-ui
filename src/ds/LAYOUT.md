@@ -575,7 +575,9 @@ animations". This replaced the earlier rule that every edge always shows a loopi
   dashes and an arrowhead at rest; lit and flowing while a node of either stage is pointed at or focused; while a
   run is on the diagram it takes the strongest mark of the node edges it stands for (failed, then live, then taken),
   and a connector before a marked one is taken (the run passed that way), so only the connector into the stage the
-  run is in flows. Under reduced motion it is still and its mid chevron points down. The connectors are measured
+  run is in flows. A connector stands for edges both ways only between the agent and its capabilities (calls go
+  down, results come up): it flows down for a live call; a live result alone draws it lit and still, so its dashes
+  never run against the data. Under reduced motion it is still and its mid chevron points down. The connectors are measured
   from the stages (`--oaf-ad-lines: stacked` in `agentPage.css`), never hidden: HIG `layout.md › Size classes`,
   "Keep functionality the same as size classes change". Checked at 390 px in `e2e/diagram-flow.spec.ts`.
 
@@ -648,9 +650,15 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   it floats over the canvas; on a phone it sits in the list's flow, in the content layer, and is flat there.
 - **The agent diagram's tools row** (agent-detail-2): the run picker, Diagram | List (`Segmented iconOnly`) and the
   Legend are one row above the diagram, in the page's flow on the ribbons' line, never over the diagram; the
-  diagram scrolls below it (`.oaf-ad__scroll`). It sits on the canvas with no material (nothing floats). On a phone
-  it starts after the Menu button's room, on one line: the picker takes what is left and cuts its words with an
-  ellipsis. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
+  diagram scrolls below it (`.oaf-ad__scroll`). It sits on the canvas with no material (nothing floats). Below 960 px
+  the ribbons float over the stage's edges, so the row starts after the Menu ribbon's room and, while the panel is
+  closed (600 to 959 px), ends before the panel ribbon's: nothing in it is under a ribbon. On a phone the picker never
+  shrinks below its words: when the row cannot hold it beside Diagram | List (320 px) the row wraps onto a second line,
+  and the picker fills what is left of its line. With large text (the stage narrower than 18 rem: 150 % and up at
+  390 px) the row goes below the Menu button, across the stage, instead of beside it (a rem container query, so it
+  follows the text size). Only with the Legend in the More menu does its
+  panel leave the row's flow (`data-legend-in-menu`); elsewhere (the builder) the Legend button stays in the row.
+  Opening the Legend from More folds the sheet to its peek first, so the panel is never behind it. HIG: `layout.md › Visual hierarchy`, "Group related items to clearly express related information or
   functions".
 - **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
   page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,

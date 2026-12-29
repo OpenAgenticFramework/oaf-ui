@@ -308,6 +308,20 @@ describe("BottomSheet", () => {
     expect(region).toHaveAttribute("data-state", "peek");
   });
 
+  test("a drag that folds the sheet while focus is in its body moves focus to the expand button, never to the page", () => {
+    render(
+      <BottomSheet label="Agent panel" peek={<h2>Agent</h2>} labels={{ expand: "Open Chat", collapse: "Close panel" }} defaultExpanded>
+        <textarea aria-label="Message" />
+      </BottomSheet>,
+    );
+    const grabber = screen.getByTestId("sheet-grabber");
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    fireEvent.pointerDown(grabber, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(grabber, { clientY: 200, pointerId: 1 });
+    expect(screen.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "peek");
+    expect(screen.getByRole("button", { name: "Open Chat" })).toHaveFocus();
+  });
+
   test("test_peek_height_is_measured_with_a_resize_observer", () => {
     let report: (() => void) | undefined;
     vi.stubGlobal(

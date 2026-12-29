@@ -57,12 +57,15 @@ test("the agent page's head and its diagram's agent node show the agent's avatar
   await expectAvatars(page.locator('[data-node-id="agent"]'), 28, 1);
 });
 
-test("a narrow panel head keeps the name's room: the avatar steps aside and the close button stays inside", async ({ page }) => {
+test("a narrow panel head keeps its avatar, smaller, and the close button stays inside", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(`/ds-gallery.html?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent&lang=es`);
   const panel = page.getByRole("region", { name: "Panel del agente" });
   await expect(panel).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(panel.locator(".oaf-panel-head").getByTestId("agent-avatar")).toBeHidden();
+  // Never lost (the user's rule, 2026-12-28): at 20 px where the head is narrow.
+  const avatar = panel.locator(".oaf-panel-head").getByTestId("agent-avatar");
+  await expect(avatar).toBeVisible();
+  expect(Math.round((await avatar.boundingBox())!.width)).toBe(20);
   const box = (await panel.boundingBox())!;
   const close = (await panel.getByRole("button", { name: "Cerrar panel" }).boundingBox())!;
   expect(close.x + close.width).toBeLessThanOrEqual(box.x + box.width + 1);

@@ -82,6 +82,21 @@ for (const query of ["?run=", "?tab=runs&run="]) {
   });
 }
 
+test("on a phone, the Legend opened from More while the sheet is open folds the sheet first, so it is never behind it", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  window.history.pushState(null, "", `/agents/${agent.id}?tab=chat`);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const sheet = await screen.findByRole("region", { name: "Agent panel" });
+  expect(sheet).toHaveAttribute("data-state", "expanded");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click((await screen.findAllByRole("menuitem"))[0]);
+  const legend = await screen.findByRole("group", { name: "What the diagram shows" });
+  expect(sheet).toHaveAttribute("data-state", "peek");
+  await waitFor(() => expect(legend).toHaveFocus());
+});
+
 test("on a phone, the Legend is in the More menu, opens under the tools row and gives focus back to More", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Triage bot" });

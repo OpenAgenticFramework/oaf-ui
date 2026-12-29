@@ -8,6 +8,7 @@
  * shape (not the rectangle), and under reduced motion the edges keep their arrowheads.
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
+import { startAgentBuild, visitNewAgent } from "./builder-helpers";
 import { axe, inTheme, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;
@@ -179,6 +180,98 @@ test("on_a_phone_the_agent_tools_row_sits_beside_the_menu_and_the_legend_opens_f
   await legend.getByRole("button", { name: "Close the legend" }).click();
   await expect(legend).toBeHidden();
   await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
+});
+
+/**
+ * Opens "Triage bot" (`agt_3` in `?profile`) at a width, the root text scaled (`scale` %, as a browser's text size
+ * does). Straight to its address: a click on the list's link can land before the harness takes over and leave it.
+ */
+async function openAgentAt(page: Page, width: number, scale = 100) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents/agt_3")}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  if (scale !== 100) await page.evaluate((s) => (document.documentElement.style.fontSize = `${s}%`), scale);
+}
+
+/** Whether a press at the middle of `target` lands on it (nothing, a ribbon say, sits over it). */
+const pressable = (target: Locator) =>
+  target.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return !!at && el.contains(at);
+  });
+
+for (const width of [600, 768, 834]) {
+  test(`at ${width} px the agent tools row is clear of both ribbons, the panel closed (review 313 P1-1)`, async ({ page }) => {
+    await openAgentAt(page, width);
+    // Below 960 px the open panel lies over the stage; closed, its ribbon floats at the stage's end.
+    await page.getByRole("button", { name: "Close panel" }).click();
+    const region = page.getByRole("region", { name: "Agent panel", includeHidden: true });
+    await expect(region).toHaveAttribute("data-state", "closed");
+    // Once it has slid out (its exit motion), and its ribbon has come in.
+    await expect(region).toBeHidden();
+    await expect(page.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
+    const tools = page.getByRole("group", { name: "Diagram tools" });
+    const menu = (await page.getByRole("button", { name: "Menu", exact: true }).boundingBox())!;
+    const row = (await tools.boundingBox())!;
+    expect(row.x).toBeGreaterThanOrEqual(menu.x + menu.width);
+    for (const control of [tools.getByTestId("run-picker-trigger"), tools.getByRole("button", { name: "Legend" })]) {
+      await expect.poll(() => pressable(control)).toBe(true);
+    }
+  });
+}
+
+for (const scale of [150, 200]) {
+  test(`on a phone at ${scale} % text the tools row wraps and keeps every control on screen, More too (review 313 P1-3)`, async ({ page }) => {
+    await openAgentAt(page, 390, scale);
+    const tools = page.getByRole("group", { name: "Diagram tools" });
+    const picker = tools.getByTestId("run-picker-trigger");
+    // The picker's value reads whole: never cut to a letter or two.
+    expect(await picker.locator("> span").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    for (const control of [picker, tools.getByRole("radio", { name: "Diagram" }), tools.getByRole("radio", { name: "View as list" }), page.getByRole("button", { name: "More actions" })]) {
+      const box = (await control.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    await expect.poll(() => pressable(page.getByRole("button", { name: "More actions" }))).toBe(true);
+    // The Legend is still reached by touch.
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Legend" }).click();
+    await expect(page.getByRole("group", { name: "What the diagram shows" })).toBeFocused();
+  });
+}
+
+test("at 320 px the run picker still reads its value (review 313 P2-5)", async ({ page }) => {
+  await openAgentAt(page, 320);
+  const picker = page.getByRole("group", { name: "Diagram tools" }).getByTestId("run-picker-trigger");
+  const text = picker.locator("> span");
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("on a phone, the Legend opened from More with the sheet open folds the sheet and shows over the diagram (review 313 P1-2)", async ({ page }) => {
+  await openAgentAt(page, 390);
+  await page.getByRole("button", { name: "Open Chat" }).click();
+  await expect(page.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "expanded");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Legend" }).click();
+  const legend = page.getByRole("group", { name: "What the diagram shows" });
+  await expect(legend).toBeFocused();
+  await expect(page.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "peek");
+  // Once the sheet has folded (its motion), nothing is over the Legend.
+  await expect.poll(() => pressable(legend.getByRole("button", { name: "Close the legend" }))).toBe(true);
+});
+
+test("in the builder at 390 px the Legend button stays in its row, over no part of the diagram (review 313 P1-4)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visitNewAgent(page);
+  await startAgentBuild(page, "Answer questions about our refund policy.");
+  const tools = page.getByRole("group", { name: "Diagram tools" });
+  const legend = (await tools.getByRole("button", { name: "Legend" }).boundingBox())!;
+  const row = (await tools.boundingBox())!;
+  expect(legend.y + legend.height).toBeLessThanOrEqual(row.y + row.height + 1);
+  const diagram = (await page.locator(".oaf-ad__scroll").boundingBox())!;
+  expect(diagram.y).toBeGreaterThanOrEqual(legend.y + legend.height);
 });
 
 /** Whether the shape's focus path is drawn, and the host's rectangular outline is off. */

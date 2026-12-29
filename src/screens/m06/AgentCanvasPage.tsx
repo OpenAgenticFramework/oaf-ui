@@ -250,6 +250,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const legendReturnFocus = useCallback(() => legendFrom.current, []);
   const openLegend = useCallback((from: HTMLElement | null) => {
     legendFrom.current = from;
+    // The sheet folds to its peek first: the Legend opens under the tools row, which an open sheet covers (review 313 P1-2).
+    setOpen(false);
     // After the menu has closed and put focus back on ⋯, so the legend's own focus move comes last.
     requestAnimationFrame(() => setLegendOpen(true));
   }, []);

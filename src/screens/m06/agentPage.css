@@ -313,22 +313,43 @@
 /* The legend's passed edge: on this diagram a passed edge is drawn in the active edge colour (activity), so its sample is too. */
 .oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
 /*
- * On a phone the row sits beside the Menu ribbon (its room less the page's gutter), on one line: the picker takes
- * what is left and cuts its words with an ellipsis. The Legend is opened from the More menu (no button here); its
- * panel opens under the row, across the screen.
+ * Below 960 px the ribbons float over the stage's edges (the stage keeps only the page's gutter): the row keeps the
+ * Menu ribbon's room at its start and, while the panel is closed, the panel ribbon's room at its end, so nothing in it
+ * is under a ribbon (review 313 P1-1, 600 to 959 px).
+ */
+@media (max-width: 959px) {
+  .oaf-ad__tools { margin-inline-start: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-lg)); }
+}
+@media (min-width: 600px) and (max-width: 959px) {
+  .oaf-agent-page:has(.oaf-rpanel[data-state="closed"]) .oaf-ad__tools {
+    margin-inline-end: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-lg));
+  }
+}
+/*
+ * On a phone the picker never shrinks below its words (flex-shrink 0): when the row cannot hold it beside Diagram | List,
+ * the row wraps onto a second line rather than cut it (320 px; review 313 P2-1, P2-5); it fills what is left of its
+ * line, and only a value wider than the whole row ends in an ellipsis. With the Legend in the More menu
+ * (`data-legend-in-menu`, no button here) its panel opens under the row, across the screen.
  */
 @media (max-width: 599px) {
-  .oaf-ad__tools {
-    flex-wrap: nowrap;
-    margin-inline-start: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-lg));
-  }
-  .oaf-ad__picker { flex: 1 1 auto; flex-wrap: nowrap; }
+  .oaf-ad__picker { flex: 1 0 auto; flex-wrap: nowrap; max-width: 100%; }
   /* No room for "All runs" here: Runs is one tap away in the sheet's views. */
   .oaf-ad__picker [data-testid="run-picker-all"] { display: none; }
-  .oaf-ad__picker [data-testid="run-picker-trigger"] { flex: 1 1 auto; }
+  .oaf-ad__picker [data-testid="run-picker-trigger"] { flex: 1 1 auto; min-width: 0; }
   .oaf-ad__picker [data-testid="run-picker-trigger"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .oaf-ad__tools .oaf-ad__legend { position: absolute; inset-block-start: 100%; inset-inline-end: 0; }
-  .oaf-ad__tools .oaf-legend__panel { width: calc(100vw - 2 * var(--oaf-space-inline-lg)); max-width: none; }
+  .oaf-ad__tools[data-legend-in-menu] .oaf-ad__legend { position: absolute; inset-block-start: 100%; inset-inline-end: 0; }
+  .oaf-ad__tools[data-legend-in-menu] .oaf-legend__panel { width: calc(100vw - 2 * var(--oaf-space-inline-lg)); max-width: none; }
+}
+/*
+ * Large text on a phone (the stage narrower than 18 rem: 150 % and up at 390 px): beside the Menu button the row would
+ * have room for a few letters, so it goes below the button, across the stage (review 313 P1-3; HIG typography.md, a
+ * layout keeps its functions at the largest text sizes). A rem container query: it follows the text size, not the screen.
+ */
+@container agent-stage (max-width: 17.99rem) {
+  .oaf-ad__tools {
+    margin-inline-start: 0;
+    margin-block-start: calc(var(--oaf-size-control-md) + var(--oaf-space-stack-xs));
+  }
 }
 
 /* the read-only details of one part (a drill-in of Chat for whoever only uses the agent) */

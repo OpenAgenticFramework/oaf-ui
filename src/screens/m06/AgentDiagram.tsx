@@ -111,13 +111,25 @@ interface Edge {
    * A stacked connector (below 960 px) joins two stages, not two nodes: the nodes of both stages (pointing at
    * one lights it) and the node edges it stands for (the run's marks on them mark it).
    */
-  joins?: { nodes: string[]; keys: string[] };
+  joins?: { nodes: string[]; keys: string[]; /** Of `keys`, those that run against the stack (a result back up): never what makes it flow. */ up?: string[] };
 }
 
 /** The stages in their order, and the node edges a stacked connector into each stands for. */
 const STACK: readonly ("inputs" | "agent" | "capabilities" | "output")[] = ["inputs", "agent", "capabilities", "output"];
 
 /** The strongest mark among a stacked connector's node edges: failed, then live, then taken. */
+/**
+ * A stacked connector's mark from the node edges it stands for. Between the agent and its capabilities it stands for
+ * edges both ways (calls go down, results come up, `up`): it is live, and flows down, only for a live call; a live
+ * result alone draws it taken (lit and still), so its dashes never run against the data (review 313 P2-3).
+ */
+export function connectorRun(joins: { keys: string[]; up?: string[] }, edges: Readonly<Record<string, EdgeRun | undefined>>): EdgeRun | undefined {
+  const mark = strongestRun(joins.keys.map((k) => edges[k]));
+  if (mark !== "live") return mark;
+  const up = new Set(joins.up ?? []);
+  return joins.keys.some((k) => !up.has(k) && edges[k] === "live") ? "live" : "run";
+}
+
 export function strongestRun(marks: readonly (EdgeRun | undefined)[]): EdgeRun | undefined {
   if (marks.includes("failed")) return "failed";
   if (marks.includes("live")) return "live";
@@ -311,7 +323,9 @@ function AgentDiagramView({
         const y2 = Math.round(below.top - 4);
         if (y2 - y1 < 8) continue;
         const nodes = [...nodesOf(STACK[i - 1]), ...nodesOf(STACK[i])];
-        list.push({ from: `stage-${STACK[i - 1]}`, to: `stage-${STACK[i]}`, d: `M${x},${y1} V${y2}`, joins: { nodes, keys: keysInto(STACK[i]) } });
+        // The keys that run against the stack (a tool's result back to the agent): never what makes it flow.
+        const up = STACK[i] === "capabilities" ? data.capabilities.map((n) => edgeKey(n.id, "agent")) : [];
+        list.push({ from: `stage-${STACK[i - 1]}`, to: `stage-${STACK[i]}`, d: `M${x},${y1} V${y2}`, joins: { nodes, keys: keysInto(STACK[i]), up } });
       }
       const stages = box(root.querySelector(".oaf-ad__stages"));
       const next = { width: Math.ceil(stages?.right ?? 0), height: Math.ceil(stages?.bottom ?? 0), list };
@@ -391,7 +405,7 @@ function AgentDiagramView({
   };
   // The stacked connectors' marks, worked out together (a connector before a marked one is taken).
   const stacked = edges.list.filter((e) => e.joins);
-  const stackedMarks = run ? stackedRuns(stacked.map((e) => strongestRun(e.joins!.keys.map((k) => run.edges[k])))) : [];
+  const stackedMarks = run ? stackedRuns(stacked.map((e) => connectorRun(e.joins!, run.edges))) : [];
   const runOf = (edge: Edge): EdgeRun | undefined => (edge.joins ? stackedMarks[stacked.indexOf(edge)] : run?.edges[edgeKey(edge.from, edge.to)]);
   /** The run's current moment is this edge: a call in flight, or a result the agent has not taken in yet. */
   const momentOf = (edge: Edge) => edge.pair !== undefined && run?.moments[edge.pair === "call" ? edge.to : edge.from] === edge.pair;
@@ -594,7 +608,7 @@ function AgentDiagramView({
 
   return (
     <section aria-label={t("agent_page.diagram")} className="oaf-ad" data-view={listView ? "list" : "diagram"}>
-      <div className="oaf-ad__tools" role="group" aria-label={t("agent_page.tools")}>
+      <div className="oaf-ad__tools" role="group" aria-label={t("agent_page.tools")} data-legend-in-menu={legendInMenu || undefined}>
         {toolbar}
         <CanvasLegend
           className="oaf-ad__legend"

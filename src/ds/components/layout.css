@@ -141,7 +141,8 @@
 .oaf-panel-head__heading > .oaf-panel-head__title { flex: 1 1 auto; min-width: 0; }
 /* The agent's avatar before the heading (decorative), centred on the first row's control height. It
    takes room from the heading's box, never from the actions'; when that box is narrower than the
-   name's floor plus the avatar (96 + 32 + 8 px at the default text size, in rem), the avatar steps aside and the name keeps its room. */
+   name's floor plus the avatar (96 + 32 + 8 px at the default text size, in rem), the avatar shrinks to 20 px and the
+   name keeps the rest. It never leaves: the user's rule (2026-12-28), the agent's avatar is never lost. */
 .oaf-panel-head__leading {
   display: flex;
   flex: none;
@@ -150,7 +151,7 @@
   margin-block-start: calc((var(--oaf-text-title-line) - var(--oaf-size-control-md)) / 2);
 }
 @container (max-width: 8.4999rem) {
-  .oaf-panel-head__leading { display: none; }
+  .oaf-panel-head__leading .oaf-avatar { inline-size: 1.25rem; block-size: 1.25rem; }
 }
 .oaf-panel-head__title {
   margin: 0;
@@ -324,6 +325,10 @@
   .oaf-bsheet__grabber-bar { background: CanvasText; }
 }
 .oaf-bsheet__peek .oaf-panel-head { padding-block-start: 0; padding-inline-end: 0; }
+/* At large text the peek's head row wraps: its actions (More) go to a second line, at its end, rather than off the
+   screen; HIG typography.md, a layout keeps its functions at the largest text sizes (review 313 P1-3). */
+.oaf-bsheet__peek .oaf-panel-head__row { flex-wrap: wrap; }
+.oaf-bsheet__peek .oaf-panel-head__actions { margin-inline-start: auto; }
 .oaf-bsheet__toggle {
   flex: none;
   display: flex;
