@@ -1716,6 +1716,7 @@
       "comment_add": "Add a comment",
       "site": {
         "subject": "{agent} wants to open {site}",
+        "subject_pending": "An agent wants to open {site}",
         "why": "The agent found this address itself while working. You did not ask for it by name.",
         "allow_once": "Allow once",
         "allow_always": "Always for this agent",

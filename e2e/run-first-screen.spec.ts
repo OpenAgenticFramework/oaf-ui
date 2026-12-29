@@ -111,7 +111,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     const panel = page.locator('[data-testid=node-run-panel][data-node="published"]');
     await expect(panel.getByRole("heading", { level: 2, name: "published" })).toBeVisible();
     // Each tab holds its own words: none narrower than its label, none over its neighbour.
-    // Every segment in the panel: its tabs, and the Input | Output switch in the step's box.
+    // Every segment in the panel's tab list (the Input | Output switch is checked below).
     const tabs = await panel.locator(".oaf-segmented__item").evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
@@ -127,6 +127,36 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
       const [a, b] = [tabs[i - 1], tabs[i]];
       const apart = b.left >= a.right - 1 || b.top >= a.bottom - 1;
       expect(apart, `${a.name} and ${b.name} do not overlap`).toBe(true);
+    }
+    // The step's Input | Output box holds its switch and Copy (its header wraps): the box clips what overflows, so
+    // the panel's scrollWidth alone cannot see it (review 312b P2-2).
+    const io = panel.getByTestId("io-box");
+    const ioTabs = io.locator(".oaf-iotab");
+    expect(await ioTabs.count()).toBe(2);
+    const ioParts = [ioTabs.first(), ioTabs.last(), io.getByTestId("io-copy")];
+    const ioBox = (await io.boundingBox())!;
+    for (const part of ioParts) {
+      const b = (await part.boundingBox())!;
+      const name = await part.textContent();
+      expect(b.x, `${name} starts inside the box`).toBeGreaterThanOrEqual(ioBox.x - 1);
+      expect(b.x + b.width, `${name} ends inside the box`).toBeLessThanOrEqual(ioBox.x + ioBox.width + 1);
+    }
+    // Pressable where the panel scrolls with the page (below 960 px). At 1440 x 900 the panel's head and stacked tabs
+    // leave its scroller no height at 200 %, a separate defect named in the follow-up PR, not this box's.
+    if (size.width < 960) {
+      // On Input, which this step has, Copy is enabled (a disabled button takes no press).
+      await io.getByRole("tab", { name: "Input" }).click();
+      await expect(io.getByTestId("io-copy")).toBeEnabled();
+      for (const part of ioParts) {
+        await part.scrollIntoViewIfNeeded();
+        const name = await part.textContent();
+        const hit = await part.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return at !== null && el.contains(at);
+        });
+        expect(hit, `${name} is pressable at its centre`).toBe(true);
+      }
     }
     // No sideways scroll in the panel, and the head's controls and words are inside it.
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

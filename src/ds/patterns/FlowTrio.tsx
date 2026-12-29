@@ -196,18 +196,18 @@ function useCardAttention(header: RefObject<HTMLDivElement | null>) {
     // Escape hid the name under the pointer: none shows again until the pointer leaves the strip (WCAG 1.4.13).
     let dismissed = false;
     const show = (stage: Stage | null) => {
+      // A cleared timer is no timer: a stale id would let a later Escape mute this card (review 322b P2-1).
       clearTimeout(timer);
+      timer = undefined;
       if (stage === shown) return;
       // The first name waits a moment; moving on to the next symbol (across its arrow) switches at once.
       const apply = () => {
+        timer = undefined;
         shown = stage;
         setHovered(stage);
       };
       if (stage && !shown) timer = setTimeout(apply, NAME_DELAY_MS);
-      else {
-        timer = undefined;
-        apply();
-      }
+      else apply();
     };
     const inside = (element: Element, event: globalThis.PointerEvent) => {
       const box = element.getBoundingClientRect();
