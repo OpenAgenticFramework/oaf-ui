@@ -21,7 +21,7 @@ export function SectionHead({ title, intro, action }: { title: string; intro?: R
       <h2 className="sr-only">{title}</h2>
       {(intro || action) && (
         <div className="flex flex-wrap items-center gap-x-inline-lg gap-y-stack-sm">
-          {intro && <p className="min-w-0 text-ui text-fg-muted">{intro}</p>}
+          {intro && <p className="oaf-plate min-w-0 text-ui text-fg-muted">{intro}</p>}
           {action && <div className="ms-auto">{action}</div>}
         </div>
       )}

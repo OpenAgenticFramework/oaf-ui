@@ -282,6 +282,7 @@ export function LiveReadState({
   over,
   pollMs,
   speak = true,
+  onPage = false,
 }: {
   retrying: boolean;
   offline: boolean;
@@ -289,13 +290,16 @@ export function LiveReadState({
   over: boolean;
   pollMs: number;
   speak?: boolean;
+  /** Drawn straight on the page (the run page), so on a plate (TOKENS.md "Page ground"); in a card it is not. */
+  onPage?: boolean;
 }) {
   const t = useT();
   const trouble = useReadTrouble(retrying, transport, over);
   const role = speak ? "status" : undefined;
+  const plate = onPage && "oaf-plate w-fit";
   if (trouble === "reconnecting") {
     return (
-      <p role={role} data-testid="run-reconnecting" data-tone={offline ? "offline" : undefined} className={cn("m-0 flex items-center gap-inline-xs text-sm", offline ? "text-offline" : "text-fg-muted")}>
+      <p role={role} data-testid="run-reconnecting" data-tone={offline ? "offline" : undefined} className={cn("m-0 flex items-center gap-inline-xs text-sm", plate, offline ? "text-offline" : "text-fg-muted")}>
         <RefreshCw aria-hidden data-reconnecting className="size-icon-sm shrink-0 fb-spin-slow motion-reduce:hidden" />
         <WifiOff aria-hidden data-static-twin className="hidden size-icon-sm shrink-0 motion-reduce:inline" />
         <span>
@@ -307,7 +311,7 @@ export function LiveReadState({
   }
   if (trouble === "paused") {
     return (
-      <p role={role} data-testid="run-live-paused" className="m-0 flex items-center gap-inline-xs text-sm text-fg-muted">
+      <p role={role} data-testid="run-live-paused" className={cn("m-0 flex items-center gap-inline-xs text-sm text-fg-muted", plate)}>
         <CirclePause aria-hidden className="size-icon-sm shrink-0" />
         {t("ds.offline.live_paused", { seconds: Math.max(1, Math.round(pollMs / 1000)) })}
       </p>

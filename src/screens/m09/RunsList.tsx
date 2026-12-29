@@ -215,7 +215,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
         <FilterControls {...controls} onClearWhat={() => setWhat(null)} />
       </div>
       {/* A phone: the three in one Filters menu. */}
-      <div className="flex flex-wrap items-center gap-inline-sm tablet:hidden">
+      <div className="oaf-plate flex flex-wrap items-center gap-inline-sm tablet:hidden">
         <PhoneFilters {...controls} active={active} />
         {filters.what && <p className="min-w-0 truncate text-caption text-fg-muted">{filters.what.name}</p>}
         {sinceLabel && <p className="min-w-0 flex-1 truncate text-caption text-fg-muted" data-testid="runs-since-phone">{sinceLabel}</p>}
@@ -231,7 +231,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
       {/* Said politely when filters leave nothing (the box below is what the eye reads). */}
       <NoMatchStatus query={active > 0 && items?.length === 0 && !pageHidden ? "filters" : ""} matches={items?.length ?? 1} sentence={t("runs.list.no_match_title")} />
       {pageHidden ? (
-        <p className="text-sm text-fg-muted" data-testid="runs-page-hidden">
+        <p className="oaf-plate w-fit text-sm text-fg-muted" data-testid="runs-page-hidden">
           {t("runs.list_v1.page_none_yours")}
         </p>
       ) : items && items.length === 0 ? (
@@ -552,7 +552,7 @@ export default function RunsList() {
       <div className="grid gap-1">
         {/* The header's action from 600 px; on a phone it goes under the meta line, full width (mockup V1). */}
         <PageHeader title={t("runs.list.title")} action={<NeedsYouLink className="max-tablet:hidden" />} />
-        <p className="flex flex-wrap gap-x-inline-sm text-sm text-fg-muted">
+        <p className="oaf-plate flex w-fit flex-wrap gap-x-inline-sm text-sm text-fg-muted">
           <span>{workspace ? t("runs.list_v1.meta_all_in", { name: workspace }) : t("runs.list_v1.meta_all")}</span>
           <span aria-hidden="true" className="max-tablet:hidden">·</span>
           <span>{t("runs.list_v1.meta_newest")}</span>

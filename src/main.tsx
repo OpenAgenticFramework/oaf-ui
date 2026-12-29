@@ -35,7 +35,7 @@ function BootFailure({ insecure }: { insecure: boolean }) {
   const lang = pickLanguage(navigator.language);
   const Icon = insecure ? CircleX : WifiOff;
   return (
-    <main lang={lang} className="min-h-dvh bg-page p-gutter text-fg">
+    <main lang={lang} className="min-h-dvh p-gutter text-fg">
       <div
         role="alert"
         data-tone={insecure ? "danger" : "offline"}

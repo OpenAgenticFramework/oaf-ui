@@ -205,7 +205,7 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   const shownDrafts = shown.flatMap((i) => (i.row?.group === "drafts" ? [i.row] : []));
 
   return (
-    <section aria-labelledby="home-since-title" className="home-since" data-testid="home-since">
+    <section aria-labelledby="home-since-title" className="home-since oaf-plate" data-testid="home-since">
       <div className="grid gap-stack-xs">
         <h2 id="home-since-title" className="text-title font-semibold text-fg">
           {t("home.since.title")}

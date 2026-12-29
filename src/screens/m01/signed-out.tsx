@@ -18,7 +18,7 @@ export function SignedOutFrame(props: { title: string; children: ReactNode }) {
   const t = useT();
   usePageTitle(props.title);
   return (
-    <main className="mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
+    <main className="oaf-plate mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
       <h1 className="text-2xl font-semibold text-fg">{props.title}</h1>
       {props.children}

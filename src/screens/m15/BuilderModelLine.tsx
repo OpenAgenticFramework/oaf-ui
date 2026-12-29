@@ -55,7 +55,7 @@ export function BuilderModelLine({ centered = false, home = false }: { centered?
   const provider = names?.get(model.provider_id) ?? model.provider_id;
   return (
     <div className={centered ? "grid justify-items-center gap-2 text-center" : "grid gap-2"}>
-      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${home ? "text-ui" : "text-sm"} text-fg-muted${centered ? " justify-center" : ""}`}>
+      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${home ? "oaf-plate w-fit text-ui" : "text-sm"} text-fg-muted${centered ? " justify-center" : ""}`}>
         {home ? (
           <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
         ) : (

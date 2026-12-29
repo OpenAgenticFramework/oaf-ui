@@ -59,12 +59,25 @@ export const PAGE_WIDTH: Record<PageWidth, string> = {
 };
 
 /**
+ * The widths whose page is one plate (TOKENS.md "Page ground"): a form or a reading page is mostly text straight on
+ * the page (labels, hints, details, notes), so the whole column takes the page colour and the dot grid shows in the
+ * work area around it. A collection page (list, wide, grid) keeps the grid between its cards and rows, and plates
+ * its loose lines one by one; `full` is a diagram page with a ground of its own.
+ */
+export const PLATED_WIDTHS: ReadonlySet<PageWidth> = new Set<PageWidth>(["form", "content"]);
+
+/**
  * `width` defaults to `content`, the mockups' default column; every page names its own all the same,
  * so the choice is visible where the page is written.
  */
 export function Page({ width = "content", rhythm = "sections", children, className }: { width?: PageWidth; rhythm?: PageRhythm; children: ReactNode; className?: string }) {
   return (
-    <div data-page="" data-width={width} data-rhythm={rhythm === "workbench" ? "workbench" : undefined} className={cn(rhythm === "workbench" ? PAGE_WORKBENCH_CLASS : PAGE_CLASS, className)}>
+    <div
+      data-page=""
+      data-width={width}
+      data-rhythm={rhythm === "workbench" ? "workbench" : undefined}
+      className={cn(rhythm === "workbench" ? PAGE_WORKBENCH_CLASS : PAGE_CLASS, PLATED_WIDTHS.has(width) && "oaf-plate", className)}
+    >
       {children}
     </div>
   );
@@ -81,6 +94,10 @@ export function Page({ width = "content", rhythm = "sections", children, classNa
  * touch), so what follows it (a frame's section links) sits at the same height on every section, with
  * or without a button in the header, and no frame needs a wrapper for it.
  *
+ * **The title sits on a plate** (`oaf-plate`, TOKENS.md "Page ground"): the page colour, solid, spread 8 px around the
+ * title, its leading part and what sits beside it, so the page's dot grid never falls under a glyph. Paint only: the
+ * header's layout does not change. The action is a control, a solid surface of its own.
+ *
  * **On a phone (below 600 px) the action takes its own row** under the title, from the page's left edge
  * (`page.css`; `shell.css` takes back the room the first row keeps for the menu button), as the mockups'
  * `.oaf-page-header__actions` does: beside the title it wrapped one button per row in what the menu button
@@ -90,7 +107,8 @@ export function PageHeader({ title, leading, action, children }: { title: ReactN
   usePageTitle(typeof title === "string" ? title : undefined);
   return (
     <div data-page-header="" className="flex min-h-control-md flex-wrap items-center gap-3">
-      <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
+      {/* On a plate (TOKENS.md "Page ground"): the title and what sits beside it never draw over a dot of the page grid. */}
+      <div className="oaf-plate mr-auto flex min-w-0 flex-wrap items-center gap-3">
         {/* Before the h1 and outside it, so the heading (and the document title) stay the plain name. */}
         {leading}
         <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>

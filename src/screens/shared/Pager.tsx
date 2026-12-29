@@ -12,6 +12,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../ds/components/button";
+import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 
 export interface Pager {
@@ -92,10 +93,10 @@ export function PagerControls({ pager, nextCursor, busy = false }: { pager: Page
  * stopped following: the list is not empty, the rest is further on. Plain text, not a live region, so
  * nothing new is announced; the pager or "Load more" below it is the way on.
  */
-export function NothingHereYet() {
+export function NothingHereYet({ className }: { className?: string }) {
   const t = useT();
   return (
-    <p className="text-sm text-fg-muted" data-testid="page-none-here">
+    <p className={cn("text-sm text-fg-muted", className)} data-testid="page-none-here">
       {t("ds.paging.none_here")}
     </p>
   );

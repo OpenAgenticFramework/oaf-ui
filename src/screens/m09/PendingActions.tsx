@@ -250,7 +250,7 @@ export default function PendingActions() {
       <div className="grid gap-1">
         <PageHeader title={t("runs.pending.title")} />
         {countText && (
-          <p className="text-sm text-fg-muted" data-testid="pending-count">
+          <p className="oaf-plate w-fit text-sm text-fg-muted" data-testid="pending-count">
             {countText}
           </p>
         )}
@@ -259,7 +259,7 @@ export default function PendingActions() {
         <h2 id="pending-list-title" className="sr-only text-fg">
           {t("runs.pending.requests")}
         </h2>
-        {!nothingWaits && <p className="text-sm text-fg-muted">{t("runs.pending.intro")}</p>}
+        {!nothingWaits && <p className="oaf-plate w-fit text-sm text-fg-muted">{t("runs.pending.intro")}</p>}
         {!nothingWaits && (
           <Segmented
             label={t("runs.pending.filter")}
@@ -288,7 +288,7 @@ export default function PendingActions() {
             }
           />
         )}
-        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {items && items.length === 0 && !empty && <NothingHereYet className="oaf-plate w-fit" />}
         {empty && !pager.hasPrevious ? (
           <CardGridEmpty>
             <EmptyState

@@ -69,7 +69,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
   // Loading A: nothing for 300 ms, then the bar, "Loading the request" and the shape of its header.
   if (query.isPending)
     return (
-      <Page width="wide">
+      <Page width="wide" className="oaf-plate">
         {back}
         <Loading
           data-testid="pending-loading"
@@ -88,7 +88,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
   if (query.isError && isUnavailable("pending_action", query.error)) return <DefinitionUnavailable kind="pending_action" />;
   if (query.isError)
     return (
-      <Page width="wide">
+      <Page width="wide" className="oaf-plate">
         {back}
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       </Page>
@@ -155,7 +155,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
   );
 
   return (
-    <Page width="wide">
+    <Page width="wide" className="oaf-plate">
       <div className="grid gap-2">
         {back}
         <div className="flex flex-wrap items-start gap-3">

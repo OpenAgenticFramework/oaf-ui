@@ -169,7 +169,9 @@ export function SettingsFrame({ current, offered, children }: { current: Setting
           overflow="scroll"
           links={SETTINGS_SECTIONS.filter((s) => offered.has(s.id)).map((s) => ({ id: s.id, href: s.path, label: t(`settings.section.${s.id}`) }))}
         />
-        <div data-section={current} className={cn("grid min-w-0 content-start gap-6", !LIST_WIDTH.has(current) && "max-w-content")}>
+        {/* The section's forms, details and notes sit straight on the page: one plate under the whole column (TOKENS.md
+            "Page ground"), so no dot of the page grid falls under a label or a line. */}
+        <div data-section={current} className={cn("oaf-plate grid min-w-0 content-start gap-6", !LIST_WIDTH.has(current) && "max-w-content")}>
           {children}
         </div>
       </div>
