@@ -2,7 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { compile } from "tailwindcss";
 import { describe, expect, test } from "vitest";
 import { findings, FONT_FILES } from "./font-family-policy";
 
@@ -42,5 +43,25 @@ describe("check:font-family", () => {
     const files = walk("src");
     expect(files.length).toBeGreaterThan(10);
     expect(files.flatMap((f) => findings(f, readFileSync(f, "utf8")))).toEqual([]);
+  });
+
+  test("Tailwind has only the token families: font-serif yields no CSS", async () => {
+    // index.css resets Tailwind's font namespace (`--font-*: initial`), so a default stack such as font-serif cannot
+    // bypass the guard from a class name.
+    const packages: Record<string, string> = {
+      tailwindcss: "node_modules/tailwindcss/index.css",
+      "tw-animate-css": "node_modules/tw-animate-css/dist/tw-animate.css",
+    };
+    const compiler = await compile(readFileSync("src/index.css", "utf8"), {
+      base: resolve("src"),
+      loadStylesheet: async (id: string, base: string) => {
+        const path = id.startsWith(".") ? resolve(base, id) : resolve(packages[id]);
+        return { path, base: dirname(path), content: readFileSync(path, "utf8") };
+      },
+    });
+    const css = compiler.build(["font-serif", "font-sans", "font-display", "font-mono"]);
+    expect(css).not.toMatch(/\.font-serif\b/);
+    expect(css).not.toContain("--font-serif");
+    for (const family of ["sans", "display", "mono"]) expect(css, family).toMatch(new RegExp(`\\.font-${family}\\s*\\{`));
   });
 });

@@ -23,8 +23,9 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 6. **Brand.** An installation may override only `--oaf-brand-accent`, `--oaf-brand-accent-dark`,
    `--oaf-brand-radius-scale`, `--oaf-brand-font-sans`, `--oaf-brand-font-display`. Accent hover, selected fill,
    selection and focus derive from the accent through `color-mix`.
-7. **No font names in views.** A family is `font-sans`, `font-display` or `font-mono`; font names live only in
-   `tokens.css` and `fonts/fonts.css` (`oaf/no-raw-font-family`, `pnpm check:font-family`; "Display face").
+7. **No font names in views.** A family is `font-sans`, `font-display` or `font-mono` (the only three: `index.css`
+   resets Tailwind's others, so `font-serif` draws nothing); font names live only in `tokens.css` and `fonts/fonts.css`
+   (`oaf/no-raw-font-family`, `pnpm check:font-family`; "Display face").
 
 ## Themes
 
