@@ -3,7 +3,7 @@
 
 import { useId } from "react";
 import { cn } from "../cn";
-import { DRAWINGS, viewOf, type IllustrationName } from "./drawings";
+import { DRAWINGS, drawnSizeOf, viewOf, type IllustrationName } from "./drawings";
 import "./illustration.css";
 
 /**
@@ -19,12 +19,16 @@ import "./illustration.css";
  *
  * `draw={false}` skips the draw-in (a drawing that is redrawn in place, or a list of cards that would all move).
  * `hideOnPhone` leaves it out under 600 px, where it would push the task below the fold.
+ *
+ * Sizes are in pixels, not rem: the panel holds a picture of a fixed size, so larger text grows the words around it,
+ * never an empty panel. A panel drawing is drawn at 1x and a band at 1.25x, so the dots fall on whole pixels.
  */
 export function Illustration({ name, draw = true, hideOnPhone = false, className }: { name: IllustrationName; draw?: boolean; hideOnPhone?: boolean; className?: string }) {
   // useId may hold characters a `url(#…)` reference does not take (colons, guillemets): letters, digits, _ and - only.
   const id = `oaf-ill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const drawing = DRAWINGS[name];
   const [width, height] = viewOf(drawing.size);
+  const [drawnWidth, drawnHeight] = drawnSizeOf(drawing.size);
   const grid = `${id}-grid`;
   const shapes = `${id}-shapes`;
   const reveal = `${id}-reveal`;
@@ -38,8 +42,8 @@ export function Illustration({ name, draw = true, hideOnPhone = false, className
     >
       <svg
         className="oaf-illustration__svg"
-        width={width}
-        height={height}
+        width={drawnWidth}
+        height={drawnHeight}
         viewBox={`0 0 ${width} ${height}`}
         aria-hidden="true"
         focusable="false"

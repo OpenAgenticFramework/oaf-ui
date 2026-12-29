@@ -566,6 +566,7 @@ export default function RunsList() {
           <CardGridEmpty>
             <EmptyState
               illustration="runs"
+              draw={false}
               titleKey="pages.runs.title"
               bodyKey="runs.list_v1.empty_body"
               action={

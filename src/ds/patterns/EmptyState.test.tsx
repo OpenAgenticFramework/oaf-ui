@@ -25,6 +25,12 @@ describe("empty and no-match drawings", () => {
     expect(document.querySelector("[data-illustration]")).toHaveAttribute("data-illustration", "agents");
   });
 
+  test("EmptyState: draw={false} keeps the drawing still (an often seen empty state)", () => {
+    wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" illustration="needsYou" draw={false} />);
+    expect(document.querySelector("[data-illustration]")).toHaveAttribute("data-illustration", "needsYou");
+    expect(document.querySelector("[data-illustration] mask")).toBeNull();
+  });
+
   test("NoMatch: the no-match drawing, and Clear search when offered", async () => {
     const clear = vi.fn();
     wrap(<NoMatch title="No agent matches" body="Try another word." onClearSearch={clear} />);

@@ -182,6 +182,8 @@ test("the Runs tab shows the loading bar, label and row skeletons while its firs
   answer();
   const empty = await screen.findByTestId("workflow-runs-empty");
   expect(empty.querySelector('[data-illustration="runs"]')).toHaveAttribute("aria-hidden", "true");
+  // Runs is an often seen empty state: the drawing stays still (motion.md › Providing feedback).
+  expect(empty.querySelector('[data-illustration="runs"] mask')).toBeNull();
   expect(screen.queryByTestId("workflow-runs-loading")).toBeNull();
 });
 
