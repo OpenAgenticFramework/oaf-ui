@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
-import { renderSignedIn } from "../harness";
+import { markupOf, renderSignedIn } from "../harness";
 import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -298,7 +298,7 @@ test("a workflow this person may not open reads exactly as one that does not exi
     expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this workflow, or you can't open it");
     expect(screen.getByRole("link", { name: "All workflows" })).toHaveAttribute("href", "/workflows");
     expect(screen.queryByRole("alert")).toBeNull();
-    screens.push(view.container.innerHTML);
+    screens.push(markupOf(view.container));
     view.unmount();
   }
   expect(screens[1]).toBe(screens[0]);

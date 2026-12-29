@@ -17,6 +17,9 @@
  *   `assistant.converse` (the service decides either way). A role that may build one kind but not the other
  *   is told so in one lock line; a role that may build neither reads "Welcome back", the agents lock line,
  *   and no buttons, examples or model line (the model line is about building).
+ * - **Each example card leads with its drawing** (decision 7, "Drawings, full scope"): a band-sized
+ *   `Illustration`, blue for an agent and white-grey for a workflow, decorative and `aria-hidden`; the card's
+ *   words carry the meaning (TOKENS.md "Illustrations"). Phones fold the cards to one line and hide it.
  * - `level` 2 when the page already has its h1 (the onboarding wizard's end, inside Home's own page).
  * - **The document title is Home's** (WCAG 2.4.2): at level 1 this draws the page's h1, so it sets the title
  *   (`HomeTitle`), as `PageHeader` did before Home's heading became the start's own.
@@ -27,6 +30,7 @@ import { Suspense, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { Illustration, type IllustrationName } from "../../ds/illustration";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { usePageTitle } from "../../ds/patterns/Page";
@@ -54,11 +58,11 @@ type NewWorkflowStart = Pick<NewWorkflowDialogProps, "initialWay"> & { name?: st
 
 /** The examples as drawn (mockup v2): two agents, two workflows; the words are in `lazy/home.json`. */
 export const HOME_EXAMPLES = [
-  { key: "news", kind: "agent" },
-  { key: "emails", kind: "agent" },
-  { key: "tickets", kind: "workflow" },
-  { key: "meeting_notes", kind: "workflow" },
-] as const;
+  { key: "news", kind: "agent", drawing: "exampleNews" },
+  { key: "emails", kind: "agent", drawing: "exampleEmail" },
+  { key: "tickets", kind: "workflow", drawing: "exampleTriage" },
+  { key: "meeting_notes", kind: "workflow", drawing: "exampleNotes" },
+] as const satisfies readonly { key: string; kind: "agent" | "workflow"; drawing: IllustrationName }[];
 
 /** Who may start what from Home; the service decides each call either way. */
 export function useMayBuild(): { agent: boolean; workflow: boolean } {
@@ -149,6 +153,7 @@ export function HomeStart({ level = 1, headingId = "home-start-title" }: { level
             {examples.map((example) => (
               <li key={example.key}>
                 <button type="button" aria-haspopup="dialog" disabled={busy} className="home-example" onClick={() => openExample(example)}>
+                  <Illustration name={example.drawing} className="home-example__drawing" />
                   <span className="home-example__title text-body font-medium text-fg">{t(`home.start.example.${example.key}.title`)}</span>
                   <span className="home-example__text text-ui text-fg-muted">{t(`home.start.example.${example.key}.text`)}</span>
                   <span className="home-example__kind text-caption text-fg-muted">{t(example.kind === "agent" ? "home.start.kind_agent" : "home.start.kind_workflow")}</span>

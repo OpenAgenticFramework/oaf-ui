@@ -164,7 +164,7 @@ test("on a phone the versions are stacked rows, not a table", async () => {
   expect(within(row).getByText("Live")).toBeVisible();
 });
 
-test("the Runs tab shows the loading bar, label and row skeletons while its first page is read, and the empty tile after", async () => {
+test("the Runs tab shows the loading bar, label and row skeletons while its first page is read, and the empty drawing after", async () => {
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Fresh", LEAD_ROUTING);
   let answer: () => void = () => {};
@@ -181,7 +181,7 @@ test("the Runs tab shows the loading bar, label and row skeletons while its firs
   expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   answer();
   const empty = await screen.findByTestId("workflow-runs-empty");
-  expect(empty.querySelector("[data-feedback-tile]")).not.toBeNull();
+  expect(empty.querySelector('[data-illustration="runs"]')).toHaveAttribute("aria-hidden", "true");
   expect(screen.queryByTestId("workflow-runs-loading")).toBeNull();
 });
 

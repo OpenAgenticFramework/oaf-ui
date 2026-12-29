@@ -160,6 +160,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
         <CardGridEmpty>
           <EmptyState
+            illustration="agents"
             titleKey="pages.agents.title"
             bodyKey="pages.agents.body"
             offerAssistant

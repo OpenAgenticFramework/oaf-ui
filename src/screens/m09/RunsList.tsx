@@ -280,14 +280,13 @@ function RunsSkeleton({ onRetry }: { onRetry: () => void }) {
 
 /**
  * Filters that leave nothing: what happened, and one way out (mockup V1 "no-match"; feedback states,
- * empty: the DS no-match box, its mark drawn once on the teal tile). The list's `NoMatchStatus` says it.
+ * empty: the DS no-match box with its drawing). The list's `NoMatchStatus` says it.
  */
 function NoMatch({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
   const t = useT();
   return (
     <NoMatchBox
       data-testid="runs-no-match"
-      icon={ListFilter}
       title={t("runs.list.no_match_title")}
       body={what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}
       action={
@@ -566,6 +565,7 @@ export default function RunsList() {
         emptyState={
           <CardGridEmpty>
             <EmptyState
+              illustration="runs"
               titleKey="pages.runs.title"
               bodyKey="runs.list_v1.empty_body"
               action={

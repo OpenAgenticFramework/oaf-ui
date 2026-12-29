@@ -81,7 +81,7 @@ function TemplateList() {
       {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data?.length === 0 && (
         <CardGridEmpty>
-          <EmptyState titleKey="pages.templates.title" bodyKey="pages.templates.body" offerAssistant helpHref={helpUrl("templates")} />
+          <EmptyState illustration="templates" titleKey="pages.templates.title" bodyKey="pages.templates.body" offerAssistant helpHref={helpUrl("templates")} />
         </CardGridEmpty>
       )}
       {shown && starters.data!.length > 0 && (

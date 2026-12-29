@@ -49,6 +49,11 @@ test("the start leads: heading, line, New agent (primary) then New workflow, fou
   expect(agent.compareDocumentPosition(workflow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const examples = within(screen.getByRole("list", { name: "Or start from an example" })).getAllByRole("button");
   expect(examples.map((b) => b.querySelector(".home-example__title")?.textContent)).toEqual(["Summarize the news", "Answer emails", "Triage tickets", "Meeting notes to tasks"]);
+  // Each card leads with its own decorative drawing: blue for an agent, white-grey for a workflow; never in the name.
+  expect(examples.map((b) => b.querySelector("[data-illustration]")?.getAttribute("data-illustration"))).toEqual(["exampleNews", "exampleEmail", "exampleTriage", "exampleNotes"]);
+  expect(examples.map((b) => b.querySelector("[data-illustration]")?.getAttribute("data-tint"))).toEqual(["blue", "blue", "line", "line"]);
+  for (const b of examples) expect(b.querySelector("[data-illustration]")).toHaveAttribute("aria-hidden", "true");
+  expect(examples[0]).toHaveAccessibleName(/^Summarize the news/);
   // The old hero's soft accent glow and the accent-filled icon tiles are gone (TOKENS.md rule 5).
   expect(document.querySelector(".blur-xl, .bg-accent-subtle")).toBeNull();
   // The start comes before the list in reading order.

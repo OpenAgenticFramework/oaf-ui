@@ -25,7 +25,6 @@
  * person who started the run included.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Hand } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -292,7 +291,7 @@ export default function PendingActions() {
         {empty && !pager.hasPrevious ? (
           <CardGridEmpty>
             <EmptyState
-              icon={Hand}
+              illustration="needsYou"
               titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
               bodyKey={status === "open" ? "runs.pending.empty_open_body" : "runs.pending.empty_body"}
               action={

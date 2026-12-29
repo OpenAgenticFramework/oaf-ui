@@ -452,7 +452,8 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
 - **Where** (the names in `drawings.tsx`): every `EmptyState` (the area's own drawing, `runs`, `agents`, `workflows`,
   `connections`, `templates`, `needsYou`; otherwise `empty`), every `NoMatch` (`noMatch`), the blocked page
   (`blocked`, `notFound`), onboarding (`onboarding`, then `onboardingAsk` during the questions) and Home's four example
-  cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`). Not on list rows, toolbars, the canvas (the
+  cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`; the cards are raised, `bg-surface`, so the dark panel reads inside them, and on
+  phones, where the cards fold to one line, the drawing is hidden). Not on list rows, toolbars, the canvas (the
   empty canvas keeps its 56 px tile, `--oaf-feedback-tile`) or next to an agent's avatar in its place: drawings never
   replace avatars.
 

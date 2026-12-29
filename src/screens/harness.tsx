@@ -105,6 +105,14 @@ export async function renderFully(fake: FakeApi): Promise<void> {
   }
 }
 
+/**
+ * A screen's markup for comparing two renders: each drawing (`Illustration`) holds ids of its own, unique per
+ * render, so they are written alike; everything else stays as drawn.
+ */
+export function markupOf(element: Element): string {
+  return element.innerHTML.replace(/oaf-ill-[A-Za-z0-9_]+/g, "oaf-ill");
+}
+
 /** The same, with the session resumed from the refresh cookie first (a signed-in screen). */
 export async function renderSignedIn(fake: FakeApi, ui: (session: SessionHolder) => ReactNode) {
   const session = newSession(fake);

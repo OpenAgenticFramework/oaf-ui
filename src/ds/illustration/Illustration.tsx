@@ -28,7 +28,7 @@ export function Illustration({ name, draw = true, className }: { name: Illustrat
   const shapes = `${id}-shapes`;
   const reveal = `${id}-reveal`;
   return (
-    <div
+    <span
       aria-hidden="true"
       className={cn("oaf-illustration", className)}
       data-illustration={name}
@@ -59,6 +59,6 @@ export function Illustration({ name, draw = true, className }: { name: Illustrat
           <use href={`#${shapes}`} className="oaf-illustration__dots" />
         </g>
       </svg>
-    </div>
+    </span>
   );
 }
