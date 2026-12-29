@@ -104,3 +104,19 @@ test("a_message_sent_before_the_version_is_read_goes_in_its_thread_to_one_that_r
   expect(fake.requestsTo("/v1/runs", "POST")[0].body).toHaveProperty("thread_key");
   await waitFor(() => expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe(""));
 });
+
+test("a_message_held_while_the_version_is_read_still_goes_when_that_read_fails", async () => {
+  // Nothing is held for ever: a version that cannot be read keeps the first conversation, as before.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: true });
+  fake.on("GET", `/v1/agents/${agent.id}/versions/${agent.current_version}`, () => Response.json({ error: { code: "internal" } }, { status: 500 }), 10);
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
+
+  version.release();
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1), { timeout: 10_000 });
+  await waitFor(() => expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe(""));
+});

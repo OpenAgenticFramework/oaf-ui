@@ -143,8 +143,8 @@ export function ChatPanel({
   trace?: RunTraceStore;
   /** A finished draft run can be saved as a test: whoever may write tests now. */
   saveTest?: SaveTest | null;
-  /** Whether the published version remembers the conversation; `undefined` while it is read. */
-  publishedMemory?: boolean;
+  /** Whether the published version remembers the conversation; `undefined` while it is read, `null` if it could not be. */
+  publishedMemory?: boolean | null;
   /** This person may edit and test the agent: the draft is a target. */
   canDraft: boolean;
   /** Chat was entered from Edit with changes that are not published: suggest the draft. */
@@ -299,7 +299,7 @@ export function ChatPanel({
 /**
  * **The published version's conversation, whichever it turns out to be** (oaf-ui#340). Until the version
  * is read (`publishedMemory` undefined) it is the thread-keeping `Chat`; a version that does not remember
- * then gets `RunChat` in its place. The words and files in the composer are kept here, above both, so
+ * then gets `RunChat` in its place (a version that could not be read, `null`, keeps `Chat`, as before). The words and files in the composer are kept here, above both, so
  * the swap carries them over instead of dropping them with the conversation that goes. A message sent
  * before the version is read is held, the composer showing it is sending, and goes once it is known:
  * with a thread to a version that remembers, as its own run to one that does not. Focus in the box moves
@@ -317,7 +317,7 @@ function PublishedChat({
 }: {
   agent: Agent;
   version: number | null;
-  publishedMemory?: boolean;
+  publishedMemory?: boolean | null;
   pollMs: number;
   openThreadId: string | null;
   turnsWait?: TurnsWait;
@@ -364,7 +364,7 @@ function PublishedChat({
           trace={trace}
           context={context}
           composer={composer}
-          hold={publishedMemory === undefined}
+          hold={publishedMemory === undefined && version !== null}
         />
       )}
     </div>
