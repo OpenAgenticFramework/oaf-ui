@@ -22,16 +22,15 @@ const SPECIMEN = `
   <div role="progressbar" aria-label="Loading agents" class="fb-bar-indeterminate" data-testid="bar" style="width:320px"></div>
   <div class="fb-sheen" data-testid="sheen" aria-hidden="true" style="width:320px;height:12px;background:var(--oaf-activity-skeleton);border-radius:4px"></div>
   <p style="margin:0;display:flex;gap:16px;align-items:center">
-    <span class="fb-ring-attention" data-testid="attention" style="display:inline-flex;padding:1px 8px;border-radius:999px;background:var(--oaf-run-status-waiting-fill);color:var(--oaf-run-status-waiting-on-fill);--fb-tone:var(--oaf-run-status-waiting-ring);font-weight:500">Needs you</span>
-    <span class="fb-ring-once fb-enter" data-testid="once" style="display:inline-flex;padding:1px 8px;border-radius:999px;border:1px solid var(--oaf-color-success);background:var(--oaf-color-success-bg);color:var(--oaf-color-success);font-weight:500">
+    <span class="fb-ring-attention" data-testid="attention" style="display:inline-flex;padding:1px 8px;border-radius:999px;background:var(--oaf-run-status-waiting-fill);color:var(--oaf-run-status-waiting-on-fill);font-weight:500">Needs you</span>
+    <span class="fb-ring-once fb-enter" data-testid="once" style="display:inline-flex;padding:1px 8px;border-radius:999px;border:1px solid transparent;background:var(--oaf-color-success-bg);color:var(--oaf-color-success);font-weight:500">
       <svg class="fb-draw" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path pathLength="1" d="M20 6 9 17l-5-5"/></svg>Done
     </span>
-    <span style="display:inline-flex;padding:1px 8px;border-radius:999px;border:1px solid var(--oaf-run-status-queued-icon);background:var(--oaf-run-status-queued-bg);color:var(--oaf-run-status-queued-fg);font-weight:500">
+    <span style="display:inline-flex;padding:1px 8px;border-radius:999px;border:1px solid transparent;background:var(--oaf-run-status-queued-bg);color:var(--oaf-run-status-queued-fg);font-weight:500">
       <svg class="fb-spin-slow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/></svg>Queued
     </span>
   </p>
-  <div style="position:relative;padding:12px 16px 12px 19px;border:1px solid var(--oaf-color-offline-border);background:var(--oaf-color-offline-bg);border-radius:10px;overflow:hidden">
-    <span aria-hidden="true" style="position:absolute;inset-block:0;inset-inline-start:0;width:var(--oaf-feedback-stripe-width);background:var(--oaf-color-offline)"></span>
+  <div style="position:relative;padding:12px 16px;border:1px solid transparent;background:var(--oaf-color-offline-bg);border-radius:10px;overflow:hidden">
     <strong>You're offline.</strong> Changes are kept here and sent when the connection is back.
   </div>
   <p style="margin:0;color:var(--oaf-field-error-color)">Enter a name.</p>

@@ -125,7 +125,7 @@ function Report({ report }: { report: HealthReport }) {
     <>
       {report.warnings.length > 0 && (
         // Warnings, not failures (feedback states, F-047): the warning tone and its triangle, which tilts once.
-        <section data-tone="warning" className="grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4" aria-labelledby="health-warnings">
+        <section data-tone="warning" className="grid gap-2 rounded-lg border border-transparent bg-warning-bg p-4" aria-labelledby="health-warnings">
           <h2 id="health-warnings" className="flex items-center gap-2 text-base font-semibold text-fg">
             <TriangleAlert aria-hidden className="size-4 shrink-0 fb-tilt-once text-warning" />
             {t("operator.health.warnings_title")}

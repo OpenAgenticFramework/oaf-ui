@@ -79,17 +79,19 @@ describe("design system", () => {
     expect(new Set(icons).size).toBe(6);
   });
 
-  test("test_skipped_state_dims_fill_not_border", () => {
+  test("test_skipped_state_dims_fill_keeps_icon_and_word", () => {
     render(<StatusBadge state="skipped" />);
     const badge = document.querySelector('[data-state="skipped"]')!;
-    expect(badge.className).toContain("border-status-skipped");
+    // No coloured edge (TOKENS.md "No coloured borders"): the icon and the word carry the state.
+    expect(badge.className).toContain("border-transparent");
+    expect(badge.className).not.toContain("border-status-skipped");
     expect(badge.className).toContain("bg-status-skipped-bg");
     expect(badge.className).not.toMatch(/opacity-/);
     const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
     for (const theme of ["light", "dark"] as const) {
       const t = tokens[theme];
-      // Dimmed: the fill all but disappears into the surfaces it sits on, while its border and its
-      // text keep full strength (3:1 and 4.5:1).
+      // Dimmed: the fill all but disappears into the surfaces it sits on, while its icon and its text keep
+      // full strength (3:1 and 4.5:1).
       for (const bg of ["color-bg-page", "color-bg-surface"])
         expect(contrastRatio(t["run-status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
       expect(contrastRatio(t["run-status-skipped-icon"], t["color-bg-page"])).toBeGreaterThanOrEqual(3);

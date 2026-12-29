@@ -59,7 +59,7 @@ const LOOK: Record<
   invalid: { icon: AlertCircle, tone: "text-warning" },
   needs_confirmation: {
     icon: Hand,
-    tone: "fb-ring-attention rounded-pill bg-needs-you px-2 text-fg-on-needs-you [--fb-tone:var(--oaf-color-needs-you)]",
+    tone: "fb-ring-attention rounded-pill bg-needs-you px-2 text-fg-on-needs-you",
   },
   error: { icon: AlertCircle, tone: "text-danger" },
 };

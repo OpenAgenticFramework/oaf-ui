@@ -67,4 +67,11 @@
     outline: var(--oaf-border-width) solid Highlight;
     outline-offset: calc(-1 * var(--oaf-border-width));
   }
+
+  /* A run's marked step row and the current input or result link: tinted otherwise, and the tint is gone here.
+     Not while focused: the focus ring is the outline then. */
+  :is(li[data-step][data-highlighted], a[aria-current="true"]):not(:focus-visible) {
+    outline: var(--oaf-border-width) solid Highlight;
+    outline-offset: calc(-1 * var(--oaf-border-width));
+  }
 }

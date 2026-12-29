@@ -3,7 +3,7 @@
 
 /**
  * Feedback states, the notices of the design system in a real browser (gallery over FakeApi): the
- * banner's tone stripe and icon, the invalid field's 2 px edge and its message, the edit lock in the
+ * banner's tone tint and icon (no stripe), the invalid field's 2 px edge and its message, the edit lock in the
  * blocked tone, the network failure's offline variant, the empty state's tile, and the disabled look.
  * Under reduced motion nothing runs and the static picture is complete; axe-clean in both themes.
  */
@@ -32,26 +32,36 @@ async function running(page: Page, selector: string): Promise<number> {
   }, selector);
 }
 
-test("banner: a 3 px stripe in the tone's colour on the start edge, the tone's icon, the title", async ({ page }) => {
+test("banner: no stripe and no coloured edge; the tone's icon on its tint, the title", async ({ page }) => {
   await gallery(page);
   await settled(page);
   const banner = section(page, "Banner").locator('[data-tone="danger"]').first();
   await expect(banner).toHaveClass(/oaf-notice/);
-  const stripe = await banner.evaluate((el) => {
-    const before = getComputedStyle(el, "::before");
+  const look = await banner.evaluate((el) => {
     const icon = el.querySelector("svg");
-    return { width: before.width, colour: before.backgroundColor, icon: icon ? getComputedStyle(icon).color : "" };
+    const s = getComputedStyle(el);
+    return { stripe: getComputedStyle(el, "::before").content, edge: s.borderTopColor, icon: icon ? getComputedStyle(icon).color : "" };
   });
-  expect(stripe.width).toBe("3px");
-  expect(stripe.colour).toBe(stripe.icon);
+  // TOKENS.md "No coloured borders": the edge is clear (forced colours still draws it), the icon carries the tone.
+  expect(look.stripe).toBe("none");
+  expect(look.edge).toBe("rgba(0, 0, 0, 0)");
+  expect(look.icon).not.toBe("");
 });
 
-test("field error: a 2 px edge in the field-error colour and an icon beside the message", async ({ page }) => {
+test("field error: a 2 px edge in the ink (never red) and a red icon beside the message", async ({ page }) => {
   await gallery(page);
   const email = section(page, "Form").getByRole("textbox", { name: "Email" });
   await expect(email).toHaveAttribute("aria-invalid", "true");
-  const edge = await email.evaluate((el) => getComputedStyle(el).borderTopWidth);
-  expect(edge).toBe("2px");
+  const edge = await email.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--oaf-color-fg)";
+    el.parentElement!.append(probe);
+    const ink = getComputedStyle(probe).color;
+    probe.remove();
+    return { width: getComputedStyle(el).borderTopWidth, colour: getComputedStyle(el).borderTopColor, ink };
+  });
+  expect(edge.width).toBe("2px");
+  expect(edge.colour).toBe(edge.ink);
   const message = section(page, "Form").locator("[data-field-error]");
   await expect(message).toContainText("Enter a valid email address.");
   await expect(message.locator("svg")).toBeVisible();

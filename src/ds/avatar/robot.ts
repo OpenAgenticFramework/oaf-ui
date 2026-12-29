@@ -21,7 +21,8 @@
  *    `expression` (2026-12-29) only draw from 24 px: brows are added at the end, and an expression swaps the
  *    mouth for a tilted one, an "o" or a triangle. Most robots draw neither (see 3), so most keep their face.
  * 3. Each feature is `word % options`, except: corners is 0 on the pairs in NO_CORNERS, and brows and
- *    expression take `word % 10`, one of ten slots of which 6 (brows) or 7 (expression) mean none. The option
+ *    expression take `word % 10`, one of ten slots of which 6 (brows) or 7 (expression) mean none; brows report
+ *    what is drawn (`drawnBrows`: 0 where they have no room), so about 7 in 10 robots draw none. The option
  *    lists below are frozen: appending one changes every robot after it. A new look is a new style, not an
  *    edit of this one.
  * 4. Colour is by class only (`oaf-avatar__ink`, `oaf-avatar__cut`, the tile) and the hue number; the
@@ -53,7 +54,7 @@ export interface RobotFeatures {
   ears: number;
   /** What sits on the head's two top corners (`CORNERS`); 0 is nothing. */
   corners: number;
-  /** The brows (`BROWS`); 0 is none, drawn from 24 px. */
+  /** The brows drawn (`BROWS`), from 24 px; 0 is none, also where the dealt brows have no room (`drawnBrows`). */
   brows: number;
   /** The mouth's expression (`EXPRESSIONS`); 0 keeps the mouth as it is, drawn from 24 px. */
   expression: number;
@@ -171,9 +172,10 @@ export function robotFeatures(id: string): RobotFeatures {
   const ears = next() % EARS;
   const word = next(); // always taken, so the words after it stay where they are
   const corners = NO_CORNERS.has(`${head}-${antenna}`) ? 0 : word % CORNERS;
-  const brows = slot(next(), BROWS_NONE);
+  const dealt = slot(next(), BROWS_NONE);
   const said = slot(next(), EXPRESSIONS_NONE); // always taken; a robot without a mouth has no expression
-  return { hue, head, eyes, mouth, antenna, ears, corners, brows, expression: mouth ? said : 0 };
+  const expression = mouth ? said : 0;
+  return { hue, head, eyes, mouth, antenna, ears, corners, brows: drawnBrows(dealt, head, eyes, expression), expression };
 }
 
 const r = (n: number) => Math.round(n * 1000) / 1000;
@@ -249,17 +251,26 @@ const BROW_ROOF = [11, 10.2, 12, 10.8, 9.1, 10] as const;
 const BROW_AIR = 1.05;
 
 /**
+ * The brows a robot draws for the brows it was dealt: flat for arched over a surprised mouth, and 0 where they
+ * have no room. `robotFeatures` reports this, so a feature never says brows the picture does not show.
+ */
+export function drawnBrows(kind: number, head: number, eyes: number, expression: number): number {
+  const k = kind === 2 && expression === SURPRISE ? 1 : kind;
+  if (!k) return 0;
+  return BROW_ROOF[head] + BROW_AIR + BROW_UP[k] > EYE_TOP[eyes] - BROW_AIR - BROW_DOWN[k] ? 0 : k;
+}
+
+/**
  * The brows, above the eyes: their line is at 13.4 (or 2 below the head's top), always BROW_AIR (about 1 unit,
  * 0.75 px at 24 px) clear of the top edge and of the eyes, so they never merge with them. Where there is no such
  * room (50 of the 192 head x eyes x brows, most on the low tv head and the dome) there are no brows. A surprised
  * mouth never gets arched brows, the face closest to alarm: it gets flat ones.
  */
 export function browShapes(kind: number, head: number, eyes: number, expression: number): RobotShape[] {
-  const k = kind === 2 && expression === SURPRISE ? 1 : kind;
+  const k = drawnBrows(kind, head, eyes, expression);
   if (!k) return [];
   const lo = BROW_ROOF[head] + BROW_AIR + BROW_UP[k];
   const hi = EYE_TOP[eyes] - BROW_AIR - BROW_DOWN[k];
-  if (lo > hi) return [];
   const y = Math.min(Math.max(13.4, HEAD_TOP[head] + 2, lo), hi);
   switch (k) {
     case 1: // flat

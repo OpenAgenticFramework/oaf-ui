@@ -126,7 +126,7 @@ export function Deleted({ tenant }: { tenant: CurrentTenant }) {
   return (
     <Page width="content">
       <PageHeader title={t("settings.workspace.deleted_title")} />
-      <section className="grid gap-3 rounded-lg border border-danger bg-surface p-4">
+      <section className="grid gap-3 rounded-lg border border-border bg-surface p-4">
         <p className="text-sm text-fg">{t("settings.workspace.deleted_body", { date })}</p>
         <p className="text-sm text-fg-muted">{t("settings.workspace.danger_permanent")}</p>
       </section>

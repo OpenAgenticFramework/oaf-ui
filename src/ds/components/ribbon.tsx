@@ -38,9 +38,9 @@ export interface RibbonProps extends Omit<ComponentProps<"button">, "children" |
 
 const FLAG_TONE: Record<RibbonFlagTone, string> = {
   neutral: "border-border-strong bg-subtle text-fg",
-  info: "border-info-border bg-info-bg text-fg [&_svg]:text-info",
-  warning: "border-warning-border bg-warning-bg text-fg [&_svg]:text-warning",
-  danger: "border-danger-border bg-danger-bg text-fg [&_svg]:text-danger",
+  info: "border-transparent bg-info-bg text-fg [&_svg]:text-info",
+  warning: "border-transparent bg-warning-bg text-fg [&_svg]:text-warning",
+  danger: "border-transparent bg-danger-bg text-fg [&_svg]:text-danger",
   // Needs you is the one solid status (feedback states, waiting on a person B): the teal fill, its own text.
   "needs-you": "border-transparent bg-needs-you text-fg-on-needs-you [&_svg]:text-fg-on-needs-you",
 };

@@ -123,7 +123,7 @@ export function ApprovalCard({
   const latestTest = gate ? null : readLatestTest(plain);
   const description = gate || latestTest ? withoutTestLine(plain) : plain;
   return (
-    <section aria-labelledby={titleId} data-testid="approval-card" data-action={action.id} tabIndex={-1} className="grid gap-2 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
+    <section aria-labelledby={titleId} data-testid="approval-card" data-action={action.id} tabIndex={-1} className="grid gap-2 rounded-md border border-border-strong bg-surface p-3">
       {risk ? (
         <RiskWords risk={risk} titleId={titleId} platformText={`${action.subject}\n${action.description}`} />
       ) : (

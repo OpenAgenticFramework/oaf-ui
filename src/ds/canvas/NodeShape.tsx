@@ -8,21 +8,21 @@
  * `ResizeObserver`; layout sizes, so a zoomed canvas does not distort it). The content keeps its own box
  * and padding; `SHAPE_PADDING` says how much more a slanted or pointed side needs.
  *
- * - **Stroke and fill** follow the node's state (`data-tone`): idle `border-strong` on `surface`, a
- *   problem `danger`, unused a dashed `border-strong` on `page`, a run state its `status-*` colour (skipped also
- *   dims the fill; a step not reached yet is the neutral `pending`; the `timed_out` look is the warning).
- *   The host's rectangle draws no border of its own.
- * - **Selected** adds a second path, the accent ring, outside the outline. It never replaces the outline's
- *   colour, so a problem or a failed step stays red when selected.
+ * - **Stroke and fill** never take a colour (`data-tone` is kept for the fill and for tests; TOKENS.md "No coloured
+ *   borders"): every tone draws `border-strong` on `surface`, unused a dashed `border-strong` on `page`, skipped
+ *   dims the fill, a running or failed step draws a 2 px stroke (`stroke`). The node's badge (icon and word) and
+ *   a problem's note say the state. The host's rectangle draws no border of its own.
+ * - **Selected** adds a second path, a ring in the ink, outside the outline, on the selected fill.
  * - **Focus follows the shape.** A third path, outside the outline by `--oaf-focus-ring-offset`, in
  *   `--oaf-color-focus` at `--oaf-focus-ring-width` (outside the selected ring, by one more offset and ring,
  *   when the step is selected, so focus always shows a change), shows when the host (class `oaf-shape-focus`) has
  *   `:focus-visible`, or holds an element with class `oaf-shape-focus-target` that has it. The host
  *   then turns its rectangular outline off; nothing else does.
  * - **A run state's ring** (feedback states, approved 2026-12-20), in the same shape, outside the selected ring:
- *   - running: the activity ring, a faint track with a bright head sweeping round it every 2.4 s (the shaped
- *     `fb-sweep-ring`; `halo`); under reduced motion a dashed activity ring, still.
- *   - waiting for a person: the Needs you ring (`--oaf-canvas-node-ring-needs-you`), a slow ring every 2.4 s
+ *   All of them neutral (TOKENS.md "No coloured borders"):
+ *   - running: a `border` track with a darker head sweeping round it every 2.4 s (the shaped
+ *     `fb-sweep-ring`; `halo`); under reduced motion a dashed `border-strong` ring, still.
+ *   - waiting for a person: the neutral attention ring (`--oaf-canvas-node-ring-needs-you` = `--oaf-attention-ring-color`), a slow ring every 2.4 s
  *     until the person has seen the step (`useSeen`, as `fb-ring-attention`), then a quiet 1 px ring; under
  *     reduced motion a 3 px static ring.
  *   - done or failed: one ring as the outcome lands while the node is shown (not when a finished run is
@@ -42,11 +42,11 @@ export type ShapeTone = "idle" | "problem" | "unused" | RunNodeState | "timed_ou
 
 export interface NodeShapeProps {
   role: NodeRole;
-  /** A run state colours the outline; it wins over `unused`. */
+  /** A run state: the neutral outline, 2 px while running or failed, and its ring; it wins over `unused`. Never a colour. */
   state?: RunNodeState;
-  /** The state's finer look: `timed_out` draws the warning outline (a limit, not a failure). */
+  /** The state's finer look (`timed_out`): kept for the badge's words; the outline stays neutral. */
   look?: StatusLook;
-  /** The node has problems: the danger outline, over any state. */
+  /** The node has problems: the frame says so with the warning icon and words; the outline stays neutral. */
   problem?: boolean;
   /** The node starts nothing as things stand: a dashed outline in `border-strong` on the page colour. */
   unused?: boolean;

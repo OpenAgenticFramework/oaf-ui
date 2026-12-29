@@ -36,10 +36,11 @@ describe("Button busy", () => {
     );
     const busy = screen.getByRole("button");
     expect(busy.className).toContain("bg-activity-bg");
-    expect(busy.className).toContain("border-activity-border");
+    expect(busy.className).toContain("border-transparent");
     expect(busy.className).toContain("text-activity");
     expect(busy.className).not.toContain("bg-accent ");
     expect(busy.className).toContain("motion-reduce:border-dashed");
+    expect(busy.className).toContain("motion-reduce:border-border-strong");
     expect(busy.querySelector("[data-spinner]")).toHaveClass("fb-spin");
     expect(busy.querySelector("[data-dots]")).toHaveClass("fb-dots");
     expect(busy.querySelector("[data-dots]")?.children).toHaveLength(3);

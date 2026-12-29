@@ -225,7 +225,7 @@ adds: its one-line intro and its one primary action (Connections' `SectionHead`)
 **`overflow="scroll"`** keeps them on one row that scrolls sideways (the rule under the whole row; the open link is
 scrolled into view when the section opens, and Tab scrolls each link into view). **`layout="side"`** makes them a
 list of sections beside the page from 960 px (`desktop`): one link per line on a rule at the start edge, the open one
-with the accent bar on it, sticky while the section scrolls; below 960 px it is the row `overflow` names. Put the
+on the selected tint (no bar: TOKENS.md "No coloured borders"; in the row, the open link's bar is in the ink), sticky while the section scrolls; below 960 px it is the row `overflow` names. Put the
 list and the section in `SECTION_LINKS_SIDE_FRAME` (one column, then a 12rem column beside the section). Settings
 uses both (oaf-ui#135): eight sections are a side list on a desktop and one scrolling row on a tablet or a phone.
 
@@ -729,15 +729,15 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   data, `human` human, `output` end); `undefined` (not installed) is `step`. `shapePath(role, width, height, inset)`
   gives the outline as one closed path; `shapeDetail` the agent's inner frame and the tool's bars.
 - **`NodeShape`** draws the outline as an SVG behind the content, sized to its parent with a `ResizeObserver`
-  (layout sizes, so zoom does not distort it), `vector-effect: non-scaling-stroke`. Tones (`data-tone`): idle
-  `border-strong` on `surface`; problem `danger`; unused dashed `border-strong` on `page`; each `RunNodeState` its
-  `status-*` colour (skipped also on its dimmed fill), a step not reached yet `run-status-pending-icon`, `look="timed_out"`
-  the warning tone. `selected` adds the accent ring as a second path. **Run rings** (feedback states), stacked outwards
-  after the selection ring, each in the node's own shape: running, the activity sweep (a 2 px track with a bright head
-  going round, `data-ring="sweep"`); waiting for a person, the Needs you ring (`canvas-node-ring-needs-you`, a slow
-  ring until seen, `useSeen`, then 1 px); done or failed, one ring as the outcome lands (only on a change, for 4 s).
-  Under reduced motion: the sweep's track stays, dotted in the activity tone, its head hidden; the Needs you ring is a
-  static 3 px line; the outcome ring a static one. `stroke` is 2 on the canvas, 1 on the agent diagram.
+  (layout sizes, so zoom does not distort it), `vector-effect: non-scaling-stroke`. Tones (`data-tone`) never colour
+  the outline (TOKENS.md "No coloured borders"): every tone is `border-strong` on `surface`; unused dashed on `page`;
+  skipped on its dimmed fill; a running or failed step a 2 px stroke. The state is the node's badge (icon and word),
+  a problem its note. `selected` adds a ring in the ink as a second path, on the selected fill. **Run rings** (feedback
+  states), stacked outwards after the selection ring, each in the node's own shape and neutral: running, the sweep (a
+  2 px `border` track with a darker head going round, `data-ring="sweep"`); waiting for a person, the attention ring
+  (`canvas-node-ring-needs-you`, `border-strong`, a slow ring until seen, `useSeen`, then 1 px); done or failed, one
+  `border-strong` ring as the outcome lands (only on a change, for 4 s). Under reduced motion: the sweep's track stays,
+  dotted in `border-strong`, its head hidden; the attention ring is a static 3 px line; the outcome ring a static one. `stroke` is 2 on the canvas, 1 on the agent diagram.
 - **Run words in a node**: the badge says "Needs you" (not "Waiting for a person") on one line, never wrapped into a
   circle (`StatusBadge ringless`: the node's ring is the motion, not the badge's). `CanvasProps.looks` (step id ->
   `StatusLook`, e.g. `timed_out`) refines a step's state for its badge, tone and the legend.
@@ -969,8 +969,8 @@ full banner. `ApiErrorBanner` takes `compact` too.
 
 A short notice that comes and goes (`useToast()` inside `ToastProvider`; `useToastIfProvided()` where there may be none):
 `toast({ title, body?, tone?, action?, duration? })`. Tones `neutral` (default) · `info` · `success` · `warning` ·
-`danger` · `activity`, with the banner's anatomy: a 3 px stripe on the start edge in the tone's colour and, except
-neutral, the tone's icon on a tile (`toast-icon-tile`, 28 px). It enters like the banner (a short slide from the end
+`danger` · `activity`, on the surface with no stripe and no coloured edge (TOKENS.md "No coloured borders"): except
+neutral, the tone's icon on a tile (`toast-icon-tile`, 28 px) carries the tone, with the words. It enters like the banner (a short slide from the end
 edge) and leaves with the banner's exit; under reduced motion it appears and goes. Duration: the token
 `--oaf-toast-duration-default` (5 s), 8 s with an action, and a danger toast stays until closed. At most three at a
 time. "Back online" is a success toast (`OfflineBanner backOnline="toast"`).

@@ -13,8 +13,8 @@
  * - under prefers-reduced-motion every animation stops and every loop shows a static twin of a different shape
  *   (bottom of this file): a dashed ring, still dots, static stripes, a thick static ring. Nothing relies on motion.
  *
- * Rings (fb-ring-once, fb-ring-static, fb-ring-attention) draw on the host's ::after in `--fb-tone` (default the
- * host's currentColor); fb-sweep-ring and fb-sheen use their host's ::before / ::after: do not use that pseudo-element
+ * Rings (fb-ring-once, fb-ring-static, fb-ring-attention) draw on the host's ::after in `--oaf-attention-ring-color`
+ * (neutral: no ring takes a tone, TOKENS.md "No coloured borders"); fb-sweep-ring and fb-sheen use their host's ::before / ::after: do not use that pseudo-element
  * for anything else on the same element.
  */
 
@@ -88,7 +88,7 @@
   transform-origin: center;
 }
 
-/* Working: a 2 px activity ring with a bright head sweeping round it every 2.4 s (a rotating conic gradient). On a
+/* Working: a 2 px neutral ring with a darker head sweeping round it every 2.4 s (a rotating conic gradient). On a
    card or node; its children sit on the surface inside the ring. */
 .fb-sweep-ring {
   position: relative;
@@ -97,7 +97,7 @@
   padding: var(--oaf-activity-ring-width);
   border: 0;
   border-radius: var(--oaf-radius-lg);
-  background: var(--oaf-color-activity-border);
+  background: var(--oaf-activity-ring-track);
 }
 .fb-sweep-ring::before {
   content: "";
@@ -227,7 +227,7 @@
   content: "";
   position: absolute;
   inset: calc(var(--oaf-attention-ring-offset) * -1);
-  border: var(--oaf-attention-ring-width) solid var(--fb-tone, currentColor);
+  border: var(--oaf-attention-ring-width) solid var(--oaf-attention-ring-color);
   border-radius: inherit;
   opacity: 0;
   pointer-events: none;
@@ -245,7 +245,7 @@
 .fb-ring-static {
   box-shadow:
     0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
-    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--fb-tone, currentColor);
+    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--oaf-attention-ring-color);
 }
 /* Needs you: a slow ring every 2.4 s until seen ([data-seen] on the host or an ancestor), then a quiet 1 px ring
    stays until the person answers */
@@ -261,7 +261,7 @@
 [data-seen] .fb-ring-attention {
   box-shadow:
     0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
-    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-border-width)) var(--fb-tone, currentColor);
+    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-border-width)) var(--oaf-attention-ring-color);
 }
 
 /* ---------- reduced motion: nothing moves, every loop has a static twin of a different shape ---------- */
@@ -281,10 +281,10 @@
   .fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse) {
     stroke-dashoffset: 0;
   }
-  /* sweeping ring -> a 2 px dashed activity ring (no other state is dashed) */
+  /* sweeping ring -> a 2 px dashed neutral ring (no other state is dashed) */
   .fb-sweep-ring {
     padding: 0;
-    border: var(--oaf-activity-ring-width) dashed var(--oaf-color-activity);
+    border: var(--oaf-activity-ring-width) dashed var(--oaf-color-border-strong);
     background: transparent;
   }
   .fb-sweep-ring::before {
@@ -315,7 +315,7 @@
   .fb-ring-once {
     box-shadow:
       0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
-      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--fb-tone, currentColor);
+      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--oaf-attention-ring-color);
   }
   /* Needs you's slow ring -> a 3 px static ring with a gap, seen or not, until answered */
   .fb-ring-attention::after,
@@ -329,6 +329,6 @@
   [data-seen] .fb-ring-attention {
     box-shadow:
       0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
-      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width-static)) var(--fb-tone, currentColor);
+      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width-static)) var(--oaf-attention-ring-color);
   }
 }

@@ -22,9 +22,6 @@
 .oaf-agent-picker__button:hover:not(:disabled) {
   background: var(--oaf-color-bg-hover);
 }
-.oaf-agent-picker__button[data-open] {
-  border-color: var(--oaf-color-accent);
-}
 .oaf-agent-picker__button[aria-invalid="true"] {
   border-color: var(--oaf-field-error-border);
 }
@@ -57,7 +54,7 @@
   gap: var(--oaf-space-inline-sm);
   margin: 0;
   padding: var(--oaf-space-inset-sm) var(--oaf-space-inline-md);
-  border: 1px solid var(--oaf-color-warning-border);
+  border: 1px solid transparent;
   border-radius: var(--oaf-radius-md);
   background: var(--oaf-color-warning-bg);
   color: var(--oaf-color-fg);
@@ -147,8 +144,9 @@
 }
 .oaf-agent-picker__option[data-active] {
   background: var(--oaf-color-bg-hover);
-  outline: 2px solid var(--oaf-color-accent);
-  outline-offset: -2px;
+  /* the active option is where the keyboard is: the focus ring */
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: calc(-1 * var(--oaf-focus-ring-width));
 }
 .oaf-agent-picker__option > svg {
   flex: none;

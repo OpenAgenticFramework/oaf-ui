@@ -115,7 +115,7 @@ function LinkNotice({ messageKey, testId }: { messageKey: string; testId: string
       role="status"
       data-testid={testId}
       data-tone={expired ? "warning" : "blocked"}
-      className={cn("fb-enter flex items-start gap-2 rounded-md border px-3 py-2 text-sm text-fg", expired ? "border-warning-border bg-warning-bg" : "border-blocked-border bg-blocked-bg")}
+      className={cn("fb-enter flex items-start gap-2 rounded-md border px-3 py-2 text-sm text-fg", expired ? "border-transparent bg-warning-bg" : "border-transparent bg-blocked-bg")}
     >
       <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", expired ? "fb-tilt-once text-warning" : "fb-settle text-blocked")} />
       <p>{t(messageKey)}</p>
@@ -232,7 +232,7 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
       </section>
 
       {answered ? (
-        <div role="status" data-testid="approval-done" className="fb-enter flex items-start gap-2 rounded-md border border-success-border bg-success-bg px-3 py-2 text-sm text-fg">
+        <div role="status" data-testid="approval-done" className="fb-enter flex items-start gap-2 rounded-md border border-transparent bg-success-bg px-3 py-2 text-sm text-fg">
           <DrawIcon icon={CircleCheck} className="mt-0.5 size-4 shrink-0 text-success" />
           <p>{t(`approval_link.${isSite ? "site_done" : "done"}_${answered.status === "approved" ? "approved" : "rejected"}`)}</p>
         </div>
