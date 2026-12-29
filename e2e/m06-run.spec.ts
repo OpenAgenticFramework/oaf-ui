@@ -6,9 +6,10 @@
  * `FakeApi` through the development harness.
  *
  * `?run` plants "Digest bot" (declares no input) and "Feed reader" (asks for a required topic, an
- * optional whole-number count and a yes/no switch). An agent with no declared input has no Run button
- * (slice C3b): its Chat is the way to run it, one message one run, sent as `input.message`; a declared
- * input keeps "Run with the input form", a form built from it that refuses to start until the required
+ * optional whole-number count and a yes/no switch). Run is always in the panel's head for a published
+ * agent (the user's ask, 2026-12-29), named "Run <agent>". With no declared input it opens Chat on the
+ * published version with the message box focused: one message one run, sent as `input.message`. A
+ * declared input says "Run…" and opens a form built from it that refuses to start until the required
  * field is filled. A viewer, whose role cannot run agents, is offered no Run button.
  *
  * The dialog is only the form (decision 20): once the run has an id it closes, and the run is a turn of
@@ -31,7 +32,14 @@ const starts = (page: Page) => page.evaluate(() => (window as unknown as { __oaf
 
 test("an_agent_with_no_declared_input_is_run_from_its_chat_and_links_to_the_run", async ({ page }) => {
   await openAgent(page, "Digest bot");
-  await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  // Run in the head: Chat on the published version, the box focused, its hint saying a message runs it.
+  await page.getByRole("tab", { name: "Runs", exact: true }).click();
+  const run = page.getByRole("button", { name: "Run Digest bot", exact: true });
+  await expect(run).toHaveText("Run");
+  await run.click();
+  await expect(page.getByRole("tab", { name: "Chat", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("chat-published").getByLabel("Your message")).toBeFocused();
+  await expect(page.getByTestId("chat-published").getByLabel("Your message")).toHaveAttribute("placeholder", "Write a message to run Published v1");
   // Its version doesn't remember the conversation: each message is a run of its own.
   const chat = page.getByTestId("chat-published");
   await expect(chat.getByTestId("chat-memory")).toBeVisible();
@@ -52,7 +60,7 @@ test("an_agent_with_no_declared_input_is_run_from_its_chat_and_links_to_the_run"
 
 test("a_declared_input_is_a_form_that_refuses_to_start_until_the_required_field_is_filled", async ({ page }) => {
   await openAgent(page, "Feed reader", "&run_step_ms=600");
-  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
+  await page.getByRole("button", { name: "Run Feed reader", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Feed reader" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Topic (required)")).toBeVisible();
@@ -101,7 +109,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`axe on the run form and the run in Chat (${theme})`, async ({ page }) => {
     await openAgent(page, "Feed reader", `&theme=${theme}`);
     await inTheme(page, theme);
-    await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
+    await page.getByRole("button", { name: "Run Feed reader", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Start the run" }).click();
     await expect(page.getByText("Fill this in to start.")).toBeVisible();
     expect(await axe(page, "[role=dialog]"), `${theme} run form`).toEqual([]);

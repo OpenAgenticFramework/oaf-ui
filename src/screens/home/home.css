@@ -115,6 +115,8 @@
 .home-row__icon { align-self: start; margin-top: var(--oaf-space-stack-xs); }
 .home-row__text { min-width: 0; }
 .home-row__text p { margin: 0; overflow-wrap: anywhere; }
+/* Two actions on one row (Run again, See runs): side by side, the hit regions apart (TOKENS.md "Sizes"). */
+.home-row__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--oaf-space-hit-gap-md); }
 .home-link {
   display: inline-flex;
   align-items: center;
@@ -140,7 +142,8 @@
   .home-cta { flex-direction: column; align-items: stretch; }
   /* Each row: icon, the text, then its action under the text. */
   .home-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
-  .home-row__action { grid-column: 2; justify-self: start; }
+  .home-row__action, .home-row__actions { grid-column: 2; justify-self: start; }
+  .home-row__actions .home-row__action { grid-column: auto; }
   /* Examples fold to one line each (the drawing's thumbnail, the title, the kind), so the list is not pushed screens
      down; the thumbnail is 76 by 44 (TOKENS.md "Illustrations", the approved mockup). */
   .home-example {

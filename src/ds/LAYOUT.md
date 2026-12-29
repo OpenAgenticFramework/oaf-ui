@@ -354,6 +354,10 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
 
 `PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
 `below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
+On the agent page row 2 is always there for a published agent: "Runs Published vN" and **Run**, the page's one primary
+(Publish beside it, secondary, while there are changes to publish); a never-published draft has Try (secondary) beside
+Publish instead, and no Run. Row 2 holds its buttons' room while their code loads, so nothing under the head moves
+(oaf-ui#344). In a `BottomSheet`'s peek its buttons share the full width at the 44 px touch size, under the toggle.
 When the name's floor and the actions do not fit on one line (large text), the actions wrap to a second line at its
 end, never past the panel's edge; the agent's avatar shrinks to 20 px before it would leave.
 

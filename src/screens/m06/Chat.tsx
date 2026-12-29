@@ -380,12 +380,15 @@ export function Chat({
   openThreadId = null,
   turnsWait = TURNS_WAIT,
   context,
+  placeholder,
   trace,
 }: {
   agent: Agent;
   pollMs?: number;
   openThreadId?: string | null;
   turnsWait?: TurnsWait;
+  /** The empty box's hint: on the agent page, that a message runs the published version. */
+  placeholder?: string;
   /** Where the latest run is, for the agent page's diagram. */
   trace?: RunTraceStore;
   /** Where a message goes ("To: Published v3"), when the panel offers more than one target. */
@@ -831,6 +834,7 @@ export function Chat({
           busy={busy}
           sending={sending}
           context={context}
+          placeholder={placeholder}
           attach={<AttachFiles attachments={attachments} disabled={!decided || busy} />}
         />
       )}

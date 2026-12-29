@@ -63,7 +63,8 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
 
 test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({ page }) => {
   await openAgent(page, "Stars report");
-  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
+  // Run in the panel's head says "Run…" for an agent with an input form; its name says which agent.
+  await page.getByRole("button", { name: "Run Stars report", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Stars report" });
   await expect(dialog.getByLabel("org (required)")).toHaveValue("SemClone");
   await dialog.getByRole("button", { name: "Start the run" }).click();

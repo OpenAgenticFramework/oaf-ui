@@ -18,6 +18,22 @@ function Grid() {
 }
 
 describe("CardGrid", () => {
+  test("a card's own action sits above the stretched link, after it in Tab order", async () => {
+    render(
+      <CardGrid label="Agents">
+        <LinkCard href="/agents/a1" title="Support bot" action={<a href="/agents/a1?start=run">Run</a>} />
+      </CardGrid>,
+    );
+    const card = screen.getByRole("listitem");
+    const action = within(card).getByRole("link", { name: "Run" });
+    expect(action.parentElement).toHaveClass("relative", "z-10");
+    const user = userEvent.setup();
+    await user.tab();
+    expect(within(card).getByRole("link", { name: "Support bot" })).toHaveFocus();
+    await user.tab();
+    expect(action).toHaveFocus();
+  });
+
   test("a named list, one listitem per card; each card is one link named by the item alone", () => {
     render(<Grid />);
     const list = screen.getByRole("list", { name: "Agents" });

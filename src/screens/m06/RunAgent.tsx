@@ -86,6 +86,9 @@ export function RunAgent({
   inputSchema,
   ready = true,
   label,
+  accessibleName,
+  openRequest,
+  onMessageRun,
   onStarted,
 }: {
   agent: Agent;
@@ -93,8 +96,18 @@ export function RunAgent({
   inputSchema: JsonSchema | null | undefined;
   /** False until the version's declaration is known, so a quick click cannot run it without one. */
   ready?: boolean;
-  /** The button's words when "Run" alone would not say enough (the agent page: "Run with the input form"). */
+  /** The button's words when "Run" alone would not say enough (the agent page: "Run…", it opens the form). */
   label?: string;
+  /** The button's name for assistive technology when its words do not name the agent ("Run Release notes"). */
+  accessibleName?: string;
+  /** New by its value: open the form as if the button were pressed (a Run from the agents list or Home). */
+  openRequest?: number;
+  /**
+   * The agent page: with no form declared a message is the run (section 4.1), so Run calls this (Chat, its box
+   * focused) instead of opening the free-text dialog. One button either way, so a press while the version is read
+   * is never lost to a button swapped under the pointer.
+   */
+  onMessageRun?: () => void;
   /** The page shows the run (the agent page: in Chat); without it, the run shows beside the button. */
   onStarted?: (run: StartedRun) => void;
 }) {
@@ -105,6 +118,7 @@ export function RunAgent({
   const attachments = useAttachments({ kind: "agent", id: agent.id });
   const takesFiles = admitsFiles(inputSchema);
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const [values, setValues] = useState<FieldValues>({});
   const [message, setMessage] = useState("");
   const [problems, setProblems] = useState<Record<string, FieldProblem>>({});
@@ -204,6 +218,28 @@ export function RunAgent({
     errors: marked.map(([name, problem]) => ({ id: schemaFieldId(formId, name), message: `${fieldLabelOf(fields, name, t)}: ${t(`ds.schema_form.${problem}`)}` })),
   };
 
+  const openForm = () => {
+    setStarted(null);
+    setMessage("");
+    setValues(initialValues(fields, inputSchema));
+    setProblems({});
+    setSummaryOpen(false);
+    setError(null);
+    attachments.clear();
+    setOpen(true);
+  };
+  // A request from outside opens the form once, when the declaration is known (the person pressed Run elsewhere).
+  const [seenOpen, setSeenOpen] = useState<number | undefined>(undefined);
+  if (openRequest !== undefined && openRequest !== seenOpen && ready) {
+    setSeenOpen(openRequest);
+    openForm();
+  }
+  const close = () => {
+    setOpen(false);
+    // Cancelled: focus goes back to Run, which opened the form (the dialog has no trigger of its own).
+    setTimeout(() => button.current?.focus(), 0);
+  };
+
   return (
     <>
       <Button
@@ -212,16 +248,9 @@ export function RunAgent({
         // while the run starts.
         busy={busy || !ready}
         busyLabel={busy ? t("ds.busy.starting") : t("ds.busy.loading")}
-        onClick={() => {
-          setStarted(null);
-          setMessage("");
-          setValues(initialValues(fields, inputSchema));
-          setProblems({});
-          setSummaryOpen(false);
-          setError(null);
-          attachments.clear();
-          setOpen(true);
-        }}
+        ref={button}
+        aria-label={accessibleName}
+        onClick={onMessageRun && fields.length === 0 ? onMessageRun : openForm}
       >
         <Play aria-hidden />
         {label ?? t("agents.profile.run")}
@@ -238,7 +267,7 @@ export function RunAgent({
         </div>
       )}
       {open && (
-        <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && setOpen(false)}>
+        <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && close()}>
           <DialogContent>
             <DialogTitle>{t("agents.profile.run_title", { name: agent.name })}</DialogTitle>
             <DialogDescription>{t(fields.length === 0 ? "agents.profile.run_body_message" : "agents.profile.run_body")}</DialogDescription>
@@ -274,7 +303,7 @@ export function RunAgent({
             {busy && !attachments.uploading && <RunStarting />}
             <DialogFooter>
               {/* Held only while the run starts; the busy button beside it says why. */}
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              <Button variant="secondary" onClick={close} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
               <Button type="submit" form="run-agent-form" busy={busy} busyLabel={t("ds.busy.starting")}>

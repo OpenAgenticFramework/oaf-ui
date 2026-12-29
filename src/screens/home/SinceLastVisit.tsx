@@ -32,6 +32,7 @@ import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
 import { readableName, readablePicture, useReadable, mayOpen, type Readable } from "../m09/readable";
 import { runsSincePath, sinceLinkWords } from "../m09/runsSince";
+import { AGENT_RUN } from "../m06/profile";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
 
@@ -100,6 +101,8 @@ export interface HomeRow {
   text: ReactNode;
   meta: string;
   action: { label: string; srLabel: string; href: string };
+  /** A second action before it: "Run again" on an agent's runs row, for a role that may run it. */
+  also?: { label: string; srLabel: string; href: string };
   /**
    * The agent the row names, for its avatar before the words (TOKENS.md "Agent avatars"). `pictureFileId`
    * absent: not known here, so the avatar finds it in the agent directory.
@@ -191,7 +194,8 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
 
   const kindWord = (kind: string) => t(kind === "workflow" ? "home.start.kind_workflow" : "home.start.kind_agent");
   const groups = runs.data ? groupRuns(runs.data.items).filter((g) => mayOpen(readable, g) !== false) : [];
-  const runRows: HomeRow[] = groups.map((g) => runRow(g, readable, t, when, kindWord));
+  const canRun = actions.has(AGENT_RUN);
+  const runRows: HomeRow[] = groups.map((g) => runRow(g, readable, t, when, kindWord, canRun));
   const draftRows: HomeRow[] = draftRowsOf(builds.data ?? [], agentDrafts.data ?? [], t, when, kindWord);
   const needsItems = needs.data?.items ?? [];
   const rowCount = needsItems.length + runRows.length + draftRows.length;
@@ -289,10 +293,14 @@ export function SinceLastVisit({ mayBuild }: { mayBuild: boolean }) {
   );
 }
 
-function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnType<typeof useT>, when: (at: string | null) => string, kindWord: (kind: string) => string): HomeRow {
+function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnType<typeof useT>, when: (at: string | null) => string, kindWord: (kind: string) => string, canRun = false): HomeRow {
   const name = readableName(readable, g) ?? t(`runs.list.untitled.${g.kind}`);
   const page = `/${g.kind === "agent" ? "agents" : "workflows"}/${encodeURIComponent(g.id)}?tab=runs`;
   const agent = g.kind === "agent" ? { id: g.id, pictureFileId: readablePicture(readable, g.id) ?? null } : undefined;
+  // Run again (the user's ask, 2026-12-29): the agent's page on Chat, its message box focused, or its input form.
+  const also = g.kind === "agent" && canRun
+    ? { label: t("home.since.action.run_again"), srLabel: t("home.since.action.runs_sr", { name }), href: `/agents/${encodeURIComponent(g.id)}?tab=chat&start=run` }
+    : undefined;
   if (g.failed > 0) {
     const text = g.total === 1 ? t("home.since.run.failed_one", { name }) : g.failed === g.total ? t("home.since.run.failed_all", { name, total: g.total }) : t("home.since.run.failed_some", { name, failed: g.failed, total: g.total });
     const one = g.failed === 1 && g.lastFailed;
@@ -301,6 +309,7 @@ function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnTyp
       group: "runs",
       kind: "failed",
       agent,
+      also,
       text,
       meta: t("home.since.run.failed_at", { kind: kindWord(g.kind), when: when(g.lastFailed?.at ?? null) }),
       action: one
@@ -314,6 +323,7 @@ function runRow(g: RunGroup, readable: Readable | null | undefined, t: ReturnTyp
     group: "runs",
     kind: "done",
     agent,
+    also,
     text,
     meta: t("home.since.run.last_at", { kind: kindWord(g.kind), when: when(g.lastAt) }),
     action: { label: t("home.since.action.see_runs"), srLabel: t("home.since.action.runs_sr", { name }), href: page },
@@ -365,6 +375,15 @@ export function draftRowsOf(builds: readonly Build[], agentDrafts: readonly Agen
   return rows.sort((a, b) => b.at.localeCompare(a.at)).map((r) => r.row);
 }
 
+function action(row: HomeRow) {
+  return (
+    <Link href={row.action.href} aria-label={row.action.srLabel ? `${row.action.label}${row.action.srLabel}` : undefined} className="home-link home-row__action hit-target text-ui">
+      {row.action.label}
+      <ChevronRight aria-hidden className="size-icon-sm" />
+    </Link>
+  );
+}
+
 function Row({ row }: { row: HomeRow }) {
   const { icon: Icon, className } = ICON[row.kind];
   return (
@@ -385,10 +404,16 @@ function Row({ row }: { row: HomeRow }) {
         {row.meta && <p className="text-caption text-fg-muted">{row.meta}</p>}
       </div>
       {/* The name starts with the visible words (WCAG 2.5.3) and says which row: "Continue building Email replies". */}
-      <Link href={row.action.href} aria-label={row.action.srLabel ? `${row.action.label}${row.action.srLabel}` : undefined} className="home-link home-row__action hit-target text-ui">
-        {row.action.label}
-        <ChevronRight aria-hidden className="size-icon-sm" />
-      </Link>
+      {row.also ? (
+        <span className="home-row__actions">
+          <Link href={row.also.href} aria-label={`${row.also.label}${row.also.srLabel}`} className="home-link hit-target text-ui" data-testid="home-run-again">
+            {row.also.label}
+          </Link>
+          {action(row)}
+        </span>
+      ) : (
+        action(row)
+      )}
     </li>
   );
 }

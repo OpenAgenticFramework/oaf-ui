@@ -24,7 +24,7 @@
  * - **A published version that does not remember the conversation** (`memory.conversation` off) gets
  *   the same one-message-one-run conversation (`RunChat`), each message a `startRun` with no thread, and
  *   says it does not remember earlier messages: the thread-keeping `Chat` would only be refused
- *   (`agent.memory_off`), and Run is gone from the page for an agent without an input form.
+ *   (`agent.memory_off`). Run in the panel's head opens this Chat for an agent without an input form (`focusRequest`).
  * - **The composer repeats the target** ("To: Published v3" / "To: Draft"), and the draft's has its own
  *   frame, never colour alone.
  * - **Testing is here, never in a modal** (slice C3c; decision 20). Edit › Tests asks for Chat (`request`):
@@ -32,8 +32,8 @@
  *   only when the person chose to run a saved test ("Run in Chat"). A draft run shows its steps in its turn
  *   (`DraftRunSteps`, compact), links to its page, and tells the diagram where it is (`trace`); one that is
  *   done can be kept as a saved test ("Save as test") by whoever may write tests.
- * - **A run started with the input form is a turn here too** (decision 20: never in a modal). "Run with
- *   the input form" closes its dialog once the run has an id and hands it over (`formRun`): the target
+ * - **A run started with the input form is a turn here too** (decision 20: never in a modal). "Run…" in
+ *   the panel's head closes its dialog once the run has an id and hands it over (`formRun`): the target
  *   becomes the published version, and the run is a live turn above its conversation, what was sent as
  *   the person's words, with the same compact steps, link and diagram path as a draft run.
  * - **Explain is a view of Chat, never a modal** (oaf-ui#102; decision 20). "Explain" (for whoever may talk to
@@ -84,7 +84,41 @@ export interface ChatRequest {
   at: number;
 }
 
-/** A run "Run with the input form" started, handed to Chat; new by its `at`. */
+/** Run or Try asking for Chat: the target named, its message box focused; new by its `at`. */
+export interface FocusRequest {
+  target: "published" | "draft";
+  at: number;
+}
+
+/** How long a focus request waits for its message box to be there and enabled (the conversation is read first). */
+const FOCUS_WAIT_MS = 5_000;
+
+/**
+ * Puts focus on the message box under `root` once it is there and takes typing: the published conversation reads its
+ * threads before its box is enabled. Gives up after `FOCUS_WAIT_MS`; returns the way to stop waiting.
+ */
+export function focusComposerWhenReady(root: HTMLElement, testId: string): () => void {
+  const find = () => root.querySelector<HTMLTextAreaElement>(`[data-testid="${testId}"] form[data-testid="composer"] textarea:not(:disabled)`);
+  const tryFocus = () => {
+    const box = find();
+    if (!box || box.closest("[hidden]")) return false;
+    box.focus();
+    return document.activeElement === box;
+  };
+  if (tryFocus()) return () => undefined;
+  const observer = new MutationObserver(() => {
+    if (tryFocus()) stop();
+  });
+  const timer = window.setTimeout(() => stop(), FOCUS_WAIT_MS);
+  const stop = () => {
+    observer.disconnect();
+    window.clearTimeout(timer);
+  };
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+  return stop;
+}
+
+/** A run the input form ("Run…") started, handed to Chat; new by its `at`. */
 export type FormRun = StartedRun & { at: number };
 
 /** Keeping a draft run as a saved test: the edit lock is taken first (`ensureLock`). */
@@ -133,8 +167,11 @@ export function ChatPanel({
   trace,
   saveTest = null,
   formRun,
+  focusRequest,
 }: {
   agent: Agent;
+  /** Run (or Try) in the panel's head: this target, its message box focused (the person asked for it). */
+  focusRequest?: FocusRequest;
   /** A run the input form started: a turn of the published version. */
   formRun?: FormRun;
   /** A request from Edit › Tests (slice C3c): Chat on Draft with a message ready. */
@@ -153,7 +190,7 @@ export function ChatPanel({
   flush(): Promise<void>;
   /** The "no model" notice, shown above the draft's conversation. */
   noModel: ReactNode;
-  /** Beside Explain: Run, for an agent whose input is a form. */
+  /** Beside Explain: actions of Chat's own (none on the agent page now: Run is in the panel's head). */
   tools: ReactNode;
   pollMs?: number;
   openThreadId?: string | null;
@@ -198,6 +235,20 @@ export function ChatPanel({
     setExplaining(false);
     if (canDraft && choice !== "draft") pick("draft");
   }
+  // Run or Try in the head: that target, once, while rendering; the box takes focus after (below).
+  const [seenFocus, setSeenFocus] = useState<number | undefined>(undefined);
+  if (focusRequest && focusRequest.at !== seenFocus) {
+    setSeenFocus(focusRequest.at);
+    setExplaining(false);
+    if (targets.includes(focusRequest.target) && choice !== focusRequest.target) pick(focusRequest.target);
+  }
+  const root = useRef<HTMLDivElement>(null);
+  const focusAt = focusRequest?.at;
+  const focusTarget = focusRequest?.target;
+  useEffect(() => {
+    if (focusAt === undefined || !root.current) return;
+    return focusComposerWhenReady(root.current, focusTarget === "draft" ? "chat-draft" : "chat-published");
+  }, [focusAt, focusTarget]);
   // A run of the input form is the published version's: Chat shows that target, and keeps the run.
   const [formRuns, setFormRuns] = useState<FormRun[]>([]);
   if (formRun && !formRuns.some((r) => r.at === formRun.at)) {
@@ -209,7 +260,7 @@ export function ChatPanel({
   const publishedLabel = version !== null ? t("agent_page.chat.target_published", { version }) : "";
 
   return (
-    <div data-chat-target={target} data-explaining={explaining || undefined}>
+    <div ref={root} data-chat-target={target} data-explaining={explaining || undefined}>
       {explaining && (
         <Suspense fallback={<Loading />}>
           <ExplainChatView
@@ -258,6 +309,7 @@ export function ChatPanel({
                 pollMs={pollMs}
                 trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version }) : undefined}
+                placeholder={t("agent_page.chat.run_placeholder", { version })}
               />
             ) : (
               <ChatView
@@ -267,6 +319,7 @@ export function ChatPanel({
                 turnsWait={turnsWait}
                 trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
+                placeholder={version !== null ? t("agent_page.chat.run_placeholder", { version }) : undefined}
               />
             )}
           </div>
@@ -332,12 +385,15 @@ export function RunChat({
   pollMs = RUN_POLL_MS,
   notice,
   context,
+  placeholder,
   request,
   trace,
   saveTest = null,
   onSent,
 }: {
   agent: Agent;
+  /** The empty box's hint for a published version (the draft has its own). */
+  placeholder?: string;
   /** A message was sent: the conversation now has something to keep. */
   onSent?: () => void;
   request?: ChatRequest;
@@ -514,7 +570,7 @@ export function RunChat({
         sending={sending}
         context={context}
         draft={draft}
-        placeholder={draft ? t("agent_page.chat.draft_placeholder") : undefined}
+        placeholder={draft ? t("agent_page.chat.draft_placeholder") : placeholder}
       />
     </section>
   );

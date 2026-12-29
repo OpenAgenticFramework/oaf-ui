@@ -36,8 +36,8 @@ export interface CardFact {
  * **One card, one link.** The whole card opens `href`, but the only focusable thing in it is the title's
  * link: its box is stretched over the card (`after:inset-0`), so a click anywhere on the card follows it,
  * Tab stops once per card, and a screen reader reads the link by the item's name alone, then the status and
- * the facts as the card's text. The card shows the link's focus ring around itself. Put nothing else
- * interactive inside (no second link, no button): it would sit under the stretched link.
+ * the facts as the card's text. The card shows the link's focus ring around itself. Anything else
+ * interactive goes in `action` only, which sits above the stretched link (its own Tab stop and focus ring).
  *
  * The title is a heading (`level`, 2 by default) so a screen reader can move card to card by heading. A
  * long name wraps on up to two lines and is cut after that; the full name is the link's name all the same.
@@ -50,6 +50,7 @@ export function LinkCard({
   leading,
   status,
   facts = [],
+  action,
   level = 2,
   className,
 }: {
@@ -65,6 +66,8 @@ export function LinkCard({
   leading?: ReactNode;
   status?: ReactNode;
   facts?: readonly CardFact[];
+  /** One action of the card's own, at its end edge, above the stretched link: an agent's Run. */
+  action?: ReactNode;
   level?: 2 | 3;
   className?: string;
 }) {
@@ -102,6 +105,7 @@ export function LinkCard({
           ))}
         </dl>
       )}
+      {action && <div className="relative z-10 flex justify-end">{action}</div>}
     </li>
   );
 }

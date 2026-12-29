@@ -8,7 +8,7 @@
  * the service's refusal of an input is shown by its message key.
  *
  * On the agent page (slice C3b) one message in Chat is one run, so the button is only there for an
- * agent with an input form, as "Run with the input form". The free-text dialog is still `RunAgent`'s
+ * agent with an input form, as "Run…" in the panel's head, named "Run <agent>". The free-text dialog is still `RunAgent`'s
  * own (the builder's page offers it), so those cases render `RunAgent` by itself.
  *
  * The dialog is only the form (decision 20): once the run has an id it closes, and the run shows live
@@ -34,7 +34,7 @@ const view = (fake: FakeApi, id: string) => ({ ...fake.agents.find((a) => a.id =
 const renderRun = (fake: FakeApi, id: string) => renderSignedIn(fake, () => <RunAgent agent={view(fake, id)} version={1} inputSchema={null} />);
 
 /** The Run button, once the version it runs has loaded (it waits for the version's declaration). */
-async function runButton(name = "Run") {
+async function runButton(name: string | RegExp = "Run") {
   // The page waits for the version to know an input form is declared; a loaded machine is slow at it.
   const button = await screen.findByRole("button", { name }, { timeout: 5000 });
   await waitFor(() => expect(button).toBeEnabled());
@@ -133,7 +133,7 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton("Run with the input form"));
+  await user.click(await runButton(/^Run (?!with)/));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
 
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -173,7 +173,7 @@ test("a_form_run_shows_its_steps_compact_in_its_chat_turn", async () => {
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton("Run with the input form"));
+  await user.click(await runButton(/^Run (?!with)/));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
   await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -190,7 +190,7 @@ test("the_services_refusal_of_an_input_is_shown_in_the_form_by_its_message_key",
   const agent = fake.publishAgent({ name: "Strict", inputSchema: lax });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton("Run with the input form"));
+  await user.click(await runButton(/^Run (?!with)/));
   const dialog = await screen.findByRole("dialog");
   await user.type(within(dialog).getByLabelText("Message (required)"), "3");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -213,7 +213,7 @@ test("a_role_without_run_permission_sees_no_run_button_and_an_operator_does", as
   // A fresh cache, as a new sign-in would have: the role's actions are read once per client.
   provideQueryClient(fake, createQueryClient());
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  expect(await screen.findByRole("button", { name: "Run with the input form" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: /^Run (?!with)/ })).toBeVisible();
 });
 
 test("a_draft_agent_has_no_run_button", async () => {
@@ -224,7 +224,7 @@ test("a_draft_agent_has_no_run_button", async () => {
   expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
 });
 
-test("an_agent_with_no_declared_input_has_no_run_button_on_its_page_and_a_chat_message_is_the_run", async () => {
+test("an_agent_with_no_declared_input_runs_from_chat_and_run_in_the_head_opens_it", async () => {
   const fake = new FakeApi();
   // Memory off (the default): Chat is one run per message, no thread.
   const agent = fake.publishAgent({ name: "Digest bot" });
@@ -233,7 +233,9 @@ test("an_agent_with_no_declared_input_has_no_run_button_on_its_page_and_a_chat_m
   const user = userEvent.setup();
   // Once the version is read, Chat knows the version does not remember: one run per message.
   expect(await screen.findByTestId("chat-memory")).toHaveTextContent("Doesn't remember earlier messages");
-  expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
+  // Run in the head opens this Chat (no form): it says "Run", not "Run…".
+  const run = await screen.findByRole("button", { name: "Run Digest bot" });
+  await waitFor(() => expect(run).toHaveTextContent(/^Run$/));
   const box = screen.getByLabelText("Your message");
   await waitFor(() => expect(box).toBeEnabled());
 
@@ -260,7 +262,7 @@ test("a_form_sent_with_two_problems_shows_the_summary_and_one_problem_takes_focu
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: both });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton("Run with the input form"));
+  await user.click(await runButton(/^Run (?!with)/));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
 
   // Two problems: the summary (validation B) says them once and takes focus; each links to its field.
@@ -290,7 +292,7 @@ test("a_marked_field_loses_its_message_as_soon_as_it_is_fixed_so_nothing_moves_w
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: schema });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton("Run with the input form"));
+  await user.click(await runButton(/^Run (?!with)/));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
   const count = within(dialog).getByLabelText("How many");
   await user.type(count, "2.5");

@@ -327,6 +327,18 @@
   .oaf-bsheet__grabber-bar { background: CanvasText; }
 }
 .oaf-bsheet__peek .oaf-panel-head { padding-block-start: 0; padding-inline-end: 0; }
+/*
+ * The head's action row in the sheet (Run; Try and Publish): the buttons share the sheet's width at the 44 px touch
+ * size, in thumb reach at the bottom of the screen (HIG designing-for-ios.md: controls in the middle or bottom area
+ * are easier to reach). The row runs under the open/close toggle to the same edge as the head's start
+ * (inset-md), and the line "Runs Published vN" steps aside: the badge beside the name already says it.
+ */
+.oaf-bsheet__peek .oaf-panel-head__below:has(.oaf-panel-head__run-actions) {
+  margin-inline-end: calc(var(--oaf-space-inset-md) - var(--oaf-space-inline-xs) - var(--oaf-size-control-md) - var(--oaf-space-inline-sm));
+}
+.oaf-bsheet__peek .oaf-panel-head__run-actions { flex: 1 0 100%; margin-inline-start: 0; }
+.oaf-bsheet__peek .oaf-panel-head__run-actions > :is(button, a) { flex: 1 1 0; min-width: 0; min-height: var(--oaf-size-target-min); }
+.oaf-bsheet__peek .oaf-panel-head__below:has([data-run]) .oaf-panel-head__run-line { display: none; }
 .oaf-bsheet__toggle {
   flex: none;
   display: flex;
