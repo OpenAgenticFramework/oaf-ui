@@ -948,7 +948,7 @@ export default function AgentProfile({
             pollMs={pollMs}
             openThreadId={openThreadId}
             turnsWait={turnsWait}
-            publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : undefined}
+            publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : version.isError ? null : undefined}
             request={chatRequest}
             formRun={formRunStarted}
             focusRequest={focusRequest}
