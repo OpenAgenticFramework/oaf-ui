@@ -36,6 +36,34 @@ async function look(page: Page, name = "needsYou") {
   });
 }
 
+/**
+ * The colour the browser paints at the centre of a drawing's largest node dot, and the drawing's tint. The dot that is
+ * drawn is the copy inside the dotted `<use>`, which no DOM query reaches, so this reads the screen: a ring of dots
+ * (the defect of a fill set only in the stylesheet) leaves the centre on the panel, a solid dot paints it in the tint.
+ * The drawings probed have a node dot with no line through it.
+ */
+async function nodeDotCentre(page: Page, name: string) {
+  const panel = page.locator(`${SECTION} [data-illustration="${name}"]`);
+  await panel.scrollIntoViewIfNeeded();
+  const at = await panel.evaluate((el) => {
+    const svg = el.querySelector("svg")!;
+    const dots = [...el.querySelectorAll<SVGCircleElement>("defs .nd")].sort((p, q) => q.r.baseVal.value - p.r.baseVal.value);
+    const box = svg.getBoundingClientRect();
+    const scale = box.width / svg.viewBox.baseVal.width;
+    return { x: box.x + dots[0].cx.baseVal.value * scale, y: box.y + dots[0].cy.baseVal.value * scale, tint: getComputedStyle(el).color };
+  });
+  const shot = await page.screenshot({ clip: { x: Math.floor(at.x) - 1, y: Math.floor(at.y) - 1, width: 3, height: 3 } });
+  const painted = await page.evaluate(async (b64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    return [...ctx.getImageData(1, 1, 1, 1).data.slice(0, 3)];
+  }, shot.toString("base64"));
+  const tint = at.tint.match(/\d+/g)!.slice(0, 3).map(Number);
+  return { painted, tint, distance: Math.max(...painted.map((v, i) => Math.abs(v - tint[i]))) };
+}
+
 test("dark: the dots glow in the tint; light: the same dots, no glow, a tint wash", async ({ page }) => {
   // The theme follows the device here (no ?theme=), so it can change under the open page.
   await page.emulateMedia({ colorScheme: "dark" });
@@ -76,30 +104,70 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("forced colours: system ink, no dots, no glow, no wash", async ({ page }) => {
-  await page.emulateMedia({ forcedColors: "active" });
+for (const theme of ["light", "dark"] as const) {
+  test(`forced colours (${theme}): system ink, no dots, no glow, no wash`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await gallery(page, `theme=${theme}`);
+    await inTheme(page, theme);
+    await settled(page);
+    const l = await look(page, "agents");
+    expect(l.filter).toBe("none");
+    expect(l.dots).toBe("none");
+    expect(l.traceWidth).toBe("2px");
+    expect(l.background).toBe("none");
+    // The node dots are the same system ink as the lines, filled.
+    const dot = await nodeDotCentre(page, "agents");
+    expect(dot.distance, JSON.stringify(dot)).toBeLessThanOrEqual(24);
+  });
+
+  test(`reduced transparency (${theme}): no glow, no wash`, async ({ page, browserName }) => {
+    // Playwright has no option for this media feature; Chromium's DevTools protocol emulates it.
+    test.skip(browserName !== "chromium", "emulated through the Chromium DevTools protocol");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    await gallery(page, `theme=${theme}`);
+    await inTheme(page, theme);
+    expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
+    const l = await look(page, "onboarding");
+    expect(l.filter).toBe("none");
+    // The wash is mixed at 0%: transparent.
+    expect(l.background).toMatch(/rgba\(\d+, \d+, \d+, 0\)/);
+    expect(l.dots).not.toBe("none");
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`node dots are solid, painted in the tint at their centre (${theme})`, async ({ page }) => {
+    await gallery(page, `theme=${theme}`);
+    await inTheme(page, theme);
+    await settled(page);
+    for (const name of ["needsYou", "agents", "runs", "exampleNews"]) {
+      const dot = await nodeDotCentre(page, name);
+      expect(dot.distance, `${name} ${JSON.stringify(dot)}`).toBeLessThanOrEqual(24);
+    }
+  });
+}
+
+test("increased contrast: node dots solid in full ink", async ({ page }) => {
+  await page.emulateMedia({ contrast: "more" });
   await gallery(page, "theme=dark");
   await inTheme(page, "dark");
-  const l = await look(page, "agents");
-  expect(l.filter).toBe("none");
-  expect(l.dots).toBe("none");
-  expect(l.traceWidth).toBe("2px");
-  expect(l.background).toBe("none");
+  await settled(page);
+  const dot = await nodeDotCentre(page, "needsYou");
+  expect(dot.distance, JSON.stringify(dot)).toBeLessThanOrEqual(24);
 });
 
-test("reduced transparency: no glow, no wash", async ({ page, browserName }) => {
-  // Playwright has no option for this media feature; Chromium's DevTools protocol emulates it.
-  test.skip(browserName !== "chromium", "emulated through the Chromium DevTools protocol");
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-  await gallery(page, "theme=dark");
-  await inTheme(page, "dark");
-  expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
-  const l = await look(page, "onboarding");
-  expect(l.filter).toBe("none");
-  // The wash is mixed at 0%: transparent.
-  expect(l.background).toMatch(/rgba\(\d+, \d+, \d+, 0\)/);
-  expect(l.dots).not.toBe("none");
+test("sizes: a panel drawing at 1x in its 176 by 104 panel, the same in pixels at 200 % text", async ({ page }) => {
+  await gallery(page, "theme=light");
+  const size = () =>
+    page.locator(`${SECTION} [data-illustration="runs"]`).evaluate((panel) => {
+      const p = panel.getBoundingClientRect();
+      const s = panel.querySelector("svg")!.getBoundingClientRect();
+      return [p.width, p.height, s.width, s.height];
+    });
+  expect(await size()).toEqual([176, 104, 152, 80]);
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  expect(await size()).toEqual([176, 104, 152, 80]);
 });
 
 test("motion: one draw-in, left to right, that ends; under reduced motion nothing moves", async ({ page }) => {
@@ -120,9 +188,10 @@ test("motion: one draw-in, left to right, that ends; under reduced motion nothin
   await page.emulateMedia({ reducedMotion: "reduce" });
   await gallery(page);
   await settled(page);
-  expect(await page.locator(`${SECTION} .oaf-illustration__reveal`).evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))).toEqual(
-    expect.arrayContaining(["none"]),
-  );
+  const names = await page.locator(`${SECTION} .oaf-illustration__reveal`).evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+  expect(names.length).toBeGreaterThan(0);
+  // Every reveal, not just one: none of them animates.
+  expect(new Set(names)).toEqual(new Set(["none"]));
   expect(
     await page.evaluate((sel) => document.getAnimations().filter((a) => document.querySelector(sel)?.contains((a.effect as KeyframeEffect).target as Node)).length, SECTION),
   ).toBe(0);
@@ -137,4 +206,54 @@ for (const theme of ["light", "dark"] as const) {
     // Every drawing is hidden from assistive tech.
     expect(await page.locator(`${SECTION} .oaf-illustration:not([aria-hidden="true"])`).count()).toBe(0);
   });
+}
+
+/** Home's example cards on a phone (the approved mockup): one line each, a 76 by 44 thumbnail beside the title. */
+for (const width of [390, 360] as const) {
+  for (const text of ["100", "200"] as const) {
+    test(`Home on a ${width} px phone at ${text} % text: each example card keeps its thumbnail, a 44 px target and a readable title`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&theme=light&at=${encodeURIComponent("/")}`);
+      await expect(page.locator("#main")).toBeVisible();
+      if (text === "200") await page.addStyleTag({ content: "html { font-size: 200% }" });
+      const cards = page.locator("#main .home-example");
+      await expect(cards).toHaveCount(4);
+      const measured = await cards.evaluateAll((els) =>
+        els.map((card) => {
+          const panel = card.querySelector(".oaf-illustration")!.getBoundingClientRect();
+          const svg = card.querySelector(".oaf-illustration svg")!.getBoundingClientRect();
+          const title = card.querySelector<HTMLElement>(".home-example__title")!;
+          const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+          return {
+            card: card.getBoundingClientRect().height,
+            panel: [panel.width, panel.height],
+            svg: [svg.width, svg.height],
+            titleWidth: title.getBoundingClientRect().width,
+            titleLines: Math.round(title.getBoundingClientRect().height / lineHeight),
+            clipped: title.scrollWidth > title.clientWidth,
+            thumbAbove: panel.bottom <= title.getBoundingClientRect().top,
+          };
+        }),
+      );
+      test.info().annotations.push({ type: "measured", description: JSON.stringify(measured) });
+      for (const m of measured) {
+        expect(m.panel).toEqual([76, 44]);
+        expect(m.svg).toEqual([72, 34]);
+        expect(m.card).toBeGreaterThanOrEqual(44);
+        expect(m.clipped).toBe(false);
+        // The title keeps room for its longest word: at 100 % it is one line (two at 360, where the kind goes under
+        // it), at 200 % the kind goes under the title and it takes at most three.
+        expect(m.titleLines).toBeLessThanOrEqual(text === "100" ? (width === 390 ? 1 : 2) : 3);
+        expect(m.titleWidth).toBeGreaterThanOrEqual(text === "100" ? 150 : 180);
+        // The thumbnail sits beside the title at 100 % and above the words at 200 % text.
+        expect(m.thumbAbove).toBe(text === "200");
+      }
+      // No card reaches past the window (the page's h1 is checked by its own specs).
+      expect(await cards.evaluateAll((els) => els.every((card) => card.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+      if (text === "100") {
+        await settled(page);
+        expect(await axe(page, "#main .home-examples")).toEqual([]);
+      }
+    });
+  }
 }

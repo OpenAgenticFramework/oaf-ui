@@ -5,7 +5,7 @@ import { render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { Illustration } from "./Illustration";
-import { DRAWINGS, ILLUSTRATION_NAMES, viewOf } from "./drawings";
+import { DRAWINGS, ILLUSTRATION_NAMES, drawnSizeOf, viewOf } from "./drawings";
 
 const css = readFileSync("src/ds/illustration/illustration.css", "utf8");
 
@@ -38,6 +38,29 @@ describe("Illustration", () => {
     // Every grid fill points at this drawing's own pattern.
     const pattern = svg.querySelector("pattern")!;
     for (const filled of shapes.querySelectorAll(".gr")) expect(filled).toHaveAttribute("fill", `url(#${pattern.id})`);
+  });
+
+  test.each(ILLUSTRATION_NAMES)("%s: every node dot is solid by its own attributes (a stylesheet rule does not reach <use> copies)", (name) => {
+    const { container } = render(<Illustration name={name} />);
+    // noMatch has none; every other drawing has at least one.
+    const dots = container.querySelectorAll("defs .nd");
+    if (name !== "noMatch") expect(dots.length).toBeGreaterThan(0);
+    for (const dot of dots) {
+      expect(dot.tagName.toLowerCase()).toBe("circle");
+      expect(dot).toHaveAttribute("fill", "currentColor");
+      expect(dot).toHaveAttribute("stroke", "none");
+    }
+  });
+
+  test("sizes: a panel drawing at 1x (152 by 80), a Home band at 1.25x (150 by 70), the view box unchanged", () => {
+    const panel = render(<Illustration name="runs" />).container.querySelector("svg")!;
+    expect([panel.getAttribute("width"), panel.getAttribute("height"), panel.getAttribute("viewBox")]).toEqual(["152", "80", "0 0 152 80"]);
+    const band = render(<Illustration name="exampleNews" />).container.querySelector("svg")!;
+    expect([band.getAttribute("width"), band.getAttribute("height"), band.getAttribute("viewBox")]).toEqual(["150", "70", "0 0 120 56"]);
+    for (const name of ILLUSTRATION_NAMES) {
+      const [w, h] = drawnSizeOf(DRAWINGS[name].size);
+      expect([w, h].every(Number.isInteger), name).toBe(true);
+    }
   });
 
   test("always decoration: aria-hidden, nothing focusable, no name, no role", () => {
@@ -123,6 +146,28 @@ describe("illustration.css modes", () => {
     const less = mediaBlock("(prefers-reduced-transparency: reduce)");
     expect(less).toMatch(/--oaf-illustration-glow: none;/);
     expect(less).toMatch(/--oaf-illustration-wash: 0%;/);
+  });
+
+  test("node dots get their fill from drawings.tsx, not from a rule here that would not reach the <use> copies", () => {
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.nd\b/);
+  });
+
+  test("phones: the Home band becomes a 76 by 44 thumbnail with a 72 by 34 drawing", () => {
+    const phone = mediaBlock("(max-width: 599px)");
+    expect(phone).toMatch(/\[data-size="band"\]\s*\{\s*width: var\(--oaf-illustration-thumb-width\);\s*height: var\(--oaf-illustration-thumb-height\);/);
+    expect(phone).toMatch(/width: var\(--oaf-illustration-thumb-drawing-width\);\s*height: var\(--oaf-illustration-thumb-drawing-height\);/);
+    const tokens = readFileSync("src/ds/tokens.css", "utf8");
+    for (const [name, value] of [
+      ["band-height", "84px"],
+      ["panel-width", "176px"],
+      ["panel-height", "104px"],
+      ["thumb-width", "76px"],
+      ["thumb-height", "44px"],
+      ["thumb-drawing-width", "72px"],
+      ["thumb-drawing-height", "34px"],
+    ]) {
+      expect(tokens, name).toContain(`--oaf-illustration-${name}: ${value};`);
+    }
   });
 
   test("tokens only: no colour literal but the system colours of forced colours", () => {

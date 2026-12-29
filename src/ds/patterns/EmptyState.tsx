@@ -31,7 +31,9 @@ const EMPTY_BODY = "max-w-prose text-pretty text-ui text-fg-muted";
  * `illustration` is the drawing above the title (`Illustration`, TOKENS.md "Illustrations"): decoration, the
  * words carry the meaning. An area names its own (`runs`, `agents`, `workflows`, `connections`, `templates`,
  * `needsYou`); without one it is `empty`, a list with no rows yet. It draws in once, left to right
- * (`duration-illustrate` 640 ms); under reduced motion it is simply drawn.
+ * (`duration-illustrate` 640 ms); under reduced motion it is simply drawn. `draw={false}` keeps it still where the
+ * empty state is the screen's normal, often seen state (the Needs you inbox, Runs): `motion.md` › Providing feedback, "In
+ * apps, generally avoid adding motion to UI interactions that occur frequently."
  *
  * `action` is the third: the one thing that would actually fill this screen, when the screen knows
  * what that is. An empty state that names the missing step is better than one that can only send
@@ -44,6 +46,7 @@ export function EmptyState(props: {
   titleKey: string;
   bodyKey: string;
   illustration?: IllustrationName;
+  draw?: boolean;
   offerAssistant?: boolean;
   onAskAssistant?: () => void;
   helpHref?: string;
@@ -52,7 +55,7 @@ export function EmptyState(props: {
   const t = useT();
   return (
     <section className={EMPTY_BOX}>
-      <Illustration name={props.illustration ?? "empty"} />
+      <Illustration name={props.illustration ?? "empty"} draw={props.draw ?? true} />
       <h2 className="text-title font-semibold">{t(props.titleKey)}</h2>
       <p className={EMPTY_BODY}>{t(props.bodyKey)}</p>
       {props.action}

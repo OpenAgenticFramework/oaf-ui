@@ -292,6 +292,7 @@ export default function PendingActions() {
           <CardGridEmpty>
             <EmptyState
               illustration="needsYou"
+              draw={false}
               titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
               bodyKey={status === "open" ? "runs.pending.empty_open_body" : "runs.pending.empty_body"}
               action={

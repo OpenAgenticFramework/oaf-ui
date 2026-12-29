@@ -2,7 +2,8 @@
  * Illustration (Illustration.tsx; TOKENS.md "Illustrations"). Tokens only: `--oaf-illustration-*` (tokens.css) and the
  * motion tokens. One tint per drawing (`data-tint`): white-grey `line`, electric blue `blue` (the accent: rule 5's one
  * exception), Needs you `teal`. The drawing's shapes are drawn twice from one <g>: a faint solid trace, then rows of
- * round dots (a zero-length dash every dot pitch with round caps). Node dots (`.nd`) are solid. Decorative only.
+ * round dots (a zero-length dash every dot pitch with round caps). Node dots (`.nd`) are solid: their fill and stroke
+ * are attributes in drawings.tsx, because a rule here does not reach the copies inside `<use>`. Decorative only.
  */
 .oaf-illustration {
   --oaf-illustration-tone: var(--oaf-illustration-line);
@@ -25,28 +26,36 @@
     ),
     var(--oaf-illustration-panel);
 }
-/* Left out on phones where it would push the task down (`hideOnPhone`). */
-@media (max-width: 599px) {
-  .oaf-illustration--wide-only { display: none; }
-}
 .oaf-illustration[data-tint="blue"] {
   --oaf-illustration-tone: var(--oaf-illustration-blue);
 }
 .oaf-illustration[data-tint="teal"] {
   --oaf-illustration-tone: var(--oaf-illustration-teal);
 }
-/* a Home example card: a band as wide as the card */
+/* a Home example card: a band as wide as the card, the drawing at 1.25x (150 by 70) */
 .oaf-illustration[data-size="band"] {
   width: 100%;
   height: var(--oaf-illustration-band-height);
+}
+/* On a phone: left out where it would push the task down (`hideOnPhone`); a Home card folds to one line, so its band
+   is a thumbnail beside the title with the drawing at 72 by 34 (approved mockup). */
+@media (max-width: 599px) {
+  .oaf-illustration--wide-only { display: none; }
+  .oaf-illustration[data-size="band"] {
+    width: var(--oaf-illustration-thumb-width);
+    height: var(--oaf-illustration-thumb-height);
+  }
+  .oaf-illustration[data-size="band"] .oaf-illustration__svg {
+    width: var(--oaf-illustration-thumb-drawing-width);
+    height: var(--oaf-illustration-thumb-drawing-height);
+  }
 }
 
 .oaf-illustration__svg {
   display: block;
   overflow: visible;
-  /* drawn at its own size, smaller where the panel is (a phone): never cropped */
-  max-width: calc(100% - var(--oaf-space-inset-lg));
-  max-height: calc(100% - var(--oaf-space-inset-sm));
+  /* drawn at its own size (1x for a panel, whole pixels); only a container narrower than the drawing shrinks it */
+  max-width: 100%;
   height: auto;
   /* dark: the glow, two soft drop-shadows in the tint; light: none */
   filter: var(--oaf-illustration-glow);
@@ -64,10 +73,6 @@
 .oaf-illustration__dots {
   stroke-width: var(--oaf-illustration-dot-size);
   stroke-dasharray: 0 var(--oaf-illustration-dot-pitch);
-}
-.oaf-illustration .nd {
-  fill: currentColor;
-  stroke: none;
 }
 .oaf-illustration__grid {
   fill: currentColor;
