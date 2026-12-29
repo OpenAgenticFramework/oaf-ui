@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { AVATAR_HUES } from "../contrast";
-import { CORNERS, cornerPieces, fnv1a, robot, ROBOT_FULL_FROM, ROBOT_SMALL_SCALE, robotFeatures, ROBOT_HUES, type RobotShape } from "./robot";
+import { BROWS, browShapes, CORNERS, cornerPieces, EXPRESSIONS, fnv1a, mouthShapes, robot, ROBOT_FULL_FROM, ROBOT_SMALL_SCALE, robotFeatures, ROBOT_HUES, type RobotShape } from "./robot";
 
 test("the same id gives the same robot, every time", () => {
   const id = "agt_8c86d1cc91a672a9187d792294af484d";
@@ -16,14 +16,18 @@ test("the same id gives the same robot, every time", () => {
 test("known ids keep their robots (the approved mockups, .ux-redesign/avatars)", () => {
   expect(fnv1a("")).toBe(0x811c9dc5);
   expect(fnv1a("agt_1")).toBe(fnv1a("agt_1"));
-  // `corners` was appended later (the 7th word): the six before it are the approved ones.
-  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4 });
-  expect(robotFeatures("agt_1")).toEqual({ hue: 4, head: 3, eyes: 7, mouth: 0, antenna: 3, ears: 0, corners: 9 });
-  expect(robotFeatures("agt_0190f6a1b2c3d4e5f60718293a4b5c6d")).toEqual({ hue: 7, head: 5, eyes: 2, mouth: 1, antenna: 3, ears: 1, corners: 9 });
-  // The snapshot is the approved drawing; the corner pieces come in front of it.
+  // `corners`, `brows` and `expression` were appended later (words 7 to 9): the six before them are the approved ones.
+  expect(robotFeatures("agt_8c86d1cc91a672a9187d792294af484d")).toEqual({ hue: 4, head: 3, eyes: 6, mouth: 0, antenna: 2, ears: 0, corners: 4, brows: 4, expression: 3 });
+  expect(robotFeatures("agt_1")).toEqual({ hue: 4, head: 3, eyes: 7, mouth: 0, antenna: 3, ears: 0, corners: 9, brows: 0, expression: 0 });
+  expect(robotFeatures("agt_0190f6a1b2c3d4e5f60718293a4b5c6d")).toEqual({ hue: 7, head: 5, eyes: 2, mouth: 1, antenna: 3, ears: 1, corners: 9, brows: 1, expression: 0 });
+  // The snapshot is the approved drawing: the corner pieces come in front of it, its flat brows after it.
   const drawn = robot("agt_0190f6a1b2c3d4e5f60718293a4b5c6d", 32);
-  const lead = cornerPieces(drawn.features.corners, drawn.features.head, drawn.features.antenna).length;
-  expect(drawn.shapes.slice(lead)).toMatchSnapshot();
+  const f = drawn.features;
+  const lead = cornerPieces(f.corners, f.head, f.antenna).length;
+  const tail = browShapes(f.brows, f.head, f.eyes, f.expression);
+  expect(tail).toHaveLength(2);
+  expect(drawn.shapes.slice(-2)).toEqual(tail);
+  expect(drawn.shapes.slice(lead, -2)).toMatchSnapshot();
 });
 
 test("below 24 px the robot drops its mouth and ears", () => {
@@ -144,7 +148,32 @@ test("every corner piece stays on the tile, on every head, full and small (the t
   }
 });
 
-/** A shape as closed outlines (grid units): paths of M, L, l, h, V, a (a half-circle cap) and z; circles as 24-gons; rects with their rounded corners. */
+/** An SVG arc from (x1, y1) as points (the SVG spec's endpoint to centre conversion), without its start. */
+function arcPoints(x1: number, y1: number, rx0: number, ry0: number, deg: number, large: number, sweep: number, x2: number, y2: number): [number, number][] {
+  const phi = (deg * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(phi), Math.sin(phi)];
+  const [dx, dy] = [(x1 - x2) / 2, (y1 - y2) / 2];
+  const [xp, yp] = [cos * dx + sin * dy, -sin * dx + cos * dy];
+  let [rx, ry] = [Math.abs(rx0), Math.abs(ry0)];
+  const lam = (xp * xp) / (rx * rx) + (yp * yp) / (ry * ry);
+  if (lam > 1) [rx, ry] = [rx * Math.sqrt(lam), ry * Math.sqrt(lam)];
+  const den = rx * rx * yp * yp + ry * ry * xp * xp;
+  let co = Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / den));
+  if (large === sweep) co = -co;
+  const [cxp, cyp] = [(co * rx * yp) / ry, (-co * ry * xp) / rx];
+  const [cx, cy] = [cos * cxp - sin * cyp + (x1 + x2) / 2, sin * cxp + cos * cyp + (y1 + y2) / 2];
+  const ang = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  const t1 = ang(1, 0, (xp - cxp) / rx, (yp - cyp) / ry);
+  let dt = ang((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry);
+  if (!sweep && dt > 0) dt -= 2 * Math.PI;
+  if (sweep && dt < 0) dt += 2 * Math.PI;
+  return Array.from({ length: 24 }, (_, k) => {
+    const t = t1 + (dt * (k + 1)) / 24;
+    return [cx + rx * Math.cos(t) * cos - ry * Math.sin(t) * sin, cy + rx * Math.cos(t) * sin + ry * Math.sin(t) * cos] as [number, number];
+  });
+}
+
+/** A shape as closed outlines (grid units): paths of M, L, l, H, h, V, v, Q, A, a and z; circles as 24-gons; rects with their rounded corners. */
 function outlines(s: RobotShape): [number, number][][] {
   if (s.tag === "circle") return [Array.from({ length: 24 }, (_, i) => [s.cx + s.r * Math.cos((i * Math.PI) / 12), s.cy + s.r * Math.sin((i * Math.PI) / 12)] as [number, number])];
   if (s.tag === "rect") {
@@ -157,14 +186,14 @@ function outlines(s: RobotShape): [number, number][][] {
     ];
     return [corners.flatMap(([cx, cy, a0]) => Array.from({ length: 7 }, (_, k) => [cx + q * Math.cos(a0 + (k * Math.PI) / 12), cy + q * Math.sin(a0 + (k * Math.PI) / 12)] as [number, number]))];
   }
-  const tokens = s.d.match(/[MLlhVaz]|-?\d*\.?\d+/g) ?? [];
+  const tokens = s.d.match(/[MLlHhVvQAaz]|-?\d*\.?\d+/g) ?? [];
   const polys: [number, number][][] = [];
   let cur: [number, number][] = [];
   let x = 0;
   let y = 0;
   let cmd = "";
   for (let i = 0; i < tokens.length; ) {
-    if (/[MLlhVaz]/.test(tokens[i])) cmd = tokens[i++];
+    if (/[MLlHhVvQAaz]/.test(tokens[i])) cmd = tokens[i++];
     const num = () => Number(tokens[i++]);
     if (cmd === "z") {
       if (cur.length) polys.push(cur);
@@ -174,18 +203,22 @@ function outlines(s: RobotShape): [number, number][][] {
     }
     if (cmd === "M" || cmd === "L") [x, y] = [num(), num()];
     else if (cmd === "l") [x, y] = [x + num(), y + num()];
+    else if (cmd === "H") x = num();
     else if (cmd === "h") x += num();
     else if (cmd === "V") y = num();
-    else if (cmd === "a") {
-      const rad = num();
-      i += 4; // ry, rotation, large-arc, sweep: the caps here are half circles over the top
-      const dx = num();
-      i += 1; // dy is 0
-      for (let k = 1; k <= 12; k += 1) {
+    else if (cmd === "v") y += num();
+    else if (cmd === "Q") {
+      const [qx, qy, ex, ey] = [num(), num(), num(), num()];
+      for (let k = 1; k < 12; k += 1) {
         const t = k / 12;
-        cur.push([x + dx / 2 - (dx / 2) * Math.cos(Math.PI * t), y - rad * Math.sin(Math.PI * t)]);
+        cur.push([(1 - t) ** 2 * x + 2 * (1 - t) * t * qx + t * t * ex, (1 - t) ** 2 * y + 2 * (1 - t) * t * qy + t * t * ey]);
       }
-      x += dx;
+      [x, y] = [ex, ey];
+    } else if (cmd === "A" || cmd === "a") {
+      const [rx, ry, deg, large, sweep, ex, ey] = [num(), num(), num(), num(), num(), num(), num()];
+      const [tx, ty] = cmd === "a" ? [x + ex, y + ey] : [ex, ey];
+      cur.push(...arcPoints(x, y, rx, ry, deg, large, sweep, tx, ty));
+      [x, y] = [tx, ty];
       continue;
     } else break;
     cur.push([x, y]);
@@ -297,4 +330,123 @@ test("the square, tv and tall heads with two antennas draw no corner ink, and th
     for (const size of [16, 32]) for (const shape of robot(id, size).shapes) expect(pieces).not.toContain(JSON.stringify(shape));
   }
   expect(seen).toBeGreaterThan(400);
+});
+
+// Expressions (2026-12-29): brows (8th word) and the mouth's expression (9th word), only from 24 px. Most robots
+// draw neither, so most keep the face people know (reports/robot-expr-1229, the user's decision).
+
+test("brows and expressions are none for most robots: 6 in 10 without brows, 7 in 10 keep their mouth", () => {
+  const brows = Array<number>(BROWS).fill(0);
+  const expressions = Array<number>(EXPRESSIONS).fill(0);
+  const n = 20000;
+  for (const id of sampleIds(n)) {
+    const f = robotFeatures(id);
+    brows[f.brows] += 1;
+    expressions[f.expression] += 1;
+  }
+  expect(brows[0] / n).toBeCloseTo(0.6, 1);
+  for (let k = 1; k < BROWS; k += 1) expect(brows[k] / n).toBeCloseTo(0.1, 1);
+  expect(expressions[0] / n).toBeCloseTo(0.7, 1);
+  for (let k = 1; k < EXPRESSIONS; k += 1) expect(expressions[k] / n).toBeCloseTo(0.1, 1);
+});
+
+test("from 24 px the expression replaces the mouth and the brows come last; below 24 px neither is drawn", () => {
+  for (const id of sampleIds(400)) {
+    const f = robotFeatures(id);
+    const brows = browShapes(f.brows, f.head, f.eyes, f.expression);
+    const mouth = mouthShapes(f.mouth, f.expression);
+    for (const size of [ROBOT_FULL_FROM, 32]) expect(robot(id, size).shapes.slice(-(mouth.length + brows.length) || Infinity)).toEqual([...mouth, ...brows]);
+    for (const size of [16, 20]) {
+      const small = robot(id, size).shapes;
+      for (const s of [...brows, ...(f.expression ? mouth : [])]) expect(small).not.toContainEqual(s);
+    }
+    for (const s of [...brows, ...mouth]) expect(s.tone).toBe("cut");
+    if (!f.mouth) expect(mouth).toEqual([]);
+  }
+});
+
+test("a surprised mouth never gets arched brows (the face closest to alarm): flat ones instead", () => {
+  for (let head = 0; head < 6; head += 1)
+    for (let eyes = 0; eyes < 8; eyes += 1) expect(browShapes(2, head, eyes, 2)).toEqual(browShapes(1, head, eyes, 2));
+});
+
+/** For every head x eyes x mouth, an id with them: its head shape and its eyes (the cut shapes before the mouth). */
+function faces(): { head: number; eyes: number; mouth: number; headShape: RobotShape; eyeShapes: RobotShape[] }[] {
+  const out = new Map<string, { head: number; eyes: number; mouth: number; headShape: RobotShape; eyeShapes: RobotShape[] }>();
+  for (let i = 0; out.size < 6 * 8 * 4 && i < 200000; i += 1) {
+    const id = `agt_${i.toString(16).padStart(32, "0")}`;
+    const f = robotFeatures(id);
+    const key = `${f.head}-${f.eyes}-${f.mouth}`;
+    if (out.has(key)) continue;
+    const shapes = robot(id, 32).shapes;
+    const tail = mouthShapes(f.mouth, f.expression).length + browShapes(f.brows, f.head, f.eyes, f.expression).length;
+    const first = shapes.findIndex((s) => s.tone === "cut");
+    out.set(key, { head: f.head, eyes: f.eyes, mouth: f.mouth, headShape: shapes[first - 1], eyeShapes: shapes.slice(first, shapes.length - tail).filter((s) => s.tone === "cut") });
+  }
+  expect(out.size).toBe(6 * 8 * 4);
+  return [...out.values()];
+}
+/** How far shapes stay inside the head's outline (0 when any point is outside it). */
+function edgeGap(shapes: RobotShape[], head: RobotShape): number {
+  const outline = outlines(head)[0];
+  let min = Infinity;
+  for (const p of shapes.flatMap(outlines).flatMap(edgePoints)) {
+    if (!inside(p, outline)) return 0;
+    for (let i = 0; i < outline.length; i += 1) min = Math.min(min, segDist(p, outline[i], outline[(i + 1) % outline.length]));
+  }
+  return min;
+}
+
+test("every mouth expression keeps about 1 unit from the eyes and the head's edge, on every head, eyes and mouth", () => {
+  const close: string[] = [];
+  for (const { head, eyes, mouth, headShape, eyeShapes } of faces()) {
+    if (!mouth) continue;
+    for (let expression = 0; expression < EXPRESSIONS; expression += 1) {
+      const shapes = mouthShapes(mouth, expression);
+      const toEyes = shapeGap(shapes, eyeShapes);
+      const toEdge = edgeGap(shapes, headShape);
+      if (toEyes < 0.95 || toEdge < 0.95) close.push(`head ${head} eyes ${eyes} mouth ${mouth} expression ${expression}: ${toEyes.toFixed(2)} ${toEdge.toFixed(2)}`);
+    }
+  }
+  expect(close).toEqual([]);
+});
+
+test("brows sit inside the head, clear of its top edge and of the eyes, or are left out", () => {
+  const close: string[] = [];
+  let missing = 0;
+  for (const { head, eyes, mouth, headShape, eyeShapes } of faces()) {
+    if (mouth) continue;
+    for (let kind = 1; kind < BROWS; kind += 1) {
+      const shapes = browShapes(kind, head, eyes, 0);
+      if (!shapes.length) {
+        missing += 1;
+        continue;
+      }
+      const toEyes = shapeGap(shapes, eyeShapes);
+      const toEdge = edgeGap(shapes, headShape);
+      if (toEyes < 0.35 || toEdge < 0.5) close.push(`head ${head} eyes ${eyes} brows ${kind}: ${toEyes.toFixed(2)} ${toEdge.toFixed(2)}`);
+    }
+  }
+  expect(close).toEqual([]);
+  expect(missing).toBe(10); // of 192: mostly the low tv head with big eyes
+});
+
+test("expressions add combinations at 24 px and up (1,773,456) and none below", () => {
+  let total = 0;
+  for (let head = 0; head < 6; head += 1) {
+    let faces24 = 0;
+    for (let eyes = 0; eyes < 8; eyes += 1) {
+      const seen = new Set<string>();
+      for (let mouth = 0; mouth < 4; mouth += 1)
+        for (let expression = 0; expression < EXPRESSIONS; expression += 1)
+          for (let brows = 0; brows < BROWS; brows += 1) seen.add(JSON.stringify([mouthShapes(mouth, expression), browShapes(brows, head, eyes, expression)]));
+      faces24 += seen.size;
+    }
+    // Corners options over the 5 antennas: 12 each, 1 where the pair draws no corners.
+    let antennaCorners = 0;
+    for (let antenna = 0; antenna < 5; antenna += 1) antennaCorners += NO_CORNERS.includes(`${head}-${antenna}`) ? 1 : CORNERS;
+    total += faces24 * antennaCorners;
+  }
+  // hue x ears (8 x 2), times the faces and corners of every head.
+  expect(16 * total).toBe(1773456);
 });
