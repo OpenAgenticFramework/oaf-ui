@@ -16,10 +16,10 @@
   }
 }
 
-/* The first robot's place while it is read: the avatar's tile, empty and neutral. */
+/* The first robot's place while it is read: the avatar's empty tile (avatar.css `.oaf-avatar--pending`). */
 .oaf-robot-blank {
   border-radius: 22%;
-  background: var(--oaf-color-bg-subtle);
+  background: var(--oaf-avatar-pending-tint);
 }
 @media (prefers-reduced-motion: reduce) {
   .oaf-robot-swap {
