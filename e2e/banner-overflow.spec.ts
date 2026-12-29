@@ -34,11 +34,14 @@ async function overflow(locator: Locator): Promise<number> {
   return locator.evaluate((el) => el.scrollWidth - el.clientWidth);
 }
 
-/** How far any descendant of `locator` reaches past its right edge, in CSS pixels (0 when none does). */
+/**
+ * How far any descendant of `locator` reaches past its right edge, in whole CSS pixels (0 when none does). A
+ * hundredth of a pixel is the browser's rounding, not a reach: Firefox puts an edge that fits 0.00003 px past.
+ */
 async function reachPast(locator: Locator): Promise<number> {
   return locator.evaluate((el) => {
     const right = el.getBoundingClientRect().right;
-    return Math.max(0, ...[...el.querySelectorAll("*")].map((child) => Math.ceil(child.getBoundingClientRect().right - right)));
+    return Math.max(0, ...[...el.querySelectorAll("*")].map((child) => Math.ceil(child.getBoundingClientRect().right - right - 0.01)));
   });
 }
 

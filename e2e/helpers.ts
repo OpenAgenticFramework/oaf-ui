@@ -5,7 +5,7 @@
  * What the browser specs share. Not collected as a suite: Playwright only picks up `*.spec.ts`.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -232,6 +232,32 @@ export async function showSteps(page: Page): Promise<void> {
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+/**
+ * The dash offset, in pixels, at the first and last keyframe of each line's CSS animation (null without one).
+ *
+ * `getKeyframes()` may give an offset back as written: Firefox answers `calc(1rem)` where the others answer `16px`.
+ * So each value is resolved by the browser, on a plain path beside the line.
+ */
+export async function dashTravel(lines: Locator): Promise<{ from: number | null; to: number | null }[]> {
+  return lines.evaluateAll((paths) =>
+    paths.map((path) => {
+      // The keyframe animation, not a colour transition running beside it.
+      const animation = path.getAnimations().find((a) => "animationName" in a);
+      const frames = (animation?.effect as KeyframeEffect | null | undefined)?.getKeyframes() ?? [];
+      const plain = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.parentElement!.append(plain);
+      const pixels = (frame: ComputedKeyframe | undefined) => {
+        if (!frame) return null;
+        plain.style.strokeDashoffset = String(frame.strokeDashoffset);
+        return parseFloat(getComputedStyle(plain).strokeDashoffset);
+      };
+      const travel = { from: pixels(frames[0]), to: pixels(frames[frames.length - 1]) };
+      plain.remove();
+      return travel;
+    }),
+  );
 }
 
 /**
