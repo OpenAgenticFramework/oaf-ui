@@ -261,8 +261,9 @@ export const DRAWINGS = {
         <circle className="nd" cx={70} cy={25} r={1.3} />
         <path d="M92 40h50a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-7v6l-7-6H92a4 4 0 0 1-4-4V44a4 4 0 0 1 4-4z" />
         <path d="M96 47h36M96 53h22" />
-        <circle className="nd" cx={14} cy={66} r={2.2} />
-        <circle className="nd" cx={24} cy={66} r={2.2} />
+        {/* five alike: the drawing never stands for the counter (which question this is is said in words) */}
+        <circle cx={14} cy={66} r={2.2} />
+        <circle cx={24} cy={66} r={2.2} />
         <circle cx={34} cy={66} r={2.2} />
         <circle cx={44} cy={66} r={2.2} />
         <circle cx={54} cy={66} r={2.2} />
