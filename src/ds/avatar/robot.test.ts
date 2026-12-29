@@ -64,14 +64,14 @@ test("the generator and the tokens agree on the number of hues", () => {
 
 const sampleIds = (n: number) => Array.from({ length: n }, (_, i) => `agt_${(i * 2654435761 >>> 0).toString(16).padStart(8, "0")}${i.toString(16).padStart(24, "0")}`);
 
-test("corners spread evenly over their 12 options, and make more robots tell apart", () => {
+test("corners spread evenly over their 12 options, and add combinations at small sizes", () => {
   const ids = sampleIds(12000);
   const counts = new Array(CORNERS).fill(0);
   const looks = { before: new Set<string>(), after: new Set<string>() };
   for (const id of ids) {
     const f = robotFeatures(id);
     counts[f.corners] += 1;
-    // What can be told apart below 24 px: no mouth, no ears.
+    // The combinations below 24 px: no mouth, no ears.
     const small = [f.hue, f.head, f.eyes, f.antenna];
     looks.before.add(small.join());
     looks.after.add([...small, f.corners].join());
@@ -135,4 +135,125 @@ test("every corner piece stays on the tile, on every head, full and small (the t
       }
     }
   }
+});
+
+/** A shape as closed outlines (grid units): paths of M, L, l, h, V, a (a half-circle cap) and z; circles as 24-gons; rects with their rounded corners. */
+function outlines(s: RobotShape): [number, number][][] {
+  if (s.tag === "circle") return [Array.from({ length: 24 }, (_, i) => [s.cx + s.r * Math.cos((i * Math.PI) / 12), s.cy + s.r * Math.sin((i * Math.PI) / 12)] as [number, number])];
+  if (s.tag === "rect") {
+    const q = Math.min(s.rx, s.width / 2, s.height / 2);
+    const corners: [number, number, number][] = [
+      [s.x + s.width - q, s.y + q, -Math.PI / 2],
+      [s.x + s.width - q, s.y + s.height - q, 0],
+      [s.x + q, s.y + s.height - q, Math.PI / 2],
+      [s.x + q, s.y + q, Math.PI],
+    ];
+    return [corners.flatMap(([cx, cy, a0]) => Array.from({ length: 7 }, (_, k) => [cx + q * Math.cos(a0 + (k * Math.PI) / 12), cy + q * Math.sin(a0 + (k * Math.PI) / 12)] as [number, number]))];
+  }
+  const tokens = s.d.match(/[MLlhVaz]|-?\d*\.?\d+/g) ?? [];
+  const polys: [number, number][][] = [];
+  let cur: [number, number][] = [];
+  let x = 0;
+  let y = 0;
+  let cmd = "";
+  for (let i = 0; i < tokens.length; ) {
+    if (/[MLlhVaz]/.test(tokens[i])) cmd = tokens[i++];
+    const num = () => Number(tokens[i++]);
+    if (cmd === "z") {
+      if (cur.length) polys.push(cur);
+      cur = [];
+      cmd = "";
+      continue;
+    }
+    if (cmd === "M" || cmd === "L") [x, y] = [num(), num()];
+    else if (cmd === "l") [x, y] = [x + num(), y + num()];
+    else if (cmd === "h") x += num();
+    else if (cmd === "V") y = num();
+    else if (cmd === "a") {
+      const rad = num();
+      i += 4; // ry, rotation, large-arc, sweep: the caps here are half circles over the top
+      const dx = num();
+      i += 1; // dy is 0
+      for (let k = 1; k <= 12; k += 1) {
+        const t = k / 12;
+        cur.push([x + dx / 2 - (dx / 2) * Math.cos(Math.PI * t), y - rad * Math.sin(Math.PI * t)]);
+      }
+      x += dx;
+      continue;
+    } else break;
+    cur.push([x, y]);
+  }
+  if (cur.length) polys.push(cur);
+  return polys;
+}
+
+const inside = ([px, py]: [number, number], poly: [number, number][]) => {
+  let inn = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inn = !inn;
+  }
+  return inn;
+};
+const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+};
+/** Densified edges, so point-to-edge distances also catch crossing edges. */
+const edgePoints = (poly: [number, number][]) =>
+  poly.flatMap((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1));
+    return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as [number, number]);
+  });
+/** The gap between two sets of shapes in grid units (0 when they overlap). */
+function shapeGap(a: RobotShape[], b: RobotShape[]): number {
+  const pa = a.flatMap(outlines);
+  const pb = b.flatMap(outlines);
+  let min = Infinity;
+  for (const p of pa)
+    for (const q of pb) {
+      const ep = edgePoints(p);
+      const eq = edgePoints(q);
+      if (ep.some((pt) => inside(pt, q)) || eq.some((pt) => inside(pt, p))) return 0;
+      for (const pt of ep) for (let i = 0; i < q.length; i += 1) min = Math.min(min, segDist(pt, q[i], q[(i + 1) % q.length]));
+    }
+  return min;
+}
+
+/** For every head x antenna, an id with that pair and its antenna's shapes (drawn after the pieces and ears, before the head). */
+function antennaShapes(): { head: number; antenna: number; shapes: RobotShape[] }[] {
+  const out = new Map<string, { head: number; antenna: number; shapes: RobotShape[] }>();
+  for (let i = 0; out.size < 30 && i < 100000; i += 1) {
+    const id = `agt_${i.toString(16).padStart(32, "0")}`;
+    const f = robotFeatures(id);
+    const key = `${f.head}-${f.antenna}`;
+    if (out.has(key)) continue;
+    const shapes = robot(id, 32).shapes.slice(cornerPieces(f.corners, f.head).length + (f.ears ? 2 : 0));
+    const ink: RobotShape[] = [];
+    for (const s of shapes) {
+      if (s.tone === "cut") break;
+      ink.push(s);
+    }
+    out.set(key, { head: f.head, antenna: f.antenna, shapes: ink.slice(0, -1) });
+  }
+  return [...out.values()];
+}
+
+// Review of #331 (P1-1): the corner pieces must leave the antenna readable, about 1 unit (half a pixel at 16 px)
+// away from it, on every head x antenna x corners. Today 70 of the 330 cases are closer (37 overlap), the approved
+// mockup included; the geometry fix waits for the user's decision, so this is `test.fails` until then: it passes
+// while the collision is there and turns red the moment the fix lands, which is when `.fails` is removed.
+test.fails("corner pieces keep about 1 unit from the antenna on every head, antenna and corners option", () => {
+  const close: string[] = [];
+  for (const { head, antenna, shapes } of antennaShapes()) {
+    if (!shapes.length) continue;
+    for (let kind = 1; kind < CORNERS; kind += 1) {
+      const g = shapeGap(cornerPieces(kind, head), shapes);
+      if (g < 0.95) close.push(`head ${head} antenna ${antenna} corners ${kind}: ${g.toFixed(2)}`);
+    }
+  }
+  expect(close).toEqual([]);
 });

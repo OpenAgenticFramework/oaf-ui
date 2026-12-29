@@ -32,6 +32,8 @@ function pinned(id: string) {
   const f = robotFeatures(id);
   const features = Object.fromEntries(SIX.map((k) => [k, f[k]]));
   const lead = cornerPieces(f.corners, f.head).length;
+  // Strip by content, not only by count: what is in front must be exactly the corner pieces.
+  expect(robot(id, 32).shapes.slice(0, lead)).toEqual(cornerPieces(f.corners, f.head));
   return { features, full: hash(robot(id, 32).shapes.slice(lead)), small: hash(robot(id, 16).shapes.slice(lead)) };
 }
 

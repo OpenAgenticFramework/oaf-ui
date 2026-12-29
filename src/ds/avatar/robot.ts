@@ -25,7 +25,7 @@
  *
  * The drawing is on a 32 x 32 grid; the tile is the whole square. Measures behind the choices (8 hues,
  * 15,360 robots before corners, contrast in both themes): `.ux-redesign/avatars/report.md` (phase 1 of the
- * work). With corners: 184,320 full robots, 23,040 small ones (without mouth and ears).
+ * work). With corners: 184,320 combinations at full size, 23,040 small (without mouth and ears).
  */
 
 /** The number of avatar hues (`--oaf-avatar-0-*` … `--oaf-avatar-7-*` in tokens.css). */
