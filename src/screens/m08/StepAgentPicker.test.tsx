@@ -78,6 +78,23 @@ test("when the list cannot be read, the field stays the text box it was", async 
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Agent" })).toHaveValue("agt_1"));
 });
 
+test("a failed re-read keeps the picker and the list it already holds (review 314b P3-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const lead = fake.publishAgent({ name: "Lead triage" });
+  await panel(fake, { agent_id: lead.id });
+  await screen.findByRole("button", { name: "Agent Lead triage Published v1" });
+  cleanup();
+  // The panel shows again and reads the list again; that read fails, the copy already read is still good.
+  fake.failNext("GET", "/v1/agents", 500, "internal");
+  await panel(fake, { agent_id: lead.id });
+  await waitFor(() => expect(fake.requestsTo("/v1/agents", "GET").length).toBeGreaterThanOrEqual(2));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByRole("textbox", { name: "Agent" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Agent Lead triage Published v1" }));
+  expect(within(await screen.findByRole("listbox", { name: "Agent" })).getByRole("option", { name: /Lead triage/ })).toBeVisible();
+});
+
 test("read-only, the agent is shown and cannot be changed", async () => {
   const fake = new FakeApi();
   const lead = fake.publishAgent({ name: "Lead triage" });
