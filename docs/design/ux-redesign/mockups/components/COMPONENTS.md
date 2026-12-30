@@ -478,7 +478,7 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
     .oaf-sidebar__head   a.oaf-brand (mark + "OAF" + instance) · [data-shell-toggle] · [data-nav-close]
     button.oaf-search-trigger (⌘K)
     a.oaf-nav__item "New agent" (plus) — the global create trigger; opens the create modal (new-agent.html)
-    nav.oaf-nav          Home · Needs you (count) · Agents · Runs · Connections
+    nav.oaf-nav          Home · Agents · Runs · Connections   (no "Needs you" entry: it lives in Runs, decision 28)
     .oaf-sidebar__footer Help · Settings · user (.oaf-nav__item--user → account menu)
   .oaf-main > main#main.oaf-page
 ```
@@ -497,8 +497,9 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
   close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
-- **Needs you** `.oaf-nav__count`: a number in the info tone, always next to the word (and with a hidden
-  "pending"); in the rail it sits on the icon corner and the tooltip names it.
+- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you (n)"
+  above the list, with the count in the info tone next to the word (and a hidden "pending"). The
+  `.oaf-nav__count` style stays for any drawer entry that needs a count.
 - **Account menu** (`.oaf-menu--up`, opens upward; to the right in the rail): "Dark theme" and "Technical
   details" are `menuitemcheckbox` (`aria-checked`, visible Yes/No), then Profile, Sign out.
 - **`--oaf-shell-offset`**: zero while the drawer is docked; in overlay and immersive modes, the inline room the
