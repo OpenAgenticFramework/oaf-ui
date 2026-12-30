@@ -11,7 +11,7 @@
  */
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
-import { expectLogMatchesCalls } from "./builder-helpers";
+import { expectLogMatchesCalls, expectRequestReadable } from "./builder-helpers";
 import { startWorkflowBuild } from "./newWorkflow";
 
 const SHOTS = process.env.SHOTS_DIR;
@@ -344,8 +344,10 @@ for (const theme of ["light", "dark"] as const) {
     await panel(page).getByRole("button", { name: "Open Assistant" }).click();
     const card = panel(page).getByTestId("approval-card");
     await expect(card).toBeVisible();
-    await expect(card.getByRole("button", { name: "Approve" })).toBeInViewport();
+    // The sheet is still rising just after the click: measure once it rests. Its words can be read and its
+    // Approve and Reject are whole, inside the dock (oaf-ui#326).
     await settled(page);
+    await expectRequestReadable(page);
     expect(await axe(page), `${theme} phone sheet`).toEqual([]);
     await shot(page, `wf-builder-390-open-${theme}`);
   });

@@ -240,8 +240,13 @@ section.oaf-approval-dock[aria-labelledby]
 ```
 
 - Height: title, effect and actions are always visible; everything long is in the closed `<details>`. The dock
-  is capped at 45 % of the viewport (40 % on mobile) and scrolls inside, so a 390×844 screen keeps at least
-  ~40 % for the conversation.
+  is capped at 45 % of the viewport at every size and scrolls inside, with Approve and Reject at its foot.
+  On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes first (oaf-ui#326, HIG
+  Layout: order content by relative importance): while it waits, the conversation steps away (hidden, out of
+  the tab order) behind one line, "Conversation hidden until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps two rows
+  instead of four. The dock has a floor of `min(12rem, 45dvh)`, so with large text the sheet scrolls rather
+  than squeezing the request. At 390×844 the builder's dock gets about 230 px. Wider panels keep the
+  conversation's own height (at least 128 px) and the composer's four rows.
 - a11y: the live region of the conversation announces "… needs you"; the dock is a labelled region; Approve
   is the screen's only primary while it is shown. No confirmation dialog unless the action is irreversible.
 - "Needs you" (es: Te necesita) is the only status label for waiting for a person (run cards, the dock,

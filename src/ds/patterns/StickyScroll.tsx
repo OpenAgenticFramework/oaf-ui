@@ -22,7 +22,7 @@ const AT_END_PX = 24;
  *   there however the content grows.
  * - The scrolling area is a labelled, focusable region, so it can be scrolled from the keyboard.
  */
-export function StickyScroll({ count, label, newLabel, className, children }: { count: number; label: string; newLabel: string; className?: string; children: ReactNode }) {
+export function StickyScroll({ id, hidden, count, label, newLabel, className, children }: { id?: string; hidden?: boolean; count: number; label: string; newLabel: string; className?: string; children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -60,9 +60,10 @@ export function StickyScroll({ count, label, newLabel, className, children }: { 
   }, []);
 
   return (
-    <div className={cn("relative flex min-h-0 flex-1 flex-col", className)}>
+    <div hidden={hidden} className={cn("relative flex min-h-0 flex-1 flex-col", className)}>
       <div
         ref={area}
+        id={id}
         role="region"
         aria-label={label}
         tabIndex={0}

@@ -2335,7 +2335,10 @@
       "approved_auto_generic": "A request was approved automatically.",
       "approved_unknown": "A request was approved.",
       "new_messages": "New messages",
-      "messages_scroll": "Messages"
+      "messages_scroll": "Messages",
+      "away": "Conversation hidden until you answer.",
+      "away_show": "Show conversation",
+      "away_hide": "Hide conversation"
     },
     "workflow_builder": {
       "title": "Building a workflow with the assistant",

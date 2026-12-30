@@ -227,7 +227,9 @@ other state block carries `hidden`. mock.js only switches between them.
 - [ ] Shortcuts are shown where relevant (⌘K, ⌘⏎, Esc), with `aria-keyshortcuts`.
 - [ ] The page works at **390 px** with no horizontal overflow. R1 (`agent-use.html`) and C5 (`builder.html`)
       must be fully usable there, with a pending approval in the approval dock above the composer
-      (`.oaf-approval-dock`), leaving at least ~40 % of the height for the conversation.
+      (`.oaf-approval-dock`). On the phone's sheet the request comes first (oaf-ui#326): its title, first lines
+      and Approve and Reject are on screen, and the conversation may step away behind a visible "Show
+      conversation" line until the person answers. Wider panels keep the conversation's own height.
 - [ ] The page is correct in dark (the default), in `?theme=light`, and with JS disabled (the default state).
 
 ## 7. Register the screen in index.html
