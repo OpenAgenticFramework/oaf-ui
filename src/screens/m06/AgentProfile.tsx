@@ -58,7 +58,7 @@ import { agentKey, declaredInput, type Agent } from "./agents";
 import { AgentStateBadge } from "./AgentsList";
 import { AiAndToolsTab } from "./AiAndToolsTab";
 import { useMemberNames, useTools } from "./catalogue";
-import { AgentCanvasPage, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
+import { AgentCanvasPage, AgentEditButton, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
 import { agentDiagram, directoryNames } from "./agentDiagramModel";
 import { AgentMenu } from "./AgentMenu";
 import { mayShare } from "../shared/ShareAccess";
@@ -974,8 +974,11 @@ export default function AgentProfile({
         : autosave.status;
     const saving = canEdit && (editing || dirty || parked || !published || unpublished || state.kind !== "idle");
     // One primary action (#643): Run for a published agent (Publish beside it, quiet), Publish for a draft (Try quiet).
-    const headActions = (tryButton || showPublish || headRun) && (
+    // Edit comes first, quiet, for whoever may edit, while Edit is not the tab shown (the user's choice E1, 2026-12-30).
+    const headEdit = canEdit && <AgentEditButton name={agent.name} />;
+    const headActions = (headEdit || tryButton || showPublish || headRun) && (
       <span className="oaf-panel-head__run-actions ms-auto flex flex-wrap items-center gap-2" data-run={headRun ? "" : undefined}>
+        {headEdit}
         {tryButton}
         {showPublish && draftActions(true, !headRun, !!headRun)}
         {headRun}

@@ -14,7 +14,8 @@
  *   and Runs: Edit and Versions are left out, never disabled. The panel is open on entry, on Chat, or on
  *   Edit when the address (`?tab=edit`) or the draft says so; × and Esc close it and its ribbon, with
  *   flags for unpublished changes and a problem, opens it again. Below 600 px it is a bottom sheet that
- *   starts as its peek.
+ *   starts as its peek. The tab the address names wins over a run named with it, so Back lands on the tab
+ *   left. Whoever may edit has Edit in the head's row (`AgentEditButton`) while another tab is shown.
  * - **Edit's sections are one grouped list** (agent-detail-4, `PushList`): Configuration, AI & Tools, Memory,
  *   Triggers & API, Tests, each a 44 px row with a one-line summary read from the diagram. A row pushes its
  *   section in the panel under Back and the section's title (never a modal); Back returns to the list.
@@ -71,15 +72,43 @@ export type PanelTabId = "chat" | "edit" | "runs" | "versions";
 const PANEL_TABS: readonly PanelTabId[] = ["chat", "edit", "runs", "versions"];
 
 /**
- * The tab the address names (`?tab=edit`), if any. A run named (`?run=`) with no tab opens Runs, and so does a
- * run named with Edit: the run in the address wins.
+ * The tab the address names (`?tab=edit`), if any. The tab named wins: Back to `?tab=edit&run=…` opens Edit, the
+ * tab the person left, with the run still on the diagram (the user's choice R1, 2026-12-30). A run named
+ * (`?run=`) with no tab opens Runs.
  */
 export function tabFromUrl(search: string): PanelTabId | null {
   const params = new URLSearchParams(search);
   const tab = params.get("tab");
-  const run = params.get("run");
-  if (run && (tab === "edit" || !PANEL_TABS.includes(tab as PanelTabId))) return "runs";
-  return PANEL_TABS.includes(tab as PanelTabId) ? (tab as PanelTabId) : null;
+  if (PANEL_TABS.includes(tab as PanelTabId)) return tab as PanelTabId;
+  return params.get("run") ? "runs" : null;
+}
+
+/**
+ * A phone folds the sheet to its peek for a run in the address, so the diagram shows it, when the address asks for
+ * the run there (Runs, or no tab named). Another tab named with it (Edit, left for another page and come back to)
+ * asks for that tab: the sheet opens on it.
+ */
+function foldsForRun(search: string): boolean {
+  return runFromUrl(search) !== null && tabFromUrl(search) === "runs";
+}
+
+/**
+ * The head's Edit (the user's choice E1, 2026-12-30): beside Run for whoever may edit, while Edit is not the tab
+ * shown. It opens the Edit tab (the address too, `?tab=edit`), raises a phone's sheet from its peek, and puts focus
+ * on the Edit tab, the press having asked for it. Read from the page, which owns the tab.
+ */
+const EditTabContext = createContext<{ tab: PanelTabId; openEdit(): void } | null>(null);
+
+export function AgentEditButton({ name }: { name: string }) {
+  const t = useT();
+  const edit = useContext(EditTabContext);
+  if (!edit || edit.tab === "edit") return null;
+  return (
+    <Button size="sm" variant="secondary" aria-label={t("agent_page.edit_name", { name })} onClick={edit.openEdit} data-testid="agent-edit">
+      <Pencil aria-hidden />
+      {t("agent_page.tab_edit")}
+    </Button>
+  );
 }
 
 /** The store that shows no run: the diagram with "No run" chosen and Chat not run since. */
@@ -254,8 +283,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
   // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
   // for the tab itself, so the sheet opens on it (oaf-ui#141, A4). A run in the address asks for the run on
-  // the diagram: the sheet stays at its peek (Runs chosen, folded) so the marks show, as on the workflow page.
-  const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && runFromUrl(window.location.search) === null));
+  // the diagram: the sheet stays at its peek (Runs chosen, folded) so the marks show, as on the workflow page. A run
+  // named with another tab (`?tab=edit&run=`, the tab left before Back) opens the sheet on that tab (`foldsForRun`).
+  const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && !foldsForRun(window.location.search)));
   const [wide, setWide] = useState(false);
   // The Edit section pushed in the panel; `null` is the list of sections.
   const [section, setSection] = useState<string | null>(null);
@@ -524,7 +554,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     const named = tabFromUrl(window.location.search);
     if (named && allowed.includes(named)) setTabState(named);
     // A link to a run on a phone folds the sheet to its peek, so the diagram shows it.
-    if (phone && runFromUrl(window.location.search)) setOpen(false);
+    if (phone && foldsForRun(window.location.search)) setOpen(false);
   }
   // Chat started a run since the pick: the pick goes (the address too, below), and Chat's run shows.
   const chatMoved = picked !== undefined && chatRun !== null && chatRun !== chatRunAtPick;
@@ -546,6 +576,14 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // With no run picked and Chat's own on the diagram, the picker names Chat's run, so "No run" can be chosen.
   const chatShown = picked === undefined && shownRun === null ? chatRun : null;
   const pickerValue = chatShown ?? (check.state === "ok" || check.state === "pending" ? shownRun : null);
+  // The head's Edit: the Edit tab chosen as a press on the tab would, the sheet raised from its peek, and focus on the
+  // tab once drawn (the button itself leaves the row while Edit is the tab).
+  const openEdit = () => {
+    setTab("edit");
+    setDetails(null);
+    setOpen(true);
+    requestAnimationFrame(() => document.getElementById(panelId)?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+  };
   const pickRun = (runId: string | null) => {
     setPicked(runId);
     setChatRunAtPick(chatRun);
@@ -591,22 +629,24 @@ export function AgentCanvasPage(props: CanvasPageProps) {
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
           Publish and ⋯ before the diagram. */}
       <AgentMenuLegendContext.Provider value={legendInMenu ? openLegend : null}>
-        <RightPanel
-          id={panelId}
-          label={t("agent_page.panel")}
-          tabs={panelTabs}
-          value={tab}
-          onValueChange={setTab}
-          open={open}
-          onOpenChange={openPanel}
-          wide={wide}
-          onWideChange={setWide}
-          onPeekHeightChange={setPeek}
-          labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
-          ribbon={{ flags }}
-          returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
-          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} robotSeed={props.robotSeed} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={headBelow} />}
-        />
+        <EditTabContext.Provider value={canEdit ? { tab, openEdit } : null}>
+          <RightPanel
+            id={panelId}
+            label={t("agent_page.panel")}
+            tabs={panelTabs}
+            value={tab}
+            onValueChange={setTab}
+            open={open}
+            onOpenChange={openPanel}
+            wide={wide}
+            onWideChange={setWide}
+            onPeekHeightChange={setPeek}
+            labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
+            ribbon={{ flags }}
+            returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
+            header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} robotSeed={props.robotSeed} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={headBelow} />}
+          />
+        </EditTabContext.Provider>
       </AgentMenuLegendContext.Provider>
       <div className="oaf-agent-page__stage">
         {drawnId && <PickedRunFeed key={drawnId} runId={drawnId} store={pickedTrace} onRun={setDrawnRun} />}

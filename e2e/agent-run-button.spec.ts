@@ -12,7 +12,7 @@
  *   Publish, and the line says what Try does. Never a dead button.
  * - The agents list has Run on published cards (a pointer shortcut: the card stays one control and one Tab stop,
  *   oaf-ui#334), and Home's runs rows "Run again": both open the agent's page as Run does there.
- * - On a phone Run spans the sheet's peek at the 44 px touch size.
+ * - On a phone Run spans the sheet's peek at the 44 px touch size, with Edit before it for whoever may edit.
  * - oaf-ui#344: the Edit section list does not move while the head's late buttons load.
  */
 import { expect, test, type Page } from "./fixtures";
@@ -136,15 +136,17 @@ test("Home: Run again on an agent's runs row opens its page as Run does", async 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("Run spans the sheet's peek at the touch size, and a tap raises Chat with its box focused", async ({ page }) => {
+  test("Run spans the sheet's peek (with Edit) at the touch size, and a tap raises Chat with its box focused", async ({ page }) => {
     await openAgent(page, "run&theme=light", "Digest bot");
     const run = page.getByRole("button", { name: "Run Digest bot", exact: true });
     await expect(run).toBeVisible();
     const box = (await run.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
-    // Edge to edge but the head's own inset (16 px each side), under the open/close toggle.
-    expect(box.x).toBeCloseTo(16, 0);
+    // To the edge but the head's own inset (16 px), under the open/close toggle; Edit shares the row before it
+    // for whoever may edit (agent-edit-button.spec.ts).
     expect(box.x + box.width).toBeCloseTo(390 - 16, 0);
+    const edit = (await page.getByRole("button", { name: "Edit Digest bot", exact: true }).boundingBox())!;
+    expect(edit.x).toBeCloseTo(16, 0);
     // The line steps aside on the phone: the badge says the version.
     await expect(page.getByTestId("run-line")).toBeHidden();
     await run.tap();
