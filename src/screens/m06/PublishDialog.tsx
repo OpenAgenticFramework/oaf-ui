@@ -17,9 +17,12 @@
  * tests by name (`details.failing_tests`, ids read against `listAgentTests`) and a required reason
  * (at most 500 characters, as `override_failing_tests.reason`), never a second dialog. Any other
  * refusal is shown here by its key and the dialog stays open.
+ *
+ * **It opens on Publish** (user decision on oaf-ui#155, HIG `alerts.md`), so Enter confirms what the person
+ * chose, as the workflow's publish step does.
  */
 import { Rocket } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -78,6 +81,7 @@ export function PublishDialog({
 }) {
   const t = useT();
   const [reason, setReason] = useState("");
+  const confirm = useRef<HTMLButtonElement>(null);
   const missing = reason.trim() === "";
   // Validation B: said on Publish anyway, then on leaving the field; one problem takes focus to its field.
   const form = useFormErrors<"reason">(() => ({ reason: missing ? t("agents.tests.override_reason_required") : undefined }));
@@ -88,7 +92,13 @@ export function PublishDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent data-testid="publish-step">
+      <DialogContent
+        data-testid="publish-step"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          confirm.current?.focus();
+        }}
+      >
         {failing === null ? (
           <>
             <DialogTitle>{t("agents.publish_step.title", { name: agent.name })}</DialogTitle>
@@ -123,7 +133,7 @@ export function PublishDialog({
             {t("ds.cancel")}
           </Button>
           {failing === null ? (
-            <Button onClick={onConfirm} busy={busy} busyLabel={t("ds.busy.publishing")}>
+            <Button ref={confirm} onClick={onConfirm} busy={busy} busyLabel={t("ds.busy.publishing")}>
               <Rocket aria-hidden />
               {t("agents.publish_step.confirm")}
             </Button>

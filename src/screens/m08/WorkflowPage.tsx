@@ -627,7 +627,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         {published && !unpublished && !dirty && <span className="text-sm text-fg-muted">{t("workflowCanvas.editing_next")}</span>}
         {canEdit && somethingToPublish && (
           <span className="ms-auto">
-            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} testing={testing} className="" />
+            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} testing={testing} graph={graph} className="" />
           </span>
         )}
       </>

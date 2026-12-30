@@ -105,6 +105,7 @@ test("publishing the next version leaves edit mode and releases the lock (OpenAg
   await addStep(user, "Manual start");
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
   await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.row(wf.id)!.published_version).toBe(2));
   await waitFor(() => expect(screen.queryByTestId("save-status")).toBeNull());
   expect(screen.queryByText("Editing the next version")).toBeNull();
