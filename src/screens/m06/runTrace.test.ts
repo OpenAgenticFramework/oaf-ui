@@ -445,3 +445,58 @@ test("the_store_measures_the_clock_offset_from_events_that_arrive_new_never_from
     vi.useRealTimers();
   }
 });
+
+describe("the newest run keeps the diagram (oaf-ui#150)", () => {
+  const ended = (id: string, status: Run["status"] = "succeeded") => ({ run: { ...run(status), id }, events: [] as RunEvent[] });
+
+  test("two_ended_runs_heard_again_in_turn_never_show_working_again", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      // The input form's run, then a Chat run: both ended, each past its minimum live time.
+      store.set(ended("run_form"));
+      vi.advanceTimersByTime(2500);
+      const chat = ended("run_chat", "failed");
+      store.set(chat);
+      vi.advanceTimersByTime(2500);
+      expect(store.get()).toBe(chat);
+      const heard = vi.fn();
+      store.subscribe(heard);
+      // A re-render hears both cards again, in turn, with fresh reads: the older run is left out.
+      for (let i = 0; i < 3; i++) {
+        store.set(ended("run_form"));
+        store.set({ ...chat });
+        expect(store.get()?.run.id).toBe("run_chat");
+        expect(store.get()?.run.status).toBe("failed");
+      }
+      expect(heard).toHaveBeenCalledTimes(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a_run_heard_of_again_keeps_its_first_sighting_and_a_cleared_trace_takes_no_older_run", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      store.set(ended("run_old"));
+      vi.advanceTimersByTime(2500);
+      store.set({ run: { ...run("running"), id: "run_new" }, events: [] });
+      vi.advanceTimersByTime(2500);
+      // The newest ended long after it was first heard of: its end shows at once.
+      const end = ended("run_new");
+      store.set(end);
+      expect(store.get()).toBe(end);
+      // A new message clears the trace; the old run's next read does not come back on it.
+      store.set(null);
+      store.set(ended("run_old"));
+      expect(store.get()).toBeNull();
+      // A run never heard of is newer than all of them: it is shown, working for its moment.
+      store.set(ended("run_next"));
+      expect(store.get()?.run).toMatchObject({ id: "run_next", status: "running" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

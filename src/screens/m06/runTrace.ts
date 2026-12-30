@@ -22,6 +22,11 @@
  *   seconds) could go from queued to done between two reads, so the diagram never marked a live edge. The
  *   store shows a new run as working for at least `MIN_LIVE_MS` from the first time it hears of it: a run
  *   already over by then is held as working until that time is up, then shown as it ended.
+ * - **The newest run keeps the diagram** (oaf-ui#150). Chat and the input form write the one store, and a
+ *   card may hear its run again on a re-render. The store remembers the order in which it first heard of
+ *   each run: a read of a run heard of before the newest one is left out, so a finished run is never taken
+ *   back by an older one, and a run heard of again never counts as new (its minimum live time is not
+ *   started over).
  * - Any run of this page's Chat writes it: the draft's, the published version's (with or without
  *   conversation memory) and the input form's. The latest one is the diagram's.
  */
@@ -60,12 +65,19 @@ export interface RunTraceStore {
 /** How long a new run shows as working on the diagram at least, however fast it ends. */
 export const MIN_LIVE_MS = 2000;
 
+/** How many runs the store remembers the order of (`createRunTraceStore`); far more than a page shows. */
+const HEARD_KEPT = 200;
+
 export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
   /** The latest read as written. */
   let latest: LiveTrace | null = null;
   /** What the diagram is shown: `latest`, or a run that ended too soon still held as working. */
   let shown: LiveTrace | null = null;
+  /** The run on show (the newest heard of) and when it was first heard of. */
   let seen: { runId: string; at: number } | null = null;
+  /** The order in which each run was first heard of (the newest last), so an older run's read can be told. */
+  const heard = new Map<string, number>();
+  let heardCount = 0;
   /**
    * The clock offset for the run on show. An event that arrives new is about "now" on the service's clock,
    * so the time it arrived here minus its own time is the offset plus the delay of the read; the smallest
@@ -97,6 +109,14 @@ export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
       // The same read again (a re-render hears it twice) is not a change.
       if (next === latest || (next !== null && latest !== null && next.run === latest.run && next.events === latest.events)) return;
       if (next !== null) {
+        // A run heard of before the newest one is not the diagram's any more: its read is left out.
+        const order = heard.get(next.run.id);
+        if (order !== undefined && seen !== null && seen.runId !== next.run.id && order < (heard.get(seen.runId) ?? -1)) return;
+        if (order === undefined) {
+          heard.set(next.run.id, heardCount++);
+          // Only the order against the newest runs matters: the oldest are forgotten.
+          if (heard.size > HEARD_KEPT) heard.delete(heard.keys().next().value!);
+        }
         const newest = newestEvent(next.events);
         if (clock?.runId !== next.run.id) clock = { runId: next.run.id, newest, offset: null };
         else if (newest !== null && (clock.newest === null || newest > clock.newest)) {
