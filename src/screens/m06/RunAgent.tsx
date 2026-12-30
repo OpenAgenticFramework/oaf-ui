@@ -51,6 +51,7 @@ import { SchemaForm, schemaFieldId } from "../../ds/patterns/SchemaForm";
 import { OTHER_INPUT, WHOLE_INPUT, fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
+import { useStartCancel } from "../m09/startCancel";
 import type { Agent } from "./agents";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { addCatalogue } from "../../i18n/lazy";
@@ -63,6 +64,10 @@ export interface StartedRun {
   runId: string;
   /** One line per field given ("Topic: Licensing"), the message itself, or "" for no input. */
   summary: string;
+  /** Cancel run was pressed while it started (oaf-ui#99): its card says it stops as soon as it starts. */
+  cancelRequested?: boolean;
+  /** Cancel run was pressed and the service did not take the cancel: its card says so. */
+  cancelFailed?: boolean;
 }
 
 /** The input as the person gave it: each field by its label, or the message itself; attached files by name. */
@@ -127,11 +132,15 @@ export function RunAgent({
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [started, setStarted] = useState<string | null>(null);
+  const [started, setStarted] = useState<{ runId: string; cancelRequested: boolean; cancelFailed: boolean } | null>(null);
+  /** Cancel run while the start is out (oaf-ui#99, option B); the footer's Cancel stays held meanwhile. */
+  const starting = useStartCancel();
   // One key per distinct input: a retry of the same request reuses it, a changed input gets a new one.
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
   const start = async (given: Record<string, unknown> | undefined): Promise<boolean> => {
+    // A new start: what the last one left (a press, an unclear card) is put away (oaf-ui#99).
+    starting.begin();
     setBusy(true);
     setError(null);
     try {
@@ -140,24 +149,53 @@ export function RunAgent({
       const input = withFiles(given, files);
       const body = JSON.stringify(input ?? null);
       if (attempt.current?.body !== body) attempt.current = { body, key: newId() };
-      const { data: run, error: refused } = await client.POST("/v1/runs", {
-        headers: { "Idempotency-Key": attempt.current.key },
-        body: topLevelRun({
-          definition: { kind: "agent", id: agent.id, version },
-          // No input at all when nothing was given (M06 #593 point 2), not an empty message.
-          ...(input === undefined ? {} : { input }),
-          test: false,
-        }),
-      });
+      const key = attempt.current.key;
+      const {
+        data: run,
+        error: refused,
+        cancelRequested,
+        cancelFailed,
+        skipped,
+        unclear,
+      } = await starting.start(
+        () =>
+          client.POST("/v1/runs", {
+            // Check again (oaf-ui#99) sends this same request with this same key.
+            headers: { "Idempotency-Key": key },
+            body: topLevelRun({
+              definition: { kind: "agent", id: agent.id, version },
+              // No input at all when nothing was given (M06 #593 point 2), not an empty message.
+              ...(input === undefined ? {} : { input }),
+              test: false,
+            }),
+          }),
+        (data) => data.id,
+        {
+          // A start of this same form still out from before (unclear) is the same run by this key: this one takes it over.
+          key,
+          // Unclear at first, then found: cancelled already, and shown where a run is read, as any start is.
+          onLate: (late) => {
+            attempt.current = null;
+            setOpen(false);
+            handOver(late.data.id, input, late);
+          },
+          // Unclear at first, then the service said no: nothing started; the card goes and the refusal shows.
+          onRefused: (late) => setError(asErrorBody(late)),
+        },
+      );
+      // Cancelled before the request went out: nothing was sent, and the form stays as it was.
+      if (skipped) return false;
+      // Unclear: the dialog is free again (Cancel closes it); the card stays with Check again and the way to Runs.
+      if (unclear) return false;
       if (!run) {
         setError(asErrorBody(refused));
         return false;
       }
       attempt.current = null;
-      // The form's work is done: the dialog closes and the run is shown where it is read (decision 20).
+      // The form's work is done: the dialog closes and the run is shown where it is read (decision 20),
+      // a cancelled one too, saying it stops as soon as it starts.
       setOpen(false);
-      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields, t("attach_files.field")) });
-      else setStarted(run.id);
+      handOver(run.id, input, { cancelRequested, cancelFailed });
       // The runs list and the agent's Runs tab show it from now on.
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
       return true;
@@ -165,8 +203,17 @@ export function RunAgent({
       setError(asErrorBody(thrown));
       return false;
     } finally {
+      // A press that never reached a start goes with this one.
+      starting.end();
       setBusy(false);
     }
+  };
+  // The busy button says what the card says: Cancelling once Cancel run was pressed (oaf-ui#99).
+  const startingWord = starting.view.phase === "cancelling" || starting.view.phase === "checking" ? t("ds.busy.cancelling") : t("ds.busy.starting");
+  /** The run goes where it is read: the page's Chat, or beside the button. */
+  const handOver = (runId: string, input: Record<string, unknown> | undefined, cancel: { cancelRequested: boolean; cancelFailed: boolean }) => {
+    if (onStarted) onStarted({ runId, summary: inputSummary(input, fields, t("attach_files.field")), ...cancel });
+    else setStarted({ runId, ...cancel });
   };
 
   const submit = async () => {
@@ -219,6 +266,7 @@ export function RunAgent({
   };
 
   const openForm = () => {
+    starting.begin();
     setStarted(null);
     setMessage("");
     setValues(initialValues(fields, inputSchema));
@@ -247,7 +295,7 @@ export function RunAgent({
         // Busy while the version's declaration is read (a quick click cannot run it without one), and
         // while the run starts.
         busy={busy || !ready}
-        busyLabel={busy ? t("ds.busy.starting") : t("ds.busy.loading")}
+        busyLabel={busy ? startingWord : t("ds.busy.loading")}
         ref={button}
         aria-label={accessibleName}
         // A dialog follows unless Run goes to Chat (rev-351 P3-8).
@@ -260,7 +308,7 @@ export function RunAgent({
       {/* No page to take it: the run shows here, live. */}
       {started && !open && (
         <div data-testid="run-started" className="order-last basis-full">
-          <LiveRunCard runId={started} answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />} />
+          <LiveRunCard runId={started.runId} cancelRequested={started.cancelRequested} cancelFailed={started.cancelFailed} answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />} />
         </div>
       )}
       {!open && error && (
@@ -302,13 +350,13 @@ export function RunAgent({
               {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
             </Form>
             {error && <ApiErrorMessage error={error} />}
-            {busy && !attachments.uploading && <RunStarting />}
+            {((busy && !attachments.uploading) || starting.unclear) && <RunStarting cancel={starting.view} />}
             <DialogFooter>
               {/* Held only while the run starts; the busy button beside it says why. */}
               <Button variant="secondary" onClick={close} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
-              <Button type="submit" form="run-agent-form" busy={busy} busyLabel={t("ds.busy.starting")}>
+              <Button type="submit" form="run-agent-form" busy={busy} busyLabel={startingWord}>
                 <Play aria-hidden />
                 {t("agents.profile.run_start")}
               </Button>

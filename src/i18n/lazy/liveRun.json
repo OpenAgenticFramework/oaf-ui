@@ -26,7 +26,26 @@
         "waiting_since": "Waiting since {time}",
         "needs_you_now": "Needs you: this run is waiting for your answer.",
         "timed_out_next": "Nothing broke. Try again, or give it a higher limit if it needs longer.",
-        "try_again": "Try again"
+        "try_again": "Try again",
+        "start_cancel": {
+          "slow_said": "Starting is taking longer than usual. You can cancel it.",
+          "cancelling_line": "It stops as soon as it starts. Keep this page open until then.",
+          "cancelling_said": "Cancelling. It stops as soon as it starts.",
+          "sent": "It stops as soon as it starts.",
+          "stopped": "It stopped as soon as it started. Nothing else will run.",
+          "finished_first": "It finished before it could be cancelled.",
+          "unknown": "No answer",
+          "unknown_line": "No answer from the service after 1 min, so it is unclear whether the run started.",
+          "unknown_said": "No answer from the service. It is unclear whether the run started.",
+          "check_again": "Check again",
+          "check_again_help": "Check again sends the same request once more: if the run exists it is cancelled, and no second run starts.",
+          "no_replay_help": "Look in Runs to see whether it started.",
+          "open_runs": "Open Runs",
+          "unknown_failed_line": "The start failed without an answer from the service, so it is unclear whether the run started.",
+          "not_taken": "The cancel did not go through, so the run goes on. You can cancel it from its page.",
+          "hold": "Wait until this run has stopped.",
+          "back_in_box": "Your message is back in the box, ready to send again."
+        }
       }
     }
   },
@@ -57,7 +76,26 @@
         "waiting_since": "Esperando desde {time}",
         "needs_you_now": "Te necesita: esta ejecución espera tu respuesta.",
         "timed_out_next": "No falló nada. Vuelve a intentarlo, o dale un límite mayor si necesita más.",
-        "try_again": "Reintentar"
+        "try_again": "Reintentar",
+        "start_cancel": {
+          "slow_said": "El arranque está tardando más de lo habitual. Puedes cancelarla.",
+          "cancelling_line": "Se detiene en cuanto arranque. Deja esta página abierta hasta entonces.",
+          "cancelling_said": "Cancelando. Se detiene en cuanto arranque.",
+          "sent": "Se detiene en cuanto arranque.",
+          "stopped": "Se detuvo en cuanto arrancó. No se ejecuta nada más.",
+          "finished_first": "Terminó antes de que se pudiera cancelar.",
+          "unknown": "Sin respuesta",
+          "unknown_line": "El servicio no respondió en 1 min, así que no se sabe si la ejecución arrancó.",
+          "unknown_said": "El servicio no respondió. No se sabe si la ejecución arrancó.",
+          "check_again": "Comprobar de nuevo",
+          "check_again_help": "Comprobar de nuevo envía la misma petición otra vez: si la ejecución existe se cancela, y no arranca una segunda.",
+          "no_replay_help": "Mira en Ejecuciones si arrancó.",
+          "open_runs": "Abrir Ejecuciones",
+          "unknown_failed_line": "El arranque falló sin respuesta del servicio, así que no se sabe si la ejecución arrancó.",
+          "not_taken": "La cancelación no se aplicó, así que la ejecución sigue. Puedes cancelarla desde su página.",
+          "hold": "Espera a que esta ejecución se detenga.",
+          "back_in_box": "Tu mensaje volvió al cuadro, listo para enviarlo de nuevo."
+        }
       }
     }
   }

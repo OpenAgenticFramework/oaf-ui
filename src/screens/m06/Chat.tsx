@@ -81,7 +81,8 @@ import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { LiveReadState, NeedsYouInCard, readTroubleWords, RunActivity, RunStarting, useReadTrouble } from "../m09/LiveRun";
+import { CancelNote, cancelNoteWords, LiveReadState, NeedsYouInCard, readTroubleWords, RunActivity, RunStarting, useReadTrouble } from "../m09/LiveRun";
+import { useStartCancel } from "../m09/startCancel";
 import { runStateWords, useRunLine, type LineNews } from "../m09/runLine";
 import { answerOf } from "../m09/answer";
 import { useWaitOn } from "../m09/conversationRun";
@@ -157,6 +158,8 @@ function InFlightTurn({
   trace,
   onLine,
   agent,
+  cancelRequested = false,
+  cancelFailed = false,
 }: {
   runId: string;
   /** Who is working: the agent's avatar leads the card, as it leads the answer that replaces it. */
@@ -169,6 +172,10 @@ function InFlightTurn({
   trace?: RunTraceStore;
   onEnd: (run: Run) => void;
   onLost: (error: ApiErrorBody | null) => void;
+  /** Cancel run was pressed while it started (oaf-ui#99): Cancelling until it ends. */
+  cancelRequested?: boolean;
+  /** Cancel run was pressed but the service did not take the cancel: one line says so. */
+  cancelFailed?: boolean;
 }) {
   const t = useT();
   const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
@@ -194,7 +201,7 @@ function InFlightTurn({
   const readTrouble = readTroubleWords(useReadTrouble(retrying, transport, stopped), pollMs, t);
   const trouble = checking ? t("agent_feedback.chat.still_checking") : readTrouble;
   const answered = run !== undefined && answerOf(run, events) !== null;
-  const line = useRunLine({ run, events, waitOn, trouble, state: run ? runStateWords(run, events, answered, waitOn, t) : null });
+  const line = useRunLine({ run, events, waitOn, trouble, state: !run ? null : cancelRequested || cancelFailed ? cancelNoteWords(run, t, cancelFailed) : runStateWords(run, events, answered, waitOn, t) });
   useEffect(() => onLine(line), [line, onLine]);
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
@@ -206,8 +213,10 @@ function InFlightTurn({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />
             <span className="inline-flex">
-              {needsYou && run ? (
+              {needsYou && run && !cancelRequested ? (
                 <RunStatusBadge status={run.status} />
+              ) : cancelRequested && !lost ? (
+                <RunCardState gerund>{t("ds.busy.cancelling")}</RunCardState>
               ) : (
                 <RunCardState queued={status === "queued" ? ICON_OF.queued : undefined} gerund={lost || !waits}>
                   {lost ? t("agent_feedback.chat.still_checking") : waits ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}
@@ -224,6 +233,7 @@ function InFlightTurn({
           </div>
           {/* The stream dropped: Reconnecting (in the offline look when nobody answered), or Live updates paused
               once a stream that was in use fell back to the poll. The same line as the run page's. */}
+          {(cancelRequested || cancelFailed) && <CancelNote run={run} failed={cancelFailed} />}
           <LiveReadState retrying={retrying} offline={offline} transport={transport} over={stopped} pollMs={pollMs} speak={false} />
           {/* The steps the run takes, as they come (F-006): the same compact list as a draft run's. */}
           {run && <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
@@ -514,12 +524,32 @@ export function Chat({
   /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
   const [outgoing, setOutgoing] = useState<string | null>(null);
   /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
-  const [inFlight, setInFlight] = useState<{ runId: string; question: string; files: readonly FileRef[]; threadKey: string; attempt: number; checking: boolean } | null>(null);
+  const [inFlight, setInFlight] = useState<{
+    runId: string;
+    question: string;
+    files: readonly FileRef[];
+    threadKey: string;
+    attempt: number;
+    checking: boolean;
+    /** Cancel run was pressed while it started (oaf-ui#99). */
+    cancelRequested: boolean;
+    /** Cancel run was pressed and the service did not take the cancel. */
+    cancelFailed: boolean;
+  } | null>(null);
+  /**
+   * A message whose start is unclear (Cancel run pressed, no answer): its bubble and the card with Check again
+   * stay, while the box is free again with its words (oaf-ui#99).
+   */
+  const [unclearTurn, setUnclearTurn] = useState<{ question: string; files: readonly FileRef[] } | null>(null);
+  /** Cancel run while the start is out (oaf-ui#99, option B). */
+  const starting = useStartCancel();
+  /** A turn whose cancel landed after it had already answered: its answer stays, and the line says so. */
+  const [finishedFirst, setFinishedFirst] = useState<Run | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   // The chat's one status line: what the turn in flight says, kept once its card has gone.
   const [line, setLine] = useState<LineNews | null>(null);
   /** How the last turn ended when it did not succeed: its status, and why when the run says. */
-  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null; files: readonly FileRef[] } | null>(null);
+  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null; files: readonly FileRef[]; run?: Run; cancelRequested?: boolean } | null>(null);
   /** A turn whose ending could not be confirmed after every restart of its poll. */
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   /** A succeeded turn whose answer had not reached the history when the wait ran out. */
@@ -556,6 +586,9 @@ export function Chat({
     setChosen(next);
     setError(null);
     setTurnEnd(null);
+    setFinishedFirst(null);
+    setUnclearTurn(null);
+    starting.begin();
     setUnconfirmed(null);
     setLate(null);
   };
@@ -571,10 +604,14 @@ export function Chat({
     }
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
     follow();
+    // A new send: what the last one left (a press, an unclear card) is put away (oaf-ui#99).
+    starting.begin();
+    setUnclearTurn(null);
     setSending(true);
     setOutgoing(text);
     setError(null);
     setTurnEnd(null);
+    setFinishedFirst(null);
     setUnconfirmed(null);
     setLate(null);
     turns.cancel();
@@ -590,27 +627,64 @@ export function Chat({
         pending = { input: body, key: newId() };
         asking.current.set(threadKey, pending);
       }
-      const { data: run, error: refused } = await client.POST("/v1/runs", {
-        // A header on the public route that the published document does not declare (oaf-api's
-        // `StartRunBody` note), so it goes as a plain request header rather than a typed parameter.
-        headers: { "Idempotency-Key": pending.key },
-        body: topLevelRun({
-          definition: { kind: "agent", id: agent.id, version },
-          input,
-          thread_key: threadKey,
-          test: false,
-        }),
-      });
+      const key = pending.key;
+      const {
+        data: run,
+        error: refused,
+        cancelRequested,
+        cancelFailed,
+        skipped,
+        unclear,
+      } = await starting.start(
+        () =>
+          client.POST("/v1/runs", {
+            // A header on the public route that the published document does not declare (oaf-api's
+            // `StartRunBody` note), so it goes as a plain request header rather than a typed parameter.
+            // Check again (oaf-ui#99) sends this same request with this same key.
+            headers: { "Idempotency-Key": key },
+            body: topLevelRun({
+              definition: { kind: "agent", id: agent.id, version },
+              input,
+              thread_key: threadKey,
+              test: false,
+            }),
+          }),
+        (started) => started.id,
+        {
+          // A send of these same words still out from before (unclear) is the same run by this key: this send takes it over.
+          key,
+          // Unclear at first, then found (Check again, or the first answer after all): it is cancelled already,
+          // and its turn takes the place of the unclear card.
+          onLate: (late) => {
+            setUnclearTurn(null);
+            setChosen({ key: threadKey, threadId: resolved });
+            setInFlight({ runId: late.data.id, question: text, files, threadKey, attempt: 0, checking: false, cancelRequested: late.cancelRequested, cancelFailed: late.cancelFailed });
+            void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
+            void queryClient.invalidateQueries({ queryKey: ["runs"] });
+          },
+          // Unclear at first, then the service said no: nothing started, so the card goes and the refusal shows.
+          onRefused: (late) => {
+            setUnclearTurn(null);
+            setError(asErrorBody(late));
+          },
+        },
+      );
+      // Cancelled before the request went out: nothing was sent, and the words stay in the box.
+      if (skipped) return;
+      // Unclear: the box is free again with the words in it; the card stays with Check again.
+      if (unclear) return void setUnclearTurn({ question: text, files });
       if (!run) throw refused;
       // Pinned from here on: the conversation is this key's, even if it was the default selection.
       setChosen({ key: threadKey, threadId: resolved });
-      setInFlight({ runId: run.id, question: text, files, threadKey, attempt: 0, checking: false });
+      setInFlight({ runId: run.id, question: text, files, threadKey, attempt: 0, checking: false, cancelRequested, cancelFailed });
       // The run opened the thread; read the list so the new conversation can be found by its key.
       void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
+      // A press that never reached a start (the files did not upload) goes with this send.
+      starting.end();
       setSending(false);
       setOutgoing(null);
     }
@@ -680,9 +754,18 @@ export function Chat({
     if (run.status === "succeeded") {
       setQuestion((now) => (sent && now === sent.question ? "" : now));
       if (sent) attachments.clear(sent.files);
-    } else setTurnEnd({ status: run.status, error: failureOf(run), question: sent?.question ?? null, files: sent?.files ?? [] });
+      if (sent?.cancelRequested) setFinishedFirst(run);
+    } else setTurnEnd({ status: run.status, error: failureOf(run), question: sent?.question ?? null, files: sent?.files ?? [], run, cancelRequested: sent?.cancelRequested });
     setInFlight(null);
   };
+
+  // Under the box (oaf-ui#99): held while a cancelled start stops; once it stopped, or is unclear, the words are
+  // back in the box (said only while the box still holds them).
+  const stopping = (sending && (starting.view.phase === "cancelling" || starting.view.phase === "checking")) || (inFlight?.cancelRequested ?? false);
+  const handedBack =
+    (unclearTurn !== null && question === unclearTurn.question) ||
+    (turnEnd?.cancelRequested === true && turnEnd.status === "cancelled" && question === turnEnd.question);
+  const composerNote = stopping ? t("runs.live.start_cancel.hold") : handedBack ? t("runs.live.start_cancel.back_in_box") : null;
 
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const label = (th: Thread) =>
@@ -756,16 +839,17 @@ export function Chat({
               </div>
             }
           />
-        ) : history.length === 0 && inFlight === null && outgoing === null ? (
+        ) : history.length === 0 && inFlight === null && outgoing === null && unclearTurn === null ? (
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
             {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <StoredTurn key={entry.key} role={entry.role} text={entry.text} agent={agent} />))}
-            {outgoing !== null && inFlight === null && (
+            {(outgoing ?? unclearTurn?.question ?? null) !== null && inFlight === null && (
               <>
-                <Turn role="user" text={outgoing} />
+                <Turn role="user" text={outgoing ?? unclearTurn?.question ?? ""} />
                 <li>
-                  <RunStarting />
+                  {/* The same card from the send to an unclear start, so the focus it holds stays (oaf-ui#99). */}
+                  <RunStarting cancel={starting.view} />
                 </li>
               </>
             )}
@@ -782,6 +866,8 @@ export function Chat({
                   trace={trace}
                   onLine={setLine}
                   agent={agent}
+                  cancelRequested={inFlight.cancelRequested}
+                  cancelFailed={inFlight.cancelFailed}
                 />
               </>
             )}
@@ -825,10 +911,14 @@ export function Chat({
                 <RunStatusBadge status={turnEnd.status} arrived />
                 {t("agents.chat.not_added")}
               </p>
+              {/* Cancelled while it started (oaf-ui#99): it stopped as soon as it started; the words are back in the box. */}
+              {turnEnd.cancelRequested && turnEnd.run && <CancelNote run={turnEnd.run} />}
             </>
           )}
         </div>
       )}
+      {/* The cancel landed after the answer: the answer stays, and the line says why it was not cancelled. */}
+      {finishedFirst && <CancelNote run={finishedFirst} />}
       {lateShown && (
         // F-041: a warning in its tone, with Reload busy while it reads.
         <Banner
@@ -881,6 +971,7 @@ export function Chat({
           context={context}
           placeholder={placeholder}
           attach={<AttachFiles attachments={attachments} disabled={!decided || busy || held !== null} />}
+          note={composerNote}
         />
       )}
     </section>

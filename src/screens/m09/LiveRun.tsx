@@ -8,8 +8,13 @@
  * - `RunStarting` is the card shown **while `POST /v1/runs` is still out**, before there is a run id:
  *   "Starting…" with a clock, announced once ("Run started"), and after `SLOW_START_MS` the line
  *   saying the start is slower than usual, announced once too. The wait is the service's (reports/04);
- *   nothing here pretends a run exists before the service says so, and there is no Cancel yet because
- *   there is nothing to cancel until the id comes back.
+ *   nothing here pretends a run exists before the service says so. Given `cancel` (`useStartCancel`,
+ *   oaf-ui#99 option B), the slow line brings **Cancel run**: one press, no question, because nothing of the
+ *   run is on screen yet and nothing is lost. The card then says Cancelling and that the run stops as soon
+ *   as it starts; the cancel itself goes when the id comes back. With no answer it says so plainly, and
+ *   offers Check again (the same request, the same key) and the way to Runs.
+ * - `CancelNote` is the line a run's card adds once a cancel was asked for before it had an id: it stops as
+ *   soon as it starts, it stopped, or it finished before the cancel landed.
  * - `RunActivity` is the one line under a run's status: what it is doing now (the tool it is using,
  *   "Thinking…"), why it is queued, how long it took.
  * - `LiveRunCard` is a run as it happens, read from the event stream with the poll as the fallback
@@ -25,8 +30,8 @@
  * answer reads the same in Chat and on its page. The renderer loads lazily; the card asks for it as soon as
  * it mounts (`preloadMarkdown`), long before the answer comes, and until then the answer is its plain text.
  */
-import { CirclePause, Hourglass, Info, RefreshCw, RotateCcw, TimerOff, WifiOff } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { CircleAlert, CircleHelp, CirclePause, CircleStop, Hourglass, Info, RefreshCw, RotateCcw, TimerOff, WifiOff } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentProps, type FocusEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
 import { RUN_POLL_MS, useLiveRun, type RunTransport } from "../../api/poll";
@@ -34,6 +39,7 @@ import { isRunOver, type Run, type RunEvent, type RunStatus } from "../../api/ru
 import { Button } from "../../ds/components/button";
 import { cn } from "../../ds/cn";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
 import { Banner } from "../../ds/patterns/Banner";
 import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
@@ -53,6 +59,7 @@ import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
 import { runStateWords, timedOutWords, useRunLine, type LineNews } from "./runLine";
+import type { StartView } from "./startCancel";
 
 addCatalogue(liveRunWords);
 
@@ -105,7 +112,7 @@ function Announce({ news }: { news: LineNews | null }) {
 }
 
 /** The card while a start is in flight: no id yet, so no status but "Starting…" and a clock. */
-export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: number }) {
+export function RunStarting({ slowAfterMs = SLOW_START_MS, cancel }: { slowAfterMs?: number; cancel?: StartView }) {
   const t = useT();
   const [since] = useState(() => Date.now());
   const seconds = useElapsed(since);
@@ -114,23 +121,152 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
     const timer = setTimeout(() => setSlow(true), slowAfterMs);
     return () => clearTimeout(timer);
   }, [slowAfterMs]);
+  const phase = cancel?.phase ?? "starting";
+  // Cancel run goes away once pressed: focus moves to the line that replaces it, never to the page. The same
+  // when that line is replaced in turn (Cancelling to No answer) while it held the focus.
+  const line = useRef<HTMLParagraphElement>(null);
+  const keepFocus = useRef(false);
+  const lineFocus = {
+    onFocus: () => (keepFocus.current = true),
+    onBlur: (e: FocusEvent<HTMLParagraphElement>) => {
+      // Removed from the page is not a move away: only focus that went to something still there lets go.
+      if (e.relatedTarget !== null) keepFocus.current = false;
+    },
+  };
+  useEffect(() => {
+    if (!keepFocus.current || phase === "starting") return;
+    if (document.activeElement === line.current) return;
+    if (document.activeElement === null || document.activeElement === document.body || !document.activeElement.isConnected) line.current?.focus();
+  }, [phase]);
+  const unclear = phase === "unknown" || phase === "checking";
+  const news: LineNews =
+    phase === "cancelling"
+      ? { key: "cancelling", words: t("runs.live.start_cancel.cancelling_said") }
+      : unclear
+        ? { key: "unknown", words: t("runs.live.start_cancel.unknown_said") }
+        : slow
+          ? { key: "slow", words: cancel ? t("runs.live.start_cancel.slow_said") : t("runs.live.slow_start") }
+          : { key: "started", words: t("runs.live.started") };
   return (
     // Never busy: a busy card would let a screen reader hold back its own announcement.
-    <RunCardFrame look="working" data-testid="run-starting" inner="gap-stack-sm">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <RunWorking status="starting" label={t("runs.live.starting")} />
-        <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>
-      </div>
-      {/* Slow is news, not a problem: the info look (icon + words), the card keeps working. */}
-      {slow && (
-        <p data-testid="run-slow-start" data-tone="info" className="fb-enter flex items-start gap-inline-xs text-sm text-fg">
-          <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-info" />
-          {t("runs.live.slow_start")}
-        </p>
+    <RunCardFrame look={unclear ? "idle" : "working"} data-testid="run-starting" data-phase={phase} inner="gap-stack-sm">
+      {unclear ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge icon={CircleHelp}>{t("runs.live.start_cancel.unknown")}</Badge>
+          </div>
+          <p key="unknown-line" ref={line} tabIndex={-1} {...lineFocus} data-testid="run-start-unknown" className="text-sm text-fg focus:outline-none">
+            {cancel?.reason === "failed" ? t("runs.live.start_cancel.unknown_failed_line") : t("runs.live.start_cancel.unknown_line")}
+          </p>
+          <p className="text-sm text-fg-muted">
+            {cancel?.onCheckAgain ? t("runs.live.start_cancel.check_again_help") : t("runs.live.start_cancel.no_replay_help")}
+          </p>
+          <div className="flex flex-wrap items-center gap-inline-md">
+            {cancel?.onCheckAgain && (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="run-start-check-again"
+                busy={phase === "checking"}
+                busyLabel={t("ds.busy.checking")}
+                onClick={cancel.onCheckAgain}
+              >
+                {t("runs.live.start_cancel.check_again")}
+              </Button>
+            )}
+            <Link href="/runs" className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+              {t("runs.live.start_cancel.open_runs")}
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <RunWorking status="starting" label={phase === "cancelling" ? t("ds.busy.cancelling") : t("runs.live.starting")} />
+            <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>
+          </div>
+          {phase === "cancelling" ? (
+            <p key="cancelling-line" ref={line} tabIndex={-1} {...lineFocus} data-testid="run-start-cancelling" data-tone="info" className="flex items-start gap-inline-xs text-sm text-fg focus:outline-none">
+              <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-info" />
+              {t("runs.live.start_cancel.cancelling_line")}
+            </p>
+          ) : (
+            // Slow is news, not a problem: the info look (icon + words), the card keeps working.
+            slow && (
+              <>
+                <p data-testid="run-slow-start" data-tone="info" className="fb-enter flex items-start gap-inline-xs text-sm text-fg">
+                  <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-info" />
+                  {t("runs.live.slow_start")}
+                </p>
+                {cancel && (
+                  // One press, no question: nothing of the run is on screen yet, so nothing is lost (HIG,
+                  // progress indicators: let people halt processing; confirm only when halting loses something).
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="fb-enter w-fit"
+                    data-testid="run-start-cancel"
+                    onClick={() => {
+                      keepFocus.current = true;
+                      cancel.onCancel();
+                    }}
+                  >
+                    <CircleStop aria-hidden />
+                    {t("runs.cancel.button")}
+                  </Button>
+                )}
+              </>
+            )
+          )}
+        </>
       )}
-      <Announce news={slow ? { key: "slow", words: t("runs.live.slow_start") } : { key: "started", words: t("runs.live.started") }} />
+      <Announce news={news} />
     </RunCardFrame>
   );
+}
+
+/**
+ * What became of a cancel asked for while the run was starting (oaf-ui#99), on the run's own card: while it
+ * goes on, that it stops as soon as it starts; once over, that it stopped, or that it finished first (a run that
+ * failed or timed out says so by its own status and error). A cancel the service did not take says so, and that
+ * the run can be cancelled from its page. A card that replaced the starting card takes the focus the starting
+ * card held, so it is not left on the page.
+ */
+export function CancelNote({ run, failed = false }: { run: Run | undefined; failed?: boolean }) {
+  const t = useT();
+  const words = cancelNoteLine(run, failed, t);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) line.current?.focus();
+  }, []);
+  if (words === null) return null;
+  const stopped = run?.status === "cancelled" && !failed;
+  return (
+    <p ref={line} tabIndex={-1} data-testid="run-cancel-note" data-tone={failed ? "warning" : "info"} className="flex items-start gap-inline-xs text-sm text-fg focus:outline-none">
+      {failed ? <CircleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" /> : !stopped && <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-info" />}
+      {words}
+    </p>
+  );
+}
+
+function cancelNoteLine(run: Run | undefined, failed: boolean, t: Translate): string | null {
+  if (failed) return t("runs.live.start_cancel.not_taken");
+  if (!run || !isRunOver(run)) return t("runs.live.start_cancel.sent");
+  if (run.status === "cancelled") return t("runs.live.start_cancel.stopped");
+  if (run.status === "succeeded") return t("runs.live.start_cancel.finished_first");
+  return null;
+}
+
+/** What a run's one status line says when a cancel was asked for before it had an id. */
+export function cancelNoteWords(run: Run, t: Translate, failed = false): string {
+  if (failed) return `${runStateWordsPlain(run, t)}. ${t("runs.live.start_cancel.not_taken")}`;
+  if (!isRunOver(run)) return t("runs.live.start_cancel.cancelling_said");
+  const line = cancelNoteLine(run, false, t);
+  return line === null ? runStateWordsPlain(run, t) : `${runStateWordsPlain(run, t)}. ${line}`;
+}
+
+function runStateWordsPlain(run: Run, t: Translate): string {
+  return t(`runs.status.${run.status}`);
 }
 
 /**
@@ -454,15 +590,20 @@ function RunLine({
   answered,
   waitOn,
   trouble,
+  cancelRequested = false,
+  cancelFailed = false,
 }: {
   run: Run | undefined;
   events: readonly RunEvent[];
   answered: boolean;
   waitOn: WaitOn | undefined;
   trouble: string | null;
+  cancelRequested?: boolean;
+  cancelFailed?: boolean;
 }) {
   const t = useT();
-  const news = useRunLine({ run, events, waitOn, trouble, state: run ? runStateWords(run, events, answered, waitOn, t) : null });
+  const state = !run ? null : cancelRequested || cancelFailed ? cancelNoteWords(run, t, cancelFailed) : runStateWords(run, events, answered, waitOn, t);
+  const news = useRunLine({ run, events, waitOn, trouble, state });
   return <Announce news={news} />;
 }
 
@@ -490,6 +631,8 @@ export function LiveRunCard({
   onProgress,
   answerLeading,
   onTryAgain,
+  cancelRequested = false,
+  cancelFailed = false,
 }: {
   runId: string;
   pollMs?: number;
@@ -501,6 +644,10 @@ export function LiveRunCard({
   answerLeading?: ReactNode;
   /** A timed-out run's Try again (the same message again, in Chat); without it the warning offers none. */
   onTryAgain?: () => unknown;
+  /** Cancel run was pressed while it started (oaf-ui#99): it says Cancelling until it is over, then how it ended. */
+  cancelRequested?: boolean;
+  /** Cancel run was pressed but the service did not take the cancel: one line says so. */
+  cancelFailed?: boolean;
 }) {
   const t = useT();
   const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
@@ -534,9 +681,11 @@ export function LiveRunCard({
     if (run) onProgress?.(run, events);
   }, [run, events, onProgress]);
   const state = !run ? (
-    <RunWorking status="starting" label={t("runs.live.starting")} />
+    <RunWorking status="starting" label={cancelRequested ? t("ds.busy.cancelling") : t("runs.live.starting")} />
   ) : over ? (
     <RunStatusBadge status={run.status} arrived={sawWorking} />
+  ) : cancelRequested ? (
+    <RunWorking status={run.status} label={t("ds.busy.cancelling")} />
   ) : look === "working" && !finishing ? (
     <RunWorking status={run.status} waitingOnStep={waitingOnStep} />
   ) : (
@@ -547,14 +696,15 @@ export function LiveRunCard({
     <RunCardFrame look={look} data-testid="live-run" data-run-id={runId}>
       <div className="flex flex-wrap items-center gap-2">
         {state}
-        {/* A timed-out run's warning names the limit; the line would say it twice. */}
-        {run && run.status !== "timed_out" && <RunActivity run={run} events={events} waitOn={waitOn} />}
+        {/* A timed-out run's warning names the limit, and a cancel asked while it started has its own line: either would be said twice. */}
+        {run && run.status !== "timed_out" && !(cancelRequested && over) && <RunActivity run={run} events={events} waitOn={waitOn} />}
         {startedAt !== null && <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>}
         {waitingSince !== null && <WaitingSince at={waitingSince} />}
         <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto text-sm font-medium text-accent underline-offset-4 hover:underline">
           {t("runs.live.open_run")}
         </Link>
       </div>
+      {(cancelRequested || cancelFailed) && <CancelNote run={run} failed={cancelFailed} />}
       <LiveReadState retrying={retrying} offline={offline} transport={transport} over={over} pollMs={pollMs} speak={false} />
       {error && <ApiErrorMessage error={error} />}
       {run?.status === "timed_out" ? <RunTimedOut run={run} events={events} onTryAgain={onTryAgain} note /> : failure && <ApiErrorMessage error={failure} />}
@@ -564,7 +714,7 @@ export function LiveRunCard({
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} leading={answerLeading} />}
       {actions}
-      <RunLine run={run} events={events} answered={answered} waitOn={waitOn} trouble={trouble} />
+      <RunLine run={run} events={events} answered={answered} waitOn={waitOn} trouble={trouble} cancelRequested={cancelRequested} cancelFailed={cancelFailed} />
     </RunCardFrame>
   );
 }

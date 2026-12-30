@@ -13,7 +13,7 @@ message or colour. Principle §1.1: every action is acknowledged within 100 ms, 
 | Sending a message / starting a run | user bubble appears instantly; **RunCard** `starting` with a timer; composer busy until the card shows | a frozen dialog (D1) |
 | Long work in progress | **RunCard** `running` + **ActivityList** (current step) + ElapsedTime + Stop | a progress bar with invented % |
 | Waiting for capacity | **RunCard** `queued` "Waiting for a free slot" (+ position) | "Starting" forever |
-| Slow start (> 5 s without id) | RunCard text "Starting is taking longer than usual." + Cancel, announced once | silence |
+| Slow start (> 5 s without id) | RunCard text "Starting is taking longer than usual." + Cancel run (one press, no question: nothing is lost yet), announced once; then Cancelling until the id comes back and the cancel is sent (oaf-ui#99) | silence; a confirmation for a run nobody has seen |
 | Needs a person | **ApprovalDock** above the composer (desktop and mobile), RunCard keeps one "Needs you" line | a separate tab, a dialog for a reversible action, the approval inside the scrolling conversation |
 | The assistant wants to publish (v1.8, team decision) | **always** the ApprovalDock ("Publish Daily news as version N?"), external tools or not: publishing changes what others use and turns on schedules and webhooks. With tools that act outside OAF, the card lists them **one line each** (`.oaf-approval-dock__effects`: "Will be able to send email as Acme mail"). Draft edits never ask (autosave, undoable) | a "Publish without asking" setting, approvals for draft edits, external tools hidden in the closed details |
 | Autosave | **InlineStatus** in the page header: Saving… → Saved · 5 s ago | Save/Done buttons, toasts on every save |
@@ -61,7 +61,10 @@ scrim fading both ways, and rail ↔ expanded glides the page (v1.7); all instan
 |---|---|---|
 | 0 ms | user bubble, empty composer in busy state ("Sending…") | — |
 | 0–1 s | RunCard `starting` "Starting…" + timer | "Run started" |
-| > 5 s without id | "Starting is taking longer than usual." + Cancel | that sentence, once |
+| > 5 s without id | "Starting is taking longer than usual." + Cancel run | that sentence and "You can cancel it.", once |
+| Cancel run pressed | Cancelling + "It stops as soon as it starts. Keep this page open until then."; focus on that line; the composer stays held, "Wait until this run has stopped." under it; the Run dialog's busy button says Cancelling | "Cancelling. It stops as soon as it starts." |
+| id received after Cancel run | the cancel is sent at once; the run card says Cancelling, then "It stopped as soon as it started." (the message is back in the box: "Your message is back in the box, ready to send again.") or, for a run that answered first, "It finished before it could be cancelled."; a cancel the service did not take says so on the card | the new state with that line |
+| no answer 1 min after Cancel run (or a failure that is not the service's answer) | "No answer from the service after 1 min, so it is unclear whether the run started." (or "The start failed without an answer...") + Check again (the same request and `Idempotency-Key`: a run that exists is found and cancelled, no second run; the same 1 min limit) + Open Runs; the composer or the dialog is free again with the words in the box. With no key (a draft's test run): "Look in Runs to see whether it started." and no Check again. A refusal that arrives later (or answers Check again) replaces the card with the refusal, the words still in the box; sending the same words again takes over the same run (same key) and is not cancelled | that sentence, once; focus stays on the card's line |
 | id received | real state (Queued / Starting / Working) + "View run" | the new state |
 | during | current activity + completed steps | state changes only, never each event |
 | answer | markdown answer appears as a block (or streams) | "Answer ready" |

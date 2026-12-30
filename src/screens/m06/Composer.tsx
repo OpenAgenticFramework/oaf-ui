@@ -33,6 +33,7 @@ export function Composer({
   placeholder,
   inputRef,
   attach,
+  note,
 }: {
   /** The form's name for assistive technology ("Message Triage bot"). */
   label: string;
@@ -53,6 +54,8 @@ export function Composer({
   inputRef?: Ref<HTMLTextAreaElement>;
   /** The files that go with the message (`AttachFiles`), under the box. */
   attach?: ReactNode;
+  /** One line under the box about the message in it (a cancelled start, oaf-ui#99), tied to the box for a screen reader. */
+  note?: string | null;
 }) {
   const t = useT();
   const id = useId();
@@ -95,6 +98,7 @@ export function Composer({
           aria-keyshortcuts="Meta+Enter Control+Enter"
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={keys}
+          aria-describedby={note ? `${id}-note` : undefined}
         />
         {attach}
         <div className="oaf-composer__bar">
@@ -127,6 +131,11 @@ export function Composer({
           </div>
         </div>
       </form>
+      {note && (
+        <p id={`${id}-note`} data-testid="composer-note" className="mt-stack-xs text-xs text-fg-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
