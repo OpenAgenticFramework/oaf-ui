@@ -96,12 +96,12 @@ export type FakeTrigger = Schemas["Trigger"];
 export type FakeTool = Schemas["ToolSummary"];
 export type FakeMember = Schemas["Member"];
 export type FakeAgentVersion = Schemas["AgentVersion"];
-/** The generation a migrated version is frozen against in this fake (OpenAgenticFramework#35). */
 /** An agent's ETag as oaf-api#209 writes it: the draft revision and the first 16 hex of sha256 of the seed. */
 export function robotTag(revision: number, seed: string): string {
   return `"${revision}-${sha256Hex(seed).slice(0, 16)}"`;
 }
 
+/** The generation a migrated version is frozen against in this fake (OpenAgenticFramework#35). */
 export const FAKE_CURRENT_GENERATION = `sha256:${"a".repeat(64)}`;
 export type FakeConversation = Schemas["Conversation"];
 export type FakeTurn = Schemas["Turn"];
@@ -947,12 +947,13 @@ export class FakeApi {
    */
   readonly agentAllowedActions = new Map<string, NonNullable<Schemas["Agent"]["allowed_actions"]>>();
   /**
-   * A per-instance salt in every draft revision, so one cannot be guessed.
+   * Each draft's revision, a plain number as the service keeps it. The ETag is built from it and the robot
+   * (`robotTag`, oaf-api#209), and `If-Match` is checked against the number alone, as the service's `_TAG` does.
    *
-   * Not decoration. With revisions of the form `"r1"` a client that hard-coded the first one passed
-   * every test that asked only whether an `If-Match` looked like a revision — found by mutating the
-   * screen to send a literal. An opaque revision makes "the value came from the answer before it"
-   * the only way to send a correct one.
+   * This fake used to put a per-instance salt in the revision, so a client that hard-coded one could not pass. The
+   * merged grammar has no room for a salt, and a bare `"1"` is a valid `If-Match` there too. What still catches a
+   * client that does not pass the tag back is the robot part: it changes with the seed, so a literal tag stops
+   * matching `If-None-Match` as soon as the robot changes, and every save moves the revision.
    */
   private readonly agentRevisionNumbers = new Map<string, number>();
   /** Each draft's edit lock, by agent id; a lock past its lease is free (`liveLock`). */

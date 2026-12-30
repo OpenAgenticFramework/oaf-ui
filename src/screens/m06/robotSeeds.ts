@@ -53,7 +53,7 @@ export interface RobotSeeds {
   first: string | undefined;
   /** A batch is being read and there is no robot to offer meanwhile: Another robot is busy. */
   waiting: boolean;
-  /** The workspace has no other free robot now (the last batch came back empty): Another robot is disabled. */
+  /** The workspace has no other free robot now (the last batch was short, and none of it is left to offer): disabled. */
   noneLeft: boolean;
   /** The last read failed and there is no robot to offer: said under the row; a press reads again. */
   error: ApiErrorBody | null;
@@ -65,10 +65,14 @@ export interface RobotSeeds {
  * first is taken (still free, and still another robot).
  *
  * A batch may come back short, or empty in a nearly full workspace (oaf-api `suggestAgentRobots`): a short one is
- * used as it is, and an empty one says there is no other free robot (nothing is read again by itself, so nothing
- * spins). A failed read leaves the button enabled: the next press reads again.
+ * used as it is, and once none of it is left to offer (also a batch of one, the robot already shown) Another robot is
+ * disabled with the reason. Nothing is read again by itself, so nothing spins. A failed read leaves the button
+ * enabled: the next press reads again.
+ *
+ * `showsFirst`: until a robot is picked (`current` is `null`), the place shows the batch's first seed (an agent not
+ * made yet). That seed is then the robot shown: it is not another robot to offer, and later reads differ from it.
  */
-export function useRobotSeeds(enabled: boolean, current: string | null): RobotSeeds {
+export function useRobotSeeds(enabled: boolean, current: string | null, showsFirst = false): RobotSeeds {
   const client = useApi();
   const [queue, setQueue] = useState<string[]>([]);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -76,10 +80,11 @@ export function useRobotSeeds(enabled: boolean, current: string | null): RobotSe
   const [noneLeft, setNoneLeft] = useState(false);
   const inFlight = useRef<Promise<string[]> | null>(null);
   const queueRef = useRef<string[]>([]);
-  const currentRef = useRef(current);
   // The queue lives in the ref (a press and a read both change it before the next render); the state draws it.
+  const shown = current ?? (showsFirst ? (queue[0] ?? null) : null);
+  const currentRef = useRef(shown);
   useEffect(() => {
-    currentRef.current = current;
+    currentRef.current = shown;
   });
   const refill = useCallback((): Promise<string[]> => {
     if (inFlight.current) return inFlight.current;
@@ -93,7 +98,8 @@ export function useRobotSeeds(enabled: boolean, current: string | null): RobotSe
         queueRef.current = [...queueRef.current, ...fresh];
         setQueue(queueRef.current);
         setError(null);
-        setNoneLeft(data.seeds.length === 0);
+        // Fewer than asked: the workspace had no more free robots (an empty batch says so outright).
+        setNoneLeft(data.seeds.length < BATCH);
         return fresh;
       } catch (thrown) {
         setError(asErrorBody(thrown));
@@ -122,12 +128,15 @@ export function useRobotSeeds(enabled: boolean, current: string | null): RobotSe
       try {
         let next = pick(queueRef.current, from);
         if (next === undefined) {
+          // A new batch, asked to differ from the robot shown.
+          currentRef.current = from;
           await refill();
           next = pick(queueRef.current, from);
         }
         if (next === undefined) return undefined;
         queueRef.current = queueRef.current.filter((seed) => seed !== next && seed !== from);
         setQueue(queueRef.current);
+        currentRef.current = next;
         if (queueRef.current.length < LOW) void refill();
         return next;
       } finally {
@@ -136,7 +145,7 @@ export function useRobotSeeds(enabled: boolean, current: string | null): RobotSe
     },
     [refill],
   );
-  const available = queue.some((seed) => seed !== current);
+  const available = queue.some((seed) => seed !== shown);
   return {
     take,
     first: queue[0],
@@ -162,7 +171,7 @@ export interface HandedRobot {
   history: readonly string[];
 }
 
-// By template slug: the form reads it as it opens (twice under StrictMode, so reading does not clear it).
+// By template slug: the form reads it as it opens and clears it once drawn (reading twice under StrictMode is safe).
 const handed = new Map<string, HandedRobot>();
 
 /** New agent hands its robot to the template form it opens, so the form shows the same one (and Back still works). */
@@ -175,7 +184,7 @@ export function handedRobot(slug: string): HandedRobot | null {
   return handed.get(slug) ?? null;
 }
 
-/** The agent was made from `slug`: the handed robot is used. */
+/** The form for `slug` has taken the handed robot: a form opened later starts afresh. */
 export function clearHandedRobot(slug: string): void {
   handed.delete(slug);
 }
@@ -192,7 +201,7 @@ export function useNewRobot(enabled = true, from: HandedRobot | null = null) {
   const [history, setHistory] = useState<readonly string[]>(from?.history ?? []);
   const [move, setMove] = useState<"picked" | "back" | null>(null);
   const [said, setSaid] = useState<RobotSaid | null>(null);
-  const seeds = useRobotSeeds(enabled, picked);
+  const seeds = useRobotSeeds(enabled, picked, true);
   const seed = picked ?? seeds.first ?? null;
   const say = (word: "picked" | "back") => {
     setMove(word);
@@ -235,6 +244,8 @@ interface Remembered {
   history: readonly string[];
   /** The last save stored another robot than the one sent (another agent took it just before). */
   taken: boolean;
+  /** The page head showed the taken note on arrival already: later visits show it in the Picture field only. */
+  headShown?: boolean;
 }
 
 const EMPTY: Remembered = { history: [], taken: false };
@@ -272,7 +283,19 @@ export function forgetLast(agentId: string): void {
  * must not offer it).
  */
 export function noteRobotTaken(agentId: string, sent: string): void {
-  update(agentId, (held) => ({ history: held.history.filter((seed) => seed !== sent), taken: true }));
+  update(agentId, (held) => ({ history: held.history.filter((seed) => seed !== sent), taken: true, headShown: false }));
+}
+
+/** Whether the page head should say the robot was taken as the person arrives: once per taken robot. */
+export function takenOnArrival(agentId: string): boolean {
+  const held = remembered.get(agentId);
+  return held?.taken === true && !held.headShown;
+}
+
+/** The page head said it: it does not again on a later visit. */
+export function markHeadShown(agentId: string): void {
+  const held = remembered.get(agentId);
+  if (held?.taken && !held.headShown) remembered.set(agentId, { ...held, headShown: true });
 }
 
 /** The robot the person chose was stored as it was: no note. */

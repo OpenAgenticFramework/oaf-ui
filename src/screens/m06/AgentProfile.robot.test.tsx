@@ -143,6 +143,13 @@ test("answers that come back late follow the latest choice: A, then B (replaced)
     fake.robotTakenNext = true;
     return fake.answerUnheld(req);
   });
+  // C's write is held too, so the moment between B's answer and C's is seen.
+  let releaseC!: () => void;
+  const gateC = new Promise<void>((resolve) => (releaseC = resolve));
+  fake.on("PATCH", `/v1/agents/${agent.id}`, async (req: RecordedRequest) => {
+    await gateC;
+    return fake.answerUnheld(req);
+  });
   await pressInField(user, "Another robot");
   await waitFor(() => expect(fieldSeed()).not.toBe(a));
   const b = fieldSeed();
@@ -153,6 +160,11 @@ test("answers that come back late follow the latest choice: A, then B (replaced)
   // Two writes, one after the other (B's, then C's with the revision B's answered).
   await waitFor(() => expect(robotWrites(fake, agent.id)).toHaveLength(2));
   expect(robotWrites(fake, agent.id)[1]).toEqual({ avatar_seed: c });
+  // B's answer is in and C's is not: B's replacement says nothing, as C is the choice shown.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fieldSeed()).toBe(c);
+  expect(screen.queryByTestId("robot-taken")).toBeNull();
+  releaseC();
   await waitFor(() => expect(fake.agents.find((x) => x.id === agent.id)!.avatar_seed).toBe(c));
   // C stays shown throughout, with no note: B's late answer moved nothing.
   expect(fieldSeed()).toBe(c);
@@ -171,3 +183,56 @@ test("the taken notice shows beside the robot in the head of the page the person
   const head = document.querySelector(".oaf-panel-head")!;
   expect(within(head as HTMLElement).getByTestId("robot-taken")).toHaveTextContent("Another agent took that robot just before. This free one was saved instead.");
 });
+
+test("the head says the robot was taken once, on arrival, and only the Picture field's note is a live region", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Open draft");
+  noteRobotTaken(agent.id, "rbt_0000000000000001");
+  const first = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await openSection(userEvent.setup(), "Configuration");
+  await screen.findByRole("heading", { level: 1, name: agent.name });
+  const head = document.querySelector(".oaf-panel-head") as HTMLElement;
+  expect(within(head).getByTestId("robot-taken")).toBeVisible();
+  // With the Picture field open the sentence is there twice, but read as a status once.
+  const notes = screen.getAllByTestId("robot-taken");
+  expect(notes).toHaveLength(2);
+  expect(notes.filter((note) => note.getAttribute("role") === "status")).toHaveLength(1);
+  expect(within(pictureField()).getByTestId("robot-taken")).toHaveAttribute("role", "status");
+  first.unmount();
+  // A later visit: the head says nothing more.
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: agent.name });
+  expect(within(document.querySelector(".oaf-panel-head") as HTMLElement).queryByTestId("robot-taken")).toBeNull();
+}, 20_000);
+
+test("a lock taken only for the robot's write is given back after it, so nobody else is left read-only", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  const agent = fake.draftAgent("Open draft");
+  await openAgent(fake, agent);
+  const first = agent.avatar_seed;
+  await pressInField(user, "Another robot");
+  await waitFor(() => expect(fieldSeed()).not.toBe(first));
+  await waitFor(() => expect(fake.agents.find((a) => a.id === agent.id)!.avatar_seed).toBe(fieldSeed()));
+  await waitFor(() => expect(fake.lockCalls.release).toBeGreaterThanOrEqual(1));
+  expect(fake.agentLocks.has(agent.id)).toBe(false);
+  // The person can still edit: typing takes the lock again and saves.
+  await fillIn(user, screen.getAllByRole("textbox", { name: "Name" })[0], "Renamed draft");
+  await waitFor(() => expect(fake.agents.find((a) => a.id === agent.id)!.name).toBe("Renamed draft"), { timeout: 8_000 });
+}, 20_000);
+
+test("a lock held for edits already is kept after the robot's write", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  const agent = fake.draftAgent("Open draft");
+  await openAgent(fake, agent);
+  await fillIn(user, screen.getAllByRole("textbox", { name: "Name" })[0], "Renamed draft");
+  await waitFor(() => expect(fake.agents.find((a) => a.id === agent.id)!.name).toBe("Renamed draft"), { timeout: 8_000 });
+  const released = fake.lockCalls.release;
+  const first = agent.avatar_seed;
+  await pressInField(user, "Another robot");
+  await waitFor(() => expect(fake.agents.find((a) => a.id === agent.id)!.avatar_seed).not.toBe(first));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fake.lockCalls.release).toBe(released);
+  expect(fake.agentLocks.has(agent.id)).toBe(true);
+}, 20_000);

@@ -455,12 +455,26 @@ export default function AgentProfile({
   const [robotError, setRobotError] = useState<ApiErrorBody | null>(null);
   const robotTurn = useRef(0);
   // The lock was taken for a robot change alone: it does not make the page an edit in progress (no Publish offered).
-  const [lockForRobot, setLockForRobot] = useState(false);
+  const [lockForRobot, setLockForRobotState] = useState(false);
+  // The same, for the robot's write as it lands (a closure would see the render it started in).
+  const robotLock = useRef(false);
+  const setLockForRobot = (value: boolean) => {
+    robotLock.current = value;
+    setLockForRobotState(value);
+  };
+  // The robot's write landed on a lock taken only for it: given back once the page has drawn the lock as held (the
+  // release is the renewal's cleanup, which runs only once that render is committed).
+  const giveBack = useRef(false);
+  useEffect(() => {
+    if (!giveBack.current || !holding) return;
+    giveBack.current = false;
+    lock.release();
+  });
   // Given back, the lock is no longer the robot's: the next one taken starts afresh.
   const [heldBefore, setHeldBefore] = useState(holding);
   if (heldBefore !== holding) {
     setHeldBefore(holding);
-    if (!holding) setLockForRobot(false);
+    if (!holding) setLockForRobotState(false);
   }
 
   /**
@@ -589,6 +603,7 @@ export default function AgentProfile({
   };
   const setValues = (update: (v: DraftValues) => DraftValues) => {
     setLockForRobot(false);
+    giveBack.current = false;
     setHeld((h) => (h.session === held.session ? { ...h, edits: nextEdits(base, h.edits, update) } : h));
     // Offline, the lock cannot be taken: the change stays here and the next one asks again.
     if (canvas && !holding) void takeLock().catch(() => undefined);
@@ -597,6 +612,7 @@ export default function AgentProfile({
   /** The person chose robot `seed` (Another robot, or Back to the previous one): saved now, on its own. */
   const chooseRobot = async (seed: string) => {
     const turn = ++robotTurn.current;
+    giveBack.current = false;
     const latest = () => robotTurn.current === turn;
     const shownBefore = shownRobot;
     setRobotPending({ seed, turn });
@@ -640,7 +656,16 @@ export default function AgentProfile({
           if (latest()) noteRobotTaken(agentId, seed);
           else dropFromHistory(agentId, seed);
         } else if (latest()) clearRobotTaken(agentId);
-        if (latest()) setRobotPending(null);
+        if (latest()) {
+          setRobotPending(null);
+          // Taken only for this write, with nothing else typed since: given back at once, so nobody else is left
+          // read-only behind a robot change.
+          const edits = heldRef.current.edits;
+          if (robotLock.current && (edits === null || Object.keys(edits).length === 0)) {
+            setLockForRobot(false);
+            giveBack.current = true;
+          }
+        }
       } catch (thrown) {
         undo(asErrorBody(thrown));
       }

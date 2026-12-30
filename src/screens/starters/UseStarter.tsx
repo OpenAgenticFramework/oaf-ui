@@ -16,7 +16,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CircleAlert, LayoutTemplate, Lock, MapPinOff } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -97,6 +97,10 @@ function StarterForm({ starter }: { starter: Starter }) {
   // New agent handed over the robot the person chose there, with its history: the form goes on from it.
   const [handed] = useState(() => (oneAgent ? handedRobot(starter.slug) : null));
   const robot = useNewRobot(oneAgent, handed);
+  // Taken once: the form opened again later (from the gallery, say) starts from a free robot of its own.
+  useEffect(() => {
+    clearHandedRobot(starter.slug);
+  }, [starter.slug]);
   const robotLabel = useId();
   if (made)
     return (
@@ -124,7 +128,6 @@ function StarterForm({ starter }: { starter: Starter }) {
       if (!data) throw refused;
       void queryClient.invalidateQueries({ queryKey: ["workflows"] });
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
-      clearHandedRobot(starter.slug);
       setMade({ used: data, sent: sentSeed });
     } catch (thrown) {
       setError(asErrorBody(thrown));

@@ -63,7 +63,7 @@ import { createRunTraceStore, runHighlight, useRunTrace, type RunTraceStore } fr
 import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
 import type { ProfileTab, ProfileTabProps } from "./profile";
 import { RobotTakenNote } from "./RobotChoice";
-import { useRemembered } from "./robotSeeds";
+import { markHeadShown, takenOnArrival, useRemembered } from "./robotSeeds";
 
 addCatalogue(words);
 
@@ -225,12 +225,17 @@ function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram
 
 export function AgentCanvasPage(props: CanvasPageProps) {
   const { name, diagram, canEdit, badges, menu, below, flags, chat, editTop, sections, tabProps, runs, versions } = props;
-  // The robot sent when the agent was made (or last changed) was taken just before: said beside the robot in the head,
-  // where the person lands, until the robot changes again.
-  const robotTaken = useRemembered(props.agentId).taken;
+  // The robot sent when the agent was made (or copied) was taken just before: said beside the robot in the head, where
+  // the person lands, once, until the robot changes. Not a second live region: the Picture field's note is the one
+  // that announces a change (and a region drawn with the page is not read anyway).
+  const [arrivedTaken] = useState(() => takenOnArrival(props.agentId));
+  const robotTaken = useRemembered(props.agentId).taken && arrivedTaken;
+  useEffect(() => {
+    if (arrivedTaken) markHeadShown(props.agentId);
+  }, [arrivedTaken, props.agentId]);
   const headBelow = robotTaken ? (
     <>
-      <RobotTakenNote />
+      <RobotTakenNote live={false} />
       {below}
     </>
   ) : (

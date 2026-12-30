@@ -101,9 +101,11 @@ test("a robot another agent took just before: the free one saved shows, with the
   await another.click();
   const note = field.getByTestId("robot-taken");
   await expect(note).toHaveText("Another agent took that robot just before. This free one was saved instead.", { timeout: FIRST_PAINT_MS });
-  // The free robot saved shows (not the one before), and the head says it too.
+  // The free robot saved shows (not the one before). Said in one place: the field the person is in, not the head
+  // again (the head says it on arrival, after a create or a copy).
   expect(await shownSeed(page)).not.toBe(before);
-  await expect(page.locator(".oaf-panel-head").getByTestId("robot-taken")).toBeVisible();
+  await expect(page.locator(".oaf-panel-head").getByTestId("robot-taken")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Another agent took that robot just before." })).toHaveCount(1);
   // Icon and words in the normal text colour: no border, no stripe.
   const style = await note.evaluate((el) => {
     const s = getComputedStyle(el);

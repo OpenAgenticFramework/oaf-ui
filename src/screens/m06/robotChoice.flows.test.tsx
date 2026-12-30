@@ -108,6 +108,71 @@ test("a template's form whose first batch never came sends no seed, and the made
   expect(screen.queryByTestId("robot-taken")).toBeNull();
 }, 30_000);
 
+test("a form sent before its first batch came says nothing of a replacement when the batch lands before the answer", async () => {
+  const fake = new FakeApi();
+  const slug = withAboutTemplate(fake);
+  let releaseSeeds!: () => void;
+  const seedsHeld = new Promise<void>((resolve) => (releaseSeeds = resolve));
+  fake.on("POST", "/v1/agents/robot-seeds", async (req) => {
+    await seedsHeld;
+    // Free robots, but not the one the service picks for a create sent with none: the row then shows another.
+    const answer = (await (await fake.answerUnheld(req)).json()) as { seeds: string[] };
+    return new Response(JSON.stringify({ seeds: [...answer.seeds].reverse() }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  let releaseUse!: () => void;
+  const useHeld = new Promise<void>((resolve) => (releaseUse = resolve));
+  fake.on("POST", `/v1/starters/${slug}/use`, async (req) => {
+    await useHeld;
+    return fake.answerUnheld(req);
+  });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <UseStarter slug={slug} />);
+  const row = await screen.findByRole("group", { name: "Robot" }, { timeout: 8_000 });
+  expect(seedIn(row)).toBe("");
+  await user.type(screen.getByRole("textbox", { name: /^Name/ }), "Leave answers");
+  await user.type(screen.getByRole("textbox", { name: /^About/ }), "Leave policy");
+  await user.click(screen.getByRole("button", { name: "Create agent" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/starters/${slug}/use`, "POST")).toHaveLength(1));
+  // The batch lands while the agent is made: the robot row now shows a seed that was never sent.
+  releaseSeeds();
+  await waitFor(() => expect(fake.requestsTo("/v1/agents/robot-seeds", "POST")).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const shown = seedIn(row);
+  expect(shown).not.toBe("");
+  releaseUse();
+  await screen.findByTestId("new-agent-robot", undefined, { timeout: 8_000 });
+  expect(fake.agents.at(-1)!.avatar_seed).not.toBe(shown);
+  expect((fake.requestsTo(`/v1/starters/${slug}/use`, "POST")[0].body as { avatar_seed?: string }).avatar_seed).toBeUndefined();
+  expect(screen.queryByTestId("robot-taken")).toBeNull();
+}, 30_000);
+
+test("a template's form opened directly, after New agent handed it a robot that was never used, starts afresh", async () => {
+  const fake = new FakeApi();
+  const slug = withAboutTemplate(fake);
+  const user = userEvent.setup();
+  const dialogView = await renderSignedIn(fake, () => <NewAgentDialog onClose={vi.fn()} initialWay="template" />);
+  const dialog = await screen.findByRole("dialog", { name: "New agent" });
+  await user.type(within(dialog).getByRole("textbox", { name: /^Name/ }), "Policy answers");
+  await user.click(await within(within(dialog).getByRole("group", { name: "Template" })).findByRole("radio", { name: "Answers about a topic" }));
+  await waitFor(() => expect(seedIn(dialog)).not.toBe(""), { timeout: 8_000 });
+  const first = seedIn(dialog);
+  await user.click(another(dialog));
+  await waitFor(() => expect(seedIn(dialog)).not.toBe(first));
+  const handed = seedIn(dialog);
+  await user.click(within(dialog).getByRole("button", { name: "Continue to the template" }));
+  dialogView.unmount();
+  // The form takes the handed robot, and the person leaves without creating.
+  const formView = await renderSignedIn(fake, () => <UseStarter slug={slug} />);
+  expect(seedIn(await screen.findByRole("group", { name: "Robot" }, { timeout: 8_000 }))).toBe(handed);
+  formView.unmount();
+  // Opened again from the gallery: a free robot of its own, and nothing to go back to.
+  await renderSignedIn(fake, () => <UseStarter slug={slug} />);
+  const row = await screen.findByRole("group", { name: "Robot" }, { timeout: 8_000 });
+  await waitFor(() => expect(seedIn(row)).not.toBe(""), { timeout: 8_000 });
+  expect(seedIn(row)).not.toBe(handed);
+  expect(within(row).queryByRole("button", { name: "Back to the previous one" })).toBeNull();
+}, 30_000);
+
 /** Whether `agentId`'s page will say its robot was taken. */
 function TakenProbe({ agentId }: { agentId: string }) {
   return <span data-testid="probe">{useRemembered(agentId).taken ? "taken" : "free"}</span>;
@@ -134,6 +199,36 @@ test("Copy from the agent's menu shows the robot row and sends the robot shown",
   expect(copy.avatar_seed).not.toBe(chosen);
   await renderSignedIn(fake, () => <TakenProbe agentId={copy.id} />);
   expect(screen.getByTestId("probe")).toHaveTextContent("taken");
+}, 30_000);
+
+test("Copy holds the robot row still while the copy is made, and compares the answer with the seed it sent", async () => {
+  const fake = new FakeApi();
+  const original = fake.draftAgent("Research a topic");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", `/v1/agents/${original.id}/copy`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <CopyAgent agent={original} open onOpenChange={() => undefined} />);
+  const dialog = await screen.findByRole("dialog");
+  const row = within(dialog).getByRole("group", { name: "Robot" });
+  await waitFor(() => expect(seedIn(row)).not.toBe(""), { timeout: 8_000 });
+  const sent = seedIn(row);
+  await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${original.id}/copy`, "POST")).toHaveLength(1));
+  // A press meanwhile changes nothing: the row is disabled, as New agent's is.
+  expect(another(row)).toBeDisabled();
+  await user.click(another(row));
+  expect(seedIn(row)).toBe(sent);
+  release();
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/agt_/));
+  const copy = fake.agents.at(-1)!;
+  expect(copy.avatar_seed).toBe(sent);
+  // Stored as sent: the copy's page says nothing of a replacement.
+  await renderSignedIn(fake, () => <TakenProbe agentId={copy.id} />);
+  expect(screen.getByTestId("probe")).toHaveTextContent("free");
 }, 30_000);
 
 test("a copy of an agent with a picture says the robot shows where there is no picture, in both languages", async () => {
@@ -164,6 +259,27 @@ test("an empty batch stops the busy state and disables Another robot with the re
   expect(another(row)).toHaveAccessibleDescription("No other free robot right now.");
 });
 
+test("a batch of one robot, the one shown, disables Another robot with the reason, and a later read differs from it", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  fake.on("POST", "/v1/agents/robot-seeds", async (req) => {
+    const answer = (await (await fake.answerUnheld({ ...req, body: { count: 1 } })).json()) as { seeds: string[] };
+    return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  fake.on("POST", "/v1/agents/robot-seeds", () => new Response(JSON.stringify({ seeds: [] }), { status: 200, headers: { "content-type": "application/json" } }), 5);
+  await renderSignedIn(fake, () => <NewRow />);
+  const row = screen.getByTestId("robot-row");
+  await waitFor(() => expect(seedIn(row)).not.toBe(""), { timeout: 8_000 });
+  const shown = seedIn(row);
+  // Nothing else to offer: disabled at once, with the reason, not busy.
+  await waitFor(() => expect(another(row)).toBeDisabled());
+  expect(another(row)).not.toHaveAttribute("aria-busy");
+  expect(another(row)).toHaveAccessibleDescription("No other free robot right now.");
+  await user.click(another(row));
+  expect(seedIn(row)).toBe(shown);
+  expect(fake.requestsTo("/v1/agents/robot-seeds", "POST")).toHaveLength(1);
+}, 20_000);
+
 test("a short batch is used as it is: the last robot taken, a press reads again, and nothing spins", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup();
@@ -178,6 +294,9 @@ test("a short batch is used as it is: the last robot taken, a press reads again,
   const first = seedIn(row);
   await user.click(another(row));
   await waitFor(() => expect(seedIn(row)).not.toBe(first));
+  // The refill asks to differ from the robot shown now.
+  await waitFor(() => expect(fake.requestsTo("/v1/agents/robot-seeds", "POST")).toHaveLength(2));
+  expect(fake.requestsTo("/v1/agents/robot-seeds", "POST")[1].body).toEqual({ count: 8, differ_from: seedIn(row) });
   // The batch is spent and the next one is empty: disabled, with the reason, not busy.
   await waitFor(() => expect(another(row)).toBeDisabled(), { timeout: 8_000 });
   expect(another(row)).not.toHaveAttribute("aria-busy");

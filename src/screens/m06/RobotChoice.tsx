@@ -124,42 +124,42 @@ export function RobotRow({ agentId, seed, history, move, said, onAnother, onBack
             {t("agents.avatar.another")}
           </Button>
           {actions}
-      </div>
-      <div className="grid min-h-5 gap-stack-xs text-sm text-fg-muted">
-        {/* A place that changes state around the row says it itself (the Picture field), so it is not lost on a swap. */}
-        {said !== undefined && <SaidAloud said={words} />}
-        {noneLeft && <span id={noneId}>{t("agents.avatar.none_left")}</span>}
-        {notice}
-        {previous !== null ? (
-          // Wraps as the text grows (200 %): the words, the robot and Back each take a line if they must.
-          <span className="flex flex-wrap items-center gap-x-inline-sm gap-y-hit-sm">
-            {t("agents.avatar.before")}
-            <AgentRobotAvatar agentId={agentId} robotSeed={previous} size={20} />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-auto min-h-control-sm whitespace-normal py-0.5 text-start"
-              disabled={disabled}
-              data-robot-action="previous"
-              onClick={() => {
-                backPressed.current = true;
-                onBack();
-              }}
-            >
-              <Undo2 aria-hidden />
-              {t("agents.avatar.previous")}
-            </Button>
-          </span>
-        ) : (
-          idle
-        )}
-      </div>
-      {taken && <RobotTakenNote className="col-start-2" />}
-      {error && (
-        <div className="col-start-2">
-          <ApiErrorMessage error={error} />
         </div>
-      )}
+        <div className="grid min-h-5 gap-stack-xs text-sm text-fg-muted">
+          {/* A place that changes state around the row says it itself (the Picture field), so it is not lost on a swap. */}
+          {said !== undefined && <SaidAloud said={words} />}
+          {noneLeft && <span id={noneId}>{t("agents.avatar.none_left")}</span>}
+          {notice}
+          {previous !== null ? (
+            // Wraps as the text grows (200 %): the words, the robot and Back each take a line if they must.
+            <span className="flex flex-wrap items-center gap-x-inline-sm gap-y-hit-sm">
+              {t("agents.avatar.before")}
+              <AgentRobotAvatar agentId={agentId} robotSeed={previous} size={20} />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto min-h-control-sm whitespace-normal py-0.5 text-start"
+                disabled={disabled}
+                data-robot-action="previous"
+                onClick={() => {
+                  backPressed.current = true;
+                  onBack();
+                }}
+              >
+                <Undo2 aria-hidden />
+                {t("agents.avatar.previous")}
+              </Button>
+            </span>
+          ) : (
+            idle
+          )}
+        </div>
+        {taken && <RobotTakenNote className="col-start-2" />}
+        {error && (
+          <div className="col-start-2">
+            <ApiErrorMessage error={error} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -170,10 +170,10 @@ export function RobotRow({ agentId, seed, history, move, said, onAnother, onBack
  * and plain words, no border and no status colour (the stored robot is valid). Beside the robot wherever it shows the
  * change: the robot row, the made screen, and the head of the page the person lands on.
  */
-export function RobotTakenNote({ className }: { className?: string }) {
+export function RobotTakenNote({ className, live = true }: { className?: string; live?: boolean }) {
   const t = useT();
   return (
-    <p role="status" data-testid="robot-taken" className={cn("flex items-start gap-inline-xs text-sm text-fg", className)}>
+    <p role={live ? "status" : undefined} data-testid="robot-taken" className={cn("flex items-start gap-inline-xs text-sm text-fg", className)}>
       <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0" />
       {t("agents.avatar.taken")}
     </p>
