@@ -102,7 +102,7 @@ test("under reduced motion the assistant at work stands still, with the dashed t
 test("the agent page's autosave: Saving in the activity tone, then saved in success with its check", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&theme=light&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: "Open draft" }).click();
+  await page.locator("#main").getByRole("link", { name: "Open draft", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Open draft" })).toBeVisible();
   await openSection(page, "Configuration");
   const state = page.getByTestId("save-state");

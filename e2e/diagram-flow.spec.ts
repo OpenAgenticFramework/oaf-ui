@@ -241,7 +241,7 @@ const agentNode = (page: Page) => page.locator('.oaf-ad__graph [data-node-id="ag
 async function openAgentDiagram(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Triage bot", exact: true }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible();
   await expect(page.locator(".oaf-ad__line").first()).toBeAttached();
   await page.mouse.move(0, 0);
@@ -311,7 +311,7 @@ test("agent_diagram_lines_never_move_under_reduced_motion_and_keep_arrowheads_an
 async function openAgentDiagramOnPhone(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Triage bot", exact: true }).click();
   await expect(page.getByRole("region", { name: "Agent diagram" })).toHaveAttribute("data-view", "diagram");
   await page.mouse.move(0, 0);
 }

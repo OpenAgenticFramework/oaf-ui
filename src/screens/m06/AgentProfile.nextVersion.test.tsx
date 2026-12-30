@@ -229,9 +229,9 @@ test("a_draft_agent_page_is_tried_in_chat_and_publish_takes_the_lock_and_gives_i
   expect(fake.requestsTo(`/v1/agents/${draft.id}/lock`, "POST")).toHaveLength(1);
   expect(fake.requestsTo(`/v1/agents/${draft.id}/publish`, "POST")).toHaveLength(1);
   expect(fake.requestsTo(`/v1/agents/${draft.id}/lock`, "DELETE").length).toBeGreaterThanOrEqual(1);
-  // Published: Publish is gone, and with no input form there is no separate Run either (Chat sends runs).
+  // Published: Publish is gone and Run takes its place in the head (a message in Chat is the run).
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Run Invoice reader" })).toBeVisible();
 });
 
 test("inside the builder a published agent opens on Configuration, not a second chat (OpenAgenticFramework#643)", async () => {

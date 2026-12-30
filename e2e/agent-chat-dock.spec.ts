@@ -14,7 +14,7 @@ const HARNESS = "/ds-gallery.html";
 /** Opens the agent's page from the agents list, with `query` on its address. */
 async function openAgent(page: Page, name: string, query = "") {
   await page.goto(`${HARNESS}?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
-  const link = page.locator("#main").getByRole("link", { name });
+  const link = page.locator("#main").getByRole("link", { name, exact: true });
   const href = await link.getAttribute("href");
   // In-app navigation, as a link with that address would do (the builder's "Try it" adds `?tab=chat`).
   await page.evaluate((to) => {

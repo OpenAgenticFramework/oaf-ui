@@ -102,7 +102,7 @@ test("a_request_reason_renders_markdown", async ({ page }) => {
 test("a_memory_note_renders_markdown", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HARNESS}?screens&providers&knowledge&markdown_answers&theme=light&at=${encodeURIComponent("/agents")}`);
-  await page.locator("#main").getByRole("link", { name: "Memory bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Memory bot", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Memory bot" })).toBeVisible();
   await openSection(page, "Memory");
   const note = page.getByRole("list", { name: "Notes" }).getByTestId("note").filter({ hasText: "prefers" });

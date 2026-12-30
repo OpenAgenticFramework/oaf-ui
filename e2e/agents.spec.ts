@@ -25,7 +25,7 @@ const turns = (page: Page) => page.getByRole("list", { name: "Conversation histo
 
 async function openSupportBot(page: Page) {
   await visit(page, "/agents", "&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Support bot", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Support bot" })).toBeVisible();
 }
 
@@ -68,7 +68,7 @@ test("test_every_screen_passes_axe (agents list, agent page, runs list)", async 
     await settled(page);
     expect(await axe(page), `${theme} /agents`).toEqual([]);
 
-    await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+    await page.locator("#main").getByRole("link", { name: "Support bot", exact: true }).click();
     await page.getByLabel("Your message").fill("Hello");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(turns(page)).toHaveCount(2, { timeout: 30_000 });
@@ -93,7 +93,7 @@ test("test_every_screen_passes_axe (agents list, agent page, runs list)", async 
 test("a tool-using answer reads as the question, one 'Read 4 web pages' line, and a table with a JSON toggle", async ({ page }) => {
   test.setTimeout(90_000);
   await visit(page, "/agents", "&chat_tools&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Support bot", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Support bot" })).toBeVisible();
   await page.getByLabel("Your message").fill("test the org acme");
   await page.getByRole("button", { name: "Send" }).click();
@@ -123,7 +123,7 @@ test("chat_answer_reads_as_markdown_oaf_ui_128", async ({ page }) => {
   test.setTimeout(90_000);
   // `?run_markdown`: the thread runs answer with the sample markdown (every piece the renderer knows).
   await visit(page, "/agents", "&run_markdown&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Support bot", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Support bot" })).toBeVisible();
   await page.getByLabel("Your message").fill("What happened in tech today?");
   await page.getByRole("button", { name: "Send" }).click();

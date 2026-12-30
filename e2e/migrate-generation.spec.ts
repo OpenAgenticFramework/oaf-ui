@@ -20,8 +20,8 @@ const NEXT_CALL_MS = 15_000;
 
 async function open(page: Page, gallery: string, list: string, name: string, theme: "light" | "dark") {
   await page.goto(`${HARNESS}?screens&${gallery}&migration_tests&theme=${theme}&at=${encodeURIComponent(list)}`);
-  await expect(page.locator("#main").getByRole("link", { name })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await page.locator("#main").getByRole("link", { name }).click();
+  await expect(page.locator("#main").getByRole("link", { name, exact: true })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
   const expand = page.getByRole("button", { name: /^Open / });
   if (await expand.count()) await expand.first().click();

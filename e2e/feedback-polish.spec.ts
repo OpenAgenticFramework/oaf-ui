@@ -46,7 +46,7 @@ async function limitedRun(page: Page, theme: "light" | "dark") {
 async function supportBotChat(page: Page, theme: "light" | "dark", query: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HARNESS}?screens&providers&chat_agent&theme=${theme}&${query}&at=${encodeURIComponent("/agents")}`);
-  const link = page.locator("#main").getByRole("link", { name: "Support bot" });
+  const link = page.locator("#main").getByRole("link", { name: "Support bot", exact: true });
   const href = await link.getAttribute("href");
   await page.evaluate((to) => {
     window.history.pushState(null, "", to);

@@ -46,9 +46,12 @@ test("a draft opens on Edit with its save state and Publish as the head's one pr
   await openSection(userEvent.setup(), "Configuration");
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByTestId("save-state")).toHaveTextContent("Draft, not published");
+  // Never published: no Run (nothing to run), Try beside Publish, and the line says what Try does.
+  expect(screen.getByTestId("save-state")).toHaveTextContent("Not published. Try runs the draft.");
   const publish = await screen.findByRole("button", { name: "Publish" });
   expect(within(panel()).getByRole("banner")).toContainElement(publish);
+  expect(within(within(panel()).getByRole("banner")).getByRole("button", { name: "Try the Open draft draft" })).toHaveTextContent(/^Try$/);
+  expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
   // No Edit, Save or Done: the fields take typing, and nothing is locked until the first change.
   for (const gone of ["Edit", "Save changes", "Done", "Test"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
   expect(screen.getByLabelText("Instructions")).not.toHaveAttribute("readonly");

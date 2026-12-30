@@ -24,13 +24,13 @@
  * `/agents?new=1`, which is where the retired `/agents/new` goes.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, PencilLine, Plus } from "lucide-react";
+import { CheckCircle2, FilePen, PencilLine, Play, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
-import { Button } from "../../ds/components/button";
+import { Button, buttonVariants } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
@@ -40,12 +40,13 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
-import { redirect } from "../../shell/router";
+import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { useSettled } from "../shared/useSettled";
 import type { AgentSummary } from "./agents";
 import { useMemberNames } from "./catalogue";
+import { AGENT_RUN } from "./profile";
 import { AgentRobotAvatar } from "../../ds/avatar";
 
 // Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
@@ -120,6 +121,8 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   // refused on (the service still decides).
   const actions = useMyActions();
   const mayCreate = actions.has("agent.edit");
+  // Run on a card follows the role (the list rows carry no per-agent actions); the agent page reads the agent's own.
+  const canRun = actions.has(AGENT_RUN);
   // Which way the modal opens on, or null while it is closed. `?new=1` opens it once, then leaves the address.
   // `/agents/new` (`openNew`) does the same and becomes `/agents`: the same list, so the modal stays open.
   const [creating, setCreating] = useState<null | { assistant: boolean }>(() =>
@@ -228,6 +231,25 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                     leading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={32} />}
                     status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
                     facts={facts}
+                    action={
+                      // Run (the user's ask, 2026-12-29): a published agent the role may run opens its page on Chat, the
+                      // message box focused (or its input form). A draft has nothing to run, so no Run.
+                      // A pointer shortcut only: the card stays one control and one Tab stop (oaf-ui#334), so it is out of
+                      // the Tab order and the accessibility tree. By keyboard or screen reader the card opens the agent,
+                      // whose head has Run as its first action.
+                      canRun && agent.state === "published" && agent.current_version != null ? (
+                        <Link
+                          href={`/agents/${encodeURIComponent(agent.id)}?tab=chat&start=run`}
+                          className={buttonVariants({ variant: "secondary", size: "sm" })}
+                          tabIndex={-1}
+                          aria-hidden
+                          data-testid="agent-card-run"
+                        >
+                          <Play aria-hidden />
+                          {t("agents.profile.run")}
+                        </Link>
+                      ) : undefined
+                    }
                   />
                 );
               })}
