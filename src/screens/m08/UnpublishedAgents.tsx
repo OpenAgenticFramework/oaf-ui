@@ -50,40 +50,57 @@ export function UnpublishedAgents({ graph, publishing = false, bodyId }: { graph
   const readable = useReadable();
   const mayPublish = useMyActions().has(AGENT_PUBLISH);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
+  // What the last Publish did: who went through, and who was refused (with the service's reason).
+  const [outcome, setOutcome] = useState<{ published: string[]; refused: { id: string; error: ApiErrorBody }[] } | null>(null);
   if (!readable) return null;
   const drafts = agentIdsOf(graph).filter((id) => readable.unpublishedAgents.has(id));
   if (drafts.length === 0) return null;
   const name = readable.agents.get(drafts[0]) ?? "";
 
-  // As the template page publishes an agent: hold its lock, publish what is saved, let go.
-  const publish = async () => {
-    setBusy(true);
-    setError(null);
+  // As the template page publishes an agent: hold its lock, publish what is saved, let go. One agent at a time; a
+  // refusal is kept and the next agent still goes, so one draft the service refuses does not hold the rest back.
+  const publishOne = async (id: string) => {
+    const at = { params: { path: { agent_id: id } } };
+    const lock = await client.POST("/v1/agents/{agent_id}/lock", at);
+    if (!lock.data) throw lock.error;
     try {
-      for (const id of drafts) {
-        const at = { params: { path: { agent_id: id } } };
-        const lock = await client.POST("/v1/agents/{agent_id}/lock", at);
-        if (!lock.data) throw lock.error;
-        try {
-          const draft = await client.GET("/v1/agents/{agent_id}", at);
-          if (!draft.data) throw draft.error;
-          const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/publish", {
-            params: { ...at.params, header: { "if-match": draft.response.headers.get("etag") ?? "" } },
-          });
-          if (!data) throw refused;
-        } finally {
-          await client.DELETE("/v1/agents/{agent_id}/lock", at).catch(() => undefined);
-        }
-        void queryClient.invalidateQueries({ queryKey: agentKey(id) });
-      }
-      await Promise.all([queryClient.invalidateQueries({ queryKey: READABLE_KEY }), queryClient.invalidateQueries({ queryKey: ["agents"] })]);
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const draft = await client.GET("/v1/agents/{agent_id}", at);
+      if (!draft.data) throw draft.error;
+      const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/publish", {
+        params: { ...at.params, header: { "if-match": draft.response.headers.get("etag") ?? "" } },
+      });
+      if (!data) throw refused;
     } finally {
-      setBusy(false);
+      await client.DELETE("/v1/agents/{agent_id}/lock", at).catch(() => undefined);
     }
   };
+  const publish = async () => {
+    setBusy(true);
+    setOutcome(null);
+    const done: string[] = [];
+    const refused: { id: string; error: ApiErrorBody }[] = [];
+    try {
+      for (const id of drafts) {
+        try {
+          await publishOne(id);
+          done.push(id);
+        } catch (thrown) {
+          refused.push({ id, error: asErrorBody(thrown) });
+        }
+      }
+    } finally {
+      // Whatever happened, the lists say what is published now.
+      setOutcome({ published: done, refused });
+      setBusy(false);
+      await Promise.all([
+        ...drafts.map((id) => queryClient.invalidateQueries({ queryKey: agentKey(id) })),
+        queryClient.invalidateQueries({ queryKey: READABLE_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["agents"] }),
+        queryClient.invalidateQueries({ queryKey: ["workflows"] }),
+      ]);
+    }
+  };
+  const nameOf = (id: string) => readable.agents.get(id) ?? id;
 
   return (
     <Banner
@@ -126,7 +143,19 @@ export function UnpublishedAgents({ graph, publishing = false, bodyId }: { graph
           ? t(mayPublish ? "workflowPage.publish_step.agent_blocks" : "workflowPage.publish_step.agent_blocks_ask")
           : t(mayPublish ? "workflowCanvas.run.agent_unpublished_body" : "workflowCanvas.run.agent_unpublished_body_ask")}
       </p>
-      {error && <ApiErrorMessage error={error} />}
+      {outcome && outcome.published.length > 0 && outcome.refused.length > 0 && (
+        <p>{t("workflowCanvas.run.agent_publish_done", { names: outcome.published.map(nameOf).join(", ") })}</p>
+      )}
+      {outcome && outcome.refused.length > 0 && (
+        <ul className="grid gap-2">
+          {outcome.refused.map(({ id, error }) => (
+            <li key={id} className="grid gap-1">
+              {outcome.published.length > 0 || outcome.refused.length > 1 ? <span className="font-medium">{t("workflowCanvas.run.agent_publish_refused", { name: nameOf(id) })}</span> : null}
+              <ApiErrorMessage error={error} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Banner>
   );
 }
