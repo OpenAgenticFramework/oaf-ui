@@ -20,10 +20,11 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Rocket } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { returnFocus, useFocusKeeper } from "../../ds/returnFocus";
 import { useT } from "../../i18n";
 import { agentKey, type Agent } from "./agents";
 import { profileKey } from "./profile";
@@ -81,6 +82,18 @@ export default function DraftActions({
   // revision or nothing (a draft changed meanwhile is refused as stale, never published unseen).
   const [refusedAt, setRefusedAt] = useState<string | null>(null);
   const at = { params: { path: { agent_id: agent.id } } };
+  const keeper = useFocusKeeper(publishButton);
+  // Radix reports the step's focus trap letting go on any unmount, also the one StrictMode plays while it is
+  // open: the focus is only given back once the step was really closed (set where it opens and closes).
+  const askingNow = useRef(false);
+  // A publish can leave nothing to publish, and the page then takes this away while Publish has the focus:
+  // the focus goes to the page's heading, not to the body. A layout effect, so the button is still there.
+  useLayoutEffect(() => {
+    const button = publishButton.current;
+    return () => {
+      if (button !== null && document.activeElement === button) setTimeout(() => returnFocus(null), 0);
+    };
+  }, []);
 
   /** Publish under the edit lock: answers the refusal, or `null` once published. */
   const publishWith = async (reason: string | null): Promise<ApiErrorBody | null> => {
@@ -109,7 +122,10 @@ export default function DraftActions({
       });
       if (!data) throw refused;
       setFailing(null);
+      askingNow.current = false;
       setAsking(false);
+      // Publishing may take Publish away: the focus then goes to the page's heading, not the body (review P2-1).
+      keeper.keep();
       await onPublished();
       return null;
     } catch (thrown) {
@@ -135,6 +151,7 @@ export default function DraftActions({
   const ask = () => {
     setError(null);
     setFailing(null);
+    askingNow.current = true;
     setAsking(true);
   };
 
@@ -146,6 +163,8 @@ export default function DraftActions({
           busyLabel={t("ds.busy.publishing")}
           disabledReason={dirty ? t("agent_feedback.wait_saved") : undefined}
           aria-haspopup="dialog"
+          // A held Enter that confirmed the step repeats on this Publish once the focus is back: it opens nothing.
+          onKeyDown={(e) => e.repeat && e.preventDefault()}
         >
           <Rocket aria-hidden />
           {t("agents.profile.publish")}
@@ -160,12 +179,12 @@ export default function DraftActions({
           onConfirm={() => void publish(null)}
           onOverride={(reason) => void publish(reason)}
           onClose={() => {
+            askingNow.current = false;
             setAsking(false);
             setFailing(null);
             setError(null);
-            // After Radix's own restore, which has no trigger to go back to.
-            setTimeout(() => publishButton.current?.focus(), 0);
           }}
+          onClosed={() => !askingNow.current && returnFocus(publishButton.current)}
         />
       )}
     </>

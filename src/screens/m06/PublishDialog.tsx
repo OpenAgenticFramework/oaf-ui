@@ -66,6 +66,7 @@ export function PublishDialog({
   onConfirm,
   onOverride,
   onClose,
+  onClosed,
 }: {
   agent: Agent;
   /** The failing tests a publish was refused for, or `null` while the step only asks to confirm. */
@@ -78,6 +79,8 @@ export function PublishDialog({
   /** Publishes over the failing tests with `reason`. */
   onOverride(reason: string): void;
   onClose(): void;
+  /** Once the step is gone and its focus trap has let go: where the focus goes now (the caller's opener). */
+  onClosed?(): void;
 }) {
   const t = useT();
   const [reason, setReason] = useState("");
@@ -97,6 +100,11 @@ export function PublishDialog({
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           confirm.current?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!onClosed) return;
+          e.preventDefault();
+          onClosed();
         }}
       >
         {failing === null ? (

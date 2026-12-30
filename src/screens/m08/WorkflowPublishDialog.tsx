@@ -7,7 +7,8 @@
  * confirmed once. A confirmation, the kind of dialog decision 20 keeps (no run, trace or diagram in it).
  *
  * - **What it says**: a first publish makes version 1; a next one makes a new version while Published vN
- *   keeps running until it is confirmed. The number is only said once the service answers (it picks it).
+ *   keeps running until it is confirmed; one after Unpublish makes a new version (its versions are kept, so it
+ *   is not version 1). The number is only said once the service answers (it picks it).
  * - **For people who run it**: its triggers start the new version (publish arms one per trigger step of
  *   the draft) and runs already going finish on the version they started on (runs are pinned to theirs).
  * - **Changes since Published vN**: the draft on screen read against the live version (`workflowChanges`).
@@ -28,7 +29,7 @@ import { Rocket, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
-import { hasUnpublishedChanges } from "../../api/liveVersion";
+import { hasUnpublishedChanges, isNeverPublished } from "../../api/liveVersion";
 import { useApi } from "../../api/react";
 import { AgentRobotAvatar } from "../../ds/avatar";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
@@ -65,9 +66,15 @@ addCatalogue(workflowPageWords);
 /** The service's bound on `override_failing_tests.reason`. */
 export const OVERRIDE_REASON_MAX = 500;
 
-/** Below 600 px the dialog sits at the bottom, full width, clear of the home indicator (as `CreateDialog`). */
+/** Below 600 px the dialog sits at the bottom, full width (as `CreateDialog`); its footer is the one below. */
 const SHEET_ON_PHONE =
-  "max-tablet:top-auto max-tablet:bottom-0 max-tablet:left-0 max-tablet:w-full max-tablet:max-w-none max-tablet:translate-x-0 max-tablet:translate-y-0 max-tablet:rounded-b-none max-tablet:pb-[max(var(--oaf-space-inset-lg),env(safe-area-inset-bottom))]";
+  "max-tablet:top-auto max-tablet:bottom-0 max-tablet:left-0 max-tablet:w-full max-tablet:max-w-none max-tablet:translate-x-0 max-tablet:translate-y-0 max-tablet:rounded-b-none max-tablet:pb-0";
+/**
+ * On a phone the body scrolls under a footer that stays put (the approved mockup, review P2-2): Publish and
+ * Cancel are always in reach, above the home indicator, however long the step is. A neutral divider only.
+ */
+const FOOTER_ON_PHONE =
+  "max-tablet:sticky max-tablet:bottom-0 max-tablet:-mx-6 max-tablet:border-t max-tablet:border-border max-tablet:bg-surface max-tablet:px-6 max-tablet:pt-3 max-tablet:pb-[max(var(--oaf-space-inset-lg),env(safe-area-inset-bottom))]";
 
 export default function WorkflowPublishDialog({
   workflow,
@@ -80,6 +87,7 @@ export default function WorkflowPublishDialog({
   onConfirm,
   onOverride,
   onClose,
+  onClosed,
 }: {
   workflow: Workflow;
   /** The draft on screen: what is published. */
@@ -96,6 +104,8 @@ export default function WorkflowPublishDialog({
   onConfirm(): void;
   onOverride(reason: string): void;
   onClose(): void;
+  /** Once the step is gone and its focus trap has let go: where the focus goes now (the caller's opener). */
+  onClosed?(): void;
 }) {
   const t = useT();
   const bodyId = useId();
@@ -135,9 +145,21 @@ export default function WorkflowPublishDialog({
           e.preventDefault();
           (failing ? reasonField : heldOff ? cancel : confirm).current?.focus();
         }}
+        onCloseAutoFocus={(e) => {
+          if (!onClosed) return;
+          e.preventDefault();
+          onClosed();
+        }}
       >
         <DialogTitle>{t("workflowPage.publish_step.title", { name: workflow.name })}</DialogTitle>
-        <DialogDescription>{live === null ? t("workflowPage.publish_step.first") : t("workflowPage.publish_step.next", { version: live })}</DialogDescription>
+        <DialogDescription>
+          {live !== null
+            ? t("workflowPage.publish_step.next", { version: live })
+            : isNeverPublished(workflow)
+              ? t("workflowPage.publish_step.first")
+              : // Unpublished: it was live and keeps its versions, so the service numbers the next one after them.
+                t("workflowPage.publish_step.again")}
+        </DialogDescription>
         {error && <WorkflowRefusal error={error} />}
         {/* What holds Publish off comes first: the reason the button points at. */}
         {neverPublished.length > 0 && <UnpublishedAgents graph={graph} publishing bodyId={bodyId} />}
@@ -166,7 +188,7 @@ export default function WorkflowPublishDialog({
         {live !== null && <ChangesSince workflow={workflow} graph={graph} live={live} />}
         <OutsideOaf graph={graph} />
         <PinnedAgents ids={stepAgents} />
-        <DialogFooter>
+        <DialogFooter className={FOOTER_ON_PHONE} data-testid="publish-step-footer">
           <Button ref={cancel} variant="secondary" onClick={onClose} disabled={busy}>
             {t("ds.cancel")}
           </Button>
@@ -187,7 +209,7 @@ export default function WorkflowPublishDialog({
   );
 }
 
-const HEADING = "text-sm font-medium";
+const HEADING = "text-sm font-semibold";
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (

@@ -70,6 +70,48 @@ test("Publish asks first: version 1, what it may do outside OAF, focus on Publis
   expect(await screen.findByText("Published as version 1.")).toBeVisible();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST")).toHaveLength(1);
+  // The step is gone and its Publish is still here: the focus goes back to it, not to the body (review P2-1).
+  await waitFor(() => expect(opener()).toHaveFocus());
+});
+
+test("a double click, or Enter held down, on the step's Publish publishes once (the busy Publish takes no second press)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Weekly report", GRAPH);
+  const workflow = held(fake, wf.id);
+  await renderSignedIn(fake, () => <PublishWithTests workflow={workflow} sync={syncOf(fake, wf.id)} ready graph={GRAPH} />);
+  await user.click(opener());
+  const step = await screen.findByRole("dialog", { name: "Publish Weekly report" });
+  await user.dblClick(within(step).getByRole("button", { name: "Publish" }));
+  expect(await screen.findByText("Published as version 1.")).toBeVisible();
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST")).toHaveLength(1);
+
+  const other = fake.workflows.draft("Daily digest", GRAPH);
+  const second = held(fake, other.id);
+  await renderSignedIn(fake, () => <PublishWithTests workflow={second} sync={syncOf(fake, other.id)} ready graph={GRAPH} />);
+  await user.click(within(screen.getAllByTestId("publish-with-tests")[1]).getByRole("button", { name: "Publish" }));
+  const next = await screen.findByRole("dialog", { name: "Publish Daily digest" });
+  await waitFor(() => expect(within(next).getByRole("button", { name: "Publish" })).toHaveFocus());
+  await user.keyboard("{Enter>3/}");
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${other.id}/publish`, "POST")).toHaveLength(1));
+});
+
+test("after Unpublish the step says it makes a new version, not version 1 (its versions are kept)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Weekly report", GRAPH);
+  // As `stopWorkflow` leaves it: a draft again, nothing live, its last live version remembered.
+  const workflow = held(fake, wf.id, { state: "draft", published_version: null, last_live_version: 2, first_published_at: "2026-12-01T09:00:00Z" } as Partial<Workflow>);
+  await renderSignedIn(fake, () => <PublishWithTests workflow={workflow} sync={syncOf(fake, wf.id)} ready graph={GRAPH} />);
+  await user.click(opener());
+  const step = await screen.findByRole("dialog", { name: "Publish Weekly report" });
+  expect(step).toHaveAccessibleDescription("This makes a new version.");
+  // Nothing is live, so no run is said to finish on an older version.
+  expect(within(step).getByTestId("publish-step-running")).not.toHaveTextContent("Runs already going");
+  await i18n.changeLanguage("es");
+  expect(await screen.findByRole("dialog", { name: "Publicar Weekly report" })).toHaveAccessibleDescription("Esto crea una versión nueva.");
 });
 
 test("a known failed test opens straight on the reason, with no refused publish first (#173, point 3)", async () => {
@@ -152,7 +194,10 @@ test("a next version says what changes for the people who run it, in English and
   expect(changes).toHaveTextContent("1 connection between steps changes.");
   expect(changes).not.toHaveTextContent("start");
   expect(changes).not.toHaveTextContent("write");
-  expect(await within(step).findByTestId("publish-step-agents")).toHaveTextContent("Report writer runs its Published v1. Its unpublished changes are not included.");
+  const agents = await within(step).findByTestId("publish-step-agents");
+  expect(agents).toHaveTextContent("Report writer runs its Published v1. Its unpublished changes are not included.");
+  // The agent's robot before its name, as everywhere an agent is named.
+  expect(within(agents).getByTestId("agent-avatar")).toBeInTheDocument();
 
   await user.click(within(step).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -162,5 +207,6 @@ test("a next version says what changes for the people who run it, in English and
   expect(step).toHaveAccessibleDescription("Esto crea una versión nueva. Publicado v1 sigue en servicio hasta que confirmes.");
   expect(within(step).getByTestId("publish-step-running")).toHaveTextContent("Las ejecuciones en curso terminan en v1.");
   expect(await within(step).findByTestId("publish-step-changes")).toHaveTextContent("Añade el paso archive");
+  expect(within(step).getByTestId("publish-step-running")).toHaveTextContent("Su activador inicia la versión nueva.");
   expect(await within(step).findByTestId("publish-step-agents")).toHaveTextContent("Report writer ejecuta su Publicado v1. Sus cambios sin publicar no se incluyen.");
 });

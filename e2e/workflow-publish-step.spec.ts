@@ -7,7 +7,8 @@
  * - Publish in the page's head opens the publish step with the focus on its Publish; Esc closes it,
  *   publishes nothing and gives the focus back to the head's Publish.
  * - Confirmed, the failing tests turn the same step into the reason, which takes the focus.
- * - On a phone the step is a bottom sheet, its Publish above Cancel.
+ * - On a phone the step is a bottom sheet, its Publish above Cancel, in a footer that stays at the bottom.
+ * - Once published, the focus is on the page's heading (Publish went with the changes), never on the body.
  * And axe, light and dark, on the step as it asks and as it asks for the reason.
  */
 import { expect, test, type Page } from "./fixtures";
@@ -54,6 +55,8 @@ for (const theme of ["light", "dark"] as const) {
     await reason.fill("Upstream fix lands tomorrow");
     await step.getByRole("button", { name: "Publish anyway" }).click();
     await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
+    // Publish went with the draft's changes: the focus is on the page's heading, not on the body.
+    await expect(page.getByRole("heading", { level: 1, name: "Lead routing" })).toBeFocused();
   });
 }
 
@@ -74,5 +77,18 @@ test.describe("on a phone", () => {
     expect(publish.y).toBeLessThan(cancel.y);
     expect(publish.height).toBeGreaterThanOrEqual(44);
     expect(cancel.height).toBeGreaterThanOrEqual(44);
+
+    // Asking for the reason, the step is longer: its body scrolls and the footer stays at the bottom, in view.
+    await page.keyboard.press("Enter");
+    await expect(step.getByLabel("Why publish with failing tests?")).toBeFocused();
+    const footer = step.getByTestId("publish-step-footer");
+    expect(await footer.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+    const anyway = (await step.getByRole("button", { name: "Publish anyway" }).boundingBox())!;
+    const back = (await step.getByRole("button", { name: "Cancel" }).boundingBox())!;
+    expect(anyway.y).toBeGreaterThan(0);
+    expect(back.y + back.height).toBeLessThanOrEqual(844);
+    const pinned = (await footer.boundingBox())!;
+    // At the bottom of the screen, to the pixel the layout rounds to.
+    expect(Math.abs(pinned.y + pinned.height - 844)).toBeLessThanOrEqual(1);
   });
 });
