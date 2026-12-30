@@ -21,6 +21,10 @@
  *   when the body names it, so it is named only when that is the field being saved.
  * - **One save at a time.** The section is held while a save is in flight: the answer replaces what is
  *   shown, and a choice made meanwhile, absent from the body sent, would be dropped without a word.
+ *   Held is `aria-disabled`, never `disabled` (oaf-ui#158): a disabled control loses keyboard focus, and
+ *   a save runs every time a field is left, so a person moving through the form would be dropped out of
+ *   it after each one. The controls keep their place and their focus, and a press, a key that would open
+ *   a list, or a choice does nothing until the answer is in (`ModelSelect` and the icon buttons below).
  * - **The knowledge model is shown only when one is set.** There is nothing to choose between when the
  *   workspace has none, and clearing one is not offered: knowledge embedded with it would need it.
  * - **An agent's own model is not touched.** The new-agent model is the one a *new* agent starts with.
@@ -76,6 +80,8 @@ const decode = (v: string): ModelRef => {
   return { provider_id, model_name };
 };
 const NO_DEFAULT = "none";
+/** A control held while a save runs: it keeps its look and its focus, and the pointer says it is working. */
+const HELD = "aria-disabled:cursor-progress";
 
 export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
   const t = useT();
@@ -277,7 +283,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
     <div className="grid gap-stack-md">
       {/* A list that failed to load says so, rather than offering only what is set. */}
       {(tools.error ?? embeddings.error) && <ApiErrorMessage error={asErrorBody(tools.error ?? embeddings.error)} />}
-      <fieldset disabled={busy} className="grid min-w-0 gap-stack-md">
+      <div aria-busy={busy || undefined} className="grid min-w-0 gap-stack-md">
         <ModelField label={t("settings.models.assistant")} description={t("settings.models.assistant_help")} after={<BuilderModelWarning model={values.assistant?.model_name} />} refusal={refusal("assistant")}>
           {(p) => (
             <ModelSelect
@@ -288,6 +294,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
               provider={providerName}
               placeholder={t("settings.models.not_set")}
               builder
+              busy={busy}
               onChange={(m) => void commit("assistant", m)}
             />
           )}
@@ -302,6 +309,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
               provider={providerName}
               placeholder={t("settings.models.not_set")}
               noDefault={t("settings.models.no_default")}
+              busy={busy}
               onChange={(m) => void commit("newAgent", m)}
             />
           )}
@@ -319,7 +327,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                     {i + 1}. {label(m)}
                   </span>
                   {i > 0 && (
-                    <Button size="icon" variant="ghost" onClick={() => moveUp(i)} aria-label={t("settings.models.move_up", { model: label(m) })}>
+                    <Button size="icon" variant="ghost" onClick={() => moveUp(i)} aria-disabled={busy || undefined} className={HELD} aria-label={t("settings.models.move_up", { model: label(m) })}>
                       <ArrowUp aria-hidden />
                     </Button>
                   )}
@@ -327,6 +335,8 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                     size="icon"
                     variant="ghost"
                     onClick={() => void commit("fallback", fallback.filter((_, j) => j !== i))}
+                    aria-disabled={busy || undefined}
+                    className={HELD}
                     aria-label={t("settings.models.remove", { model: label(m) })}
                   >
                     <X aria-hidden />
@@ -347,6 +357,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                       label={label}
                       provider={providerName}
                       placeholder={t("settings.models.choose")}
+                      busy={busy}
                       defaultOpen
                       onChange={(m) => {
                         setAdding(false);
@@ -361,7 +372,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
               </div>
             ) : (
               <div>
-                <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
+                <Button size="sm" variant="ghost" onClick={() => !busy && setAdding(true)} aria-disabled={busy || undefined} className={HELD}>
                   <Plus aria-hidden />
                   {t("settings.models.fallback_add")}
                 </Button>
@@ -380,12 +391,13 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                 label={label}
                 provider={providerName}
                 placeholder={t("settings.models.not_set")}
+                busy={busy}
                 onChange={(m) => void commit("embedding", m)}
               />
             )}
           </ModelField>
         )}
-      </fieldset>
+      </div>
     </div>
   );
 }
@@ -417,6 +429,8 @@ function ModelSelect(props: {
   builder?: boolean;
   /** Opened as it appears (Add a fallback: the list is what was asked for). */
   defaultOpen?: boolean;
+  /** A save is running: the trigger stays focusable (`aria-disabled`) but opens nothing and chooses nothing. */
+  busy: boolean;
   onChange(m: ModelRef | null): void;
 }) {
   const value = props.value ? encode(props.value) : props.noDefault ? NO_DEFAULT : "";
@@ -425,11 +439,20 @@ function ModelSelect(props: {
       value={value}
       defaultOpen={props.defaultOpen}
       onValueChange={(v) => {
-        // A choice of what is already set saves nothing.
-        if (v !== value) props.onChange(v === NO_DEFAULT ? null : decode(v));
+        // A choice of what is already set saves nothing, and none is taken while a save runs.
+        if (!props.busy && v !== value) props.onChange(v === NO_DEFAULT ? null : decode(v));
       }}
     >
-      <SelectTrigger id={props.control.id} aria-describedby={props.control["aria-describedby"]} className="w-full">
+      <SelectTrigger
+        id={props.control.id}
+        aria-describedby={props.control["aria-describedby"]}
+        aria-disabled={props.busy || undefined}
+        className={cn("w-full", HELD)}
+        // Held, the list does not open: Radix skips its own handler when ours prevents the default. Tab goes on.
+        onPointerDown={(e) => props.busy && e.preventDefault()}
+        onClick={(e) => props.busy && e.preventDefault()}
+        onKeyDown={(e) => props.busy && e.key !== "Tab" && e.preventDefault()}
+      >
         <SelectValue placeholder={props.placeholder} />
       </SelectTrigger>
       <ModelListContent

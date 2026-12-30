@@ -168,6 +168,79 @@ test("a refused save is said under its field, which shows the saved value again"
   expect(alert.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+/** Holds the next save in flight; `finish` answers it as the service would. */
+function holdNextSave(fake: FakeApi) {
+  let answer: (r: Response) => void = () => {};
+  let held: Parameters<FakeApi["answerUnheld"]>[0] | undefined;
+  fake.on("PUT", "/v1/model-defaults", (req) => {
+    held = req;
+    return new Promise<Response>((resolve) => (answer = resolve));
+  });
+  return { finish: async () => answer(await fake.answerUnheld(held!)) };
+}
+
+test("the section is held, not disabled, while a save runs: the control keeps its focus (oaf-ui#158)", async () => {
+  const { fake, ref, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await screen.findByRole("region", { name: "Models" });
+  const save = holdNextSave(fake);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  // Radix hands focus back to the trigger when its list closes; it is still there, and still enabled.
+  const assistant = within(section()).getByRole("combobox", { name: "The assistant's model" });
+  await waitFor(() => expect(assistant).toHaveFocus());
+  expect(assistant).toHaveAttribute("aria-disabled", "true");
+  expect(assistant).not.toBeDisabled();
+  // Every other control is held the same way, and is still in the keyboard path.
+  const newAgent = within(section()).getByRole("combobox", { name: "New agents use" });
+  expect(newAgent).toHaveAttribute("aria-disabled", "true");
+  expect(newAgent).not.toBeDisabled();
+  for (const button of within(section()).getAllByRole("button", { name: /^(Remove|Add a fallback)/ })) {
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled();
+  }
+  // Tab moves on to the next field while the save runs, and the focus is where the person put it.
+  await user.tab();
+  expect(newAgent).toHaveFocus();
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  expect(newAgent).toHaveFocus();
+  expect(assistant).not.toHaveAttribute("aria-disabled");
+  expect(newAgent).not.toHaveAttribute("aria-disabled");
+  expect(fake.modelDefaults.assistant_model).toEqual(ref("model-2"));
+});
+
+test("a held field opens no list and takes no choice, so nothing is dropped without a word (oaf-ui#158)", async () => {
+  const { fake, ref, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await screen.findByRole("region", { name: "Models" });
+  const save = holdNextSave(fake);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  const newAgent = within(section()).getByRole("combobox", { name: "New agents use" });
+  await user.click(newAgent);
+  expect(screen.queryByRole("option")).toBeNull();
+  newAgent.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(newAgent).toHaveFocus();
+  // The icon buttons press nothing either, and Add a fallback opens no list.
+  await user.click(within(section()).getByRole("button", { name: `Remove model-2 (${name}) from the fallbacks` }));
+  await user.click(within(section()).getByRole("button", { name: "Add a fallback" }));
+  expect(screen.queryByRole("option")).toBeNull();
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  // One save went out: the assistant's. The fallback is as it was.
+  expect(fake.requestsTo("/v1/model-defaults", "PUT")).toHaveLength(1);
+  expect(fake.modelDefaults.fallback_order).toEqual([ref("model-2")]);
+});
+
 for (const role of ["builder", "viewer"] as const) {
   test(`a ${role} without provider.manage sees the values and no controls`, async () => {
     const { fake, name } = fakeWithModels(role);
