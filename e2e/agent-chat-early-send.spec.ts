@@ -6,7 +6,8 @@
  * version's read is held (`?hold_version_read`) so the person can type and press Send before the page
  * knows the version does not remember the conversation. When the conversation that does not remember
  * takes the place of the first one, the Send that had focus goes with it: focus lands on the new
- * message box, not on the page. Focus the person moved off the composer stays where they put it.
+ * message box, not on the page. Focus on Attach files goes to Attach files in the new composer, and
+ * focus the person moved off the composer stays where they put it.
  */
 import { expect, test, type Page } from "./fixtures";
 
@@ -69,4 +70,21 @@ test("agent_chat_focus_moved_off_the_composer_stays_put_after_the_swap", async (
   await expect(box).not.toBeFocused();
   // Focus is where the person put it.
   expect(await page.evaluate(() => [document.activeElement?.tagName, document.activeElement?.hasAttribute("data-e2e-focus")])).toEqual([before, true]);
+});
+
+test("agent_chat_focus_on_attach_files_moves_to_its_twin_after_the_swap", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const form = await openHeld(page);
+  await form.getByLabel("Your message").fill("hello");
+  // Not sending: the person tabs on to Attach files.
+  await form.getByLabel("Your message").focus();
+  await page.keyboard.press("Tab");
+  await expect(form.getByRole("button", { name: "Attach files" })).toBeFocused();
+
+  await release(page);
+  await expect(page.getByTestId("chat-memory")).toBeVisible();
+  const next = page.getByRole("form", { name: "Message Triage bot" });
+  await expect(next.getByRole("button", { name: "Attach files" })).toBeFocused();
+  await expect(next.getByLabel("Your message")).not.toBeFocused();
+  await expect(next.getByLabel("Your message")).toHaveValue("hello");
 });

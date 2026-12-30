@@ -198,3 +198,92 @@ test("a_message_held_while_the_version_is_read_still_goes_when_that_read_fails",
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1), { timeout: 10_000 });
   await waitFor(() => expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe(""));
 });
+
+/** Tabs from where focus is to the composer's control named `name`. */
+async function tabTo(name: RegExp): Promise<HTMLElement> {
+  for (let i = 0; i < 6; i++) {
+    await userEvent.tab();
+    const at = document.activeElement as HTMLElement;
+    if (at.closest('form[data-testid="composer"]') && name.test(at.textContent ?? "")) return at;
+  }
+  throw new Error(`no ${name} within six tabs`);
+}
+
+test("focus_on_attach_files_stays_on_attach_files_after_the_swap", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  // Not sending: the person went on to add a file.
+  await tabTo(/Attach files/);
+
+  version.release();
+  expect(await screen.findByTestId("chat-memory")).toBeInTheDocument();
+  // The control went with its conversation: its twin in the new composer has the focus, not the box.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Attach files" })));
+  expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe("hello");
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
+});
+
+test("send_reached_by_keyboard_and_pressed_early_hands_focus_to_the_new_box", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  await tabTo(/Send/);
+  await userEvent.keyboard("{Enter}");
+  // A second press while held changes nothing.
+  await userEvent.keyboard("{Enter}");
+
+  version.release();
+  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Your message")));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+});
+
+test("focus_moved_out_of_the_composer_after_an_early_send_stays_there", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  await tabTo(/Send/);
+  await userEvent.keyboard("{Enter}");
+  // The person moves on to another part of the page while the message waits.
+  const elsewhere = screen.getByRole("tab", { name: "Chat" });
+  elsewhere.focus();
+
+  version.release();
+  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(document.activeElement).toBe(elsewhere);
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+});
+
+test("send_and_the_files_stay_busy_through_the_handoff_of_a_held_message", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  // Every state the composers show from the release until the message goes (then Send waits for the answer).
+  const seen = new Set<string>();
+  const look = () =>
+    fake.requestsTo("/v1/runs", "POST").length === 0 &&
+    document.querySelectorAll('form[data-testid="composer"]').forEach((form) => {
+      seen.add(`busy=${form.getAttribute("aria-busy")}`);
+      const attach = [...form.querySelectorAll("button")].find((b) => b.textContent?.includes("Attach files"));
+      if (attach) seen.add(`attach=${attach.disabled ? "held" : "open"}`);
+    });
+  const watcher = new MutationObserver(look);
+  watcher.observe(document.body, { subtree: true, childList: true, attributes: true });
+
+  version.release();
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1));
+  watcher.disconnect();
+  expect([...seen].sort()).toEqual(["attach=held", "busy=true"]);
+});
