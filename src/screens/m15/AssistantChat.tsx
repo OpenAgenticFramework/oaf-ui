@@ -35,7 +35,7 @@
  */
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
@@ -197,6 +197,27 @@ export function AssistantChat({
     toggled.current = true;
     setConversationShown(shown);
   };
+  // A request arriving while the person is in the conversation hides what held their focus: it moves to Show
+  // conversation, the control that stands in for it, never to the page's body (review of oaf-ui#349). The
+  // browser may already have dropped it by the time this runs, so where it last was is kept as well.
+  const focusInHistory = useRef(false);
+  useEffect(() => {
+    const track = () => {
+      focusInHistory.current = !!document.getElementById(historyId)?.contains(document.activeElement);
+    };
+    document.addEventListener("focusin", track);
+    return () => document.removeEventListener("focusin", track);
+  }, [historyId]);
+  const wasRequestFirst = useRef(requestFirst);
+  useLayoutEffect(() => {
+    const arrived = requestFirst && !wasRequestFirst.current;
+    wasRequestFirst.current = requestFirst;
+    if (!arrived || toggled.current) return;
+    const active = document.activeElement;
+    const held = !!active && !!document.getElementById(historyId)?.contains(active);
+    if (held || ((!active || active === document.body) && focusInHistory.current)) showRef.current?.focus();
+    focusInHistory.current = false;
+  }, [requestFirst, historyId]);
   /**
    * How often the conversation and its turns are read while a request waits for the person. Not
    * every second: a run parked on an approval goes no further until it is answered, and the builder
@@ -340,7 +361,7 @@ export function AssistantChat({
           gives the request two of its four rows (oaf-ui#326); it can still be written in, and its handle still
           enlarges it. */}
       <Field label={t("assistant.chat.message")}>
-        {(p) => <Textarea {...p} ref={boxRef} rows={requestFirst ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
+        {(p) => <Textarea {...p} ref={boxRef} rows={phoneRequest ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
       </Field>
       <div className="flex flex-wrap items-center gap-4">
         <Button
@@ -361,6 +382,11 @@ export function AssistantChat({
   return (
     <section aria-label={t("assistant.chat.history")} className={onShowSteps ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-3"}>
       {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
+      {/* Said when a request arrives on a phone's sheet: the conversation, where "Waiting for you" would be
+          read, has stepped away. Always present (out of the flow), so the words are announced as they change. */}
+      <span role="status" data-testid="conversation-status" className="sr-only">
+        {requestFirst ? t("assistant.chat.away_status") : ""}
+      </span>
       {requestFirst && (
         // What stands in for the conversation while it gives way: why it is away, and the way back to it.
         <p data-testid="conversation-away" className="mt-auto flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
@@ -400,10 +426,11 @@ export function AssistantChat({
       {footer}
       </History>
       {pinned && (
-        // While the request comes first it has a floor (its title and Approve and Reject), in rem so it grows
-        // with the text: when even that does not fit (large text), the sheet scrolls rather than squeezing the
-        // request to a strip. The wrapper stays either way, so the request keeps where it was scrolled.
-        <div className={requestFirst ? "flex min-h-[min(12rem,45dvh)] flex-col" : "flex min-h-0 flex-col"}>{pinned}</div>
+        // While a request waits on a phone's sheet it has a floor (its title and Approve and Reject), in rem so it
+        // grows with the text, whether the conversation is away or shown: when the two do not fit (large text, or
+        // the conversation shown), the sheet scrolls rather than squeezing the request to a strip. The wrapper
+        // stays either way, so the request keeps where it was scrolled.
+        <div className={phoneRequest ? "flex min-h-[min(12rem,45dvh)] flex-col" : "flex min-h-0 flex-col"}>{pinned}</div>
       )}
       {error && <ApiErrorMessage error={error} />}
 

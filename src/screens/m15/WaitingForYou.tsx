@@ -50,10 +50,14 @@ function CardLink({ action }: { action: PendingAction }) {
   );
 }
 
-/** Brings the card of the request on screen, its pane first when the panes are tabs, and moves there. */
+/**
+ * Brings the card of the request on screen, its pane first when the panes are tabs, and moves there. From its
+ * start: a card taller than the dock it sits in, centred, would open on its middle with its title out of
+ * sight (review of oaf-ui#349).
+ */
 function showCard(actionId: string): void {
   showPane("main");
   const card = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(actionId)}"]`);
-  card?.scrollIntoView({ block: "center" });
+  card?.scrollIntoView({ block: "start" });
   card?.focus({ preventScroll: true });
 }

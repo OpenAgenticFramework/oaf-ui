@@ -239,16 +239,27 @@ section.oaf-approval-dock[aria-labelledby]
   .oaf-approval-dock__actions  → Approve (primary) · Reject (secondary)
 ```
 
-- Height: title, effect and actions are always visible; everything long is in the closed `<details>`. The dock
-  is capped at 45 % of the viewport at every size and scrolls inside, with Approve and Reject at its foot.
-  On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes first (oaf-ui#326, HIG
-  Layout: order content by relative importance): while it waits, the conversation steps away (hidden, out of
-  the tab order) behind one line, "Conversation hidden until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps two rows
-  instead of four. The dock has a floor of `min(12rem, 45dvh)`, so with large text the sheet scrolls rather
-  than squeezing the request. At 390×844 the builder's dock gets about 230 px. Wider panels keep the
-  conversation's own height (at least 128 px) and the composer's four rows.
-- a11y: the live region of the conversation announces "… needs you"; the dock is a labelled region; Approve
-  is the screen's only primary while it is shown. No confirmation dialog unless the action is irreversible.
+- Height: the title, the effect and the actions get their own room first; everything long is in the closed
+  `<details>`. The dock is capped at 45 % of the viewport at every size and scrolls inside, with Approve and
+  Reject sticky at its foot. On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes
+  first (oaf-ui#326, HIG Layout: order content by relative importance): while it waits, the conversation
+  steps away (hidden, out of the tab order and the accessibility tree) behind one line, "Conversation hidden
+  until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps
+  two rows instead of four. The dock has a floor of `min(12rem, 45dvh)` for as long as the request waits,
+  with the conversation away or shown: whatever does not fit then (large text, or the conversation shown)
+  makes the sheet scroll, and the request is never squeezed to a strip. At 390×844 with default text the
+  builder's dock is 192 px, with the title, the first lines of the words and both buttons whole. Show
+  conversation brings the conversation back above the dock (the sheet scrolls), and its "Waiting for you"
+  link scrolls the sheet to the card's start and focuses it. With text at 200 % the sheet's head leaves
+  about 130 px below it (#352): the dock keeps its 380 px floor and each of Approve and Reject is reached by
+  scrolling the sheet. Wider panels keep the conversation's own height (at least 128 px) and the composer's
+  four rows.
+- a11y: the dock is a labelled region; Approve is the screen's only primary while it is shown. A request's
+  arrival is announced from a live region that is always present, outside anything that hides: wider panels
+  use the conversation's "Waiting for you" status, and the phone's sheet, where the conversation steps away,
+  its own status line "A request is waiting for you to approve or reject. The conversation is hidden until
+  you answer." When the conversation steps away while it holds the keyboard focus, the focus moves to Show
+  conversation, never to the page's body. No confirmation dialog unless the action is irreversible.
 - "Needs you" (es: Te necesita) is the only status label for waiting for a person (run cards, the dock,
   autosave). Never "Waiting for approval" or "needs approval" as a status.
 - English is the default UI language and Spanish the translation; Spanish labels appear in this file only in

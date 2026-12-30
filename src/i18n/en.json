@@ -2338,7 +2338,8 @@
       "messages_scroll": "Messages",
       "away": "Conversation hidden until you answer.",
       "away_show": "Show conversation",
-      "away_hide": "Hide conversation"
+      "away_hide": "Hide conversation",
+      "away_status": "A request is waiting for you to approve or reject. The conversation is hidden until you answer."
     },
     "workflow_builder": {
       "title": "Building a workflow with the assistant",

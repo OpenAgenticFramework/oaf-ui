@@ -544,15 +544,53 @@ test("on a phone the builder is a sheet over the diagram, and its request is pin
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways).toBeLessThanOrEqual(0);
   expect(await axe(page), "request first").toEqual([]);
-  // The way back: the conversation shows again with its "Waiting for you" line.
+  // The way back: the conversation shows again with its "Waiting for you" line, and the request keeps its room
+  // (the sheet scrolls) instead of a 3.5 px strip (review of oaf-ui#349).
   await chat(page).getByRole("button", { name: "Show conversation" }).click();
-  await expect(chat(page).getByTestId("waiting-for-you")).toContainText("Waiting for you:");
-  await chat(page).getByRole("button", { name: "Hide conversation" }).click();
-  await expect(chat(page).getByTestId("sticky-scroll")).toBeHidden();
+  const waiting = chat(page).getByTestId("waiting-for-you");
+  await expect(waiting).toContainText("Waiting for you:");
+  await settled(page);
+  expect((await panel(page).getByTestId("builder-requests").boundingBox())!.height, "the dock with the conversation shown").toBeGreaterThanOrEqual(180);
+  // Its link goes to the request, which is read and answered from there.
+  await waiting.getByRole("button", { name: /^Test / }).click();
+  await expect(pinned).toBeFocused();
+  await settled(page);
+  await expectRequestReadable(page);
   await approve(page, pinned);
   await expect(card(page)).toContainText("Publish");
   await settled(page);
   expect(await axe(page)).toEqual([]);
+});
+
+test("on a phone a request arriving while the person reads the conversation leaves their focus on a visible control", async ({ page }) => {
+  // Review of oaf-ui#349: the conversation steps away when a request arrives, and the focus it held went to
+  // the page's body. Here a new request arrives while Messages has the focus.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  await build(page, PLAIN);
+  await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
+  await panel(page).getByRole("button", { name: "Open Assistant" }).click();
+  await expect(card(page)).toBeVisible();
+  // Say no to the test: nothing waits, and the conversation is back. The person reads it, from the keyboard.
+  await reject(page, card(page));
+  const messages = chat(page).getByRole("region", { name: "Messages" });
+  await expect(messages).toBeVisible();
+  await messages.focus();
+  // The run asks again meanwhile (the harness plants a tool approval on it), and its request takes the sheet.
+  await page.evaluate(() => (window as unknown as { __oafAskBeforeCall(subject: string, tool: string): void }).__oafAskBeforeCall("Approve agents.add_tool", "agents.add_tool"));
+  await expect(card(page)).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  const focused = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return { tag: el?.tagName ?? "", shown: !!el && el !== document.body && el.getClientRects().length > 0, name: el?.textContent ?? "" };
+  });
+  expect(focused.tag, "the focus is not dropped on the page's body").not.toBe("BODY");
+  expect(focused.shown, `the focused ${focused.tag} (${focused.name}) is on screen`).toBe(true);
+  // The new request comes first: the focus is on Show conversation, and the arrival is said from outside the
+  // conversation that stepped away.
+  await expect(chat(page).getByTestId("conversation-away")).toBeVisible();
+  await expect(chat(page).getByRole("button", { name: "Show conversation" })).toBeFocused();
+  await expect(chat(page).getByTestId("conversation-status")).toHaveText("A request is waiting for you to approve or reject. The conversation is hidden until you answer.");
 });
 
 test("on a phone with text at 200 % the request keeps its floor and the sheet scrolls to it", async ({ page }) => {
@@ -568,7 +606,8 @@ test("on a phone with text at 200 % the request keeps its floor and the sheet sc
   await expect(card(page)).toBeVisible();
   await settled(page);
   // The floor is min(12rem, 45dvh): 380 px here. The title runs to six lines and is read by scrolling the dock.
-  await expectRequestReadable(page, { minHeight: 0.45 * 844 - 1, wholeTitle: false });
+  // What is left of the screen under the head holds one button at a time: each is scrolled to and pressed.
+  await expectRequestReadable(page, { minHeight: 0.45 * 844 - 1, wholeTitle: false, together: false });
 });
 
 test("beside the diagram a waiting request leaves the conversation and the box as they were", async ({ page }) => {
