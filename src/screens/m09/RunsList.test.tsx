@@ -3,7 +3,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
@@ -510,6 +510,12 @@ function atAddress(search: string) {
 }
 
 test("an address with since lists the runs started since then, says so, and removing it shows them all", async () => {
+  // Pinned to midday: the label gives the time alone for today and the date too before it, and "an hour ago"
+  // falls on the day before in the first hour of the day, so the wall clock would pick the wording.
+  vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   // The fake's clock starts days back; one run started a minute ago is the only one since the visit.
