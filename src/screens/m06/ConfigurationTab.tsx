@@ -36,7 +36,7 @@ addCatalogue(words);
 // The input and output editors are only needed once an agent page is open, so it stays out of the first load.
 const InputAndOutput = lazyRoute(() => import("./OutputSection"));
 
-export function ConfigurationTab({ agent, version, values, setValues, editable, knowledge }: ProfileTabProps & { knowledge?: ReactNode }) {
+export function ConfigurationTab({ agent, version, values, setValues, editable, knowledge, robotSeed, onRobot, robotError }: ProfileTabProps & { knowledge?: ReactNode }) {
   const t = useT();
   const id = useId();
   const configuration = version?.definition.configuration;
@@ -124,11 +124,12 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
         </Field>
         <AgentAvatar
           agentId={agent.id}
-          robotSeed={values.avatarSeed}
+          robotSeed={robotSeed ?? agent.avatar_seed}
           fileId={values.avatarFileId}
           editable={editable}
           onChange={(avatarFileId) => setValues((v) => ({ ...v, avatarFileId }))}
-          onRobot={(avatarSeed) => setValues((v) => ({ ...v, avatarSeed }))}
+          onRobot={onRobot ?? (() => undefined)}
+          robotError={robotError}
         />
       </section>
 

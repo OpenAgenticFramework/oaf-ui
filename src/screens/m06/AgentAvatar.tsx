@@ -22,12 +22,17 @@
  * **With no picture, the robot can change** (mockup `robot-reroll-1229` section 2): "Another robot" (a free robot of
  * the workspace, `robotSeeds.ts`) and "Use a picture…", which opens the file picker. With a picture: "Change
  * picture…", "Remove the picture" and the robot that comes back. The robot is the draft's `avatar_seed`, saved like
- * every other change (autosave, or Save); it is not draft content, so it needs no new version. "Back to the previous
- * one" walks back every robot of the session, also after a save. When the save stored another robot than the one
- * sent (another agent took it just before), the stored one shows, with the note.
+ * metadata (intent 3.5), not draft content: the page saves it on its own write at once (`onRobot`), it needs no new
+ * version and is not an unpublished change. "Back to the previous one" walks back every robot of the session, also
+ * after a save. When the save stored another robot than the one sent (another agent took it just before), the stored
+ * one shows, with the note.
+ *
+ * Every change is said aloud (`SaidAloud`, always drawn, so a change of state does not lose it), and focus stays on
+ * the equivalent action when the field changes state: "Change picture…" after an upload, "Use a picture…" after a
+ * removal.
  */
 import { ImageUp, Trash2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { uploadFile } from "../../api/upload";
@@ -37,8 +42,8 @@ import { FieldError } from "../../ds/components/form";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { ActivitySpinner } from "./ActivityLine";
-import { RobotRow, type RobotMove } from "./RobotChoice";
-import { forgetLast, rememberLeft, useRemembered, useRobotSeeds } from "./robotSeeds";
+import { ROBOT_GRID, RobotRow, SaidAloud, type RobotMove } from "./RobotChoice";
+import { forgetLast, rememberLeft, useRemembered, useRobotSeeds, type RobotSaid } from "./robotSeeds";
 
 /** The image types the picker offers. M18 stores any file; these are the ones a picture may be. */
 export const AVATAR_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -58,6 +63,7 @@ export function AgentAvatar({
   editable,
   onChange,
   onRobot,
+  robotError,
 }: {
   agentId: string;
   /** The draft's `avatar_seed`: its robot. */
@@ -66,8 +72,10 @@ export function AgentAvatar({
   fileId: string;
   editable: boolean;
   onChange(fileId: string): void;
-  /** Another robot, or back to the previous one: the draft's new `avatar_seed`. */
+  /** Another robot, or back to the previous one: the agent's new `avatar_seed`, saved on its own. */
   onRobot(seed: string): void;
+  /** The last robot save was refused: said under the row. */
+  robotError?: ApiErrorBody | null;
 }) {
   const t = useT();
   const client = useApi();
@@ -79,9 +87,18 @@ export function AgentAvatar({
   const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [move, setMove] = useState<RobotMove>(null);
+  const [said, setSaid] = useState<RobotSaid | null>(null);
+  const say = (next: Omit<RobotSaid, "n">) => setSaid((held) => ({ ...next, n: (held?.n ?? 0) + 1 }));
   const [removed, setRemoved] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const pictureAction = useRef<HTMLButtonElement>(null);
+  // The field changes state under the person's action (an upload, a removal): focus goes to the same action there.
+  const refocus = useRef(false);
   const set = fileId !== "";
+  useEffect(() => {
+    if (refocus.current) pictureAction.current?.focus();
+    refocus.current = false;
+  }, [set]);
   const { history, taken } = useRemembered(agentId);
   const seeds = useRobotSeeds(editable && !set, robotSeed);
 
@@ -94,10 +111,13 @@ export function AgentAvatar({
       return;
     }
     setBusy(true);
+    say({ text: t("agents.profile.avatar_uploading") });
     try {
       const stored = await uploadFile(client, { kind: "agent", id: agentId }, file);
       setPicked(file.name);
       setRemoved(false);
+      refocus.current = true;
+      say({ text: t("agents.profile.avatar_chosen", { name: file.name }) });
       onChange(stored.id);
     } catch (thrown) {
       setError(asErrorBody(thrown));
@@ -105,11 +125,13 @@ export function AgentAvatar({
       setBusy(false);
     }
   };
-  const another = () => {
-    const next = seeds.take(robotSeed);
+  const another = async () => {
+    const from = robotSeed;
+    const next = await seeds.take(from);
     if (next === undefined) return;
-    rememberLeft(agentId, robotSeed);
+    rememberLeft(agentId, from);
     setMove("picked");
+    say({ move: "picked" });
     setRemoved(false);
     onRobot(next);
   };
@@ -118,6 +140,7 @@ export function AgentAvatar({
     if (previous === undefined) return;
     forgetLast(agentId);
     setMove("back");
+    say({ move: "back" });
     setRemoved(false);
     onRobot(previous);
   };
@@ -132,7 +155,7 @@ export function AgentAvatar({
     </span>
   ) : null;
   const usePicture = (
-    <Button variant="secondary" disabled={busy} onClick={() => picker.current?.click()} data-robot-action="use">
+    <Button ref={pictureAction} variant="secondary" disabled={busy} onClick={() => picker.current?.click()} data-robot-action="use">
       <ImageUp aria-hidden />
       {t(set ? "agents.profile.avatar_change" : "agents.profile.avatar_use")}
     </Button>
@@ -142,6 +165,7 @@ export function AgentAvatar({
   const problemId = `${ids}-problem`;
   return (
     <div className="grid gap-stack-sm" data-testid="agent-picture-field">
+      {editable && <SaidAloud said={said ? { text: said.text ?? (said.move ? t(`agents.avatar.${said.move}`) : ""), n: said.n } : null} />}
       <div className="grid gap-stack-xs">
         <span id={labelId} className="text-sm font-medium text-fg">
           {t("agents.profile.avatar")}
@@ -172,57 +196,65 @@ export function AgentAvatar({
           seed={robotSeed}
           history={history}
           move={move}
-          onAnother={another}
           onBack={back}
+          onAnother={() => void another()}
           waiting={seeds.waiting}
-          error={seeds.error}
+          noneLeft={seeds.noneLeft}
+          error={robotError ?? seeds.error}
           labelledBy={labelId}
           disabled={busy}
           taken={taken}
           actions={usePicture}
-          idle={status ?? <span role="status">{removed ? t("agents.profile.avatar_removed") : t("agents.profile.avatar_robot")}</span>}
+          // Said in its own line whatever the history, so "Before:" does not hide it.
+          notice={status ?? (removed ? <span>{t("agents.profile.avatar_removed")}</span> : null)}
+          idle={status || removed ? null : <span>{t("agents.profile.avatar_robot")}</span>}
         />
       ) : (
-        <div role="group" aria-labelledby={labelId} className="grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-3 tablet:items-center">
-          <span className="row-span-2">
-            <AgentRobotAvatar agentId={agentId} robotSeed={robotSeed} pictureFileId={fileId} size={48} />
-          </span>
-          {editable ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {usePicture}
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setPicked(null);
-                  setProblem(null);
-                  // The picker is remade so choosing the same image again still fires a change.
-                  setPickerKey((n) => n + 1);
-                  setRemoved(true);
-                  setMove(null);
-                  onChange("");
-                }}
-              >
-                <Trash2 aria-hidden />
-                {t("agents.profile.avatar_remove")}
-              </Button>
-            </div>
-          ) : (
-            <span className="text-sm text-fg-muted">{t("agents.profile.avatar_set")}</span>
-          )}
-          {editable && (
-            <span role="status" className="text-sm text-fg-muted">
-              {status ?? (
-                <>
-                  {picked !== null ? t("agents.profile.avatar_chosen", { name: picked }) : t("agents.profile.avatar_set")}{" "}
-                  <span className="inline-flex flex-wrap items-center gap-x-inline-sm align-middle">
-                    {t("agents.profile.avatar_robot_back")}
-                    <AgentRobotAvatar agentId={agentId} robotSeed={robotSeed} size={20} />
-                  </span>
-                </>
-              )}
+        <div role="group" aria-labelledby={labelId} className="oaf-robot-row">
+          <div className={ROBOT_GRID}>
+            <span className="row-span-2">
+              <AgentRobotAvatar agentId={agentId} robotSeed={robotSeed} pictureFileId={fileId} size={48} />
             </span>
-          )}
+            {editable ? (
+              // 36 px buttons whose 44 px regions touch, never overlap, also when they wrap (TOKENS.md "Sizes").
+              <div className="flex flex-wrap items-center gap-hit-md">
+                {usePicture}
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setPicked(null);
+                    setProblem(null);
+                    // The picker is remade so choosing the same image again still fires a change.
+                    setPickerKey((n) => n + 1);
+                    setRemoved(true);
+                    setMove(null);
+                    refocus.current = true;
+                    say({ text: t("agents.profile.avatar_removed") });
+                    onChange("");
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                  {t("agents.profile.avatar_remove")}
+                </Button>
+              </div>
+            ) : (
+              <span className="text-sm text-fg-muted">{t("agents.profile.avatar_set")}</span>
+            )}
+            {editable && (
+              <span className="text-sm text-fg-muted">
+                {status ?? (
+                  <>
+                    {picked !== null ? t("agents.profile.avatar_chosen", { name: picked }) : t("agents.profile.avatar_set")}{" "}
+                    <span className="inline-flex flex-wrap items-center gap-x-inline-sm align-middle">
+                      {t("agents.profile.avatar_robot_back")}
+                      <AgentRobotAvatar agentId={agentId} robotSeed={robotSeed} size={20} />
+                    </span>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
         </div>
       )}
       {problem && (

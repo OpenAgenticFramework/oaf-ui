@@ -3,7 +3,8 @@
     "agents": {
       "new_agent": {
         "robot": "Robot",
-        "robot_hint": "This is how it shows in lists, chat and runs. No other agent in the workspace has this robot. You can upload a picture later, on its page."
+        "robot_hint": "This is how it shows in lists, chat and runs. No other agent in the workspace has this robot. You can upload a picture later, on its page.",
+        "robot_hint_picture": "The copy keeps the original's picture. This robot shows where there is no picture; no other agent in the workspace has it."
       },
       "avatar": {
         "another": "Another robot",
@@ -11,7 +12,8 @@
         "before": "Before:",
         "picked": "You picked another robot.",
         "back": "Back to the previous robot.",
-        "taken": "Another agent took that robot just before. This free one was saved instead."
+        "taken": "Another agent took that robot just before. This free one was saved instead.",
+        "none_left": "No other free robot right now."
       }
     }
   },
@@ -19,7 +21,8 @@
     "agents": {
       "new_agent": {
         "robot": "Robot",
-        "robot_hint": "Así se verá en listas, conversación y ejecuciones. Ningún otro agente del espacio de trabajo tiene este robot. Una imagen propia se puede subir después, en su página."
+        "robot_hint": "Así se verá en listas, conversación y ejecuciones. Ningún otro agente del espacio de trabajo tiene este robot. Una imagen propia se puede subir después, en su página.",
+        "robot_hint_picture": "La copia conserva la imagen del original. Este robot se ve donde no hay imagen; ningún otro agente del espacio de trabajo lo tiene."
       },
       "avatar": {
         "another": "Otro robot",
@@ -27,7 +30,8 @@
         "before": "Antes:",
         "picked": "Elegiste otro robot.",
         "back": "Volviste al robot anterior.",
-        "taken": "Otro agente tomó ese robot justo antes. Se guardó este, que está libre."
+        "taken": "Otro agente tomó ese robot justo antes. Se guardó este, que está libre.",
+        "none_left": "Ahora no hay otro robot libre."
       }
     }
   }

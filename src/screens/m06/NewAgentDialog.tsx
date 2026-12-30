@@ -68,7 +68,7 @@ import { ASSISTANT_CONVERSE, PROFILE_KEY, agentBuilderPath, rememberUnstored } f
 import { firstDraft, isComplete, local, startersQuery, TEMPLATES_PATH, templateRobotId, useMayUse, valuesOf, type Starter } from "../starters/starters";
 import { AGENT_COPY } from "./profile";
 import { RobotRow } from "./RobotChoice";
-import { noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
+import { handOverRobot, noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
 
 addCatalogue(words);
 
@@ -154,7 +154,7 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   const preset = initialTemplate === undefined ? undefined : offered.data?.find((s) => s.slug === initialTemplate);
   const [chosenStarter, setStarter] = useState<Starter | null>(null);
   const starter = chosenStarter ?? preset ?? null;
-  const [source, setSource] = useState<{ id: string; name: string } | null>(null);
+  const [source, setSource] = useState<CopySource | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const robot = useNewRobot();
@@ -162,7 +162,7 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   const robotSeed = robot.seed ?? undefined;
   /** The made agent's robot is not the one sent: its page says another agent took it just before. */
   const tookAnother = (agentId: string, stored: string | undefined) => {
-    if (stored !== undefined && robotWasTaken(robotSeed, stored)) noteRobotTaken(agentId);
+    if (stored !== undefined && robotSeed !== undefined && robotWasTaken(robotSeed, stored)) noteRobotTaken(agentId, robotSeed);
   };
   // What the last Create found missing (validation B: all of it at once, on submit): the name, and the
   // template or agent to copy. With both, the error summary says them and takes focus.
@@ -245,7 +245,11 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   };
 
   const fromTemplate = async (chosen: Starter) => {
-    if (!makesHere(chosen, trimmed, i18n.language)) return `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}?name=${encodeURIComponent(trimmed)}`;
+    if (!makesHere(chosen, trimmed, i18n.language)) {
+      // The form shows the robot chosen here, and Back still walks this person's robots.
+      if (robot.seed !== null) handOverRobot(chosen.slug, { seed: robot.seed, history: robot.history });
+      return `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}?name=${encodeURIComponent(trimmed)}`;
+    }
     const draft = { ...firstDraft(chosen, i18n.language), name: trimmed };
     const { data, error: refused } = await client.POST("/v1/starters/{slug}/use", {
       params: { path: { slug: chosen.slug } },
@@ -384,7 +388,14 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
           <span id={`${ids}-robot`} className="text-sm font-medium text-fg">
             {t("agents.new_agent.robot")}
           </span>
-          <RobotRow agentId="" labelledBy={`${ids}-robot`} disabled={busy} idle={t("agents.new_agent.robot_hint")} {...robot} />
+          <RobotRow
+            agentId=""
+            labelledBy={`${ids}-robot`}
+            disabled={busy}
+            // A copy keeps the original's picture: its robot shows only where there is none.
+            idle={t(way === "copy" && source?.pictured ? "agents.new_agent.robot_hint_picture" : "agents.new_agent.robot_hint")}
+            {...robot}
+          />
         </div>
       )}
       <Field
@@ -461,7 +472,12 @@ function makesHere(starter: Starter, name: string, language: string): boolean {
   return starter.kind === "agent" && isComplete(starter, { ...firstDraft(starter, language), name });
 }
 
-
+/** The agent to copy: its name, and whether it has a picture (the copy keeps it). */
+interface CopySource {
+  id: string;
+  name: string;
+  pictured: boolean;
+}
 
 /** A missing choice, as a field's error (icon, field-error colour, said when it appears after Create). */
 function ChoiceError({ id, text, announce }: { id: string; text: string; announce: boolean }) {
@@ -550,7 +566,7 @@ function CopyChoice({
   chosen: { id: string; name: string } | null;
   disabled: boolean;
   missing: boolean;
-  onChoose(agent: { id: string; name: string }): void;
+  onChoose(agent: CopySource): void;
 }) {
   const t = useT();
   const client = useApi();
@@ -598,7 +614,7 @@ function CopyChoice({
               disabled={disabled}
               title={a.name}
               description={a.state === "published" ? (a.current_version ? t("agents.list.published_version", { version: a.current_version }) : t("agents.list.published")) : t("agents.list.draft")}
-              onChange={() => onChoose({ id: a.id, name: a.name })}
+              onChange={() => onChoose({ id: a.id, name: a.name, pictured: (a.avatar_file_id ?? null) !== null })}
             />
           ))}
         </div>

@@ -62,6 +62,8 @@ import { AgentMenuLegendContext } from "./AgentMenu";
 import { createRunTraceStore, runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
 import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
 import type { ProfileTab, ProfileTabProps } from "./profile";
+import { RobotTakenNote } from "./RobotChoice";
+import { useRemembered } from "./robotSeeds";
 
 addCatalogue(words);
 
@@ -223,6 +225,17 @@ function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram
 
 export function AgentCanvasPage(props: CanvasPageProps) {
   const { name, diagram, canEdit, badges, menu, below, flags, chat, editTop, sections, tabProps, runs, versions } = props;
+  // The robot sent when the agent was made (or last changed) was taken just before: said beside the robot in the head,
+  // where the person lands, until the robot changes again.
+  const robotTaken = useRemembered(props.agentId).taken;
+  const headBelow = robotTaken ? (
+    <>
+      <RobotTakenNote />
+      {below}
+    </>
+  ) : (
+    below
+  );
   const t = useT();
   // The panel's h1 is the page header, so the tab is named after it too ("Triage bot - OpenAgenticFramework").
   usePageTitle(name);
@@ -587,7 +600,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
           labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
           ribbon={{ flags }}
           returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
-          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} robotSeed={props.robotSeed} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
+          header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} robotSeed={props.robotSeed} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={headBelow} />}
         />
       </AgentMenuLegendContext.Provider>
       <div className="oaf-agent-page__stage">

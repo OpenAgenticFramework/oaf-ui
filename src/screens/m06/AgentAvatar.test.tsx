@@ -121,7 +121,7 @@ test("a save that stored another robot shows the note, icon and words, with no b
   const agent = fake.draftAgent("Email replies");
   await renderSignedIn(fake, () => <Field agentId={agent.id} seed={agent.avatar_seed} />);
   expect(screen.queryByTestId("robot-taken")).toBeNull();
-  act(() => noteRobotTaken(agent.id));
+  act(() => noteRobotTaken(agent.id, "rbt_0000000000000001"));
   const note = screen.getByTestId("robot-taken");
   expect(note).toHaveTextContent("Another agent took that robot just before. This free one was saved instead.");
   expect(note.querySelector("svg")).not.toBeNull();
@@ -143,7 +143,7 @@ test("with the draft's picture the preview shows it, with Change picture…, Rem
   expect(screen.queryByRole("button", { name: "Another robot" })).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Remove the picture" }));
-  expect(screen.getByText("Picture removed. Its robot is back.")).toBeInTheDocument();
+  expect(within(screen.getByTestId("robot-row")).getByText("Picture removed. Its robot is back.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Another robot" })).toBeInTheDocument();
 }, 20_000);
 
@@ -158,3 +158,27 @@ test("read only: no row without a picture, the picture and its line with one", a
   expect(screen.getByText("A picture is set.")).toBeInTheDocument();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+test("focus stays on the equivalent picture action, and the removal is said beside a history", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Email replies");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Field agentId={agent.id} seed={agent.avatar_seed} />);
+  const another = screen.getByRole("button", { name: "Another robot" });
+  await waitFor(() => expect(another).not.toHaveAttribute("aria-busy"), { timeout: 8_000 });
+  await user.click(another);
+  await waitFor(() => expect(seedShown()).not.toBe(agent.avatar_seed));
+  // An upload swaps the field to its picture state: focus is on Change picture….
+  await user.upload(screen.getByTestId("agent-picture-input"), new File(["png"], "face.png", { type: "image/png" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Change picture…" })).toHaveFocus(), { timeout: 8_000 });
+  expect(screen.getAllByText(/face\.png is ready/).length).toBeGreaterThan(0);
+  // A removal swaps it back: focus is on Use a picture…, and the words show although "Before:" does too.
+  await user.click(screen.getByRole("button", { name: "Remove the picture" }));
+  expect(screen.getByRole("button", { name: "Use a picture…" })).toHaveFocus();
+  const row = screen.getByTestId("robot-row");
+  expect(within(row).getByText("Before:")).toBeInTheDocument();
+  expect(within(row).getByText("Picture removed. Its robot is back.")).toBeVisible();
+  // Said aloud too, in a region that was there all along.
+  const said = [screen.getByTestId("robot-said-a"), screen.getByTestId("robot-said-b")].map((el) => el.textContent);
+  expect(said).toContain("Picture removed. Its robot is back.");
+}, 20_000);

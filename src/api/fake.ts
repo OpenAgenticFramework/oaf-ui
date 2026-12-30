@@ -1358,6 +1358,14 @@ export class FakeApi {
   }
 
   /**
+   * A draft under an id of the service's form (`agt_` and 32 hex): the UI looks robots up by such ids only
+   * (`lookable`), so a test of a surface that reads the robot by id plants its agent with one.
+   */
+  draftAgentWithServiceId(name: string): FakeAgent {
+    return this.newAgent(name, undefined, `agt_${String(this.agentSeq + 1).padStart(32, "0")}`);
+  }
+
+  /**
    * Plants a run of `agent` as `startRun` would, and answers its id.
    *
    * For a test of the run screen, which needs a run to exist and nothing of how it was started. It
@@ -1688,9 +1696,9 @@ export class FakeApi {
    * A new row. A planted agent's robot seed is its own id, as for every agent made before seeds were stored, so the
    * robot a test expects of `agt_1` is still `agt_1`'s; what the API makes passes a free seed (`freeRobotSeed`).
    */
-  private newAgent(name: string, seed?: string): FakeAgent {
+  private newAgent(name: string, seed?: string, givenId?: string): FakeAgent {
     this.agentSeq += 1;
-    const id = `agt_${this.agentSeq}`;
+    const id = givenId ?? `agt_${this.agentSeq}`;
     const row: FakeAgent = {
       id,
       name,

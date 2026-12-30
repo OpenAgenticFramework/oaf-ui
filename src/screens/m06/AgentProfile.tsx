@@ -39,7 +39,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { AGENT_DIRECTORY_KEY, AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
+import { AGENT_DIRECTORY_KEY, AGENT_ROBOT_KEY, AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
@@ -48,6 +48,7 @@ import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { TARGET_NAMES_KEY } from "../m05/data";
 import { READABLE_KEY } from "../m09/readable";
 import { CopyAgent, DeleteAgent, StopAgent } from "./AgentActions";
 import { RunAgent } from "./RunAgent";
@@ -85,7 +86,7 @@ import { useEngines, useGitConnections } from "./engineGit";
 import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
-import { noteRobotTaken, robotWasTaken } from "./robotSeeds";
+import { clearRobotTaken, dropFromHistory, forgetLeft, noteRobotTaken } from "./robotSeeds";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
 import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
 import { createRunTraceStore } from "./runTrace";
@@ -222,7 +223,11 @@ export default function AgentProfile({
       ) {
         void queryClient.invalidateQueries({ queryKey: READABLE_KEY });
         void queryClient.invalidateQueries({ queryKey: AGENT_DIRECTORY_KEY });
+        // A connection's users list names its agents with their robots and pictures, from a read of its own.
+        void queryClient.invalidateQueries({ queryKey: TARGET_NAMES_KEY });
       }
+      // The robot looked up by id (`useAgentRobot`, kept a minute) is this agent's new one at once, wherever drawn.
+      if (before?.avatar_seed !== next.avatar_seed) queryClient.setQueryData([...AGENT_ROBOT_KEY, agentId], next.avatar_seed);
     },
     [queryClient, agentId],
   );
@@ -406,11 +411,41 @@ export default function AgentProfile({
   const [conflict, setConflict] = useState<{ agent: Agent; etag: string | null } | null>(null);
 
   /**
+   * The page's writes go out one after another, each with the revision the one before answered: the draft's autosave
+   * and the robot's own write (below) would otherwise send the same `If-Match` and the second would be refused.
+   */
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+  const serial = <T,>(run: () => Promise<T>): Promise<T> => {
+    const next = writes.current.then(run, run);
+    writes.current = next.catch(() => undefined);
+    return next;
+  };
+
+  /**
+   * The robot (intent 3.5): metadata, not draft content, so it is saved on its own write with only `avatar_seed`, at
+   * once: never an unpublished change, never held by another field's validation. While a choice is out it is what the
+   * page head, the diagram and the Picture field draw. Only the latest choice moves the page: an earlier answer that
+   * lands after a newer choice changes neither the robot shown nor the note (`robotTurn`).
+   */
+  const [robotPending, setRobotPending] = useState<{ seed: string; turn: number } | null>(null);
+  const [robotError, setRobotError] = useState<ApiErrorBody | null>(null);
+  const robotTurn = useRef(0);
+  // The lock was taken for a robot change alone: it does not make the page an edit in progress (no Publish offered).
+  const [lockForRobot, setLockForRobot] = useState(false);
+  // Given back, the lock is no longer the robot's: the next one taken starts afresh.
+  const [heldBefore, setHeldBefore] = useState(holding);
+  if (heldBefore !== holding) {
+    setHeldBefore(holding);
+    if (!holding) setLockForRobot(false);
+  }
+
+  /**
    * One autosave write: what the edits change on the draft **as last read** (the cache, so a lock just
    * taken and its fresh read are used even before the screen re-renders), with its revision as
    * `If-Match`. The edits made while it was out stay for the next one.
    */
-  const write = async (): Promise<WriteOutcome> => {
+  const write = (): Promise<WriteOutcome> => serial(writeNow);
+  const writeNow = async (): Promise<WriteOutcome> => {
     const cached = queryClient.getQueryData<Loaded>(profileKey(agentId));
     const sent = heldRef.current.edits;
     if (!cached || !sent) return { kind: "nothing" };
@@ -423,8 +458,6 @@ export default function AgentProfile({
       });
       if (data) {
         store(data, response.headers.get("etag"));
-        // Another agent took the robot just before: the stored, free one shows, and the Picture field says so.
-        if (robotWasTaken(body.avatar_seed, data.avatar_seed)) noteRobotTaken(agentId);
         setHeld((h) => ({ ...h, edits: h.edits ? editsSince(h.edits, sent) : null }));
         // Typed while it was out: not "All changes saved" yet, the next write is coming.
         const left = heldRef.current.edits ? editsSince(heldRef.current.edits, sent) : null;
@@ -514,6 +547,8 @@ export default function AgentProfile({
     );
   }
   if (!agent || !base || !values) return <Loading className="p-inset-lg" thing={t("agent_feedback.profile.loading_thing")} />;
+  // The robot the page draws everywhere (head, diagram, Picture field): the one just chosen while its save is out.
+  const shownRobot = robotPending?.seed ?? agent.avatar_seed;
 
   /** The first change on the agent page takes the lock (section 3.4): nobody chooses Edit first. */
   const takeLock = async (): Promise<boolean> => {
@@ -529,22 +564,78 @@ export default function AgentProfile({
     }
   };
   const setValues = (update: (v: DraftValues) => DraftValues) => {
+    setLockForRobot(false);
     setHeld((h) => (h.session === held.session ? { ...h, edits: nextEdits(base, h.edits, update) } : h));
     // Offline, the lock cannot be taken: the change stays here and the next one asks again.
     if (canvas && !holding) void takeLock().catch(() => undefined);
+  };
+
+  /** The person chose robot `seed` (Another robot, or Back to the previous one): saved now, on its own. */
+  const chooseRobot = async (seed: string) => {
+    const turn = ++robotTurn.current;
+    const latest = () => robotTurn.current === turn;
+    const shownBefore = shownRobot;
+    setRobotPending({ seed, turn });
+    setRobotError(null);
+    const undo = (refusal: ApiErrorBody | null) => {
+      if (!latest()) return;
+      setRobotPending(null);
+      setRobotError(refusal);
+      // The robot shown goes back to the saved one: it is not a robot to go back to any more.
+      forgetLeft(agentId, shownBefore);
+    };
+    // The first change on the agent page takes the lock, as any other change does.
+    if (canvas && !holding) {
+      setLockForRobot(true);
+      if (!(await takeLock().catch(() => false))) return undo(null);
+    }
+    await serial(async () => {
+      const cached = queryClient.getQueryData<Loaded>(profileKey(agentId));
+      if (!cached) return undo(null);
+      if (cached.agent.avatar_seed === seed) {
+        if (latest()) {
+          setRobotPending(null);
+          clearRobotTaken(agentId);
+        }
+        return;
+      }
+      try {
+        const { data, error: refused, response } = await client.PATCH("/v1/agents/{agent_id}", {
+          params: { path: { agent_id: agentId }, header: { "if-match": cached.etag ?? "" } },
+          body: { avatar_seed: seed },
+        });
+        if (!data) {
+          const refusal = asErrorBody(refused);
+          refusedForLock(refusal);
+          return undo(refusal);
+        }
+        store(data, response.headers.get("etag"));
+        // Another agent took the robot just before: the API stored a free one. The page says so only for the latest
+        // choice; an earlier one only leaves the history (Back must not offer a robot that is taken).
+        if (data.avatar_seed !== seed) {
+          if (latest()) noteRobotTaken(agentId, seed);
+          else dropFromHistory(agentId, seed);
+        } else if (latest()) clearRobotTaken(agentId);
+        if (latest()) setRobotPending(null);
+      } catch (thrown) {
+        undo(asErrorBody(thrown));
+      }
+    });
   };
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { data, error: refused, response } = await client.PATCH("/v1/agents/{agent_id}", {
-        params: { path: { agent_id: agentId }, header: { "if-match": etag ?? "" } },
-        body: change,
+      const { data, error: refused, response } = await serial(() => {
+        const current = queryClient.getQueryData<Loaded>(profileKey(agentId))?.etag ?? etag;
+        return client.PATCH("/v1/agents/{agent_id}", {
+          params: { path: { agent_id: agentId }, header: { "if-match": current ?? "" } },
+          body: change,
+        });
       });
       if (!data) throw refused;
       store(data, response.headers.get("etag"));
-      if (robotWasTaken(change.avatar_seed, data.avatar_seed)) noteRobotTaken(agentId);
       dropEdit();
     } catch (thrown) {
       const body = asErrorBody(thrown);
@@ -573,8 +664,16 @@ export default function AgentProfile({
     setValues,
     editable: canType,
     technicalLevel,
-    ensureLock: canvas ? takeLock : undefined,
+    ensureLock: canvas
+      ? () => {
+          setLockForRobot(false);
+          return takeLock();
+        }
+      : undefined,
     testInChat: canvas ? testInChat : undefined,
+    robotSeed: shownRobot,
+    onRobot: (seed) => void chooseRobot(seed),
+    robotError,
   };
   const offerEdit = canEdit && lock.state.kind === "read_only" && lock.state.free === true;
   const tabs: ProfileTab[] = [
@@ -755,6 +854,7 @@ export default function AgentProfile({
         agent,
         // Without unpublished changes the draft is the live version, so the draft's values are what runs.
         values,
+        robotSeed: shownRobot,
         triggers: triggers.data,
         tools: toolCatalogue.data,
         knowledge: knowledgeRead.data,
@@ -767,14 +867,16 @@ export default function AgentProfile({
     if (!published || unpublished || dirty)
       flags.push({ id: "draft", icon: PencilLine, label: t("agent_page.flag_unpublished"), description: t(published ? "agent_page.flag_unpublished_long" : "agent_page.flag_draft_long"), tone: "warning" });
     if (!published && !agent.model) flags.push({ id: "problem", icon: TriangleAlert, label: t("agent_page.flag_problem"), description: t("agent_page.flag_problem_long"), tone: "danger" });
-    const showPublish = canPublish && (!published || unpublished || holding || dirty);
+    // Held for a robot change alone (metadata, intent 3.5), the page is not being edited: nothing to publish or save.
+    const editing = holding && !lockForRobot;
+    const showPublish = canPublish && (!published || unpublished || editing || dirty);
     const otherName = (id: string | null) => (id === null ? null : id === me.user_id ? me.name : (names.data?.get(id) ?? null));
     const state: SaveStatus = parked
       ? { kind: "lock_lost", holder: readOnlyHolder }
       : conflict
         ? { kind: "conflict" }
         : autosave.status;
-    const below = canEdit && (holding || dirty || parked || !published || unpublished || state.kind !== "idle") && (
+    const below = canEdit && (editing || dirty || parked || !published || unpublished || state.kind !== "idle") && (
       <>
         <SaveIndicator
           status={state}
@@ -811,7 +913,7 @@ export default function AgentProfile({
       <AgentCanvasPage
         agentId={agent.id}
         name={agent.name}
-        robotSeed={agent.avatar_seed}
+        robotSeed={shownRobot}
         pictureFileId={agent.avatar_file_id}
         diagram={diagram}
         canEdit={canEdit}
@@ -930,7 +1032,7 @@ export default function AgentProfile({
   // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
     <Page width="full">
-      <PageHeader title={agent.name} leading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={32} />}>
+      <PageHeader title={agent.name} leading={<AgentRobotAvatar agentId={agent.id} robotSeed={shownRobot} pictureFileId={agent.avatar_file_id} size={32} />}>
         {unpublished ? (
           <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
             {t("agents.profile.unpublished_changes")}

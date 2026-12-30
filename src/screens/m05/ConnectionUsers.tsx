@@ -35,7 +35,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/connectionUsers.json";
 import { ConnectionError } from "./ConnectionError";
 import { BlockedNote, ReadFailed, ResultLine, When } from "./parts";
-import { CONNECTIONS_KEY, PAGE, readAll, TARGET_CONNECTIONS_KEY, type Connection, type TargetKind } from "./data";
+import { CONNECTIONS_KEY, PAGE, readAll, TARGET_CONNECTIONS_KEY, TARGET_NAMES_KEY, type Connection, type TargetKind } from "./data";
 
 addCatalogue(words);
 
@@ -45,7 +45,6 @@ export interface TargetRef {
 }
 
 export const ASSIGNMENTS_KEY = (connectionId: string) => [...CONNECTIONS_KEY, connectionId, "assignments"] as const;
-const TARGET_NAMES_KEY = ["m05", "assignment-target-names"] as const;
 
 /** A connection made with an API key: its creator is the key (`key_…`), never a person. */
 export function madeWithKey(connection: Pick<Connection, "created_by">): boolean {

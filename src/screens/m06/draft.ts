@@ -64,8 +64,6 @@ export interface DraftValues {
   backgroundKnowledge: string;
   /** The picture, as the id of a file uploaded under this agent. Empty is "no picture". */
   avatarFileId: string;
-  /** The robot's seed (`avatar_seed`): not draft content (no new version), but saved with the rest. */
-  avatarSeed: string;
   model: ModelChoice | null;
   /** The model settings (oaf-ui#52), as typed. Empty is "none of the agent's own". */
   reasoningStrategy: string;
@@ -164,7 +162,6 @@ export function draftValues(agent: Agent): DraftValues {
     role: agent.role ?? "",
     backgroundKnowledge: agent.background_knowledge ?? "",
     avatarFileId: agent.avatar_file_id ?? "",
-    avatarSeed: agent.avatar_seed,
     model: agent.model ?? null,
     reasoningStrategy: agent.reasoning_strategy ?? "",
     creativity: agent.creativity == null ? "" : String(agent.creativity),
@@ -462,8 +459,6 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   if (values.backgroundKnowledge !== before.backgroundKnowledge)
     change.background_knowledge = values.backgroundKnowledge === "" ? null : values.backgroundKnowledge;
   if (values.avatarFileId !== before.avatarFileId) change.avatar_file_id = values.avatarFileId === "" ? null : values.avatarFileId;
-  // Sent only when changed: another robot, or back to the previous one.
-  if (values.avatarSeed !== before.avatarSeed) change.avatar_seed = values.avatarSeed;
   if (!sameModel(values.model, before.model)) change.model = values.model;
   if (!sameFallback(values.fallback, before.fallback)) change.fallback = values.fallback;
   if (values.reasoningStrategy !== before.reasoningStrategy) change.reasoning_strategy = values.reasoningStrategy === "" ? null : values.reasoningStrategy;

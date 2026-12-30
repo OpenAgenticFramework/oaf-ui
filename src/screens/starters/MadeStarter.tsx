@@ -101,6 +101,8 @@ export function MadeStarter({ made, starter, name, sentSeed }: { made: UsedStart
   const WorkflowIcon = KIND_ICON.workflow;
   // The one new agent an agent template made: its robot is presented under the ready line.
   const newAgent = !toWorkflow && agents.length === 1 && !agents[0].reused ? agents[0] : null;
+  // Another agent took the robot sent just before: the stored one is another, free one.
+  const replaced = newAgent !== null && robotWasTaken(sentSeed, newAgent.avatar_seed);
   const robotsLine = toWorkflow && agents.some((agent) => !agent.reused);
   const keptLine = toWorkflow && agents.some((agent) => agent.reused);
   return (
@@ -117,6 +119,8 @@ export function MadeStarter({ made, starter, name, sentSeed }: { made: UsedStart
           <DrawIcon icon={CircleCheck} className="size-4" />
         </span>
         {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}
+        {/* The ready line takes focus and is read first: it says the replacement too (shown in words below). */}
+        {replaced && <span className="sr-only"> {t("agents.avatar.taken")}</span>}
       </p>
       {newAgent && (
         <div data-testid="new-agent-robot" className="flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md">
@@ -125,7 +129,7 @@ export function MadeStarter({ made, starter, name, sentSeed }: { made: UsedStart
           <div className="grid min-w-0 gap-stack-xs">
             <p className="font-semibold wrap-anywhere text-fg">{t("starters.robot_title", { name: newAgent.name })}</p>
             <p className="text-sm text-fg-muted">{t("starters.robot_body")}</p>
-            {robotWasTaken(sentSeed, newAgent.avatar_seed) && (
+            {replaced && (
               <p data-testid="robot-taken" className="flex items-start gap-inline-xs text-sm text-fg">
                 <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0" />
                 {t("agents.avatar.taken")}

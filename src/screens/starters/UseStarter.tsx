@@ -36,7 +36,7 @@ import { connectionsQuery } from "../m05/data";
 import { KeyEntry } from "./KeyEntry";
 import { MadeStarter } from "./MadeStarter";
 import { RobotRow } from "../m06/RobotChoice";
-import { useNewRobot } from "../m06/robotSeeds";
+import { clearHandedRobot, handedRobot, useNewRobot } from "../m06/robotSeeds";
 import { firstDraft, isComplete, isList, KIND_ICON, local, makesAgents, refusalOf, startersQuery, TEMPLATES_PATH, templateRobotId, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
@@ -91,17 +91,19 @@ function StarterForm({ starter }: { starter: Starter }) {
   const [draft, setDraft] = useState<Draft>(() => withName(firstDraft(starter, i18n.language), starter, new URLSearchParams(window.location.search).get("name")));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [made, setMade] = useState<UsedStarter | null>(null);
+  // What was made, and the robot sent with it (the made screen compares the stored one against that one only).
+  const [made, setMade] = useState<{ used: UsedStarter; sent: string | undefined } | null>(null);
   const oneAgent = starter.kind === "agent";
-  const robot = useNewRobot(oneAgent);
-  const sentSeed = oneAgent ? (robot.seed ?? undefined) : undefined;
+  // New agent handed over the robot the person chose there, with its history: the form goes on from it.
+  const [handed] = useState(() => (oneAgent ? handedRobot(starter.slug) : null));
+  const robot = useNewRobot(oneAgent, handed);
   const robotLabel = useId();
   if (made)
     return (
       <MadeStarter
-        made={made}
+        made={made.used}
         starter={starter}
-        sentSeed={sentSeed}
+        sentSeed={made.sent}
         name={typeof draft.name === "string" && draft.name.trim() !== "" ? draft.name.trim() : local(starter.title, i18n.language)}
       />
     );
@@ -111,6 +113,7 @@ function StarterForm({ starter }: { starter: Starter }) {
   const create = async () => {
     setBusy(true);
     setError(null);
+    const sentSeed = oneAgent ? (robot.seed ?? undefined) : undefined;
     try {
       const { data, error: refused } = await client.POST("/v1/starters/{slug}/use", {
         params: { path: { slug: starter.slug } },
@@ -121,7 +124,8 @@ function StarterForm({ starter }: { starter: Starter }) {
       if (!data) throw refused;
       void queryClient.invalidateQueries({ queryKey: ["workflows"] });
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
-      setMade(data);
+      clearHandedRobot(starter.slug);
+      setMade({ used: data, sent: sentSeed });
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {

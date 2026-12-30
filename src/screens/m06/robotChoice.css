@@ -16,6 +16,22 @@
   }
 }
 
+/* The row's robot beside its actions while there is room; under 18 rem (a phone at large text sizes) the robot goes
+   above them and the words take the row's width, so nothing is cut or pushed sideways (typography.md › Supporting
+   Dynamic Type: "consider using a stacked layout where text appears above secondary items"). */
+.oaf-robot-row {
+  container: robot-row / inline-size;
+}
+@container robot-row (width < 18rem) {
+  .oaf-robot-row__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oaf-robot-row__grid > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
 /* The first robot's place while it is read: the avatar's empty tile (avatar.css `.oaf-avatar--pending`). */
 .oaf-robot-blank {
   border-radius: 22%;

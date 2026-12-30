@@ -39,6 +39,11 @@ export const PAGE = 100;
 export type TargetKind = "agent" | "workflow";
 /** Every target's connections list (`listTargetConnections`), invalidated by an assign or a remove. */
 export const TARGET_CONNECTIONS_KEY = ["m05", "target-connections"] as const;
+/**
+ * Every agent and workflow the viewer can list, with the agents' robots and pictures (ConnectionUsers): an agent
+ * page that changes a name, robot or picture refreshes it.
+ */
+export const TARGET_NAMES_KEY = ["m05", "assignment-target-names"] as const;
 
 /** The address of one service connection's page (`Connections`), for the screens that point at a secret. */
 export function connectionPage(connectionId: string): string {
