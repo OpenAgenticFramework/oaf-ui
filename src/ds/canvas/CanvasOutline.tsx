@@ -160,6 +160,7 @@ export function CanvasOutline(props: CanvasProps) {
         <AddStep
           base={base}
           kinds={props.kinds}
+          hasTrigger={graph.nodes.some((n) => kindOf(kinds, n)?.group === "trigger")}
           kindRef={addKindRef}
           onAdd={(slug, version, name) => {
             const kind = kinds.get(`${slug}@${version}`);
@@ -426,18 +427,26 @@ function ConnectForm({
 function AddStep({
   base,
   kinds,
+  hasTrigger,
   kindRef,
   onAdd,
 }: {
   base: string;
   kinds: CanvasProps["kinds"];
+  /** Whether the graph has a trigger already: without one, the form starts on a trigger, as the empty text asks for. */
+  hasTrigger: boolean;
   kindRef: RefObject<HTMLSelectElement | null>;
   onAdd(slug: string, version: number, name: string): boolean;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
   const addable = useMemo(() => addableKinds(kinds), [kinds]);
-  const [choice, setChoice] = useState(() => (addable[0] ? `${addable[0].slug}@${addable[0].version}` : ""));
+  // What the person picked; until then (or if it is gone), the default. The catalogue lists kinds by slug, which puts
+  // `agent.*` before `trigger.*`, so the default follows the form's group order instead.
+  const [picked, setPicked] = useState("");
+  const inOrder = useMemo(() => NODE_KIND_GROUPS.flatMap((group) => addable.filter((k) => k.group === group)), [addable]);
+  const first = (!hasTrigger ? inOrder.find((k) => k.group === "trigger") : undefined) ?? inOrder[0];
+  const choice = inOrder.some((k) => `${k.slug}@${k.version}` === picked) ? picked : first ? `${first.slug}@${first.version}` : "";
   const [name, setName] = useState("");
   const kid = `${base}-add-kind`;
   const nid = `${base}-add-name`;
@@ -458,7 +467,7 @@ function AddStep({
       <div className="grid gap-2 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
         <label className="grid gap-1 text-xs font-medium text-fg-muted" htmlFor={kid}>
           {t("canvas.outline.kind")}
-          <select id={kid} ref={kindRef} className={SELECT} value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <select id={kid} ref={kindRef} className={SELECT} value={choice} onChange={(e) => setPicked(e.target.value)}>
             {NODE_KIND_GROUPS.map((group) => {
               const inGroup = addable.filter((k) => k.group === group);
               if (inGroup.length === 0) return null;
