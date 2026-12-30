@@ -247,6 +247,19 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
     if (placed.current !== null && placed.current !== key) updateInternals(id);
     placed.current = key;
   }, [updateInternals, id, size.width, size.height, size.measured, role]);
+  // A sized node whose handle places React Flow has dropped: read them again, or no edge meets it (oaf-ui#341).
+  // React Flow forgets them when it takes a node object without `measured`, which this canvas hands it when a
+  // node's inputs change before its size has come back through `onNodesChange`. If the browser measured the node
+  // in between (WebKit can, before React Flow takes the new objects), the size returns on the next render but the
+  // handles are not read again: the node's size does not change, so nothing measures it. Only that state: a node
+  // React Flow has not measured yet is left to its own first measure (re-reading it then moved steps on a phone).
+  const lostHandles = useStore((s) => {
+    const n = s.nodeLookup.get(id);
+    return !!n && n.measured.width !== undefined && n.measured.height !== undefined && !n.internals.handleBounds;
+  });
+  useEffect(() => {
+    if (lostHandles) updateInternals(id);
+  }, [lostHandles, updateInternals, id]);
   // px-4 is 16 px; the labelled ports' own room (pl-10, pr-14) is inside the content.
   return (
     <div
