@@ -5,8 +5,8 @@
  * **Templates** (oaf-ui#136, mockup `templates.html`) in a real browser against `FakeApi` through the
  * development harness: the list and its filter, an agent template opening New agent with it chosen,
  * a workflow template opening its own form, New workflow's "From a template" landing on that same
- * form, the whole card as one control (pointer, Enter and Space, one stop of the keyboard, no colored border), and axe
- * in both themes.
+ * form, the whole card as one control (pointer, Enter and Space, one stop of the keyboard, no colored border), each
+ * card's LED flow drawing (still at rest, a light on hover or focus, one size, decorative), and axe in both themes.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
@@ -89,27 +89,34 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-/** The CSS animations running in a card's flow trio header right now. */
-const moving = (page: Page, name: string) =>
-  card(page, name).evaluate((el) =>
-    [...el.querySelectorAll(".oaf-flow-symbol, .oaf-flow-pulse")].flatMap((part) => part.getAnimations()).filter((a) => a.playState === "running").length,
-  );
+/** A card's flow drawing (`FlowStrip`): the one LED drawing, laid out from the template's main path. */
+const drawing = (page: Page, name: string) => card(page, name).locator('[data-illustration="flow"]');
 
-test("a workflow template's card has a still header with arrows; an agent template's card has none", async ({ page }) => {
+/** The CSS animations running in a card's drawing right now (its light). */
+const moving = (page: Page, name: string) =>
+  card(page, name).evaluate((el) => [...el.querySelectorAll(".oaf-illustration")].flatMap((part) => part.getAnimations({ subtree: true })).filter((a) => a.playState === "running").length);
+
+test("every template's card starts with a still LED drawing of its own flow, decorative; the agent's has its robot", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
-  const trio = card(page, "Newsletter").getByRole("img", { name: "Schedule, then Human approval, then Notice. Can ask for approval." });
-  await expect(trio).toBeVisible();
-  await expect(trio.locator(".oaf-flow-symbol")).toHaveCount(3);
-  await expect(trio.locator(".oaf-flow-arrow")).toHaveCount(2);
-  for (const arrow of await trio.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
-  await expect(card(page, "Lead finder").getByRole("img", { name: "Manual start, then Agent, then Document." })).toBeVisible();
-  await expect(card(page, "Answers from my documents").getByRole("img")).toHaveCount(0);
-  // At rest nothing moves.
+  for (const name of ["Newsletter", "Lead finder", "Answers from my documents"]) {
+    await expect(drawing(page, name), name).toBeVisible();
+    await expect(drawing(page, name), name).toHaveAttribute("aria-hidden", "true");
+    expect(await card(page, name).evaluate((el) => el.firstElementChild?.getAttribute("data-illustration")), name).toBe("flow");
+    expect(await drawing(page, name).innerText(), name).toBe("");
+  }
+  // Its own steps (oaf-api newsletter.py, lead_finder.py), not one picture per kind of card.
+  expect(await drawing(page, "Newsletter").locator("[data-flow-step]").evaluateAll((g) => g.map((e) => e.getAttribute("data-flow-step")))).toEqual(["agent", "agent", "approval"]);
+  expect(await drawing(page, "Lead finder").locator("[data-flow-step]").evaluateAll((g) => g.map((e) => e.getAttribute("data-flow-step")))).toEqual(["agent", "tool"]);
+  // The agent template: its own robot in the middle, in the agents' blue.
+  await expect(drawing(page, "Answers from my documents")).toHaveAttribute("data-tint", "blue");
+  await expect(drawing(page, "Answers from my documents").locator('[data-flow-robot="answers-from-documents"]')).toHaveCount(1);
+  // No image role, no stop: the card's control is its only one. At rest nothing moves.
+  await expect(main(page).getByRole("img")).toHaveCount(0);
   await page.mouse.move(0, 0);
   expect(await moving(page, "Newsletter")).toBe(0);
 });
 
-test("the header moves while its card is hovered, and stops when the pointer leaves", async ({ page }) => {
+test("the light runs while its card is hovered, and stops when the pointer leaves", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   await card(page, "Newsletter").hover();
   await expect.poll(() => moving(page, "Newsletter")).toBeGreaterThan(0);
@@ -118,7 +125,7 @@ test("the header moves while its card is hovered, and stops when the pointer lea
   await expect.poll(() => moving(page, "Newsletter")).toBe(0);
 });
 
-test("the header moves while its card holds the keyboard focus", async ({ page }) => {
+test("the light runs while its card holds the keyboard focus, agent templates too", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   await page.mouse.move(0, 0);
   const use = card(page, "Lead finder").getByRole("link", { name: "Lead finder" });
@@ -126,9 +133,12 @@ test("the header moves while its card holds the keyboard focus", async ({ page }
   await expect(use).toBeFocused();
   await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
   expect(await moving(page, "Newsletter")).toBe(0);
+  await card(page, "Answers from my documents").getByRole("button").focus();
+  await expect.poll(() => moving(page, "Answers from my documents")).toBeGreaterThan(0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
 
-test("under reduced motion nothing moves on hover or focus, and the arrows stay", async ({ page }) => {
+test("under reduced motion nothing moves on hover or focus, and the chevrons stay", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page, "/templates", "&theme=light");
   const newsletter = card(page, "Newsletter");
@@ -136,56 +146,44 @@ test("under reduced motion nothing moves on hover or focus, and the arrows stay"
   await newsletter.getByRole("link", { name: "Newsletter" }).focus();
   await page.waitForTimeout(300);
   expect(await moving(page, "Newsletter")).toBe(0);
-  for (const arrow of await newsletter.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  expect(await drawing(page, "Newsletter").evaluate((el) => [...el.querySelectorAll("defs path")].filter((p) => /l3 3-3 3$/.test(p.getAttribute("d") ?? "")).length)).toBe(4);
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the header's symbols and arrows show in the ${theme} theme`, async ({ page }, info) => {
+  test(`the drawing shows in the ${theme} theme on its own panel, with no line of its own (no coloured border)`, async ({ page }, info) => {
     await visit(page, "/templates", `&theme=${theme}`);
     await inTheme(page, theme);
-    const trio = card(page, "Newsletter").getByRole("img");
-    await expect(trio).toBeVisible();
-    // Symbols in the text colour, arrows in the muted one: never the page colour (both themes).
-    const colours = await trio.evaluate((el) => ({
-      ground: getComputedStyle(el).backgroundColor,
-      symbol: getComputedStyle(el.querySelector(".oaf-flow-symbol")!).stroke,
-      arrow: getComputedStyle(el.querySelector(".oaf-flow-arrow")!).stroke,
-    }));
-    expect(colours.symbol).not.toBe(colours.ground);
-    expect(colours.arrow).not.toBe(colours.ground);
+    for (const name of ["Newsletter", "Answers from my documents"]) {
+      const look = await drawing(page, name).evaluate((el) => ({
+        panel: getComputedStyle(el).backgroundColor,
+        line: getComputedStyle(el).borderTopColor,
+        ink: getComputedStyle(el).color,
+      }));
+      expect(look.line, name).toBe("rgba(0, 0, 0, 0)");
+      expect(look.ink, name).not.toBe(look.panel);
+    }
     await settled(page);
     await info.attach(`templates-${theme}`, { body: await card(page, "Newsletter").screenshot(), contentType: "image/png" });
   });
 }
 
-test("a template that can send without asking shows 'Can ask for approval' on hover and on keyboard focus", async ({ page }) => {
+test("'can ask for approval' is in the card's last line, and the flow is said once in words after the title (en, es)", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
-  const header = card(page, "Newsletter").getByRole("img");
-  // The middle of the header is the process symbol: its name, with the note. The card's control lies over the header,
-  // so the pointer goes to the spot (an element hover would wait for the header to be the topmost target).
-  const middle = (await header.boundingBox())!;
-  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 4 });
-  await expect(page.getByRole("tooltip", { name: "Human approval. Can ask for approval." })).toBeVisible();
-  // Away from the header and not toward the tooltip above it.
-  const box = (await header.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200, { steps: 4 });
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  // The keyboard reaches it through the card's one control, whose focus shows the whole sentence with the note.
-  await card(page, "Newsletter").getByRole("link", { name: "Newsletter" }).focus();
-  await expect(page.getByRole("tooltip", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
-  // The header itself is no stop of the keyboard, with a note or without.
-  await expect(header).not.toHaveAttribute("tabindex");
-  await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
+  await expect(card(page, "Newsletter").getByText("Workflow · can ask for approval")).toBeVisible();
+  await expect(card(page, "Newsletter").getByText("Schedule, then Agent, then Human approval, then Notice.")).toHaveClass(/sr-only/);
+  await expect(card(page, "Answers from my documents").getByText("Chat message, then Agent, then Answer.")).toHaveClass(/sr-only/);
+  await visit(page, "/templates", "&theme=light&lang=es");
+  await expect(main(page).getByText("Inicio manual, luego Agente, luego Herramienta, luego Documento.")).toHaveCount(1);
+  await expect(main(page).getByText("Mensaje de chat, luego Agente, luego Respuesta.")).toHaveCount(1);
 });
 
-test("on a touch screen 'can ask for approval' is in the card's text, and a tap on the header opens the card", async ({ newContext }) => {
+test("on a touch screen a tap on the drawing opens the card", async ({ newContext }) => {
   const context = await newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await visit(page, "/templates", "&theme=light");
-  await expect(card(page, "Newsletter").getByText("Workflow · can ask for approval")).toBeVisible();
-  // The card's control lies over the header: a tap on the spot.
-  const header = (await card(page, "Newsletter").getByRole("img").boundingBox())!;
-  await page.touchscreen.tap(header.x + header.width / 2, header.y + header.height / 2);
+  // The card's control lies over the drawing: a tap on the spot.
+  const box = (await drawing(page, "Newsletter").boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/templates\/newsletter$/);
   await context.close();
 });
@@ -202,20 +200,20 @@ const sizeOf = async (avatar: ReturnType<Page["locator"]>) => {
   return [Math.round(box.width), Math.round(box.height)];
 };
 
-test("an agent template shows the same robot on its card, in New agent and on its form, and never a generic bot", async ({ page }) => {
+test("an agent template shows its robot in its card's drawing, the same robot in New agent and on its form, never a generic bot", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   const docs = card(page, "Answers from my documents");
-  const [robot] = await faces(docs);
-  expect(robot).toBeTruthy();
-  expect(await faces(docs)).toHaveLength(1);
-  expect(await sizeOf(docs.getByTestId("agent-avatar"))).toEqual([32, 32]);
+  // On its card the robot is only in the drawing, in LED, seeded by the template (user, 2026-12-30): no avatar.
+  await expect(docs.locator('[data-illustration="flow"] [data-flow-robot="answers-from-documents"]')).toHaveCount(1);
+  await expect(docs.getByTestId("agent-avatar")).toHaveCount(0);
   await expect(docs.locator("svg.lucide-bot")).toHaveCount(0);
   for (const name of ["Newsletter", "Lead finder"]) await expect(card(page, name).getByTestId("agent-avatar")).toHaveCount(0);
 
   await docs.getByRole("button", { name: "Answers from my documents" }).click();
   const group = page.getByRole("dialog", { name: "New agent" }).getByRole("group", { name: "Template" });
   const choice = group.locator("label", { has: page.getByRole("radio", { name: /Answers from my documents/ }) });
-  expect(await faces(choice)).toEqual([robot]);
+  const [robot] = await faces(choice);
+  expect(robot).toBeTruthy();
   await expect(group.locator("svg.lucide-bot")).toHaveCount(0);
   // The agent's own robot, apart from the template's: a free one, with Another robot.
   const own = page.getByRole("dialog", { name: "New agent" }).getByRole("group", { name: "Robot" });
@@ -274,58 +272,27 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("symbols only: no word in a header, arrows hidden, the name in one sentence (en, es)", async ({ page }) => {
-  await visit(page, "/templates", "&theme=light");
-  for (const name of ["Newsletter", "Lead finder"]) {
-    const header = card(page, name).locator(".oaf-flow-trio");
-    expect(await header.innerText(), name).toBe("");
-    for (const arrow of await header.locator(".oaf-flow-link").all()) await expect(arrow).toHaveAttribute("aria-hidden", "true");
-  }
-  await visit(page, "/templates", "&theme=light&lang=es");
-  await expect(main(page).getByRole("img", { name: "Inicio manual, luego Agente, luego Documento." })).toBeVisible();
-});
-
-test("the focus of a card's control names its steps in a tooltip, with no stop added", async ({ page }) => {
-  await visit(page, "/templates", "&theme=light");
-  await page.mouse.move(0, 0);
-  const use = card(page, "Lead finder").getByRole("link", { name: "Lead finder" });
-  await use.focus();
-  await expect(page.getByRole("tooltip", { name: "Manual start, then Agent, then Document." })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-});
-
 for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
+  { name: "desktop", width: 1440, height: 900, strip: 76, svg: [250, 60] },
+  { name: "phone", width: 390, height: 844, strip: 60, svg: [200, 48] },
 ]) {
-  test(`every template header is the same height, so cards line up (${viewport.name})`, async ({ page }) => {
+  test(`every template's drawing is one size, ${viewport.strip} px high, so titles line up (${viewport.name})`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await visit(page, "/templates", "&theme=light");
-    const heights = await main(page).locator(".oaf-flow-trio").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
-    expect(heights.length).toBeGreaterThan(1);
-    expect(new Set(heights).size, heights.join(", ")).toBe(1);
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
-]) {
-  test(`a mixed row: an agent template's title lines up with the workflow templates' (${viewport.name})`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await visit(page, "/templates", "&theme=light");
+    const sizes = await main(page)
+      .locator('[data-illustration="flow"]')
+      .evaluateAll((all) => all.map((el) => ({ strip: el.getBoundingClientRect().height, svg: [el.querySelector("svg")!.getBoundingClientRect().width, el.querySelector("svg")!.getBoundingClientRect().height] })));
+    expect(sizes).toHaveLength(3);
+    for (const size of sizes) expect(size, JSON.stringify(sizes)).toEqual({ strip: viewport.strip, svg: viewport.svg });
+    // No picture beside any title (variant 2): every title starts at the same distance from its card's top.
     const offsets = await main(page)
       .getByRole("article")
       .evaluateAll((all) => all.map((c) => Math.round(c.querySelector("h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top)));
-    expect(offsets.length).toBe(3);
     expect(new Set(offsets).size, offsets.join(", ")).toBe(1);
-    const space = card(page, "Answers from my documents").locator("[data-flow-space]");
-    await expect(space).toHaveAttribute("aria-hidden", "true");
-    // Agents only: no strip on the page, so no space is held.
-    await main(page).getByRole("radiogroup", { name: "Show" }).getByText("Agents").click();
-    await expect(main(page).getByRole("article")).toHaveCount(1);
-    await expect(main(page).locator("[data-flow-space]")).toHaveCount(0);
+    const lefts = await main(page)
+      .getByRole("article")
+      .evaluateAll((all) => all.map((c) => Math.round(c.querySelector("h3")!.getBoundingClientRect().left - c.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, lefts.join(", ")).toBe(1);
   });
 }
 
@@ -423,13 +390,11 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("somebody who may not use templates sees text-only cards: nothing to click, only a note keeps its stop", async ({ page }) => {
+test("somebody who may not use templates sees text-only cards: nothing to click and nothing to reach, the note in sight", async ({ page }) => {
   await visit(page, "/templates", "&theme=light&role=viewer");
-  for (const name of ["Answers from my documents", "Lead finder"]) await expect(interactive(card(page, name)), name).toHaveCount(0);
-  // No link or button anywhere; the strip with a note stays a stop (its note's only way in by keyboard for a viewer).
-  await expect(card(page, "Newsletter").locator("a, button")).toHaveCount(0);
-  await expect(interactive(card(page, "Newsletter"))).toHaveCount(1);
-  await expect(card(page, "Newsletter").getByRole("img")).toHaveAttribute("tabindex", "0");
+  for (const name of ["Answers from my documents", "Lead finder", "Newsletter"]) await expect(interactive(card(page, name)), name).toHaveCount(0);
+  // The drawing is no stop, even where the card has no control of its own; the note is in the last line.
+  await expect(card(page, "Newsletter").getByText("Workflow · can ask for approval")).toBeVisible();
 });
 
 test("in forced colours both kinds of card title read as links (LinkText)", async ({ page }) => {

@@ -2,16 +2,16 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **What a workflow takes, does and gives** (the flow trio): the closed sets of the three symbols a card's header
- * shows, INPUT, PROCESS and OUTPUT, each with "unclassified" for a slot nothing says (drawn "under construction"
- * while the workflow is still a draft: `isIncompleteDraft`).
+ * **What a workflow takes, does and gives** (the flow trio): the closed sets of the three slots a workflow card's
+ * flow drawing is laid out from (`FlowStrip`), INPUT, PROCESS and OUTPUT, each with "unclassified" for a slot nothing
+ * says (drawn "under construction" while the workflow is still a draft: `isIncompleteDraft`).
  *
  * The slugs are the ones of the contract amendment (M08-workflows, OpenAgenticFramework#193) and of oaf-api's
- * `m08_workflows/trio.py`. They live here only, so a rename is one edit; the sprite (`FlowTrio.tsx`) and the words
- * (`i18n/lazy/flowTrio.json`) are keyed by them, and a test fails when one of the three misses a slug.
+ * `m08_workflows/trio.py`. They live here only, so a rename is one edit; the symbols (`ds/illustration/flowSymbols.tsx`)
+ * and the words (`i18n/lazy/flowTrio.json`) are keyed by them, and a test fails when one of the three misses a slug.
  *
  * Deterministic, no inference: whoever fills a trio reads it from a definition (the API, later) or from a fixed
- * table (`TEMPLATE_TRIOS` in `screens/starters/starters.ts`).
+ * table (`TEMPLATE_FLOWS` in `screens/starters/starters.ts`, a template's whole main path).
  */
 
 export const FLOW_INPUTS = ["manual", "schedule", "api", "email", "feed", "event", "form", "chat", "file"] as const;
@@ -42,22 +42,11 @@ export const SLUGS: { readonly [S in Stage]: readonly Trio[S][] } = {
 
 /**
  * Whether every slot of `trio` is a slug of this set: a trio read from the API with a slug this build has no symbol
- * or words for (one added to the contract later) is shown as no header at all, never as a blank symbol.
+ * or words for (one added to the contract later) is shown as no drawing at all, never as a blank symbol.
  */
 export function isKnownTrio(trio: { readonly [S in Stage]: string }): trio is Trio {
   return STAGES.every((stage) => (SLUGS[stage] as readonly string[]).includes(trio[stage]));
 }
-
-/** The sprite symbol of a slot: one per stage and slug, "unclassified" shared by the three. */
-export function symbolId(stage: Stage, slug: string): string {
-  return slug === UNCLASSIFIED ? "oaf-flow-unclassified" : `oaf-flow-${stage}-${slug}`;
-}
-
-/**
- * The "under construction" symbol: what an **incomplete draft** (`isIncompleteDraft`) shows in each slot nothing says
- * yet, instead of the generic "unclassified" one, with the words `flowTrio.incomplete`.
- */
-export const INCOMPLETE_ID = "oaf-flow-incomplete";
 
 /**
  * Whether a workflow is an incomplete draft: still a draft, with a trio that has at least one unclassified slot (its
@@ -68,13 +57,10 @@ export function isIncompleteDraft(state: "draft" | "published", trio: Trio): boo
   return state === "draft" && STAGES.some((stage) => trio[stage] === UNCLASSIFIED);
 }
 
-/** The arrow between two symbols, in the direction the data goes. */
-export const ARROW_ID = "oaf-flow-arrow";
-
 /** Its words: `flowTrio.<stage>.<slug>`, or `flowTrio.unclassified`. */
 export function wordKey(stage: Stage, slug: string): string {
   return slug === UNCLASSIFIED ? "flowTrio.unclassified" : `flowTrio.${stage}.${slug}`;
 }
 
-/** The class a card puts on itself so the header moves while the card is hovered or holds the focus. */
+/** The class a card puts on itself so its flow drawing moves while the card is hovered or holds the focus. */
 export const FLOW_HOST = "oaf-flow-host";

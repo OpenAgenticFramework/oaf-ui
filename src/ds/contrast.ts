@@ -112,8 +112,6 @@ export const NON_TEXT_PAIRS: Pair[] = [
     (t) => on(t, [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
   ),
   ...on("composer-border-draft", [c("bg-page"), c("bg-surface")]),
-  // The flow trio's container line, on the card at rest and hovered and on its own fill.
-  ...on("flow-trio-border-color", [c("bg-surface"), c("bg-hover"), c("bg-subtle")]),
   [c("qr-dark"), c("qr-light")],
   // The material: its icons (fg, fg-muted) and the focus ring over its worst grounds. Its hairline is decorative.
   ...on(c("fg"), MATERIAL_GROUNDS),

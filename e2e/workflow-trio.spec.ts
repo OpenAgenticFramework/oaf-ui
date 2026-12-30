@@ -2,11 +2,12 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The workflow list's flow trio** (morph plan S4) in a real browser against `FakeApi` through the development
- * harness (`?workflow_trios`): each card whose summary carries a `trio` (oaf-api#164) shows it as its header, still at
- * rest, moving only while its card is hovered or holds the focus, still under reduced motion with its arrows drawn; a
- * card with no trio or a null one has no header; a published workflow shows its live version's trio; a full page of
- * 25 cards costs next to nothing at rest; axe in both themes.
+ * **The workflow list's flow drawing** (morph plan S4; LED, user 2026-12-29) in a real browser against `FakeApi`
+ * through the development harness (`?workflow_trios`): each card whose summary carries a `trio` (oaf-api#164) starts
+ * with its LED drawing, laid out from the trio (input, one step of its process kind, output), decorative and still at
+ * rest; a light runs through it only while its card is hovered or holds the focus, never under reduced motion; a card
+ * with no trio or a null one has none; a published workflow draws its live version's trio; a full page of 25 cards
+ * costs next to nothing at rest; no coloured border; one size for every strip; axe in both themes.
  */
 import { expect, test, type CDPSession, type Page } from "./fixtures";
 import { axe, inTheme, settled } from "./helpers";
@@ -18,43 +19,47 @@ async function visit(page: Page, query = "", ready = "Order sync", theme: "light
 
 const list = (page: Page) => page.locator("#main").getByRole("list", { name: "Workflows" });
 const card = (page: Page, name: string) => list(page).getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+const drawing = (page: Page, name: string) => card(page, name).locator('[data-illustration="flow"]');
 
-/** The CSS animations running in a card's header right now. */
+/** The CSS animations running in a card's drawing right now (its light). */
 const moving = (page: Page, name: string) =>
-  card(page, name).evaluate((el) =>
-    [...el.querySelectorAll(".oaf-flow-symbol, .oaf-flow-pulse")].flatMap((part) => part.getAnimations()).filter((a) => a.playState === "running").length,
-  );
+  card(page, name).evaluate((el) => [...el.querySelectorAll(".oaf-illustration")].flatMap((part) => part.getAnimations({ subtree: true })).filter((a) => a.playState === "running").length);
 
-test("a card with a trio has a still header with arrows; one with none or a null one has no header", async ({ page }) => {
+test("a card with a trio starts with a still LED drawing of it, decorative; one with none or a null one has none", async ({ page }) => {
   await visit(page);
-  const trio = card(page, "Lead finder").getByRole("img", { name: "Manual start, then Agent, then Document." });
-  await expect(trio).toBeVisible();
-  await expect(trio.locator(".oaf-flow-symbol")).toHaveCount(3);
-  await expect(trio.locator(".oaf-flow-arrow")).toHaveCount(2);
-  for (const arrow of await trio.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  const lead = drawing(page, "Lead finder");
+  await expect(lead).toBeVisible();
+  await expect(lead).toHaveAttribute("aria-hidden", "true");
+  await expect(lead).toHaveAttribute("data-size", "strip");
+  // Laid out from the trio: one step, of the process kind; the edges keep their chevrons (the direction).
+  await expect(lead.locator("[data-flow-step]")).toHaveCount(1);
+  await expect(lead.locator('[data-flow-step="agent"]')).toHaveCount(1);
+  expect(await card(page, "Lead finder").evaluate((el) => el.firstElementChild?.getAttribute("data-illustration"))).toBe("flow");
+  // Words for a screen reader, once, after the title; none in sight inside the drawing.
+  await expect(card(page, "Lead finder").getByText("Manual start, then Agent, then Document.")).toHaveClass(/sr-only/);
+  expect(await lead.innerText()).toBe("");
+  await expect(card(page, "Lead finder").getByRole("img")).toHaveCount(0);
   for (const name of ["Old service", "Blank hooks"]) {
     await expect(card(page, name)).toBeVisible();
-    await expect(card(page, name).locator(".oaf-flow-trio")).toHaveCount(0);
+    await expect(drawing(page, name)).toHaveCount(0);
   }
-  // Still one link per card, and nothing moves at rest.
+  // Still one link per card, no other stop, and nothing moves at rest.
   await expect(card(page, "Lead finder").getByRole("link")).toHaveCount(1);
+  await expect(card(page, "Lead finder").locator("[tabindex]")).toHaveCount(0);
   await page.mouse.move(0, 0);
   expect(await moving(page, "Lead finder")).toBe(0);
 });
 
-test("a published workflow shows the trio of its live version, not of its changed draft", async ({ page }) => {
+test("a published workflow draws the trio of its live version, not of its changed draft", async ({ page }) => {
   await visit(page);
   const live = card(page, "Order sync");
   await expect(live.getByText("Published")).toBeVisible();
-  await expect(live.getByRole("img", { name: "API call, then Tool, then Record." })).toBeVisible();
+  await expect(live.getByText("API call, then Tool, then Record.")).toHaveCount(1);
+  await expect(drawing(page, "Order sync").locator('[data-flow-step="tool"]')).toHaveCount(1);
 });
 
-test("the header comes with the card and never moves the card: no jump when it loads or when it animates", async ({ page }) => {
+test("the drawing comes with the card and never moves the card: no jump when it loads or when the light runs", async ({ page }) => {
   await visit(page);
-  const header = card(page, "Lead finder").locator(".oaf-flow-trio");
-  // Drawn in the same paint as the card's title: never added after it.
-  expect(await card(page, "Lead finder").evaluate((el) => el.firstElementChild?.classList.contains("oaf-flow-trio"))).toBe(true);
-  // Fully in view first, so the hover below does not scroll the page and only the header could move.
   await card(page, "Lead finder").scrollIntoViewIfNeeded();
   await settled(page);
   const before = await card(page, "Lead finder").boundingBox();
@@ -62,22 +67,29 @@ test("the header comes with the card and never moves the card: no jump when it l
   await card(page, "Lead finder").hover();
   await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
   await page.waitForTimeout(400);
-  // Transform and opacity only: the card and its title stay where they were.
+  // Transform only: the card and its title stay where they were.
   expect(await card(page, "Lead finder").boundingBox()).toEqual(before);
   expect(await card(page, "Lead finder").getByRole("heading").boundingBox()).toEqual(title);
-  await expect(header).toBeVisible();
 });
 
-test("the header moves while its card is hovered, and stops when the pointer leaves", async ({ page }) => {
+test("the light runs while its card is hovered, from input to output, and stops when the pointer leaves", async ({ page }) => {
   await visit(page);
   await card(page, "Lead finder").hover();
   await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
   expect(await moving(page, "Form intake")).toBe(0);
+  // Left to right: the band's transform grows along x.
+  const xs = await drawing(page, "Lead finder").locator(".oaf-illustration__sweep-band").evaluate(async (band) => {
+    const at = () => new DOMMatrix(getComputedStyle(band).transform).m41;
+    const first = at();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return [first, at()];
+  });
+  expect(xs[1]).not.toBe(xs[0]);
   await page.mouse.move(0, 0);
   await expect.poll(() => moving(page, "Lead finder")).toBe(0);
 });
 
-test("the header moves while its card holds the keyboard focus", async ({ page }) => {
+test("the light runs while its card holds the keyboard focus, and the card is one stop with no tooltip", async ({ page }) => {
   await visit(page);
   await page.mouse.move(0, 0);
   const link = card(page, "Form intake").getByRole("link", { name: "Form intake", exact: true });
@@ -85,9 +97,10 @@ test("the header moves while its card holds the keyboard focus", async ({ page }
   await expect(link).toBeFocused();
   await expect.poll(() => moving(page, "Form intake")).toBeGreaterThan(0);
   expect(await moving(page, "Lead finder")).toBe(0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
 
-test("under reduced motion nothing moves on hover or focus, and the arrows stay", async ({ page }) => {
+test("under reduced motion nothing moves on hover or focus, and the chevrons stay", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page);
   const lead = card(page, "Lead finder");
@@ -95,64 +108,37 @@ test("under reduced motion nothing moves on hover or focus, and the arrows stay"
   await lead.getByRole("link", { name: "Lead finder", exact: true }).focus();
   await page.waitForTimeout(300);
   expect(await moving(page, "Lead finder")).toBe(0);
-  for (const arrow of await lead.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  // Two edges, each with its chevron (an `l3 3-3 3` path), drawn at rest.
+  expect(await drawing(page, "Lead finder").evaluate((el) => [...el.querySelectorAll("defs path")].filter((p) => /l3 3-3 3$/.test(p.getAttribute("d") ?? "")).length)).toBe(2);
 });
 
-test("a draft with an unclassified slot shows the incomplete draft state; a published one with old data keeps the generic symbol", async ({ page }) => {
+test("a draft with an unclassified slot is drawn dim, under construction; a published one with old data is not", async ({ page }) => {
   await visit(page);
-  const half = card(page, "Half built").getByRole("img", {
-    name: "Incomplete draft. Manual start, then Under construction, then Under construction.",
-  });
-  await expect(half).toBeVisible();
-  await expect(half).toHaveAttribute("data-flow-state", "incomplete");
-  await expect(half.locator('use[href="#oaf-flow-incomplete"]')).toHaveCount(2);
-  // Symbols only: the words are in its name and its tooltips, not in sight.
-  expect(await half.innerText()).toBe("");
-  for (const arrow of await half.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
-  const old = card(page, "Old import").getByRole("img", { name: "API call, then Tool, then Not classified." });
-  await expect(old).toBeVisible();
-  await expect(old.locator('use[href="#oaf-flow-unclassified"]')).toHaveCount(1);
-  await expect(old.locator('use[href="#oaf-flow-incomplete"]')).toHaveCount(0);
-});
-
-test("the incomplete draft moves like any header on hover, in the data's direction, and not under reduced motion", async ({ page }) => {
-  await visit(page);
-  await card(page, "Half built").hover();
-  await expect.poll(() => moving(page, "Half built")).toBeGreaterThan(0);
-  await page.mouse.move(0, 0);
-  await expect.poll(() => moving(page, "Half built")).toBe(0);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await card(page, "Half built").hover();
-  await page.waitForTimeout(300);
-  expect(await moving(page, "Half built")).toBe(0);
-  for (const arrow of await card(page, "Half built").locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  await expect(card(page, "Half built").getByText("Incomplete draft. Manual start, then Under construction, then Under construction.")).toHaveCount(1);
+  await expect(drawing(page, "Half built").locator('defs g[opacity="0.4"]')).toHaveCount(2);
+  await expect(drawing(page, "Half built").locator('defs circle[stroke-dasharray="3 3"]')).toHaveCount(1);
+  await expect(card(page, "Old import").getByText("API call, then Tool, then Not classified.")).toHaveCount(1);
+  await expect(drawing(page, "Old import").locator('defs [opacity="0.4"]')).toHaveCount(0);
 });
 
 test("the incomplete draft is said in Spanish", async ({ page }) => {
   await page.goto(`/ds-gallery.html?screens&at=${encodeURIComponent("/workflows")}&lang=es&workflow_trios`);
   const spanish = page.locator("#main").getByRole("list", { name: "Flujos de trabajo" });
   const half = spanish.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Half built", exact: true }) });
-  await expect(
-    half.getByRole("img", { name: "Borrador incompleto. Inicio manual, luego En construcción, luego En construcción." }),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(half.getByText("Borrador incompleto. Inicio manual, luego En construcción, luego En construcción.")).toHaveCount(1, { timeout: 15_000 });
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`every header has a visible border with the card's radius, incomplete drafts too (${theme})`, async ({ page }) => {
+  test(`no coloured border: the strip has no line of its own inside the card, only its solid panel (${theme})`, async ({ page }) => {
     await visit(page, "", "Order sync", theme);
     await inTheme(page, theme);
     for (const name of ["Lead finder", "Half built", "Old import"]) {
-      const header = card(page, name).locator(".oaf-flow-trio");
-      const look = await header.evaluate((el) => {
+      const look = await drawing(page, name).evaluate((el) => {
         const style = getComputedStyle(el);
-        // The card is the list item that holds the header first (CardGrid's `LinkCard`).
-        const cardStyle = getComputedStyle(el.parentElement!);
-        return { width: style.borderTopWidth, line: style.borderTopStyle, color: style.borderTopColor, radius: style.borderTopLeftRadius, cardRadius: cardStyle.borderTopLeftRadius };
+        return { line: style.borderTopColor, fill: style.backgroundColor };
       });
-      expect(look.width, name).toBe("1px");
-      expect(look.line, name).toBe("solid");
-      expect(look.color, name).not.toBe("rgba(0, 0, 0, 0)");
-      expect(look.radius, name).toBe(look.cardRadius);
+      expect(look.line, name).toBe("rgba(0, 0, 0, 0)");
+      expect(look.fill, name).not.toBe("rgba(0, 0, 0, 0)");
     }
   });
 }
@@ -163,11 +149,11 @@ async function busy(cdp: CDPSession): Promise<number> {
   return metrics.find((m) => m.name === "TaskDuration")!.value;
 }
 
-test("a full page of 25 cards with headers costs next to nothing at rest", async ({ page, browserName }) => {
+test("a full page of 25 cards with drawings costs next to nothing at rest", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "measured through Chromium's DevTools protocol");
   await visit(page, "=25", "Workflow 1");
   await expect(list(page).getByRole("listitem")).toHaveCount(25);
-  await expect(list(page).locator(".oaf-flow-trio")).toHaveCount(25);
+  await expect(list(page).locator('[data-illustration="flow"]')).toHaveCount(25);
   await page.mouse.move(0, 0);
   await settled(page);
   const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
@@ -182,7 +168,7 @@ test("a full page of 25 cards with headers costs next to nothing at rest", async
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the list with headers passes axe (${theme})`, async ({ page }) => {
+  test(`the list with drawings passes axe (${theme})`, async ({ page }) => {
     await visit(page, "", "Order sync", theme);
     await inTheme(page, theme);
     await settled(page);
@@ -190,65 +176,43 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("symbols only: no word in any header, arrows hidden from assistive technology", async ({ page }) => {
+test("a click on the drawing opens the card", async ({ page }) => {
   await visit(page);
-  const headers = list(page).locator(".oaf-flow-trio");
-  expect(await headers.count()).toBeGreaterThan(3);
-  for (const text of await headers.allInnerTexts()) expect(text).toBe("");
-  for (const arrow of await list(page).locator(".oaf-flow-link").all()) await expect(arrow).toHaveAttribute("aria-hidden", "true");
-});
-
-test("resting the pointer on a symbol names its step, and a click there still opens the card", async ({ page }) => {
-  await visit(page);
-  // The card's stretched link lies over the symbols (one link per card), so the pointer goes to where they are drawn.
-  const centre = async (stage: string) => {
-    const box = (await card(page, "Lead finder").locator(`[data-flow-step="${stage}"] .oaf-flow-symbol`).boundingBox())!;
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  };
   await card(page, "Lead finder").scrollIntoViewIfNeeded();
-  const process = await centre("process");
-  await page.mouse.move(process.x, process.y, { steps: 3 });
-  await expect(page.getByRole("tooltip", { name: "Agent", exact: true })).toBeVisible();
-  const output = await centre("output");
-  await page.mouse.move(output.x, output.y, { steps: 3 });
-  await expect(page.getByRole("tooltip", { name: "Document", exact: true })).toBeVisible();
-  // Escape hides it with the pointer still there (content on hover is dismissible).
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await page.mouse.move(output.x - 4, output.y, { steps: 2 });
-  await page.waitForTimeout(600);
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await page.mouse.click(process.x, process.y);
+  // The card's stretched link lies over the drawing (one link per card), so the pointer goes to where it is drawn.
+  const box = (await drawing(page, "Lead finder").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/workflows\/wf_/);
 });
 
-test("the card's keyboard focus names the steps in one tooltip, with one stop per card", async ({ page }) => {
-  await visit(page);
-  await page.mouse.move(0, 0);
-  await expect(card(page, "Lead finder").locator("[tabindex]")).toHaveCount(0);
-  const link = card(page, "Lead finder").getByRole("link", { name: "Lead finder", exact: true });
-  await link.focus();
-  await expect(page.getByRole("tooltip", { name: "Manual start, then Agent, then Document." })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-});
-
 for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
+  { name: "desktop", width: 1440, height: 900, strip: 76, svg: [250, 60] },
+  { name: "phone", width: 390, height: 844, strip: 60, svg: [200, 48] },
 ]) {
-  test(`every header is the same height and titles line up across a row (${viewport.name})`, async ({ page }) => {
+  test(`every strip is one size, ${viewport.strip} px high, and titles line up across a row (${viewport.name})`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await visit(page);
     const boxes = await list(page)
       .getByRole("listitem")
       .evaluateAll((cards) =>
         cards
-          .filter((c) => c.querySelector(".oaf-flow-trio"))
-          .map((c) => ({ top: Math.round(c.getBoundingClientRect().top), header: c.querySelector(".oaf-flow-trio")!.getBoundingClientRect().height, title: Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top) })),
+          .filter((c) => c.querySelector('[data-illustration="flow"]'))
+          .map((c) => {
+            const strip = c.querySelector('[data-illustration="flow"]')!;
+            const svg = strip.querySelector("svg")!.getBoundingClientRect();
+            return {
+              top: Math.round(c.getBoundingClientRect().top),
+              strip: strip.getBoundingClientRect().height,
+              svg: [svg.width, svg.height],
+              title: Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top),
+            };
+          }),
       );
     expect(boxes.length).toBeGreaterThan(3);
-    expect(new Set(boxes.map((b) => b.header)).size, JSON.stringify(boxes)).toBe(1);
+    for (const box of boxes) {
+      expect(box.strip, JSON.stringify(box)).toBe(viewport.strip);
+      expect(box.svg, JSON.stringify(box)).toEqual(viewport.svg);
+    }
     // Cards in one row: their titles start at the same height.
     const rows = new Map<number, number[]>();
     for (const box of boxes) rows.set(box.top, [...(rows.get(box.top) ?? []), box.title]);
@@ -256,30 +220,38 @@ for (const viewport of [
   });
 }
 
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
-]) {
-  test(`a mixed row: cards with and without a strip start their titles at the same height (${viewport.name})`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await visit(page);
-    // "Blank hooks" and "Old service" have no trio; the others do.
-    const cards = await list(page)
-      .getByRole("listitem")
-      .evaluateAll((all) =>
-        all.map((c) => ({
-          strip: !!c.querySelector(".oaf-flow-trio"),
-          top: Math.round(c.getBoundingClientRect().top),
-          offset: Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top),
-        })),
-      );
-    expect(cards.some((c) => c.strip) && cards.some((c) => !c.strip)).toBe(true);
-    // The title sits at the same distance from each card's top, strip or not, so a row lines up.
-    expect(new Set(cards.map((c) => c.offset)).size, JSON.stringify(cards)).toBe(1);
-    // The space has nothing in sight: no line, no fill.
-    const space = list(page).locator("[data-flow-space]").first();
-    await expect(space).toHaveAttribute("aria-hidden", "true");
-    const look = await space.evaluate((el) => ({ line: getComputedStyle(el).borderTopWidth, fill: getComputedStyle(el).backgroundColor, text: el.textContent }));
-    expect(look).toEqual({ line: "0px", fill: "rgba(0, 0, 0, 0)", text: "" });
-  });
-}
+test("a mixed row on a wide screen: a card without a drawing keeps the space, empty, so its title lines up", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page);
+  // "Blank hooks" and "Old service" have no trio; the others do.
+  const cards = await list(page)
+    .getByRole("listitem")
+    .evaluateAll((all) =>
+      all.map((c) => ({
+        strip: !!c.querySelector('[data-illustration="flow"]'),
+        offset: Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top),
+      })),
+    );
+  expect(cards.some((c) => c.strip) && cards.some((c) => !c.strip)).toBe(true);
+  expect(new Set(cards.map((c) => c.offset)).size, JSON.stringify(cards)).toBe(1);
+  // The space has nothing in sight: no line, no fill.
+  const space = list(page).locator("[data-flow-space]").first();
+  await expect(space).toHaveAttribute("aria-hidden", "true");
+  const look = await space.evaluate((el) => ({ line: getComputedStyle(el).borderTopWidth, fill: getComputedStyle(el).backgroundColor, text: el.textContent }));
+  expect(look).toEqual({ line: "0px", fill: "rgba(0, 0, 0, 0)", text: "" });
+});
+
+test("on a phone, one column: a card without a drawing keeps no empty space and starts at its title", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  await expect(card(page, "Old service").locator("[data-flow-space]")).toBeHidden();
+  const offsets = await list(page)
+    .getByRole("listitem")
+    .evaluateAll((all) =>
+      all
+        .filter((c) => !c.querySelector('[data-illustration="flow"]'))
+        .map((c) => Math.round(c.querySelector("h2, h3")!.getBoundingClientRect().top - c.getBoundingClientRect().top)),
+    );
+  // The card's own padding only (16 px or less), no 60 px space above the title.
+  for (const offset of offsets) expect(offset).toBeLessThan(24);
+});

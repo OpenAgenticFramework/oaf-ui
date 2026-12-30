@@ -23,9 +23,10 @@ export type IllustrationTint = "line" | "blue" | "teal";
 
 /**
  * `panel`: an empty state, onboarding or the blocked page (view box 152 by 80, drawn at 1x). `band`: a Home example
- * card (view box 120 by 56, drawn at 1.25x, 150 by 70; on a phone a 72 by 34 thumbnail, illustration.css).
+ * card (view box 120 by 56, drawn at 1.25x, 150 by 70; on a phone a 72 by 34 thumbnail, illustration.css). `strip`: a
+ * card's flow drawing (`flow.tsx`; view box 200 by 48, drawn at 1.25x, 250 by 60; on a phone at 1x, 200 by 48).
  */
-export type IllustrationSize = "panel" | "band";
+export type IllustrationSize = "panel" | "band" | "strip";
 
 export interface Drawing {
   tint: IllustrationTint;
@@ -34,10 +35,10 @@ export interface Drawing {
   shapes(grid: string): ReactNode;
 }
 
-const VIEW: Record<IllustrationSize, readonly [width: number, height: number]> = { panel: [152, 80], band: [120, 56] };
+const VIEW: Record<IllustrationSize, readonly [width: number, height: number]> = { panel: [152, 80], band: [120, 56], strip: [200, 48] };
 
-/** How large each size is drawn: whole pixels for the panel, the approved mockup's 1.25x for the band. */
-const SCALE: Record<IllustrationSize, number> = { panel: 1, band: 1.25 };
+/** How large each size is drawn: whole pixels for the panel, the approved mockups' 1.25x for the band and the strip. */
+const SCALE: Record<IllustrationSize, number> = { panel: 1, band: 1.25, strip: 1.25 };
 
 export function viewOf(size: IllustrationSize): readonly [number, number] {
   return VIEW[size];

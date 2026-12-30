@@ -162,37 +162,45 @@ test("while the first page is read the list shows the loading bar, label and car
   expect(screen.queryByTestId("workflows-loading")).toBeNull();
 });
 
-// ---- the flow trio header (morph plan S4, oaf-api#164) ------------------------------------------
+// ---- the flow drawing (morph plan S4, oaf-api#164; LED, user 2026-12-29) ---------------------------
 
 const cardOf = (list: HTMLElement, name: string) => within(list).getAllByRole("listitem").find((item) => within(item).queryByRole("link", { name }))!;
 
-test("a card shows its summary's trio as its header, above the title, and moves only when its card is hovered or focused", async () => {
+/** The card's flow drawing (`FlowStrip`): the one LED drawing laid out from the trio. */
+const drawingOf = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-illustration="flow"]');
+
+test("a card starts with its trio's LED drawing, decorative, and says the trio in words after its title", async () => {
   const fake = new FakeApi();
   const digest = fake.workflows.draft("Morning digest");
   fake.workflows.plantTrio(digest.id, { input: "schedule", process: "approval", output: "notify" });
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Morning digest");
-  const trio = within(card).getByRole("img", { name: "Schedule, then Human approval, then Notice." });
-  // The same header Templates draws (`FlowTrio`), first in the card, and its card is the one that moves it.
-  expect(card.firstElementChild).toBe(trio);
+  const drawing = drawingOf(card)!;
+  // The Illustration component's drawing, first in the card, the strip size, a workflow's tint; its card moves it.
+  expect(card.firstElementChild).toBe(drawing);
+  expect(drawing).toHaveClass("oaf-illustration");
+  expect(drawing).toHaveAttribute("data-size", "strip");
+  expect(drawing).toHaveAttribute("data-tint", "line");
   expect(card).toHaveClass(FLOW_HOST);
-  expect([...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"))).toEqual([
-    "#oaf-flow-input-schedule",
-    "#oaf-flow-arrow",
-    "#oaf-flow-process-approval",
-    "#oaf-flow-arrow",
-    "#oaf-flow-output-notify",
-  ]);
-  // Not interactive: the card is still one link, its title.
+  // Laid out from the trio: input, one step of the process kind, output. Still at rest (no draw-in).
+  expect([...drawing.querySelectorAll("[data-flow-step]")].map((g) => g.getAttribute("data-flow-step"))).toEqual(["approval"]);
+  expect(drawing.querySelector("[data-draw]")).toBeNull();
+  // Decoration: hidden, no image role, no stop; the card is still one link, its title.
+  expect(drawing).toHaveAttribute("aria-hidden", "true");
+  expect(within(card).queryByRole("img")).toBeNull();
+  expect(card.querySelector("[tabindex]")).toBeNull();
   expect(within(card).getAllByRole("link")).toHaveLength(1);
-  expect(trio).not.toHaveAttribute("tabindex");
-  // The symbols are drawn once for the page, outside the list.
-  expect(document.querySelectorAll(".oaf-flow-sprite")).toHaveLength(1);
-  expect(list.querySelector(".oaf-flow-sprite")).toBeNull();
+  // The words, once, right after the title row, for a screen reader only.
+  const sentence = within(card).getByText("Schedule, then Human approval, then Notice.");
+  expect(sentence).toHaveClass("sr-only");
+  expect(sentence.previousElementSibling!.querySelector("h2")).toHaveTextContent("Morning digest");
+  // No icon strip any more: no sprite, no symbol references.
+  expect(document.querySelector(".oaf-flow-sprite")).toBeNull();
+  expect(card.querySelector('use[href^="#oaf-flow-"]')).toBeNull();
 });
 
-test("no trio, a null trio or a slug this build does not know: no header, and the card starts at its title", async () => {
+test("no trio, a null trio or a slug this build does not know: no drawing, no words, and the card starts at its title", async () => {
   const fake = new FakeApi();
   fake.workflows.draft("Old service");
   const empty = fake.workflows.draft("Null trio");
@@ -203,17 +211,15 @@ test("no trio, a null trio or a slug this build does not know: no header, and th
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   for (const name of ["Old service", "Null trio", "Newer slug"]) {
     const card = cardOf(list, name);
-    expect(within(card).queryByRole("img"), name).toBeNull();
-    expect(card.querySelector(".oaf-flow-trio"), name).toBeNull();
+    expect(drawingOf(card), name).toBeNull();
+    expect(within(card).queryByText(/, then /), name).toBeNull();
     expect(card, name).not.toHaveClass(FLOW_HOST);
     // Nothing held for it: the first thing in the card is the title's row.
     expect(card.firstElementChild!.querySelector("h2"), name).toHaveTextContent(name);
   }
-  // No card draws one, so the page draws no sprite either.
-  expect(document.querySelector(".oaf-flow-sprite")).toBeNull();
 });
 
-test("beside a card with a strip, a card without one keeps the strip's space, empty and out of the accessibility tree", async () => {
+test("beside a card with a drawing, a card without one keeps the strip's space, empty and out of the accessibility tree", async () => {
   const fake = new FakeApi();
   fake.workflows.plantTrio(fake.workflows.draft("Lead finder").id, { input: "manual", process: "agent", output: "document" });
   fake.workflows.draft("Old service");
@@ -222,14 +228,14 @@ test("beside a card with a strip, a card without one keeps the strip's space, em
   const plain = cardOf(list, "Old service");
   const space = plain.firstElementChild!;
   expect(space).toHaveAttribute("data-flow-space");
-  expect(space).toHaveClass("oaf-flow-space");
+  expect(space).toHaveClass("oaf-illustration-space");
   expect(space).toHaveAttribute("aria-hidden", "true");
   expect(space).toBeEmptyDOMElement();
-  // Nothing to read, nothing to reach: still no image and one link, its title.
-  expect(within(plain).queryByRole("img")).toBeNull();
+  // Nothing to read, nothing to reach: one link, its title.
+  expect(drawingOf(plain)).toBeNull();
   expect(within(plain).getAllByRole("link")).toHaveLength(1);
   expect(plain).not.toHaveClass(FLOW_HOST);
-  // The card with a strip has the strip, not the space.
+  // The card with a drawing has the drawing, not the space.
   expect(cardOf(list, "Lead finder").querySelector("[data-flow-space]")).toBeNull();
 });
 
@@ -239,13 +245,14 @@ test("the trio comes with the list: no read per card beyond its last run", async
   for (const name of names) fake.workflows.plantTrio(fake.workflows.draft(name).id, { input: "manual", process: "agent", output: "document" });
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
-  await waitFor(() => expect(within(list).getAllByRole("img", { name: "Manual start, then Agent, then Document." })).toHaveLength(3));
+  await waitFor(() => expect(within(list).getAllByText("Manual start, then Agent, then Document.")).toHaveLength(3));
+  expect(list.querySelectorAll('[data-illustration="flow"]')).toHaveLength(3);
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET")).toHaveLength(names.length));
   expect(fake.requestsTo("/v1/workflows", "GET")).toHaveLength(1);
   expect(fake.requests.filter((r) => r.path.startsWith("/v1/workflows/"))).toEqual([]);
 });
 
-test("a published workflow shows the trio its live version was published with, not its draft's", async () => {
+test("a published workflow draws the trio its live version was published with, not its draft's", async () => {
   const fake = new FakeApi();
   const sync = fake.workflows.draft("Order sync");
   fake.workflows.plantTrio(sync.id, { input: "api", process: "tool", output: "record" });
@@ -256,34 +263,35 @@ test("a published workflow shows the trio its live version was published with, n
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Order sync");
   expect(within(card).getByText("Published")).toBeVisible();
-  expect(within(card).getByRole("img", { name: "API call, then Tool, then Record." })).toBeVisible();
+  expect(within(card).getByText("API call, then Tool, then Record.")).toBeInTheDocument();
+  expect(drawingOf(card)!.querySelector("[data-flow-step]")).toHaveAttribute("data-flow-step", "tool");
 });
 
-test("a draft whose trio has an unclassified slot shows the incomplete draft state, not the generic symbol", async () => {
+test("a draft whose trio has an unclassified slot shows the incomplete draft state: dim, under construction", async () => {
   const fake = new FakeApi();
   fake.workflows.plantTrio(fake.workflows.draft("Blank hooks").id, { input: "manual", process: "unclassified", output: "unclassified" });
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   const card = cardOf(list, "Blank hooks");
-  const trio = within(card).getByRole("img", {
-    name: "Incomplete draft. Manual start, then Under construction, then Under construction.",
-  });
-  expect(trio).toHaveAttribute("data-flow-state", "incomplete");
-  const used = [...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"));
-  expect(used).toContain("#oaf-flow-incomplete");
-  expect(used).not.toContain("#oaf-flow-unclassified");
+  expect(within(card).getByText("Incomplete draft. Manual start, then Under construction, then Under construction.")).toHaveClass("sr-only");
+  const step = drawingOf(card)!.querySelector("[data-flow-step]")!;
+  expect(step).toHaveAttribute("data-flow-step", "unclassified");
+  expect(step).toHaveAttribute("opacity", "0.4");
+  // The output slot: dim, the dashed "under construction" ring.
+  expect(drawingOf(card)!.querySelector('g[opacity="0.4"] circle[stroke-dasharray="3 3"]')).not.toBeNull();
 });
 
-test("a published workflow whose stored trio still holds unclassified (old data) keeps the generic symbol", async () => {
+test("a published workflow whose stored trio still holds unclassified (old data) keeps the generic symbol, not dim", async () => {
   const fake = new FakeApi();
   const old = fake.workflows.draft("Old import");
   fake.workflows.plantTrio(old.id, { input: "api", process: "tool", output: "unclassified" });
   fake.workflows.publishAsSomebody(old.id);
   await renderSignedIn(fake, () => <WorkflowList />);
   const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
-  const trio = within(cardOf(list, "Old import")).getByRole("img", { name: "API call, then Tool, then Not classified." });
-  expect(trio).not.toHaveAttribute("data-flow-state");
-  expect([...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"))).toContain("#oaf-flow-unclassified");
+  const card = cardOf(list, "Old import");
+  expect(within(card).getByText("API call, then Tool, then Not classified.")).toBeInTheDocument();
+  expect(drawingOf(card)!.querySelector('[opacity="0.4"]')).toBeNull();
+  expect(drawingOf(card)!.querySelector('circle[stroke-dasharray="3 3"]')).toBeNull();
 });
 
 test("the trio is said in Spanish too", async () => {
@@ -294,7 +302,7 @@ test("the trio is said in Spanish too", async () => {
     fake.workflows.plantTrio(digest.id, { input: "schedule", process: "approval", output: "notify" });
     await renderSignedIn(fake, () => <WorkflowList />);
     const list = await screen.findByRole("list", { name: "Flujos de trabajo" }, { timeout: 5_000 });
-    expect(within(cardOf(list, "Resumen")).getByRole("img", { name: "Horario, luego Aprobación humana, luego Aviso." })).toBeVisible();
+    expect(within(cardOf(list, "Resumen")).getByText("Horario, luego Aprobación humana, luego Aviso.")).toBeInTheDocument();
   } finally {
     await i18n.changeLanguage("en");
   }

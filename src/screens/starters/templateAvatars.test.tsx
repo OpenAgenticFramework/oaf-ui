@@ -3,7 +3,7 @@
 
 /**
  * Agent templates show a robot (TOKENS.md "Agent avatars"): the template's own, drawn from its slug, on every
- * template surface; the agent made from it gets its own, from the seed the service stores for it, shown once it exists.
+ * template surface (on its Templates card, in LED inside its flow drawing); the agent made from it gets its own, from the seed the service stores for it, shown once it exists.
  * Workflow templates draw no robot for the workflow. No generic bot glyph where an agent template is shown.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -52,15 +52,23 @@ test("a template's robot is drawn from its slug, and only the templates that mak
   expect(makesAgents({ slug: "something-new", kind: "workflow" })).toBe(false);
 });
 
-test("an agent template's card shows its own robot at the card size; a workflow template's card shows none", async () => {
+test("an agent template's card shows its own robot once, inside its flow drawing; no card has a picture by its title", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const agent = (await screen.findByRole("article", { name: "Answers from my documents" }, SLOW)) as HTMLElement;
-  expect(avatars(agent)).toEqual([robotOf(DOCS, 32)]);
+  // The robot of the drawing is the template's: the same shapes as its avatar's, from the same seed (its slug).
+  const drawn = agent.querySelector('[data-illustration="flow"] [data-flow-robot]')!;
+  expect(drawn).toHaveAttribute("data-flow-robot", templateRobotId({ slug: DOCS }));
+  const avatar = document.createElement("div");
+  const { unmount } = render(<AgentRobotAvatar agentId={DOCS} robotSeed={DOCS} size={32} />, { container: avatar });
+  expect(drawn.querySelectorAll("path, circle, rect").length).toBe(avatar.querySelectorAll("svg path, svg circle, svg rect").length);
+  unmount();
+  // Only there (user, 2026-12-30): no avatar and no generic glyph by any title, agent or workflow.
+  expect(avatars(agent)).toHaveLength(0);
   expect(bots(agent)).toHaveLength(0);
   for (const name of ["Newsletter", "Lead finder"]) {
     const workflow = screen.getByRole("article", { name }) as HTMLElement;
     expect(avatars(workflow)).toHaveLength(0);
-    expect(workflow.querySelector("svg.lucide-workflow")).not.toBeNull();
+    expect(workflow.querySelector("svg.lucide-workflow, [data-flow-robot]")).toBeNull();
   }
 });
 

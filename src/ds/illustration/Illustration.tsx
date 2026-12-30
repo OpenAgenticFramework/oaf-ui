@@ -3,7 +3,8 @@
 
 import { useId } from "react";
 import { cn } from "../cn";
-import { DRAWINGS, drawnSizeOf, viewOf, type IllustrationName } from "./drawings";
+import { DRAWINGS, drawnSizeOf, viewOf, type Drawing, type IllustrationName } from "./drawings";
+import { flowShapes, type Flow } from "./flow";
 import "./illustration.css";
 
 /**
@@ -20,23 +21,35 @@ import "./illustration.css";
  * `draw={false}` skips the draw-in (a drawing that is redrawn in place, or a list of cards that would all move).
  * `hideOnPhone` leaves it out under 600 px, where it would push the task below the fold.
  *
+ * `flow` draws a card's flow instead of a named drawing (`flow.tsx`): laid out from the card's data, in the `strip`
+ * size, its tint the flow's. It is still at rest (pass `draw={false}`); while its card (`oaf-flow-host`) is hovered or
+ * holds the focus, a light runs through it from input to output and starts again, transform only, never under reduced
+ * motion.
+ *
  * Sizes are in pixels, not rem: the panel holds a picture of a fixed size, so larger text grows the words around it,
- * never an empty panel. A panel drawing is drawn at 1x and a band at 1.25x, so the dots fall on whole pixels.
+ * never an empty panel. A panel drawing is drawn at 1x and a band or a strip at 1.25x, so the dots fall on whole pixels.
  */
-export function Illustration({ name, draw = true, hideOnPhone = false, className }: { name: IllustrationName; draw?: boolean; hideOnPhone?: boolean; className?: string }) {
+export function Illustration({
+  name,
+  flow,
+  draw = true,
+  hideOnPhone = false,
+  className,
+}: ({ name: IllustrationName; flow?: never } | { flow: Flow; name?: never }) & { draw?: boolean; hideOnPhone?: boolean; className?: string }) {
   // useId may hold characters a `url(#…)` reference does not take (colons, guillemets): letters, digits, _ and - only.
   const id = `oaf-ill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const drawing = DRAWINGS[name];
+  const drawing: Drawing = flow ? { tint: flow.tint, size: "strip", shapes: (grid) => flowShapes(flow, grid) } : DRAWINGS[name];
   const [width, height] = viewOf(drawing.size);
   const [drawnWidth, drawnHeight] = drawnSizeOf(drawing.size);
   const grid = `${id}-grid`;
   const shapes = `${id}-shapes`;
   const reveal = `${id}-reveal`;
+  const sweep = `${id}-sweep`;
   return (
     <span
       aria-hidden="true"
       className={cn("oaf-illustration", hideOnPhone && "oaf-illustration--wide-only", className)}
-      data-illustration={name}
+      data-illustration={flow ? "flow" : name}
       data-tint={drawing.tint}
       data-size={drawing.size}
     >
@@ -63,6 +76,15 @@ export function Illustration({ name, draw = true, hideOnPhone = false, className
           <use href={`#${shapes}`} className="oaf-illustration__trace" />
           <use href={`#${shapes}`} className="oaf-illustration__dots" />
         </g>
+        {flow && (
+          <>
+            {/* The light that runs through a card's flow while the card is hovered or focused (illustration.css). */}
+            <mask id={sweep} maskUnits="userSpaceOnUse" x={-8} y={-8} width={width + 16} height={height + 16}>
+              <rect className="oaf-illustration__sweep-band" x={-30} y={-8} width={24} height={height + 16} />
+            </mask>
+            <use href={`#${shapes}`} className="oaf-illustration__sweep" mask={`url(#${sweep})`} />
+          </>
+        )}
       </svg>
     </span>
   );

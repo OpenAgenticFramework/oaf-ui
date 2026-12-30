@@ -119,9 +119,13 @@ describe("Illustration", () => {
 });
 
 describe("illustration.css modes", () => {
-  test("motion: one draw-in only when motion is allowed, never looping", () => {
-    expect(mediaBlock("(prefers-reduced-motion: no-preference)")).toMatch(/animation: oaf-illustration-draw var\(--oaf-motion-duration-illustrate\)/);
-    expect(css).not.toMatch(/infinite/);
+  test("motion: one draw-in only when motion is allowed, never looping; only a card's flow loops, while its card is pointed at", () => {
+    const motion = mediaBlock("(prefers-reduced-motion: no-preference)");
+    expect(motion).toMatch(/animation: oaf-illustration-draw var\(--oaf-motion-duration-illustrate\)/);
+    // The one loop: a card's flow light, under the card's hover or focus only, one slow cycle (TOKENS.md "Motion").
+    const loops = [...css.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map((m) => m[1].trim());
+    expect(loops).toEqual([".oaf-flow-host:is(:hover, :focus-within) .oaf-illustration__sweep-band"]);
+    expect(motion).toMatch(/animation: oaf-illustration-sweep var\(--oaf-illustration-sweep-cycle\) linear infinite/);
     // Outside that block nothing animates.
     const outside = css.replace(mediaBlock("(prefers-reduced-motion: no-preference)"), "");
     expect(outside).not.toMatch(/animation:/);

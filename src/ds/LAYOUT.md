@@ -176,6 +176,12 @@ Agents, workflows and templates use it.
   only control (a link or a `button`), stretched over the card, named by the item; the card answers hover and press
   with its surface (`bg-surface-hover`, `bg-surface-active`), never a coloured border, and shows the control's focus
   ring around itself. No separate "Use" button (user, 2026-12-29).
+- **A card's flow drawing** (`FlowStrip`, user 2026-12-29): a workflow card and a template card start with the LED
+  drawing of their flow (`Illustration` with `flow`, TOKENS.md "Illustrations"), one size for all (76 px high, 60 on a
+  phone), so titles line up; decorative, under the stretched control, with the flow in words after the title for a
+  screen reader (`FlowSentence`). Beside cards with a drawing, a card without one keeps the space, empty
+  (`FlowStripSpace`), on a wide screen only: a phone's one column has no row to line up with (`layout.md` › Size
+  classes). No picture beside a template's title: an agent template's robot is in its drawing (user, 2026-12-30).
 - **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
   to say, rather than an empty line.
 - **Loading:** `CardGridLoading` waits 300 ms (`LOADING_DELAY_MS`), then draws the 3 px activity bar on its top

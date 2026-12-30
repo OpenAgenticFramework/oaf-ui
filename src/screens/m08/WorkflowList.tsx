@@ -24,13 +24,16 @@
  * carry it, so each card reads it once and the read is kept (`LAST_RUN_STALE_MS`): one small cached read
  * a card, never more. A refused or failed read shows nothing rather than an error per card.
  *
- * **What it takes, does and gives** (morph plan S4): a card whose summary carries a `trio` (oaf-api#164) shows it
- * as its header (`FlowTrio`, as Templates does): the published version's while the workflow is published, its
- * draft's otherwise, as the API sends it; the list asks nothing more for it. A summary with no trio, a null one, or
- * a slug this build does not know shows no header; while another card on the page shows one, it keeps the header's
- * space, empty (`FlowTrioSpace`), so every title in a grid row starts at the same height. A draft whose trio has an
- * unclassified slot shows the incomplete draft state (`isIncompleteDraft`: those slots under construction); only a
- * published workflow whose stored trio still holds unclassified (old data) shows the generic symbol.
+ * **What it takes, does and gives** (morph plan S4; LED drawing, user 2026-12-29): a card whose summary carries a
+ * `trio` (oaf-api#164) starts with its flow drawing (`FlowStrip`, as Templates does), laid out from the trio, which is
+ * all the summary carries (user, 2026-12-30): its input, one step of its process kind, its output. The trio is the
+ * published version's while the workflow is published, its draft's otherwise, as the API sends it; the list asks
+ * nothing more for it. The same flow is said in words after the title for a screen reader (`FlowSentence`). A summary
+ * with no trio, a null one, or a slug this build does not know shows no drawing; while another card on the page shows
+ * one, it keeps the drawing's space, empty (`FlowStripSpace`), so every title in a grid row starts at the same height.
+ * A draft whose trio has an unclassified slot shows the incomplete draft state (`isIncompleteDraft`: those slots dim,
+ * under construction); only a published workflow whose stored trio still holds unclassified (old data) shows the
+ * generic symbol.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus } from "lucide-react";
@@ -45,7 +48,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
-import { FlowSprite, FlowTrio, FlowTrioSpace } from "../../ds/patterns/FlowTrio";
+import { FlowSentence, FlowStrip, FlowStripSpace, flowOfTrio } from "../../ds/patterns/FlowStrip";
 import { FLOW_HOST, isIncompleteDraft, isKnownTrio, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -75,7 +78,7 @@ export const LAST_RUN_STALE_MS = 30_000;
 
 export const WORKFLOWS_PAGE = 25;
 
-/** The header a card shows: the summary's trio, or null with none, a null one, or a slug this build lacks. */
+/** The trio a card draws: the summary's, or null with none, a null one, or a slug this build lacks. */
 export function trioOf(workflow: WorkflowSummary): Trio | null {
   return workflow.trio && isKnownTrio(workflow.trio) ? workflow.trio : null;
 }
@@ -192,8 +195,6 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
           items &&
           items.length > 0 && (
             <>
-              {/* The flow trio's symbols, once for the page (outside the list: a list holds items only). */}
-              {items.some((workflow) => trioOf(workflow)) && <FlowSprite />}
               <CardGrid label={t("workflows.list.title")}>
                 {items.map((workflow) => (
                   <WorkflowCard key={workflow.id} workflow={workflow} date={date} keepSpace={items.some((item) => trioOf(item))} />
@@ -225,16 +226,18 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   );
 }
 
-/** One workflow's card: its trio as the header when the summary has one, its name, state, last run and last change. */
+/** One workflow's card: its flow drawing when the summary has a trio, its name, state, last run and last change. */
 function WorkflowCard({ workflow, date, keepSpace }: { workflow: WorkflowSummary; date: Intl.DateTimeFormat; keepSpace: boolean }) {
   const t = useT();
   const trio = trioOf(workflow);
+  const flow = trio && flowOfTrio(trio, isIncompleteDraft(workflow.state, trio));
   return (
     <LinkCard
       href={`/workflows/${encodeURIComponent(workflow.id)}`}
       title={workflow.name}
       className={trio ? FLOW_HOST : undefined}
-      header={trio ? <FlowTrio trio={trio} incomplete={isIncompleteDraft(workflow.state, trio)} /> : keepSpace && <FlowTrioSpace />}
+      header={flow ? <FlowStrip flow={flow} /> : keepSpace && <FlowStripSpace />}
+      description={flow && <FlowSentence flow={flow} />}
       status={<WorkflowStateBadge state={workflow.state} />}
       facts={[
         { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },

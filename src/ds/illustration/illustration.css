@@ -37,10 +37,30 @@
   width: 100%;
   height: var(--oaf-illustration-band-height);
 }
+/* a card's flow (`flow`): a strip as wide as the card, the drawing at 1.25x (250 by 60); 60 high, at 1x, on a phone
+   (tokens.css). The card is the one container: the panel keeps its fill, not a second edge (forced colours keep it). */
+.oaf-illustration[data-size="strip"] {
+  width: 100%;
+  height: var(--oaf-illustration-strip-height);
+}
+.oaf-illustration[data-size="strip"] .oaf-illustration__svg {
+  width: var(--oaf-illustration-strip-drawing-width);
+  height: var(--oaf-illustration-strip-drawing-height);
+}
+@media (forced-colors: none) {
+  .oaf-illustration[data-size="strip"] { border-color: transparent; }
+}
+/* The strip's space, empty, for a card without a drawing in a grid row of cards with one (titles line up). On a phone
+   the grid is one column: no row to line up with, so it keeps no space (below). */
+.oaf-illustration-space {
+  display: block;
+  height: var(--oaf-illustration-strip-height);
+}
 /* On a phone: left out where it would push the task down (`hideOnPhone`); a Home card folds to one line, so its band
    is a thumbnail beside the title with the drawing at 72 by 34 (approved mockup). */
 @media (max-width: 599px) {
   .oaf-illustration--wide-only { display: none; }
+  .oaf-illustration-space { display: none; }
   .oaf-illustration[data-size="band"] {
     width: var(--oaf-illustration-thumb-width);
     height: var(--oaf-illustration-thumb-height);
@@ -93,10 +113,36 @@
   .oaf-illustration__reveal {
     animation: oaf-illustration-draw var(--oaf-motion-duration-illustrate) var(--oaf-motion-ease-out) both;
   }
+  /* a card's flow: the light, only while its card is hovered or focused (below) */
+  .oaf-flow-host:is(:hover, :focus-within) .oaf-illustration__sweep {
+    opacity: 1;
+  }
+  .oaf-flow-host:is(:hover, :focus-within) .oaf-illustration__sweep-band {
+    animation: oaf-illustration-sweep var(--oaf-illustration-sweep-cycle) linear infinite;
+  }
 }
 @keyframes oaf-illustration-draw {
   from {
     transform: scaleX(0);
+  }
+}
+
+/* A card's flow: still at rest. While its card (`oaf-flow-host`) is hovered or holds the focus, a light runs through it
+   left to right, input to output (the data-flow direction): a band of larger dots, a mask moved by transform only, one
+   cycle of --oaf-illustration-sweep-cycle, again while it lasts (its animation is in the reduced-motion block above).
+   Nothing moves under reduced motion; the chevrons drawn at rest keep the direction. The band starts left of the view
+   box and ends right of it (the strip's 200 units). */
+.oaf-illustration__sweep {
+  stroke-width: calc(var(--oaf-illustration-dot-size) * 1.6);
+  stroke-dasharray: 0 var(--oaf-illustration-dot-pitch);
+  opacity: 0;
+}
+.oaf-illustration__sweep-band {
+  fill: currentColor;
+}
+@keyframes oaf-illustration-sweep {
+  to {
+    transform: translateX(236px);
   }
 }
 
@@ -120,6 +166,10 @@
   .oaf-illustration__dots {
     display: none;
   }
+  .oaf-illustration__sweep {
+    stroke-dasharray: none;
+    stroke-width: var(--oaf-illustration-stroke-more);
+  }
 }
 
 /* Forced colours: solid lines in the system ink on the system ground; no dots, grid, glow or wash. */
@@ -140,5 +190,9 @@
   }
   .oaf-illustration__dots {
     display: none;
+  }
+  .oaf-illustration__sweep {
+    stroke-dasharray: none;
+    stroke-width: var(--oaf-illustration-stroke-more);
   }
 }
