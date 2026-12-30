@@ -87,6 +87,84 @@ test("a_message_sent_before_the_version_is_read_waits_and_goes_without_a_thread_
   expect(fake.requestsTo("/v1/runs", "POST")[0].body).not.toHaveProperty("thread_key");
   await waitFor(() => expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe(""));
   expect(screen.queryByRole("alert")).toBeNull();
+  // Still one: no late second message once things settle.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+});
+
+test("focus_on_send_when_pressed_early_moves_to_the_new_box_after_the_swap", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await userEvent.type(await earlyBox(), "hello");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: /Send/ }));
+
+  version.release();
+  expect(await screen.findByTestId("chat-memory")).toBeInTheDocument();
+  // The Send that had focus went with its conversation: the new box takes it, not the page.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Your message")));
+  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
+});
+
+test("focus_moved_off_the_composer_to_nothing_is_not_pulled_back_by_the_swap", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const box = await earlyBox();
+  await userEvent.type(box, "hello");
+  // A click on a blank part of the page: focus goes to nothing while the box is still there.
+  box.blur();
+  await Promise.resolve();
+  expect(document.activeElement).toBe(document.body);
+
+  version.release();
+  expect(await screen.findByTestId("chat-memory")).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe(document.body);
+  expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe("hello");
+});
+
+test("a_held_message_goes_with_its_words_at_the_press_and_words_typed_while_it_waits_are_the_next_message", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: true });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const box = await earlyBox();
+  await userEvent.type(box, "hello");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  await userEvent.type(box, " and more");
+  expect(box.value).toBe("hello and more");
+
+  version.release();
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1));
+  expect((fake.requestsTo("/v1/runs", "POST")[0].body as Record<string, unknown>).input).toEqual({ message: "hello" });
+  // The box keeps what was typed after the press, as it does while any message is sending.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect((screen.getByLabelText("Your message") as HTMLTextAreaElement).value).toBe("hello and more");
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+});
+
+test("a_file_attached_before_the_version_is_read_survives_the_swap_and_goes_with_the_held_message", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const version = holdVersionRead(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const box = await earlyBox();
+  await userEvent.upload(screen.getByTestId("attach-input"), new File(["%PDF"], "invoice.pdf", { type: "application/pdf" }));
+  await userEvent.type(box, "Read it");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  version.release();
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1));
+  const sent = fake.requestsTo("/v1/runs", "POST")[0].body as Record<string, unknown>;
+  expect(sent).not.toHaveProperty("thread_key");
+  expect(sent.input).toMatchObject({ message: "Read it", files: [expect.objectContaining({ name: "invoice.pdf" })] });
+  expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(1);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
 });
 
 test("a_message_sent_before_the_version_is_read_goes_in_its_thread_to_one_that_remembers", async () => {

@@ -362,8 +362,8 @@ export function ChatPanel({
  * then gets `RunChat` in its place (a version that could not be read, `null`, keeps `Chat`, as before). The words and files in the composer are kept here, above both, so
  * the swap carries them over instead of dropping them with the conversation that goes. A message sent
  * before the version is read is held, the composer showing it is sending, and goes once it is known:
- * with a thread to a version that remembers, as its own run to one that does not. Focus in the box moves
- * to the box that replaces it.
+ * with a thread to a version that remembers, as its own run to one that does not. Focus in the composer
+ * (the box, Send, the files) moves to the box that replaces it.
  */
 function PublishedChat({
   agent,
@@ -389,15 +389,16 @@ function PublishedChat({
 }) {
   const [text, setText] = useState("");
   const attachments = useAttachments({ kind: "agent", id: agent.id });
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<string | null>(null);
   const composer = { text, onTextChange: setText, attachments, held, onHeld: setHeld };
   const runChat = publishedMemory === false && version !== null;
-  // Whether the person is in the message box: the box that replaces it takes the focus, caret at the end,
-  // so the next keys land in it. Focus moving to another element is a choice; the box going away is not.
+  // Whether the person is in the composer (the box, Send, the files): the box that replaces it takes the
+  // focus, caret at the end, so the next keys land in it. Focus moving to another element, or to nothing
+  // (a click on a blank part of the page), is a choice; the composer going away is not.
   const frame = useRef<HTMLDivElement>(null);
-  const inBox = useRef(false);
+  const inComposer = useRef(false);
   useLayoutEffect(() => {
-    if (!inBox.current) return;
+    if (!inComposer.current) return;
     const box = frame.current?.querySelector<HTMLTextAreaElement>('form[data-testid="composer"] textarea');
     const active = document.activeElement;
     if (!box || (active !== null && active !== document.body)) return;
@@ -410,10 +411,19 @@ function PublishedChat({
       ref={frame}
       className="contents"
       onFocus={(e) => {
-        inBox.current = e.target instanceof HTMLTextAreaElement && e.target.closest('form[data-testid="composer"]') !== null;
+        inComposer.current = e.target instanceof Element && e.target.closest('form[data-testid="composer"]') !== null;
       }}
       onBlur={(e) => {
-        if (e.relatedTarget !== null) inBox.current = false;
+        if (e.relatedTarget !== null) {
+          inComposer.current = false;
+          return;
+        }
+        // Focus to nothing: the person left (the element is still there, and no longer focused) or the
+        // composer went with its conversation (the element is gone). A window losing focus keeps it focused.
+        const left = e.target;
+        queueMicrotask(() => {
+          if (left.isConnected && document.activeElement !== left) inComposer.current = false;
+        });
       }}
     >
       {runChat ? (
@@ -588,13 +598,13 @@ export function RunChat({
   }, [request]);
   // A message sent before the version was read (oaf-ui#340) goes now, after this render's commit;
   // StrictMode's second run of the effect cancels the first one's send.
-  const held = shared?.held === true;
+  const held = shared?.held ?? null;
   const onHeld = shared?.onHeld;
   useEffect(() => {
-    if (!held) return;
+    if (held === null) return;
     const timer = setTimeout(() => {
-      onHeld?.(false);
-      void sendNow.current();
+      onHeld?.(null);
+      void sendNow.current(held);
     });
     return () => clearTimeout(timer);
   }, [held, onHeld]);

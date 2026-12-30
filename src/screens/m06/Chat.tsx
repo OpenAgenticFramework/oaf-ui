@@ -104,15 +104,15 @@ export { TURNS_WAIT, type TurnsWait };
 
 /**
  * The composer's words and files kept above the conversation (oaf-ui#340), so they survive when the agent
- * page puts another conversation in its place; `held` is a message sent before the panel knew which
- * conversation it is, to go once it does.
+ * page puts another conversation in its place; `held` is the words of a message sent before the panel
+ * knew which conversation it is, as they were at the press, to go once it does (null: none held).
  */
 export interface SharedComposer {
   text: string;
   onTextChange: Dispatch<SetStateAction<string>>;
   attachments: Attachments;
-  held: boolean;
-  onHeld(held: boolean): void;
+  held: string | null;
+  onHeld(held: string | null): void;
 }
 
 /** `listThreads` a page at a time: the newest first, older ones on request. */
@@ -509,7 +509,7 @@ export function Chat({
   const setQuestion = shared?.onTextChange ?? setOwnQuestion;
   const ownAttachments = useAttachments({ kind: "agent", id: agent.id });
   const attachments = shared?.attachments ?? ownAttachments;
-  const held = shared?.held === true;
+  const held = shared?.held ?? null;
   const [sending, setSending] = useState(false);
   /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
   const [outgoing, setOutgoing] = useState<string | null>(null);
@@ -563,9 +563,10 @@ export function Chat({
   /** Sends `text` and the attached files (or, for a turn that timed out and is tried again, its own: `given`). */
   const send = async (text: string = question, given?: readonly FileRef[]) => {
     if (!canAsk || busy || text.trim() === "") return;
-    // Not yet known to be the conversation that answers (oaf-ui#340): the message waits, words and all.
+    // Not yet known to be the conversation that answers (oaf-ui#340): the message waits, its words as
+    // they are now; words typed while it waits are the next message, as while any message is sending.
     if (hold && shared) {
-      shared.onHeld(true);
+      shared.onHeld(text);
       return;
     }
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
@@ -623,10 +624,10 @@ export function Chat({
   });
   const onHeld = shared?.onHeld;
   useEffect(() => {
-    if (!held || hold) return;
+    if (held === null || hold) return;
     const timer = setTimeout(() => {
-      onHeld?.(false);
-      void sendNow.current();
+      onHeld?.(null);
+      void sendNow.current(held);
     });
     return () => clearTimeout(timer);
   }, [held, hold, onHeld]);
@@ -875,11 +876,11 @@ export function Chat({
           onChange={setQuestion}
           onSend={() => void send()}
           disabled={!decided}
-          busy={busy}
-          sending={sending || held}
+          busy={busy || held !== null}
+          sending={sending || held !== null}
           context={context}
           placeholder={placeholder}
-          attach={<AttachFiles attachments={attachments} disabled={!decided || busy} />}
+          attach={<AttachFiles attachments={attachments} disabled={!decided || busy || held !== null} />}
         />
       )}
     </section>
