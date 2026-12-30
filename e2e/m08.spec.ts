@@ -152,9 +152,18 @@ test("an admin takes over a locked draft and edits it", async ({ page }) => {
   const outline = page.getByRole("region", { name: "Outline of Invoice review" });
   await outline.getByLabel("Kind").selectOption({ label: "Filter" });
   await outline.getByRole("button", { name: "Add step" }).click();
+  // The save itself, not the status: the status already reads "saved" when the page opens, so waiting on it alone can
+  // pass before the autosave has sent anything.
+  await expect
+    .poll(
+      async () => {
+        const { locked, saves } = await planted(page);
+        return saves[locked]?.at(-1)?.nodes.map((n) => n.id) ?? [];
+      },
+      { timeout: 10_000 },
+    )
+    .toEqual(["start", "notify", "filter"]);
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
-  const { locked, saves } = await planted(page);
-  expect(saves[locked].at(-1)!.nodes.map((n) => n.id)).toEqual(["start", "notify", "filter"]);
 });
 
 test("a builder is not offered Take over, and a viewer is offered no edit at all", async ({ page }) => {
