@@ -67,4 +67,6 @@ test("If-Match reads the revision only: the tag before a robot change still save
   // A bare revision and a weak tag are read too.
   expect((await patch(client, agent.id, String(agent.revision), { purpose: "Bare." })).response.status).toBe(200);
   expect((await patch(client, agent.id, `W/"${agent.revision}"`, { purpose: "Weak." })).response.status).toBe(200);
+  // The robot part is read in any case, and not compared.
+  expect((await patch(client, agent.id, `"${agent.revision}-ABCDEF0123456789"`, { purpose: "Upper." })).response.status).toBe(200);
 });

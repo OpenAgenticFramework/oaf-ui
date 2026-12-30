@@ -3327,8 +3327,8 @@ export class FakeApi {
     if (sub === "" && req.method === "GET") {
       // ADR 0008 point 3: the viewer's poll. The tag is the draft revision alone, so a lock taken or
       // freed without a save answers 304 as the service's does.
-      // The whole tag is compared (spaces and a weak `W/` dropped): a robot change alone answers 200.
-      if (req.headers.get("if-none-match")?.replace(/\s/g, "").replace(/^W\//, "") === this.agentRevisions.get(id)) return new Response(null, { status: 304, headers: etag() });
+      // The whole tag is compared (outer spaces and a weak `W/` dropped): a robot change alone answers 200.
+      if (req.headers.get("if-none-match")?.trim().replace(/^W\//, "") === this.agentRevisions.get(id)) return new Response(null, { status: 304, headers: etag() });
       const allowed = this.agentAllowedActions.get(id);
       return json(allowed ? { ...this.agentView(agent), allowed_actions: allowed } : this.agentView(agent), 200, etag());
     }
@@ -4590,9 +4590,12 @@ export class FakeApi {
     return thread;
   }
 
-  /** `If-Match` names the revision only (oaf-api#209): `"<rev>-<hex 1..16>"`, `"<rev>"` or a bare `<rev>`, optionally weak. */
+  /**
+   * `If-Match` names the revision only (oaf-api#209, `_TAG`): `"<rev>-<hex 1..16, any case>"`, `"<rev>"` or a bare
+   * `<rev>`, optionally weak; the robot part is not compared.
+   */
   private staleDraft(req: RecordedRequest, agentId: string): Response | null {
-    const sent = /^(?:W\/)?"?(\d+)(?:-[0-9a-f]{1,16})?"?$/.exec(req.headers.get("if-match")?.trim() ?? "");
+    const sent = /^(?:W\/)?"?(\d{1,19})(?:-[0-9a-fA-F]{1,16})?"?$/.exec(req.headers.get("if-match")?.trim() ?? "");
     if (sent && Number(sent[1]) === this.agentRevisionNumbers.get(agentId)) return null;
     return errorResponse(412, "agent.stale_draft");
   }
