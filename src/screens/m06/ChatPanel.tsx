@@ -356,14 +356,31 @@ export function ChatPanel({
   );
 }
 
+const COMPOSER = 'form[data-testid="composer"]';
+
+/** Focus in the composer: the box (or Send, which hands over to it), or another control by its name. */
+type ComposerFocus = "box" | { control: string };
+
+/** A control's name as people hear it, to find its twin in the composer that replaces it. */
+function controlName(button: HTMLButtonElement): string {
+  return button.getAttribute("aria-label") ?? button.textContent ?? "";
+}
+
+function composerFocus(target: EventTarget): ComposerFocus | null {
+  if (!(target instanceof Element) || target.closest(COMPOSER) === null) return null;
+  if (target instanceof HTMLTextAreaElement || (target instanceof HTMLButtonElement && target.type === "submit")) return "box";
+  return target instanceof HTMLButtonElement ? { control: controlName(target) } : null;
+}
+
 /**
  * **The published version's conversation, whichever it turns out to be** (oaf-ui#340). Until the version
  * is read (`publishedMemory` undefined) it is the thread-keeping `Chat`; a version that does not remember
  * then gets `RunChat` in its place (a version that could not be read, `null`, keeps `Chat`, as before). The words and files in the composer are kept here, above both, so
  * the swap carries them over instead of dropping them with the conversation that goes. A message sent
  * before the version is read is held, the composer showing it is sending, and goes once it is known:
- * with a thread to a version that remembers, as its own run to one that does not. Focus in the box moves
- * to the box that replaces it.
+ * with a thread to a version that remembers, as its own run to one that does not. Focus in the box or on
+ * Send moves to the box that replaces it; focus on another of the composer's controls (Attach files, a
+ * file's Remove) moves to the same control in the composer that replaces it.
  */
 function PublishedChat({
   agent,
@@ -389,20 +406,25 @@ function PublishedChat({
 }) {
   const [text, setText] = useState("");
   const attachments = useAttachments({ kind: "agent", id: agent.id });
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<string | null>(null);
   const composer = { text, onTextChange: setText, attachments, held, onHeld: setHeld };
   const runChat = publishedMemory === false && version !== null;
-  // Whether the person is in the message box: the box that replaces it takes the focus, caret at the end,
-  // so the next keys land in it. Focus moving to another element is a choice; the box going away is not.
+  // Where the person is in the composer. In the box or on Send, the box that replaces it takes the focus,
+  // caret at the end, so the next keys land in it; on another control (Attach files, a file's Remove), the
+  // same control in the new composer does. Focus moving to another element, or to nothing (a click on a
+  // blank part of the page), is a choice; the composer going away is not.
   const frame = useRef<HTMLDivElement>(null);
-  const inBox = useRef(false);
+  const inComposer = useRef<ComposerFocus | null>(null);
   useLayoutEffect(() => {
-    if (!inBox.current) return;
-    const box = frame.current?.querySelector<HTMLTextAreaElement>('form[data-testid="composer"] textarea');
+    const was = inComposer.current;
+    const form = frame.current?.querySelector<HTMLFormElement>(COMPOSER);
     const active = document.activeElement;
-    if (!box || (active !== null && active !== document.body)) return;
-    box.focus();
-    box.setSelectionRange(box.value.length, box.value.length);
+    if (!was || !form || (active !== null && active !== document.body)) return;
+    if (was === "box") {
+      const box = form.querySelector("textarea");
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    } else [...form.querySelectorAll("button")].find((button) => controlName(button) === was.control)?.focus();
   }, [runChat]);
   return (
     // `contents`: no box of its own, so the composer's dock keeps the conversation as its frame.
@@ -410,10 +432,19 @@ function PublishedChat({
       ref={frame}
       className="contents"
       onFocus={(e) => {
-        inBox.current = e.target instanceof HTMLTextAreaElement && e.target.closest('form[data-testid="composer"]') !== null;
+        inComposer.current = composerFocus(e.target);
       }}
       onBlur={(e) => {
-        if (e.relatedTarget !== null) inBox.current = false;
+        if (e.relatedTarget !== null) {
+          inComposer.current = null;
+          return;
+        }
+        // Focus to nothing: the person left (the element is still there, and no longer focused) or the
+        // composer went with its conversation (the element is gone). A window losing focus keeps it focused.
+        const left = e.target;
+        queueMicrotask(() => {
+          if (left.isConnected && document.activeElement !== left) inComposer.current = null;
+        });
       }}
     >
       {runChat ? (
@@ -588,13 +619,13 @@ export function RunChat({
   }, [request]);
   // A message sent before the version was read (oaf-ui#340) goes now, after this render's commit;
   // StrictMode's second run of the effect cancels the first one's send.
-  const held = shared?.held === true;
+  const held = shared?.held ?? null;
   const onHeld = shared?.onHeld;
   useEffect(() => {
-    if (!held) return;
+    if (held === null) return;
     const timer = setTimeout(() => {
-      onHeld?.(false);
-      void sendNow.current();
+      onHeld?.(null);
+      void sendNow.current(held);
     });
     return () => clearTimeout(timer);
   }, [held, onHeld]);
@@ -660,9 +691,10 @@ export function RunChat({
         onChange={setQuestion}
         onSend={() => void send()}
         inputRef={composer}
-        attach={<AttachFiles attachments={attachments} disabled={busy} />}
-        busy={busy}
-        sending={sending}
+        // A message held before the swap (oaf-ui#340) waits for its timer: Send and the files wait with it.
+        attach={<AttachFiles attachments={attachments} disabled={busy || held !== null} />}
+        busy={busy || held !== null}
+        sending={sending || held !== null}
         context={context}
         draft={draft}
         placeholder={draft ? t("agent_page.chat.draft_placeholder") : placeholder}
