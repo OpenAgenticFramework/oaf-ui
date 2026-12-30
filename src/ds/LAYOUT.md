@@ -578,7 +578,7 @@ state.
 ```
 
 Props: `label` · `value` (the agent's id; `undefined` or `""` is none) · `agents` (`AgentChoice`: `id`, `name`,
-`pictureFileId?`, `published`, `version`; `undefined` while the list is read) · `onChange(id)` · `disabled?` ·
+`robotSeed?` (the stored robot seed the avatar is drawn from, #339), `pictureFileId?`, `published`, `version`; `undefined` while the list is read) · `onChange(id)` · `disabled?` ·
 `pageSize?` (8). The screen reads the list (the workflow step uses the shared agent directory,
 `ds/avatar/directory.ts`, the read that also names the step on the canvas) and decides what a failed read shows: the
 step falls back to the text box it had.
