@@ -197,13 +197,15 @@ export function AssistantChat({
     toggled.current = true;
     setConversationShown(shown);
   };
-  // A request arriving while the person is in the conversation hides what held their focus: it moves to Show
-  // conversation, the control that stands in for it, never to the page's body (review of oaf-ui#349). The
-  // browser may already have dropped it by the time this runs, so where it last was is kept as well.
+  // A request arriving while the person is in the conversation hides what held their focus (Messages, or its
+  // New messages pill beside it): it moves to Show conversation, the control that stands in for it, never to
+  // the page's body (reviews of oaf-ui#349 and #360). The whole of what hides counts, not only the Messages
+  // region. The browser may already have dropped the focus by the time this runs, so where it last was is
+  // kept as well.
   const focusInHistory = useRef(false);
   useEffect(() => {
     const track = () => {
-      focusInHistory.current = !!document.getElementById(historyId)?.contains(document.activeElement);
+      focusInHistory.current = inHistory(historyId, document.activeElement);
     };
     document.addEventListener("focusin", track);
     return () => document.removeEventListener("focusin", track);
@@ -214,7 +216,7 @@ export function AssistantChat({
     wasRequestFirst.current = requestFirst;
     if (!arrived || toggled.current) return;
     const active = document.activeElement;
-    const held = !!active && !!document.getElementById(historyId)?.contains(active);
+    const held = inHistory(historyId, active);
     if (held || ((!active || active === document.body) && focusInHistory.current)) showRef.current?.focus();
     focusInHistory.current = false;
   }, [requestFirst, historyId]);
@@ -459,6 +461,11 @@ export function AssistantChat({
       )}
     </section>
   );
+}
+
+/** Whether `el` is anywhere in the conversation that steps away: its Messages region or the pill beside it. */
+function inHistory(historyId: string, el: Element | null): boolean {
+  return !!el && !!document.getElementById(historyId)?.closest("[data-sticky-scroll-root]")?.contains(el);
 }
 
 /**

@@ -593,6 +593,38 @@ test("on a phone a request arriving while the person reads the conversation leav
   await expect(chat(page).getByTestId("conversation-status")).toHaveText("A request is waiting for you to approve or reject. The conversation is hidden until you answer.");
 });
 
+test("on a phone a request arriving while the New messages pill has the focus moves it to Show conversation", async ({ page }) => {
+  // Review of #360: the pill sits beside the Messages region, inside what hides, and its focus went to the
+  // page's body when a request arrived.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  await build(page, PLAIN);
+  await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
+  await panel(page).getByRole("button", { name: "Open Assistant" }).click();
+  await expect(card(page)).toBeVisible();
+  await reject(page, card(page));
+  const messages = chat(page).getByRole("region", { name: "Messages" });
+  const box = chat(page).getByLabel("Message the assistant");
+  // A conversation longer than its region, read from the top while new messages come in.
+  for (let i = 0; i < 4; i++) {
+    await box.fill("Make it more formal.");
+    await chat(page).getByRole("button", { name: "Send" }).click();
+    await expect(messages.getByText("Done: it now writes formally.")).toHaveCount(i + 1, { timeout: 10_000 });
+  }
+  await expect.poll(() => messages.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  await messages.evaluate((el) => el.scrollTo({ top: 0 }));
+  await box.fill("Make it more formal.");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  const pill = chat(page).getByRole("button", { name: /New messages/ });
+  await expect(pill).toBeVisible({ timeout: 10_000 });
+  await pill.focus();
+  await page.evaluate(() => (window as unknown as { __oafAskBeforeCall(subject: string, tool: string): void }).__oafAskBeforeCall("Approve agents.add_tool", "agents.add_tool"));
+  await expect(card(page)).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  expect(await page.evaluate(() => document.activeElement?.tagName), "the focus is not dropped on the page's body").not.toBe("BODY");
+  await expect(chat(page).getByRole("button", { name: "Show conversation" })).toBeFocused();
+});
+
 test("on a phone with text at 200 % the request keeps its floor and the sheet scrolls to it", async ({ page }) => {
   // oaf-ui#326 review: with large text the sheet's head alone fills most of the screen (#352). The request
   // keeps a floor (12rem, or 45 % of the view) instead of being squeezed to nothing (0 px before); the sheet
@@ -621,4 +653,20 @@ test("beside the diagram a waiting request leaves the conversation and the box a
   await expect(chat(page).getByTestId("sticky-scroll")).toBeVisible();
   expect((await chat(page).getByTestId("sticky-scroll").boundingBox())!.height).toBeGreaterThanOrEqual(128);
   await expect(chat(page).getByLabel("Message the assistant")).toHaveAttribute("rows", "4");
+  // Its "Waiting for you" link centres the card in the dock, as before oaf-ui#360 (only the phone's sheet
+  // brings it from its start).
+  const dock = panel(page).getByTestId("builder-requests");
+  await chat(page).getByTestId("waiting-for-you").getByRole("button", { name: /^Test / }).click();
+  await expect(card(page)).toBeFocused();
+  await settled(page);
+  const centred = await dock.evaluate((el) => {
+    const c = el.querySelector("[data-testid=approval-card]")!.getBoundingClientRect();
+    const d = el.getBoundingClientRect();
+    // The middle of what the dock shows past its scroll padding (above the sticky actions).
+    const style = getComputedStyle(el);
+    const [padTop, padBottom] = [parseFloat(style.scrollPaddingTop) || 0, parseFloat(style.scrollPaddingBottom) || 0];
+    return { scrolled: el.scrollTop, off: Math.abs(c.top + c.height / 2 - (d.top + padTop + (el.clientHeight - padTop - padBottom) / 2)) };
+  });
+  expect(centred.scrolled, "the dock scrolled to the card's middle").toBeGreaterThan(0);
+  expect(centred.off, "the card's middle is the dock's").toBeLessThanOrEqual(2);
 });

@@ -62,24 +62,35 @@ export async function expectLogMatchesCalls(lines: Locator, calls: () => Promise
 
 /**
  * How much of an element a person can see where it stands: its box cut by every ancestor that clips it (the
- * sheet's scroll, the dock's) and by the window, and whether a press at the middle of what is left lands on it.
- * A bounding box alone says nothing of the scroll containers around it (review of oaf-ui#349).
+ * sheet's scroll, the dock's) and by the window, in both dimensions, and whether a press inside what is left
+ * lands on it (at its middle, or `at: "top"` a few pixels under its visible top, for text a sticky row may
+ * cover lower down). `room` is the clipped area itself, element aside: what the screen can show at most.
+ * A bounding box alone says nothing of the scroll containers around it (reviews of oaf-ui#349 and #360).
  */
-export async function seenOf(target: Locator) {
-  return target.evaluate((el) => {
+export async function seenOf(target: Locator, { at = "middle" }: { at?: "middle" | "top" } = {}) {
+  return target.evaluate((el, at) => {
     const r = el.getBoundingClientRect();
-    let [top, bottom, left, right] = [r.top, r.bottom, r.left, r.right];
+    let [cTop, cBottom, cLeft, cRight] = [0, window.innerHeight, 0, window.innerWidth];
     for (let a = el.parentElement; a; a = a.parentElement) {
       const style = getComputedStyle(a);
       if (style.overflowX === "visible" && style.overflowY === "visible") continue;
       const b = a.getBoundingClientRect();
-      [top, bottom, left, right] = [Math.max(top, b.top), Math.min(bottom, b.bottom), Math.max(left, b.left), Math.min(right, b.right)];
+      [cTop, cBottom, cLeft, cRight] = [Math.max(cTop, b.top), Math.min(cBottom, b.bottom), Math.max(cLeft, b.left), Math.min(cRight, b.right)];
     }
-    [top, bottom, left, right] = [Math.max(top, 0), Math.min(bottom, window.innerHeight), Math.max(left, 0), Math.min(right, window.innerWidth)];
-    const visible = Math.max(0, bottom - top) * (right > left ? 1 : 0);
-    const hit = visible > 0 ? document.elementFromPoint((left + right) / 2, (top + bottom) / 2) : null;
-    return { height: r.height, visible, hit: hit !== null && el.contains(hit) };
-  });
+    const [top, bottom, left, right] = [Math.max(r.top, cTop), Math.min(r.bottom, cBottom), Math.max(r.left, cLeft), Math.min(r.right, cRight)];
+    const [visibleHeight, visibleWidth] = [Math.max(0, bottom - top), Math.max(0, right - left)];
+    const y = at === "top" ? top + Math.min(8, visibleHeight / 2) : (top + bottom) / 2;
+    const hit = visibleHeight > 0 && visibleWidth > 0 ? document.elementFromPoint((left + right) / 2, y) : null;
+    return {
+      height: r.height,
+      width: r.width,
+      visibleHeight,
+      visibleWidth,
+      roomHeight: Math.max(0, cBottom - cTop),
+      roomWidth: Math.max(0, cRight - cLeft),
+      hit: hit !== null && el.contains(hit),
+    };
+  }, at);
 }
 
 /**
@@ -106,11 +117,25 @@ async function reveal(target: Locator) {
   });
 }
 
-/** The control is whole where a person sees it, and a press on it reaches it. */
+/**
+ * The control is whole where a person sees it, in both dimensions, and a press on it reaches it. Where the
+ * screen itself is smaller than the control (the sheet's content under its head at 200 % text: 83.5 px in
+ * WebKit for an 88 px button, #352), as much of it as the screen can show.
+ */
 async function expectWhole(target: Locator, name: string) {
   const seen = await seenOf(target);
-  expect(seen.visible, `${name} is whole where it can be seen`).toBeGreaterThanOrEqual(seen.height - 0.5);
+  expect(seen.visibleHeight, `${name} is whole, top to bottom, where it can be seen`).toBeGreaterThanOrEqual(Math.min(seen.height, seen.roomHeight) - 0.5);
+  expect(seen.visibleWidth, `${name} is whole, side to side, where it can be seen`).toBeGreaterThanOrEqual(Math.min(seen.width, seen.roomWidth) - 0.5);
   expect(seen.hit, `a press on ${name} reaches it`).toBe(true);
+}
+
+/** Text a person can read where it stands: scrolled to its start, on screen, and not covered there. */
+async function expectReadable(target: Locator, name: string) {
+  await target.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const seen = await seenOf(target, { at: "top" });
+  expect(seen.visibleHeight, `${name}: at least a line shows`).toBeGreaterThanOrEqual(Math.min(16, seen.height));
+  expect(seen.visibleWidth, `${name}: whole side to side`).toBeGreaterThanOrEqual(Math.min(seen.width, seen.roomWidth) - 0.5);
+  expect(seen.hit, `${name}: not covered where it shows`).toBe(true);
 }
 
 /**
@@ -120,7 +145,7 @@ async function expectWhole(target: Locator, name: string) {
  * passed on a 38 px strip that showed only the buttons' top edges. Measure once the sheet has stopped moving.
  * `minHeight` raises the dock's floor (large text), where a long title may run under the sticky actions
  * (`wholeTitle: false`) and the screen may hold one button at a time (`together: false`): each is then
- * scrolled to, as a person would, and the title too.
+ * scrolled to, as a person would, and the title and the request's words too.
  */
 export async function expectRequestReadable(
   page: Page,
@@ -129,6 +154,8 @@ export async function expectRequestReadable(
   const dock = builderPanel(page).getByTestId("builder-requests");
   const card = dock.getByTestId("approval-card");
   const [approveButton, rejectButton, heading] = [card.getByRole("button", { name: "Approve" }), card.getByRole("button", { name: "Reject" }), card.getByRole("heading").first()];
+  // What the request says it will do: the line under its title.
+  const words = card.getByTestId("approval-description");
   // With large text the panel scrolls: bring the dock's foot (its Approve and Reject) into view.
   if (minHeight === undefined) await dock.scrollIntoViewIfNeeded();
   else await dock.evaluate((el) => el.scrollIntoView({ block: "end" }));
@@ -148,13 +175,15 @@ export async function expectRequestReadable(
   if (together) {
     for (const [name, button] of [["Approve", approveButton], ["Reject", rejectButton]] as const) await expectWhole(button, name);
     expect((await seenOf(heading)).hit, "the title can be seen above them").toBe(true);
+    expect((await seenOf(words, { at: "top" })).hit, "the request's words start above them").toBe(true);
     return;
   }
-  // One at a time: the screen is the sheet's head and a little of the dock. Each is reached by scrolling.
+  // One at a time: the screen is the sheet's head and a little of the dock. Each is reached by scrolling, and
+  // so are the request's title and words.
   for (const [name, button] of [["Approve", approveButton], ["Reject", rejectButton]] as const) {
     await reveal(button);
     await expectWhole(button, name);
   }
-  await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
-  expect((await seenOf(heading)).hit, "the title is reached by scrolling").toBe(true);
+  await expectReadable(heading, "the title");
+  await expectReadable(words, "the request's words");
 }

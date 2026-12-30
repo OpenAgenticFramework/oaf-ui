@@ -250,16 +250,23 @@ section.oaf-approval-dock[aria-labelledby]
   makes the sheet scroll, and the request is never squeezed to a strip. At 390×844 with default text the
   builder's dock is 192 px, with the title, the first lines of the words and both buttons whole. Show
   conversation brings the conversation back above the dock (the sheet scrolls), and its "Waiting for you"
-  link scrolls the sheet to the card's start and focuses it. With text at 200 % the sheet's head leaves
-  about 130 px below it (#352): the dock keeps its 380 px floor and each of Approve and Reject is reached by
-  scrolling the sheet. Wider panels keep the conversation's own height (at least 128 px) and the composer's
+  link scrolls the sheet to the card's start and focuses it (wider panels centre the card, as before). With text at 200 % the sheet's head leaves
+  about 127 px below it in Chromium and 83.5 px in WebKit (#352): the dock keeps its 380 px floor, the title
+  and the request's words are reached by scrolling the sheet, and so is each of Approve and Reject, whole in
+  Chromium; in WebKit an 88 px button shows at most 83.5 px of itself and can still be pressed. Wider panels keep the conversation's own height (at least 128 px) and the composer's
   four rows.
 - a11y: the dock is a labelled region; Approve is the screen's only primary while it is shown. A request's
-  arrival is announced from a live region that is always present, outside anything that hides: wider panels
-  use the conversation's "Waiting for you" status, and the phone's sheet, where the conversation steps away,
-  its own status line "A request is waiting for you to approve or reject. The conversation is hidden until
-  you answer." When the conversation steps away while it holds the keyboard focus, the focus moves to Show
-  conversation, never to the page's body. No confirmation dialog unless the action is irreversible.
+  arrival is announced from a live region: wider panels use the conversation's "Waiting for you" status, and
+  the phone's sheet, where the conversation steps away, its own status line, outside the conversation that
+  hides: "A request is waiting for you to approve or reject. The conversation is hidden until you answer."
+  Both live in the Assistant tab, so they are announced only while that tab is open and the sheet is raised.
+  A folded sheet (inert) or another tab shows the Needs you badge in the sheet's head, which is not a live
+  region: the arrival is seen there, not announced (noted in #352). When the conversation steps away while
+  the keyboard focus is anywhere in it (Messages, or its New messages pill), the focus moves to Show
+  conversation, never to the page's body; focus elsewhere (the box, the request, the tabs) is not moved.
+  Approve, Reject, Show and Hide conversation and the "Waiting for you" link are 44 px tall, measured in light
+  and dark, with increased contrast and with reduced motion (no animation running on this path then). No
+  confirmation dialog unless the action is irreversible.
 - "Needs you" (es: Te necesita) is the only status label for waiting for a person (run cards, the dock,
   autosave). Never "Waiting for approval" or "needs approval" as a status.
 - English is the default UI language and Spanish the translation; Spanish labels appear in this file only in

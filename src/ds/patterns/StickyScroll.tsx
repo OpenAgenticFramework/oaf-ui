@@ -21,6 +21,8 @@ const AT_END_PX = 24;
  *   pill is shown for it. The panel opens at the end too, and while the reader is there it stays
  *   there however the content grows.
  * - The scrolling area is a labelled, focusable region, so it can be scrolled from the keyboard.
+ * - `hidden` hides the whole of it, the pill included; its root carries `data-sticky-scroll-root`, so a
+ *   caller can tell whether the focus is anywhere inside before it hides it.
  */
 export function StickyScroll({ id, hidden, count, label, newLabel, className, children }: { id?: string; hidden?: boolean; count: number; label: string; newLabel: string; className?: string; children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
@@ -60,7 +62,7 @@ export function StickyScroll({ id, hidden, count, label, newLabel, className, ch
   }, []);
 
   return (
-    <div hidden={hidden} className={cn("relative flex min-h-0 flex-1 flex-col", className)}>
+    <div hidden={hidden} data-sticky-scroll-root="" className={cn("relative flex min-h-0 flex-1 flex-col", className)}>
       <div
         ref={area}
         id={id}
