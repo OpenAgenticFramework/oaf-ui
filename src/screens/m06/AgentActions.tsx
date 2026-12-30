@@ -9,7 +9,8 @@
  *   halting a run): the agent is a draft again and its entry points go off; running runs
  *   finish unless the person also asks to cancel them. Versions that published workflows pin keep
  *   working for them.
- * - **Copy** (`copyAgent`): a new draft of this person's, opened at once; the original is untouched.
+ * - **Copy** (`copyAgent`): a new draft of this person's, opened at once; the original is untouched. The copy gets a
+ *   robot of its own (intent 3.12), shown and changeable in the dialog as in New agent, and sent as `avatar_seed`.
  * - **Delete** (`deleteAgent`): refused with `agent.referenced` while anything pins one of its
  *   versions, and the dialog then lists what does.
  *
@@ -19,7 +20,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, CircleStop, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isNeverPublished } from "../../api/liveVersion";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -33,6 +34,8 @@ import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import { navigate } from "../../shell/router";
 import type { Agent } from "./agents";
+import { RobotRow } from "./RobotChoice";
+import { noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
 
 addCatalogue(feedbackWords);
 
@@ -171,6 +174,11 @@ export function CopyAgent({ agent, ...controlled }: Controlled & { agent: Agent 
   const queryClient = useQueryClient();
   // Opened from outside, the dialog mounts open: the default name is its first value.
   const [name, setName] = useState(() => (controlled.open ? t("agents.profile.copy_default_name", { name: agent.name }) : ""));
+  // The robot the copy will have, as the dialog's robot row shows it; none while the first one is read (the API then
+  // picks a free one).
+  const robot = useRef<string | null>(null);
+  // While the copy is made the robot row holds still, as New agent's does.
+  const [copying, setCopying] = useState(false);
   return (
     <ActionDialog
       {...controlled}
@@ -187,18 +195,53 @@ export function CopyAgent({ agent, ...controlled }: Controlled & { agent: Agent 
       busyLabel={t("ds.busy.creating")}
       disabledReason={name.trim() === "" ? t("agent_feedback.copy_name_first") : undefined}
       onConfirm={async () => {
-        const { data, error } = await client.POST("/v1/agents/{agent_id}/copy", {
-          params: { path: { agent_id: agent.id } },
-          body: { name: name.trim().slice(0, 120) },
-        });
-        if (!data) return asErrorBody(error);
-        void queryClient.invalidateQueries({ queryKey: ["agents"] });
-        navigate(`/agents/${encodeURIComponent(data.id)}`);
-        return null;
+        // The seed sent is the one the answer is compared with, whatever the row shows by the time it comes back.
+        const sent = robot.current;
+        setCopying(true);
+        try {
+          const { data, error } = await client.POST("/v1/agents/{agent_id}/copy", {
+            params: { path: { agent_id: agent.id } },
+            body: { name: name.trim().slice(0, 120), avatar_seed: sent ?? undefined },
+          });
+          if (!data) return asErrorBody(error);
+          // Another agent took the robot just before: the copy's page says so beside its robot.
+          if (sent !== null && robotWasTaken(sent, data.avatar_seed)) noteRobotTaken(data.id, sent);
+          void queryClient.invalidateQueries({ queryKey: ["agents"] });
+          navigate(`/agents/${encodeURIComponent(data.id)}`);
+          return null;
+        } finally {
+          setCopying(false);
+        }
       }}
     >
       <Field label={t("agents.profile.copy_name")}>{(p) => <Input {...p} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />}</Field>
+      <CopyRobot
+        pictured={(agent.avatar_file_id ?? null) !== null}
+        disabled={copying}
+        onSeed={(seed) => {
+          robot.current = seed;
+        }}
+      />
     </ActionDialog>
+  );
+}
+
+/** The copy's robot row (mounted with the dialog's body, so its batch is read only once the dialog opens). */
+function CopyRobot({ pictured, disabled, onSeed }: { pictured: boolean; disabled: boolean; onSeed(seed: string | null): void }) {
+  const t = useT();
+  const label = useId();
+  const robot = useNewRobot();
+  useEffect(() => {
+    onSeed(robot.seed);
+  }, [robot.seed, onSeed]);
+  return (
+    <div className="grid gap-stack-sm">
+      <span id={label} className="text-sm font-medium text-fg">
+        {t("agents.new_agent.robot")}
+      </span>
+      {/* A copy keeps the original's picture: its robot shows only where there is none. */}
+      <RobotRow agentId="" labelledBy={label} disabled={disabled} idle={t(pictured ? "agents.new_agent.robot_hint_picture" : "agents.new_agent.robot_hint")} {...robot} />
+    </div>
   );
 }
 

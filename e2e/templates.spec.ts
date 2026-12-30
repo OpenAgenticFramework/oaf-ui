@@ -217,7 +217,11 @@ test("an agent template shows the same robot on its card, in New agent and on it
   const choice = group.locator("label", { has: page.getByRole("radio", { name: /Answers from my documents/ }) });
   expect(await faces(choice)).toEqual([robot]);
   await expect(group.locator("svg.lucide-bot")).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "New agent" }).getByText("Your agent gets its own robot.")).toBeVisible();
+  // The agent's own robot, apart from the template's: a free one, with Another robot.
+  const own = page.getByRole("dialog", { name: "New agent" }).getByRole("group", { name: "Robot" });
+  await expect(own.getByRole("button", { name: "Another robot" })).toBeVisible();
+  await expect(own.getByTestId("robot-row-robot")).not.toHaveAttribute("data-seed", "");
+  expect(await faces(own.getByTestId("robot-row-robot"))).not.toEqual([robot]);
 
   await visit(page, "/templates/answers-from-documents", "&theme=light");
   const head = main(page).locator("[data-page-header]");
@@ -225,16 +229,20 @@ test("an agent template shows the same robot on its card, in New agent and on it
   await expect(main(page).locator("svg.lucide-bot")).toHaveCount(0);
 });
 
-test("creating from an agent template shows the notice, then the new agent's own robot, the one its page shows", async ({ page }) => {
+test("creating from an agent template shows the agent's own robot, then makes it with that robot, the one its page shows", async ({ page }) => {
   await visit(page, "/templates/answers-from-documents", "&theme=light");
   const [template] = await faces(main(page).locator("[data-page-header]"));
-  await expect(main(page).getByText("Your agent gets its own robot.")).toBeVisible();
+  const own = main(page).getByRole("group", { name: "Robot" });
+  await expect(own.getByRole("button", { name: "Another robot" })).toBeVisible();
+  await expect(own.getByTestId("robot-row-robot")).not.toHaveAttribute("data-seed", "");
+  const [chosen] = await faces(own.getByTestId("robot-row-robot"));
   await main(page).getByRole("button", { name: "Create agent" }).click();
   const presented = main(page).getByTestId("new-agent-robot");
   await expect(presented).toBeVisible();
   await expect(presented).toContainText("'s robot.");
   const [robot] = await faces(presented);
   expect(robot).not.toBe(template);
+  expect(robot).toBe(chosen);
   // It pops in once (feedback.css fb-pop), then rests at 48.
   await expect.poll(() => sizeOf(presented.getByTestId("agent-avatar"))).toEqual([48, 48]);
   const made = main(page).getByRole("region", { name: "What was made" });
@@ -256,7 +264,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`an agent template's form and its made screen pass axe (${theme})`, async ({ page }) => {
     await visit(page, "/templates/answers-from-documents", `&theme=${theme}`);
     await inTheme(page, theme);
-    await expect(main(page).getByText("Your agent gets its own robot.")).toBeVisible();
+    await expect(main(page).getByRole("group", { name: "Robot" }).getByRole("button", { name: "Another robot" })).toBeVisible();
     await settled(page);
     expect(await axe(page)).toEqual([]);
     await main(page).getByRole("button", { name: "Create agent" }).click();

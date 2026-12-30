@@ -254,7 +254,9 @@ seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). 
   the API compares `robotKey(seed)`, hue, head, eyes, antenna and corners, the traits the small drawing has
   (`(((hue * 6 + head) * 8 + eyes) * 5 + antenna) * 12 + corners`, 20,928 robots). The key is shared with oaf-api and
   pinned by `robot_keys.json` (`robot.key.test.ts`); a trait that one day draws below 24 px would change it, and so
-  needs the API and a migration too. Distinct keys mean never identical, not never alike.
+  needs the API and a migration too. A seed the person picked (Another robot) that another agent took just before
+  is replaced by a free one, and the screen says so beside the robot. Distinct keys mean never identical, not never
+  alike.
 - **Where the seed comes from.** A place that holds the agent passes its `avatar_seed`; a place that knows only the
   id gets it from the agent directory with the picture (`AgentAvatarById`, `AgentStepAvatar`, `readable.ts`). For an
   id its lists do not have (an agent the person may not read, or a deleted one), `AgentRobotAvatar` asks

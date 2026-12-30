@@ -114,8 +114,8 @@ test("a_picture_is_uploaded_under_the_agent_and_named_by_the_id_the_upload_answe
   const agent = await openDraft(fake);
 
   const png = new File(["\x89PNG face"], "face.png", { type: "image/png" });
-  await user.upload(screen.getByLabelText("Picture"), png);
-  await screen.findByText(/face\.png is ready/);
+  await user.upload(screen.getByTestId("agent-picture-input"), png);
+  await screen.findByText(/face\.png is ready/, { ignore: "script, style, .sr-only" });
 
   const created = fake.requestsTo("/v1/files", "POST");
   expect(created).toHaveLength(1);
@@ -178,15 +178,17 @@ test("a_picture_is_removed_by_clearing_the_field", async () => {
 
   expect(screen.getByText("A picture is set.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Remove the picture" }));
-  expect(screen.getByText("No picture.")).toBeVisible();
+  expect(screen.getByText("Picture removed. Its robot is back.", { ignore: "script, style, .sr-only" })).toBeVisible();
   expect(await saved(fake, agent.id)).toEqual({ avatar_file_id: null });
 });
+
+// The robot is metadata saved on its own write: AgentProfile.robot.test.tsx.
 
 test("a_file_that_is_not_an_image_is_never_uploaded", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup({ applyAccept: false });
   await openDraft(fake);
-  await user.upload(screen.getByLabelText("Picture"), new File(["%PDF"], "handbook.pdf", { type: "application/pdf" }));
+  await user.upload(screen.getByTestId("agent-picture-input"), new File(["%PDF"], "handbook.pdf", { type: "application/pdf" }));
   expect(screen.getByText("Choose a PNG, JPEG, WebP or GIF image.")).toBeVisible();
   expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(0);
 });

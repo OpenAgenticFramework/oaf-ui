@@ -108,6 +108,8 @@ export interface AgentDiagramData {
 export interface DiagramInput {
   agent: Agent;
   values: DraftValues;
+  /** The robot the page head draws (the one just chosen while its save is out, else the saved one). */
+  robotSeed?: string;
   /** The agent's triggers, when this person may read them; `undefined` while unknown. */
   triggers?: readonly Trigger[];
   tools?: readonly ToolSummary[];
@@ -287,7 +289,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       facets,
       target: { section: "configuration", find: t("agents.profile.name") },
       agentId: agent.id,
-      robotSeed: agent.avatar_seed,
+      robotSeed: input.robotSeed ?? agent.avatar_seed,
       pictureFileId: values.avatarFileId,
     },
     capabilities,

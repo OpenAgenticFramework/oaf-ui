@@ -69,6 +69,11 @@ if (role === "owner" || role === "admin" || role === "builder" || role === "oper
 if (params.has("act_without_asking")) fake.assistantSettings = { act_without_asking: true, changed_by: "usr_admin", changed_at: "2026-11-27T09:00:00.000Z" };
 // `window.__oafRefreshCalls()`: how many refreshes this load asked the fake for (oaf-ui#143, A15).
 (window as unknown as { __oafRefreshCalls(): number }).__oafRefreshCalls = () => fake.refreshCalls;
+// `window.__oafTakeNextRobot()`: the next robot a create or a save proposes is taken by another agent just before it
+// is stored, so the fake stores a free one instead and the screen's note can be seen (robot seeds, glue #240).
+(window as unknown as { __oafTakeNextRobot(): void }).__oafTakeNextRobot = () => {
+  fake.robotTakenNext = true;
+};
 // `window.__oafAdvanceClock(ms)` moves the fake's clock on (amended 2026-12-02): what the
 // workspace looks like once *Act without asking*'s 24 hours are over.
 (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock = (ms) => fake.advanceClock(ms);

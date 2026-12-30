@@ -1,0 +1,44 @@
+/* The robot row (RobotChoice.tsx). Tokens only. */
+
+/* A new robot comes in: a short scale and fade, once per change. Under reduced motion the duration token is 0 and the
+   global rule cuts the animation: the robot is simply there. */
+.oaf-robot-swap {
+  animation: oaf-robot-swap var(--oaf-motion-duration-slow) var(--oaf-motion-ease-out) both;
+}
+@keyframes oaf-robot-swap {
+  from {
+    transform: scale(0.82);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* The row's robot beside its actions while there is room; under 18 rem (a phone at large text sizes) the robot goes
+   above them and the words take the row's width, so nothing is cut or pushed sideways (typography.md › Supporting
+   Dynamic Type: "consider using a stacked layout where text appears above secondary items"). */
+.oaf-robot-row {
+  container: robot-row / inline-size;
+}
+@container robot-row (width < 18rem) {
+  .oaf-robot-row__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oaf-robot-row__grid > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+/* The first robot's place while it is read: the avatar's empty tile (avatar.css `.oaf-avatar--pending`). */
+.oaf-robot-blank {
+  border-radius: 22%;
+  background: var(--oaf-avatar-pending-tint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .oaf-robot-swap {
+    animation: none;
+  }
+}

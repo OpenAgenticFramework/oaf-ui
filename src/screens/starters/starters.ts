@@ -28,8 +28,8 @@ export const TEMPLATES_PATH = "/templates";
 /**
  * The id an agent template's robot is drawn from: its slug, so the same template shows the same robot on every
  * template surface (`AgentRobotAvatar`, TOKENS.md "Agent avatars"). A slug never looks like an agent id (`agt_…`).
- * The agent made from it gets its own robot, from the id the service gives it (`UsedStarter.agents[].id`): that id
- * exists only once the agent is made, so its robot is shown after creation, never before.
+ * The agent made from it gets a robot of its own, a free one of the workspace (`avatar_seed`): an agent template's
+ * form shows it and lets the person change it before the agent is made (`useNewRobot`).
  */
 export function templateRobotId(starter: Pick<Starter, "slug">): string {
   return starter.slug;

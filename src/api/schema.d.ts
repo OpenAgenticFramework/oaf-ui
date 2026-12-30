@@ -144,9 +144,9 @@ export interface paths {
          *
          *     A 304 carries the ``ETag`` and no body, which is what lets the UI poll this every 2-3
          *     seconds for another person's edits (ADR 0008: no event is emitted for a draft save). The
-         *     ``ETag`` follows the draft revision only: a change of the caller's rights alone does not
-         *     change it, so a client that keeps a cached body reads ``allowed_actions`` again by
-         *     asking without ``If-None-Match``.
+         *     ``ETag`` follows the draft revision and the robot only: a robot change, which moves no
+         *     revision, changes it; a change of the caller's rights alone does not, so a client that
+         *     keeps a cached body reads ``allowed_actions`` again by asking without ``If-None-Match``.
          */
         get: operations["getAgent"];
         put?: never;
@@ -5256,8 +5256,9 @@ export interface components {
          * Agent
          * @description One agent as ``getAgent``, ``createAgent`` and ``updateAgentDraft`` answer it.
          *
-         *     ``revision`` is the draft revision the ``ETag`` header carries and ``updateAgentDraft`` takes
-         *     back as ``If-Match``. ``current_version`` is the live version while the agent is published and
+         *     ``revision`` is the draft revision the ``ETag`` header carries (``"<revision>-<robot>"``,
+         *     ``routes.py``) and ``updateAgentDraft`` takes back as ``If-Match``. A robot-only change does
+         *     not move it. ``current_version`` is the live version while the agent is published and
          *     ``null`` while it is a draft.
          */
         Agent: {
@@ -5442,7 +5443,7 @@ export interface components {
             avatar_file_id?: string | null;
             /**
              * Avatar Seed
-             * @description Another robot for the agent (Another robot, or back to the previous one). Not draft content: no new version is needed and `unpublished_changes` does not change. `null` is refused. If that robot is already used by another live agent of the workspace, the API stores a free one instead and answers it: compare the answer's `avatar_seed` with the one sent.
+             * @description Another robot for the agent (Another robot, or back to the previous one). Not draft content: no new version is needed and `unpublished_changes` does not change. Sent alone, it does not move `revision` either (a pending approval and the tests that passed at the revision stay valid); only the `ETag`'s robot part changes. `null` is refused. If that robot is already used by another live agent of the workspace, the API stores a free one instead and answers it: compare the answer's `avatar_seed` with the one sent.
              */
             avatar_seed?: string;
             /** Background Knowledge */
@@ -14025,7 +14026,7 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14153,7 +14154,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14161,10 +14162,10 @@ export interface operations {
                     "application/json": components["schemas"]["Agent"];
                 };
             };
-            /** @description The agent has not changed since the revision in `If-None-Match`. */
+            /** @description The agent has not changed since the tag in `If-None-Match`: the same revision and the same robot. */
             304: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14249,7 +14250,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14295,7 +14296,7 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14872,7 +14873,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14918,7 +14919,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -14964,7 +14965,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -15535,7 +15536,7 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
-                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    /** @description The draft revision and the robot, `"<revision>-<robot>"` (`<robot>`: the first 16 hex digits of the SHA-256 of `avatar_seed`). A robot change alone changes the tag and not the revision. Send it back as `If-Match` on a write (only its revision is compared there; a bare `"<revision>"` is accepted too). */
                     ETag?: string;
                     [name: string]: unknown;
                 };

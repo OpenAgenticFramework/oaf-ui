@@ -8,14 +8,14 @@
  * published, so a second button does that and opens the workflow. An agent the person had already is
  * used again by the service, and is named as such here.
  *
- * Every agent row shows that agent's own robot (from the id the service just gave it; a reused agent keeps its own).
- * When the template made one new agent, its robot is presented once under the ready line: the form said the agent
- * would get its own robot, and this is the first moment it exists.
+ * Every agent row shows that agent's own robot (the seed the service stored for it; a reused agent keeps its own).
+ * When the template made one new agent, its robot is presented once under the ready line, with the note when it is
+ * not the one the form showed (another agent took that robot just before; `sentSeed`).
  *
  * Focus moves to the ready line when it appears: the form it replaces had it.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed } from "lucide-react";
+import { CircleCheck, CircleDashed, Info } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -28,6 +28,7 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link, navigate } from "../../shell/router";
+import { robotWasTaken } from "../m06/robotSeeds";
 import { AGENT_PUBLISH } from "../m06/VersionsPanel";
 import { KIND_ICON, local, type Starter, type UsedStarter } from "./starters";
 
@@ -36,7 +37,7 @@ const RING_STAYS_MS = 4000;
 
 const TITLE = "font-medium text-fg underline-offset-4 hover:underline";
 
-export function MadeStarter({ made, starter, name }: { made: UsedStarter; starter: Starter; name: string }) {
+export function MadeStarter({ made, starter, name, sentSeed }: { made: UsedStarter; starter: Starter; name: string; sentSeed?: string }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
@@ -100,6 +101,8 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
   const WorkflowIcon = KIND_ICON.workflow;
   // The one new agent an agent template made: its robot is presented under the ready line.
   const newAgent = !toWorkflow && agents.length === 1 && !agents[0].reused ? agents[0] : null;
+  // Another agent took the robot sent just before: the stored one is another, free one.
+  const replaced = newAgent !== null && robotWasTaken(sentSeed, newAgent.avatar_seed);
   const robotsLine = toWorkflow && agents.some((agent) => !agent.reused);
   const keptLine = toWorkflow && agents.some((agent) => agent.reused);
   return (
@@ -116,6 +119,8 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
           <DrawIcon icon={CircleCheck} className="size-4" />
         </span>
         {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}
+        {/* The ready line takes focus and is read first: it says the replacement too (shown in words below). */}
+        {replaced && <span className="sr-only"> {t("agents.avatar.taken")}</span>}
       </p>
       {newAgent && (
         <div data-testid="new-agent-robot" className="flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md">
@@ -124,6 +129,12 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
           <div className="grid min-w-0 gap-stack-xs">
             <p className="font-semibold wrap-anywhere text-fg">{t("starters.robot_title", { name: newAgent.name })}</p>
             <p className="text-sm text-fg-muted">{t("starters.robot_body")}</p>
+            {replaced && (
+              <p data-testid="robot-taken" className="flex items-start gap-inline-xs text-sm text-fg">
+                <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0" />
+                {t("agents.avatar.taken")}
+              </p>
+            )}
           </div>
         </div>
       )}

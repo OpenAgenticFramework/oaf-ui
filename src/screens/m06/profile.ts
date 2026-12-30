@@ -10,6 +10,7 @@
  */
 import type { ReactNode } from "react";
 
+import type { ApiErrorBody } from "../../api/errors";
 import type { components } from "../../api/schema";
 import type { Agent } from "./agents";
 import type { DraftValues } from "./draft";
@@ -50,6 +51,16 @@ export interface ProfileTabProps {
    */
   testInChat?: (message: string, send: boolean) => void;
   technicalLevel: TechnicalLevel;
+  /**
+   * The robot the agent shows: the one this person just chose while its save is out, else the saved one. The seed is
+   * metadata, not draft content (intent 3.5): `onRobot` saves it on its own write (only `avatar_seed`), so it is never
+   * an unpublished change and no other field's validation holds it. Without it (a tab drawn on its own), the saved
+   * robot, not changeable.
+   */
+  robotSeed?: string;
+  onRobot?(seed: string): void;
+  /** The last robot save was refused. */
+  robotError?: ApiErrorBody | null;
 }
 
 export const profileKey = (agentId: string) => ["agent-profile", agentId] as const;

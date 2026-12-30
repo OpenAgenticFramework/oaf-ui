@@ -14,8 +14,9 @@
  *   frees the draft by itself.
  * - Somebody else's lock makes the profile **read-only**: the holder is named, and the draft is
  *   re-read with `If-None-Match` every 2–3 s, so their saves appear as they make them.
- * - **The ETag is the draft revision alone**, so a lock that is freed or taken without a save answers
- *   304 like any other quiet poll. When the lease it last saw has run out, the viewer therefore reads
+ * - **The ETag is the draft revision and the robot** (`"<revision>-<robot>"`, oaf-api#209; passed back as
+ *   it came, never parsed here), so a lock that is freed or taken without a save answers 304 like any
+ *   other quiet poll, and a robot change alone (which keeps the revision) is read in full. When the lease it last saw has run out, the viewer therefore reads
  *   the agent in full, which brings either the renewed lease or no lock at all.
  * - **A read-only view never takes the draft by itself.** When the lock is free (released, or its
  *   lease ran out) the view says so and offers **Edit**; the person decides (`edit`).

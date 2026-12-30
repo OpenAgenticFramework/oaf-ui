@@ -25,6 +25,13 @@ async function open(fake: FakeApi, props: Partial<NewAgentDialogProps> = {}) {
 const nameBox = (dialog: HTMLElement) => within(dialog).getByRole("textbox", { name: /^Name/ });
 const descriptionBox = (dialog: HTMLElement) => within(dialog).getByRole("textbox", { name: /^Short description/ });
 
+/** The robot the dialog shows, once the first free one is in: the seed the create sends. */
+async function shownSeed(dialog: HTMLElement): Promise<string> {
+  const robot = within(dialog).getByTestId("robot-row-robot");
+  await waitFor(() => expect(robot.getAttribute("data-seed")).not.toBe(""));
+  return robot.getAttribute("data-seed")!;
+}
+
 test("the name is marked required, and the four ways to start are a radio group with the assistant first", async () => {
   const fake = new FakeApi();
   fake.makeAssistantReady();
@@ -112,12 +119,15 @@ test("Blank creates the draft, keeps the description as its purpose, and opens i
   const { dialog, user } = await open(fake, { initialWay: "blank" });
   await user.type(nameBox(dialog), "Invoice reader");
   await user.type(descriptionBox(dialog), "Reads invoices.");
+  const seed = await shownSeed(dialog);
   await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
   await waitFor(() => expect(window.location.pathname).toBe(`/agents/${fake.agents[0]?.id}`));
   expect(window.location.search).toBe("?tab=edit");
   expect(fake.agents[0]).toMatchObject({ name: "Invoice reader", state: "draft", purpose: "Reads invoices." });
   // The service's default model, not one the page chose.
-  expect(fake.requestsTo("/v1/agents", "POST").map((r) => r.body)).toEqual([{ name: "Invoice reader" }]);
+  // The robot shown is the one sent and stored.
+  expect(fake.requestsTo("/v1/agents", "POST").map((r) => r.body)).toEqual([{ name: "Invoice reader", avatar_seed: seed }]);
+  expect(fake.agents[0].avatar_seed).toBe(seed);
   expect(fake.requestsTo(`/v1/agents/${fake.agents[0].id}`, "PATCH")[0].headers.get("if-match")).toBeTruthy();
 });
 
@@ -130,9 +140,11 @@ test("From a template that needs only a name creates the agent here and opens it
   await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
   expect(templates).toHaveAccessibleDescription("Choose a template.");
   await user.click(await within(templates).findByRole("radio", { name: "Answers from my documents" }));
+  const seed = await shownSeed(dialog);
   await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/agt_/));
-  expect(fake.requestsTo("/v1/starters/answers-from-documents/use", "POST").map((r) => r.body)).toEqual([{ values: { name: "Policy answers" } }]);
+  expect(fake.requestsTo("/v1/starters/answers-from-documents/use", "POST").map((r) => r.body)).toEqual([{ values: { name: "Policy answers" }, avatar_seed: seed }]);
+  expect(fake.agents.at(-1)!.avatar_seed).toBe(seed);
   expect(window.location.search).toBe("?tab=edit");
 });
 
@@ -168,9 +180,12 @@ test("Copy an agent copies a draft too, under the name given, and opens the copy
   expect(nameBox(dialog)).toHaveValue("Research a topic (copy)");
   await user.clear(nameBox(dialog));
   await user.type(nameBox(dialog), "Research, deeper");
+  const seed = await shownSeed(dialog);
   await user.click(within(dialog).getByRole("button", { name: "Copy as a draft" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/agt_/));
-  expect(fake.requestsTo(`/v1/agents/${original.id}/copy`, "POST").map((r) => r.body)).toEqual([{ name: "Research, deeper" }]);
+  // The copy gets a robot of its own: the one shown, never the original's.
+  expect(fake.requestsTo(`/v1/agents/${original.id}/copy`, "POST").map((r) => r.body)).toEqual([{ name: "Research, deeper", avatar_seed: seed }]);
+  expect(seed).not.toBe(original.avatar_seed);
   const copy = fake.agents.find((a) => a.name === "Research, deeper");
   expect(window.location.pathname).toBe(`/agents/${copy?.id}`);
 });
