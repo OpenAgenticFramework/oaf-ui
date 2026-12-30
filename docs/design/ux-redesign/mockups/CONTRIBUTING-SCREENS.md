@@ -155,7 +155,7 @@ other state block carries `hidden`. mock.js only switches between them.
 ## 5. Copy and data
 
 - **English** (the default language since v1.6), using the **English column** of the proposal §2 glossary,
-  exactly: Agent, Draft, Published, Conversation, Run, Chat, Checks, Details. Sentence case everywhere.
+  exactly: Agent, Draft, Published, Conversation, Run, Chat, Tests, Details. Sentence case everywhere.
   **Never:** "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen", Test as the
   name of a run feature. v1.11: **Chat** is the agent page's tab for talking to the agent; its target is
   "Published vN" or "Draft" and the composer repeats it ("To: Draft"). "Use" and "Try draft" are no longer
@@ -183,7 +183,7 @@ other state block carries `hidden`. mock.js only switches between them.
 | User | **Ana Pérez** (AP) · editor and **admin** (so she sees "Show technical details"); viewer case (`?role=viewer`): asks *admin* |
 | Other editor (lock lost, 412) | Luis Romero |
 | Agent authors (agents list) | Daily news, Email replies: **Ana Pérez** (shown as "You") · Research a topic, Meeting notes: **Marta Gil** (MG) · Ticket triage: **Luis Romero** (LR). Mirrored in `mock.js` (`FIXTURES`) |
-| Shell | Instance **Acme** under the brand · "Needs you" **2** · account menu: Dark theme, Technical details, Profile, Sign out |
+| Shell | Instance **Acme** under the brand · account menu: Dark theme, Technical details, Profile, Sign out |
 | Agent | **Daily news** · description "Summarizes the tech news every morning" · gpt-x (default model) · no memory · `web_search` |
 | Long agent name (v1.13, agent-diagram `?state=long-name` only) | “Daily tech news for the Acme leadership team: five stories with sources every weekday, and a summary of the week on Mondays” (exercises the panel head's two-line clamp; the rest of the page keeps “Daily news”) |
 | Agent version | **"Published v3"** on every screen that shows the published agent today (agents, agent-use, run, agent-anatomy, copy list). The builder is the same agent on its first day: "Draft", and its first publish creates **version 1** ("Published v1" appears only in builder `published`). agent-edit is the v3 agent's **draft of v4** (the "Diagram draft changes" row): its Publish sheet creates **version 4**. |

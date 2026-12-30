@@ -12,7 +12,7 @@ OAF (OpenAgenticFramework) is a self-hosted platform to build, run and govern AI
 - Comfortable density by default. Motion 120–200 ms, only for state changes, disabled under `prefers-reduced-motion`.
 - One line-icon set, inline SVG, sizes 16/20 via tokens. No emoji in UI.
 - Light and dark themes, **dark by default** (v1.5; light via `?theme=light` and the account menu); mobile at 390 px wide.
-- UI copy in **English** (the default; Spanish is the translation, product ships en/es), using the English column of the proposal §2 glossary exactly: Agent, Draft, Published, Conversation, Run, Try draft, Checks, Details; "Needs you" is the only label for a run waiting for a person. Never: "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen", "Chat"/"Test" as feature names.
+- UI copy in **English** (the default; Spanish is the translation, product ships en/es), using the English column of the proposal §2 glossary exactly: Agent, Draft, Published, Conversation, Run, Try draft, Tests, Details; "Needs you" is the only label for a run waiting for a person. Never: "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen", "Chat"/"Test" as feature names.
 - v1.6: English by default.
 
 ## Decisions to reflect
