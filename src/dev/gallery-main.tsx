@@ -1359,6 +1359,20 @@ if (params.has("migration_tests")) {
   };
 }
 
+// `?hold_version_read` (oaf-ui#340): every read of a published version waits for
+// `window.__oafReleaseVersionRead()`, so a spec can type and press Send before the agent page knows
+// whether that version remembers the conversation.
+if (params.has("hold_version_read")) {
+  const inner = fake.fetch;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (/\/v1\/agents\/[^/]+\/versions\/\d+$/.test(url.pathname)) await gate;
+    return inner(input, init);
+  };
+  (window as unknown as { __oafReleaseVersionRead(): void }).__oafReleaseVersionRead = () => release();
+}
 // The screens route on the address, so the harness puts the address where the test asks. The
 // document itself stays the one Vite served; only the path and fragment the app reads change.
 const at = params.get("at");
