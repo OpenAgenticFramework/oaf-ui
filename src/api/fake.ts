@@ -97,6 +97,11 @@ export type FakeTool = Schemas["ToolSummary"];
 export type FakeMember = Schemas["Member"];
 export type FakeAgentVersion = Schemas["AgentVersion"];
 /** The generation a migrated version is frozen against in this fake (OpenAgenticFramework#35). */
+/** An agent's ETag as oaf-api#209 writes it: the draft revision and the first 16 hex of sha256 of the seed. */
+export function robotTag(revision: number, seed: string): string {
+  return `"${revision}-${sha256Hex(seed).slice(0, 16)}"`;
+}
+
 export const FAKE_CURRENT_GENERATION = `sha256:${"a".repeat(64)}`;
 export type FakeConversation = Schemas["Conversation"];
 export type FakeTurn = Schemas["Turn"];
@@ -930,8 +935,12 @@ export class FakeApi {
   // ---- M06 agents and M09 runs (the slice) ----------------------------------------------------
   /** The workspace's agents, drafts included, in creation order. */
   readonly agents: FakeAgent[] = [];
-  /** Each agent's current draft revision, which is its ETag and what `If-Match` must carry. */
-  readonly agentRevisions = new Map<string, string>();
+  /**
+   * Each agent's ETag, as the service writes it (oaf-api#209): `"<revision>-<robot>"`, the draft revision and the first
+   * 16 hex of sha256 of its `avatar_seed`. A robot-only change keeps the revision but changes the tag, so a poll sees
+   * the new robot while `If-Match` (the revision only) stays valid.
+   */
+  readonly agentRevisions = { get: (agentId: string): string | undefined => this.agentTag(agentId) };
   /**
    * `getAgent`'s `allowed_actions` per agent (oaf-api#160), as a test plants it. An agent with no
    * entry answers without the field, as an older API does, so the page falls back to the role.
@@ -945,7 +954,6 @@ export class FakeApi {
    * screen to send a literal. An opaque revision makes "the value came from the answer before it"
    * the only way to send a correct one.
    */
-  private readonly revisionSalt = `rev${Math.random().toString(36).slice(2, 8)}-`;
   private readonly agentRevisionNumbers = new Map<string, number>();
   /** Each draft's edit lock, by agent id; a lock past its lease is free (`liveLock`). */
   readonly agentLocks = new Map<string, FakeLock>();
@@ -3319,7 +3327,8 @@ export class FakeApi {
     if (sub === "" && req.method === "GET") {
       // ADR 0008 point 3: the viewer's poll. The tag is the draft revision alone, so a lock taken or
       // freed without a save answers 304 as the service's does.
-      if (req.headers.get("if-none-match") === this.agentRevisions.get(id)) return new Response(null, { status: 304, headers: etag() });
+      // The whole tag is compared (spaces and a weak `W/` dropped): a robot change alone answers 200.
+      if (req.headers.get("if-none-match")?.replace(/\s/g, "").replace(/^W\//, "") === this.agentRevisions.get(id)) return new Response(null, { status: 304, headers: etag() });
       const allowed = this.agentAllowedActions.get(id);
       return json(allowed ? { ...this.agentView(agent), allowed_actions: allowed } : this.agentView(agent), 200, etag());
     }
@@ -3361,7 +3370,9 @@ export class FakeApi {
         if (typeof changes.avatar_seed === "string") changes.avatar_seed = this.freeRobotSeed(changes.avatar_seed, agent.id);
         Object.assign(agent, changes);
         agent.updated_at = this.clock();
-        this.bumpRevision(agent);
+        // A robot-only change is metadata (oaf-api#209): the revision stays, so approvals and test results at it hold.
+        const robotOnly = Object.keys(changes).length === 1 && "avatar_seed" in changes;
+        if (!robotOnly) this.bumpRevision(agent);
         return json(this.agentView(agent), 200, etag());
       }
       if (this.publishRefusal) return errorResponse(this.publishRefusal.status, this.publishRefusal.code, {}, this.publishRefusal.details ?? {});
@@ -4579,22 +4590,30 @@ export class FakeApi {
     return thread;
   }
 
+  /** `If-Match` names the revision only (oaf-api#209): `"<rev>-<hex 1..16>"`, `"<rev>"` or a bare `<rev>`, optionally weak. */
   private staleDraft(req: RecordedRequest, agentId: string): Response | null {
-    const sent = req.headers.get("if-match");
-    if (sent !== null && sent === this.agentRevisions.get(agentId)) return null;
+    const sent = /^(?:W\/)?"?(\d+)(?:-[0-9a-f]{1,16})?"?$/.exec(req.headers.get("if-match")?.trim() ?? "");
+    if (sent && Number(sent[1]) === this.agentRevisionNumbers.get(agentId)) return null;
     return errorResponse(412, "agent.stale_draft");
   }
 
-  /** The ETag revision `n` of `agentId` carried (or carries): how a test names an earlier revision. */
-  revisionTag(n: number): string {
-    return `"${this.revisionSalt}${n}"`;
+  /** The agent's ETag now (see `agentRevisions`), or `undefined` for an agent this fake does not know. */
+  private agentTag(agentId: string): string | undefined {
+    const revision = this.agentRevisionNumbers.get(agentId);
+    const agent = this.agents.find((a) => a.id === agentId);
+    if (revision === undefined || !agent) return undefined;
+    return robotTag(revision, agent.avatar_seed);
+  }
+
+  /** The ETag revision `n` of the first agent carried, with its robot now: how a test names an earlier revision. */
+  revisionTag(n: number, agentId: string = this.agents[0]?.id ?? ""): string {
+    return robotTag(n, this.agents.find((a) => a.id === agentId)?.avatar_seed ?? "");
   }
 
   private bumpRevision(agent: FakeAgent): void {
     const next = (this.agentRevisionNumbers.get(agent.id) ?? 0) + 1;
     this.agentRevisionNumbers.set(agent.id, next);
     agent.revision = next;
-    this.agentRevisions.set(agent.id, `"${this.revisionSalt}${next}"`);
   }
 
   // ---- M09 pending actions ----------------------------------------------------------------------
