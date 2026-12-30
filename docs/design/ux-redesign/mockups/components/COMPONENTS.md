@@ -163,7 +163,12 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   one). It opens with the focus on Publish, so Enter confirms what the person chose (user decision on
   #155; HIG `alerts.md`: the default button sits on the trailing side or at the top of a stack, and
   Cancel is never the default); on the reason field when one is needed (Publish anyway, `--danger`, is
-  never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet.
+  never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet whose body
+  scrolls under a footer that stays at the bottom (Publish above Cancel, a neutral divider, clear of the
+  home indicator), so the action is always in reach however long the step is.
+- After a dialog's action the focus goes back to the opener; when the action took the opener away
+  (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
+  never to the body, and a focus the person moved meanwhile is left where it is.
 - Both: `.oaf-scrim` behind, `aria-modal="true"`, `aria-labelledby` → the title (`.oaf-h2`), focus
   trapped, Esc closes, focus returns to the opener. Structure: `__header` (title + close
   `--ghost --icon`), `__body`, `__footer` (actions right-aligned, primary last; stacked on mobile with the

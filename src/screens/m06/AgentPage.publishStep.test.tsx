@@ -65,10 +65,10 @@ test("publish on the agent page opens one step with the changes since the live v
   await waitFor(() => expect(agent.current_version).toBe(2));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
-  // The focus does not drop to the body: Publish, or the page's heading once there is nothing to publish.
-  await waitFor(() => expect(document.activeElement).not.toBe(document.body));
-  const focused = document.activeElement as HTMLElement;
-  expect(focused.tagName === "H1" || focused.textContent === "Publish").toBe(true);
+  // Nothing is left to publish, so Publish has left the page: the focus is on the page's heading, not the
+  // body (review P2-1; the keeper's fallback, since the dialog gave it back to a Publish that then left).
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Publish" })).toBeNull());
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Triage bot" })).toHaveFocus());
 });
 
 test("the first publish says it makes version 1 and lists no changes, and a tool that acts unattended says so", async () => {

@@ -24,7 +24,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { returnFocus, useFocusKeeper } from "../../ds/returnFocus";
+import { returnFocus, returnFocusIfLost, useFocusKeeper } from "../../ds/returnFocus";
 import { useT } from "../../i18n";
 import { agentKey, type Agent } from "./agents";
 import { profileKey } from "./profile";
@@ -91,7 +91,7 @@ export default function DraftActions({
   useLayoutEffect(() => {
     const button = publishButton.current;
     return () => {
-      if (button !== null && document.activeElement === button) setTimeout(() => returnFocus(null), 0);
+      if (button !== null && document.activeElement === button) returnFocusIfLost(() => null);
     };
   }, []);
 

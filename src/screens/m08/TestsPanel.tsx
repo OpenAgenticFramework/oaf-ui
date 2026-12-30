@@ -56,7 +56,7 @@ import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest
 import { revisionTag, TEST_REREAD_MS, testGateOf, workflowKey, type Workflow } from "./workflows";
 import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
-import { returnFocus, useFocusKeeper } from "../../ds/returnFocus";
+import { returnFocus, returnFocusIfLost, useFocusKeeper } from "../../ds/returnFocus";
 import WorkflowPublishDialog from "./WorkflowPublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
@@ -559,16 +559,7 @@ export function PublishWithTests({
   const [gated, setGated] = useState(false);
   const blocked = problems.length > 0;
   // A gate the page already knows of asks for the reason up front, with no refused request first.
-  // One publish per confirmation: the service may answer before the step has left the page, and a second
-  // press of its Publish then (a double click) must not publish again. A refusal lets it be pressed again.
-  const sent = useRef(false);
-  const send = (reason: string | null) => {
-    if (sent.current) return;
-    sent.current = true;
-    publish.mutate(reason);
-  };
   const ask = () => {
-    sent.current = false;
     askingNow.current = true;
     setError(null);
     setFailing(gate !== null || gated);
@@ -591,7 +582,7 @@ export function PublishWithTests({
   useLayoutEffect(() => {
     const button = publishButton.current;
     return () => {
-      if (button !== null && document.activeElement === button) setTimeout(() => returnFocus(null), 0);
+      if (button !== null && document.activeElement === button) returnFocusIfLost(() => null);
     };
   }, []);
 
@@ -609,11 +600,7 @@ export function PublishWithTests({
     },
     onMutate: () => setError(null),
     onSuccess: (version) => {
-      // Nothing was sent (the pending save did not go through): Publish may be pressed again.
-      if (version === null) {
-        sent.current = false;
-        return;
-      }
+      if (version === null) return;
       setPublished(version.version);
       setFailing(false);
       askingNow.current = false;
@@ -624,7 +611,6 @@ export function PublishWithTests({
       return Promise.all([queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) }), queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) })]);
     },
     onError: (thrown) => {
-      sent.current = false;
       const body = asErrorBody(thrown);
       if (body.error.code === "workflow.tests_failed") setFailing(true);
       if (body.error.code === "workflow.test_not_passed") {
@@ -692,8 +678,8 @@ export function PublishWithTests({
           gated={gated}
           error={error}
           busy={publish.isPending}
-          onConfirm={() => send(null)}
-          onOverride={(reason) => send(reason)}
+          onConfirm={() => publish.mutate(null)}
+          onOverride={(reason) => publish.mutate(reason)}
           onClose={close}
           onClosed={() => !askingNow.current && returnFocus(publishButton.current)}
         />

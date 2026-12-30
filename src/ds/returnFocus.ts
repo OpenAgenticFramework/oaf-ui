@@ -24,19 +24,40 @@ export function returnFocus(opener: HTMLElement | null): void {
   document.querySelector<HTMLElement>("#main")?.focus();
 }
 
+/** Whether nothing has the focus: it fell to the body when what had it left the page. */
+const lost = () => document.activeElement === null || document.activeElement === document.body;
+
 /**
- * Keeps the focus off the body for a while after a dialog's action: `keep()` when the action is done, and
- * any render of the caller in the next `ms` that finds the focus on the body (its opener was taken away
- * meanwhile) sends it on with `returnFocus`. The dialog itself gives the focus back once it is gone (Radix's
- * `onCloseAutoFocus`, after its focus trap has let go): a timer of the caller's would run before React has
- * taken the dialog away, and the trap would pull the focus back into it.
+ * `returnFocus` on the next turn, only if the focus is lost then: a focus the person has moved meanwhile, even
+ * to the body on purpose (a click on an empty part of the page), is left where it is.
+ */
+export function returnFocusIfLost(opener: () => HTMLElement | null): void {
+  setTimeout(() => {
+    if (lost()) returnFocus(opener());
+  }, 0);
+}
+
+/**
+ * Keeps the focus off the body after a dialog's action whose opener may leave the page a moment later:
+ * `keep()` when the action is done. For the next `ms`, a render of the caller that finds the opener gone and
+ * the focus lost sends it to the page's heading, once. While the opener is on the page the keeper never
+ * moves the focus (a focus on the body then may be the person's own click on an empty part of the page), and
+ * a focus anywhere but the opener, the body or the closing dialog was moved by the person, so it stops. Giving the
+ * focus back to the opener itself is the dialog's (Radix's `onCloseAutoFocus`, once its focus trap has let go).
  */
 export function useFocusKeeper(opener: RefObject<HTMLElement | null>, ms = 5_000): { keep(): void } {
   const until = useRef(0);
   useEffect(() => {
     if (Date.now() > until.current) return;
     const at = document.activeElement;
-    if (at === null || at === document.body) returnFocus(opener.current);
+    const button = opener.current;
+    if (button?.isConnected) {
+      // Never moved while the opener is here; a focus the person took elsewhere ends the watch.
+      if (!lost() && at !== button && !at?.closest('[role="dialog"]')) until.current = 0;
+      return;
+    }
+    until.current = 0;
+    if (lost()) returnFocus(null);
   });
   return { keep: () => void (until.current = Date.now() + ms) };
 }
