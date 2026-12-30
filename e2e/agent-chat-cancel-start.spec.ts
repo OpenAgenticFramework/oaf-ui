@@ -46,11 +46,13 @@ test("agent_chat_a_slow_start_is_cancelled_from_the_keyboard_and_says_it_stopped
   await expect(line).toHaveText("It stops as soon as it starts. Keep this page open until then.");
   // The button went away: focus is on the line that replaced it, not on the page.
   await expect(line).toBeFocused();
+  await expect(page.getByTestId("composer-note")).toHaveText("Wait until this run has stopped.");
 
   await release(page);
   const note = page.getByTestId("chat-turn").getByTestId("run-cancel-note");
   await expect(note).toHaveText("It stopped as soon as it started. Nothing else will run.", { timeout: 9000 });
   await expect(form.getByLabel("Your message")).toHaveValue("Summarise this week");
+  await expect(page.getByTestId("composer-note")).toHaveText("Your message is back in the box, ready to send again.");
 });
 
 test("agent_chat_cancel_run_on_a_phone_with_reduced_motion_is_a_full_target_on_the_dashed_ring", async ({ page }) => {

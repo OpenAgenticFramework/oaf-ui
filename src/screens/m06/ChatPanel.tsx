@@ -62,7 +62,10 @@ import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
-import { useStartCancel } from "../m09/startCancel";
+import { useStartCancel, type StartView, type UnclearReason } from "../m09/startCancel";
+
+/** An earlier message's unclear start, once a newer message took the card's place: no Check again, the way to Runs. */
+const staleUnclear = (reason: UnclearReason | undefined): StartView => ({ phase: "unknown", onCancel: () => {}, reason });
 import { ExplainButton, ExplainChatView, useExplainSession } from "../m15/ExplainPanel";
 import { useTestsChanged } from "./agentTests";
 import type { Agent } from "./agents";
@@ -479,6 +482,11 @@ interface DraftTurn {
   status?: RunStatus;
   /** Cancel run was pressed while it started (oaf-ui#99). */
   cancelRequested?: boolean;
+  /** Cancel run was pressed and the service did not take the cancel. */
+  cancelFailed?: boolean;
+  /** Cancel run was pressed and no answer said whether the run started: the card stays, the box is free. */
+  unclear?: boolean;
+  unclearReason?: UnclearReason;
 }
 
 /**
@@ -560,16 +568,22 @@ export function RunChat({
     const key = newId();
     latest.current = key;
     trace?.set(null);
+    // A new send: what the last one left (a press, an unclear card) is put away (oaf-ui#99).
+    starting.begin();
     setSending(true);
     setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false, files: given ?? [] }]);
     onSent?.();
     try {
       const files = given ?? (await attachments.upload());
-      if (files === null) return;
+      // The files did not go (the attachments say why): no run, so no turn; the words stay in the box.
+      if (files === null) return void setTurns((all) => all.filter((turn) => turn.key !== key));
       update(key, { files });
       const input = withFiles({ [RUN_INPUT_FIELD]: text }, files)!;
+      // Unclear at first, then found (the first answer after all, or Check again): cancelled already, shown in its turn.
+      const onLate = (late: { cancelRequested: boolean; cancelFailed: boolean; endedFirst: boolean }, runId: string) =>
+        update(key, { runId, unclear: false, cancelRequested: late.cancelRequested, cancelFailed: late.cancelFailed });
       let runId: string;
-      let cancelRequested: boolean;
+      let outcome: { cancelRequested: boolean; cancelFailed: boolean; endedFirst: boolean };
       if (draft) {
         // What the person sees is what runs: the change still waiting for its pause is written first.
         await flush?.();
@@ -581,12 +595,13 @@ export function RunChat({
               body: { input, ...(remembers ? { thread_key: threadKey } : {}) },
             }),
           (data) => data.run_id,
-          { replay: false },
+          { replay: false, onLate: (late) => onLate(late, late.data.run_id) },
         );
         if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
+        if (started.unclear) return void update(key, { unclear: true, unclearReason: started.reason });
         if (!started.data) throw started.error;
         runId = started.data.run_id;
-        cancelRequested = started.cancelRequested;
+        outcome = started;
       } else {
         // One key per message, so a double press is one run (as Chat and Run do); Check again (oaf-ui#99) reuses it.
         const started = await starting.start(
@@ -596,22 +611,27 @@ export function RunChat({
               body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input, test: false }),
             }),
           (data) => data.id,
+          { onLate: (late) => onLate(late, late.data.id) },
         );
         if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
+        if (started.unclear) return void update(key, { unclear: true, unclearReason: started.reason });
         if (!started.data) throw started.error;
         runId = started.data.id;
-        cancelRequested = started.cancelRequested;
+        outcome = started;
       }
-      update(key, { runId, cancelRequested });
+      update(key, { runId, cancelRequested: outcome.cancelRequested, cancelFailed: outcome.cancelFailed });
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
-      // A cancelled message stays in the box, ready to send again (oaf-ui#99).
-      if (cancelRequested) return;
+      // A cancelled message stays in the box, ready to send again (oaf-ui#99); one that ended first answered,
+      // so its words go as any answered message's do (as in Chat).
+      if (outcome.cancelRequested && !outcome.endedFirst) return;
       // Words typed while it started are the next message, not something to throw away.
       setQuestion((now) => (now === text ? "" : now));
       if (!given) attachments.clear(files);
     } catch (thrown) {
       update(key, { error: asErrorBody(thrown), over: true });
     } finally {
+      // A press that never reached a start goes with this send.
+      starting.end();
       setSending(false);
     }
   };
@@ -652,7 +672,15 @@ export function RunChat({
     return () => clearTimeout(timer);
   }, [held, onHeld]);
 
+  // Under the box (oaf-ui#99): held while a cancelled start stops; once it stopped, or is unclear, the words are
+  // back in the box (said only while the box still holds them).
+  const last = turns.at(-1);
+  const stopping = (sending && (starting.view.phase === "cancelling" || starting.view.phase === "checking")) || turns.some((turn) => turn.cancelRequested && turn.runId !== null && !turn.over);
+  const handedBack = last !== undefined && question === last.question && (last.unclear === true || (last.cancelRequested === true && last.status === "cancelled"));
+  const composerNote = stopping ? t("runs.live.start_cancel.hold") : handedBack ? t("runs.live.start_cancel.back_in_box") : null;
+
   const restart = () => {
+    starting.begin();
     latest.current = null;
     trace?.set(null);
     setTurns([]);
@@ -688,7 +716,11 @@ export function RunChat({
                   <LiveRunCard
                     runId={turn.runId}
                     pollMs={pollMs}
-                    onSettled={() => settled(turn.key)}
+                    onSettled={(run) => {
+                      settled(turn.key);
+                      // The cancel came too late and the run answered: its words go, as in Chat.
+                      if (turn.cancelRequested && run?.status === "succeeded") setQuestion((now) => (now === turn.question ? "" : now));
+                    }}
                     onProgress={(run, events) => progress(turn.key, run, events)}
                     // A run a limit stopped offers to send the same message again (approved 7c, F-055).
                     onTryAgain={() => send(turn.question, turn.files)}
@@ -697,11 +729,13 @@ export function RunChat({
                     answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />}
                     actions={draft && saveTest && turn.status === "succeeded" ? <SaveRunAsTest agentId={agent.id} runId={turn.runId} ensureLock={saveTest.ensureLock} /> : undefined}
                     cancelRequested={turn.cancelRequested}
+                    cancelFailed={turn.cancelFailed}
                   />
                 ) : turn.error ? (
                   <ApiErrorMessage error={turn.error} />
                 ) : (
-                  <RunStarting cancel={starting.view} />
+                  // The latest send's card follows its start; an earlier unclear one stays as it was left, pointing to Runs.
+                  <RunStarting cancel={turn.key === turns.at(-1)?.key ? starting.view : staleUnclear(turn.unclearReason)} />
                 )}
               </li>
             ))}
@@ -716,6 +750,7 @@ export function RunChat({
         inputRef={composer}
         // A message held before the swap (oaf-ui#340) waits for its timer: Send and the files wait with it.
         attach={<AttachFiles attachments={attachments} disabled={busy || held !== null} />}
+        note={composerNote}
         busy={busy || held !== null}
         sending={sending || held !== null}
         context={context}
@@ -804,6 +839,7 @@ function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number
             onProgress={(run, events) => progress(r.at, run, events)}
             steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
             cancelRequested={r.cancelRequested}
+            cancelFailed={r.cancelFailed}
           />
         </li>
       ))}

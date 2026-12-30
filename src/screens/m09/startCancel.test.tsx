@@ -15,37 +15,68 @@ import { useApi } from "../../api/react";
 import { topLevelRun, type Run } from "../../api/runs";
 import { renderScreen, renderSignedIn } from "../harness";
 import { CancelNote, LiveRunCard, RunStarting } from "./LiveRun";
-import { useStartCancel, type StartAnswer } from "./startCancel";
+import { useStartCancel, type LateRun, type StartAnswer } from "./startCancel";
 
 const KEY = "key-99";
 
-/** One start of `agentId` with a fixed key, the starting card while it is out, and what it ended with. */
-function Starter({ agentId, replay = true, answerWaitMs = 60_000 }: { agentId: string; replay?: boolean; answerWaitMs?: number }) {
+/**
+ * One send of `agentId` with a fixed key, as the screens do it: `begin()`, the files (held by `upload` when given,
+ * and failing when it answers false), the start, `end()`. The starting card shows while the send is out and while
+ * its start is unclear; what it ended with, and a run found late, are written out.
+ */
+function Starter({
+  agentId,
+  replay = true,
+  answerWaitMs = 60_000,
+  upload,
+}: {
+  agentId: string;
+  replay?: boolean;
+  answerWaitMs?: number;
+  upload?: () => Promise<boolean>;
+}) {
   const client = useApi();
   const starting = useStartCancel({ answerWaitMs });
   const [out, setOut] = useState(false);
   const [ended, setEnded] = useState<StartAnswer<Run> | null>(null);
+  const [late, setLate] = useState<LateRun<Run> | null>(null);
+  const [sends, setSends] = useState(0);
   const go = async () => {
+    starting.begin();
     setOut(true);
-    const answer = await starting.start(
-      () =>
-        client.POST("/v1/runs", {
-          headers: { "Idempotency-Key": KEY },
-          body: topLevelRun({ definition: { kind: "agent", id: agentId, version: 1 }, input: { message: "Hi" }, test: false }),
-        }),
-      (run) => run.id,
-      { replay },
-    );
-    setEnded(answer);
-    setOut(false);
+    setEnded(null);
+    try {
+      if (upload && !(await upload())) return;
+      const answer = await starting.start(
+        () =>
+          client.POST("/v1/runs", {
+            headers: { "Idempotency-Key": KEY },
+            body: topLevelRun({ definition: { kind: "agent", id: agentId, version: 1 }, input: { message: "Hi" }, test: false }),
+          }),
+        (run) => run.id,
+        { replay, onLate: setLate },
+      );
+      setEnded(answer);
+    } finally {
+      starting.end();
+      setOut(false);
+      setSends((n) => n + 1);
+    }
   };
   return (
     <>
       <button type="button" onClick={() => void go()}>
         Go
       </button>
-      {out && <RunStarting slowAfterMs={60} cancel={starting.view} />}
-      {ended && <output data-testid="ended">{JSON.stringify({ id: ended.data?.id ?? null, cancelRequested: ended.cancelRequested, refused: ended.error !== undefined })}</output>}
+      <output data-testid="sends">{sends}</output>
+      {(out || starting.unclear) && <RunStarting slowAfterMs={60} cancel={starting.view} />}
+      {ended && (
+        <output data-testid="ended">
+          {JSON.stringify({ id: ended.data?.id ?? null, cancelRequested: ended.cancelRequested, refused: ended.error !== undefined })}
+        </output>
+      )}
+      {ended && <output data-testid="ended-extra">{JSON.stringify({ unclear: ended.unclear ?? false, skipped: ended.skipped ?? false, cancelFailed: ended.cancelFailed })}</output>}
+      {late && <output data-testid="late">{JSON.stringify({ id: late.data.id, cancelRequested: late.cancelRequested })}</output>}
     </>
   );
 }
@@ -150,18 +181,116 @@ test("no_answer_after_the_press_is_unclear_and_check_again_sends_the_same_reques
   await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
   expect(card).not.toHaveClass("fb-sweep-ring");
   expect(within(card).getByText("No answer")).toBeVisible();
-  expect(within(card).getByTestId("run-start-unknown")).toHaveTextContent("No answer from the service, so it is unclear whether the run started.");
+  expect(within(card).getByTestId("run-start-unknown")).toHaveTextContent("No answer from the service after 1 min, so it is unclear whether the run started.");
   expect(card).toHaveTextContent("Check again sends the same request once more: if the run exists it is cancelled, and no second run starts.");
   expect(within(card).getByRole("link", { name: "Open Runs" })).toHaveAttribute("href", "/runs");
   await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("No answer from the service. It is unclear whether the run started."));
+  // The send is over (the box or the dialog is free again), with nothing started as far as it knows.
+  expect(await ended()).toEqual({ id: null, cancelRequested: true, refused: false });
+  expect(JSON.parse(screen.getByTestId("ended-extra").textContent ?? "{}")).toMatchObject({ unclear: true });
 
   await user.click(within(card).getByRole("button", { name: "Check again" }));
-  const result = await ended();
+  // Found by Check again: handed to the screen, and cancelled.
+  const late = JSON.parse((await screen.findByTestId("late")).textContent ?? "{}") as { id: string; cancelRequested: boolean };
   const starts = fake.requestsTo("/v1/runs", "POST");
   expect(starts).toHaveLength(2);
   expect(starts.map((r) => r.headers.get("Idempotency-Key"))).toEqual([KEY, KEY]);
-  expect(result.cancelRequested).toBe(true);
-  expect(fake.requestsTo(`/v1/runs/${result.id}/cancel`, "POST")).toHaveLength(1);
+  expect(late.cancelRequested).toBe(true);
+  expect(fake.requestsTo(`/v1/runs/${late.id}/cancel`, "POST")).toHaveLength(1);
+});
+
+test("check_again_has_the_same_limit_and_goes_back_to_no_answer", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Hung bot" });
+  fake.on("POST", "/v1/runs", () => new Promise<Response>(() => {}), 2);
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={120} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const card = screen.getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  await user.click(within(card).getByRole("button", { name: "Check again" }));
+  expect(card).toHaveAttribute("data-phase", "checking");
+  expect(within(card).getByRole("button", { name: "Checking" })).toBeVisible();
+  // Not busy for ever: the second request is given the same minute (here 120 ms).
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  expect(within(card).getByRole("button", { name: "Check again" })).toBeEnabled();
+});
+
+test("a_press_that_never_reached_a_start_ends_with_its_send_and_the_next_message_goes", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Upload bot" });
+  // The first send's files fail after Cancel run was pressed; the second send has none to upload.
+  let fail: () => void = () => {};
+  let uploads = 0;
+  const upload = () => (++uploads === 1 ? new Promise<boolean>((resolve) => (fail = () => resolve(false))) : Promise.resolve(true));
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} upload={upload} answerWaitMs={100} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  await user.click(await within(screen.getByTestId("run-starting")).findByRole("button", { name: "Cancel run" }));
+  fail();
+  await waitFor(() => expect(screen.getByTestId("sends")).toHaveTextContent("1"));
+  // Past the wait the press would have turned into No answer: it went with its send instead.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(screen.queryByTestId("run-starting")).toBeNull();
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
+
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const result = await ended();
+  expect(result).toEqual({ id: expect.any(String), cancelRequested: false, refused: false });
+  expect(JSON.parse(screen.getByTestId("ended-extra").textContent ?? "{}")).toMatchObject({ skipped: false });
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+});
+
+test("the_focus_on_the_cancelling_line_moves_to_the_no_answer_line_that_replaces_it", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Focus bot" });
+  fake.on("POST", "/v1/runs", () => new Promise<Response>(() => {}));
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={150} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const card = screen.getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
+  await waitFor(() => expect(within(card).getByTestId("run-start-cancelling")).toHaveFocus());
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  await waitFor(() => expect(within(card).getByTestId("run-start-unknown")).toHaveFocus());
+});
+
+test("a_screen_left_before_the_id_still_sends_the_cancel_when_the_id_arrives", async () => {
+  const fake = new FakeApi();
+  fake.holdRuns = true;
+  const agent = fake.publishAgent({ name: "Gone bot" });
+  const release = holdStarts(fake);
+  const { unmount } = await renderSignedIn(fake, () => <Starter agentId={agent.id} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  await user.click(await within(screen.getByTestId("run-starting")).findByRole("button", { name: "Cancel run" }));
+  unmount();
+  release();
+  await waitFor(() => expect(fake.requests.filter((r) => r.method === "POST" && /^\/v1\/runs\/[^/]+\/cancel$/.test(r.path))).toHaveLength(1));
+});
+
+test("a_cancel_the_service_does_not_take_is_said_on_the_run_card", async () => {
+  const fake = new FakeApi();
+  fake.holdRuns = true;
+  const agent = fake.publishAgent({ name: "Stubborn bot" });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", "/v1/runs", async (req) => {
+    await held;
+    const answer = await fake.answerUnheld(req);
+    const run = (await answer.clone().json()) as Run;
+    fake.on("POST", `/v1/runs/${run.id}/cancel`, () => new Response("Bad gateway", { status: 502 }));
+    return answer;
+  });
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  await user.click(await within(screen.getByTestId("run-starting")).findByRole("button", { name: "Cancel run" }));
+  release();
+  const result = await ended();
+  expect(result.cancelRequested).toBe(false);
+  expect(JSON.parse(screen.getByTestId("ended-extra").textContent ?? "{}")).toMatchObject({ cancelFailed: true });
 });
 
 test("a_start_that_fails_without_the_service_answer_after_the_press_is_unclear_at_once", async () => {
@@ -180,7 +309,9 @@ test("a_start_that_fails_without_the_service_answer_after_the_press_is_unclear_a
   await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
   release();
   await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
-  expect(screen.queryByTestId("ended")).toBeNull();
+  expect(within(card).getByTestId("run-start-unknown")).toHaveTextContent("The start failed without an answer from the service, so it is unclear whether the run started.");
+  // Unclear at once, and the send is over: the box is free again.
+  expect(await ended()).toEqual({ id: null, cancelRequested: true, refused: false });
 });
 
 test("a_start_with_no_key_is_never_sent_again_and_points_to_runs", async () => {
@@ -196,6 +327,9 @@ test("a_start_with_no_key_is_never_sent_again_and_points_to_runs", async () => {
   expect(within(card).queryByRole("button", { name: "Check again" })).toBeNull();
   expect(card).toHaveTextContent("Look in Runs to see whether it started.");
   expect(within(card).getByRole("link", { name: "Open Runs" })).toBeVisible();
+  // Released at once: the send is over, and nothing is sent again.
+  expect(JSON.parse((await screen.findByTestId("ended-extra")).textContent ?? "{}")).toMatchObject({ unclear: true });
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
 });
 
 test("the_starting_card_with_no_cancel_wiring_never_offers_cancel", async () => {
@@ -215,8 +349,18 @@ test("the_cancel_note_says_it_stops_as_soon_as_it_starts_that_it_stopped_or_that
   const second = renderScreen(new FakeApi(), () => <CancelNote run={run("cancelled")} />);
   expect(screen.getByTestId("run-cancel-note")).toHaveTextContent("It stopped as soon as it started. Nothing else will run.");
   second.unmount();
-  renderScreen(new FakeApi(), () => <CancelNote run={run("succeeded")} />);
+  const third = renderScreen(new FakeApi(), () => <CancelNote run={run("succeeded")} />);
   expect(screen.getByTestId("run-cancel-note")).toHaveTextContent("It finished before it could be cancelled.");
+  third.unmount();
+  // A run that failed or timed out says so by its own status and error: "finished" would mislead.
+  for (const status of ["failed", "timed_out"] as const) {
+    const ended = renderScreen(new FakeApi(), () => <CancelNote run={run(status)} />);
+    expect(screen.queryByTestId("run-cancel-note")).toBeNull();
+    ended.unmount();
+  }
+  renderScreen(new FakeApi(), () => <CancelNote run={run("running")} failed />);
+  expect(screen.getByTestId("run-cancel-note")).toHaveTextContent("The cancel did not go through, so the run goes on. You can cancel it from its page.");
+  expect(screen.getByTestId("run-cancel-note")).toHaveAttribute("data-tone", "warning");
 });
 
 test("a_live_card_whose_cancel_was_asked_while_it_started_says_cancelling_until_it_is_over", async () => {

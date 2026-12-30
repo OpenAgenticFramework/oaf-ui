@@ -52,8 +52,9 @@ test("in_chat_a_slow_start_can_be_cancelled_and_the_turn_says_it_stopped_with_th
   const card = await screen.findByTestId("run-starting");
   await userEvent.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
   expect(within(card).getByTestId("run-working")).toHaveTextContent("Cancelling");
-  // The message box stays held until the run has stopped.
+  // The message box stays held until the run has stopped, and says so under it.
   expect(screen.getByLabelText("Your message")).toHaveValue("Summarise this week");
+  expect(screen.getByTestId("composer-note")).toHaveTextContent("Wait until this run has stopped.");
 
   release();
   await waitFor(() => expect(cancelsSent(fake)).toHaveLength(1));
@@ -61,6 +62,41 @@ test("in_chat_a_slow_start_can_be_cancelled_and_the_turn_says_it_stopped_with_th
   expect(end).toHaveTextContent("Cancelled");
   expect(within(end).getByTestId("run-cancel-note")).toHaveTextContent("It stopped as soon as it started. Nothing else will run.");
   expect(screen.getByLabelText("Your message")).toHaveValue("Summarise this week");
+  const note = screen.getByTestId("composer-note");
+  expect(note).toHaveTextContent("Your message is back in the box, ready to send again.");
+  expect(screen.getByLabelText("Your message")).toHaveAttribute("aria-describedby", note.id);
+  // Said only while the box holds those words.
+  await userEvent.type(screen.getByLabelText("Your message"), "!");
+  expect(screen.queryByTestId("composer-note")).toBeNull();
+}, 20_000);
+
+test("in_chat_an_unclear_start_frees_the_box_with_the_words_in_it_and_keeps_check_again", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  let fail: () => void = () => {};
+  const failing = new Promise<void>((resolve) => (fail = resolve));
+  fake.on("POST", "/v1/runs", async () => {
+    await failing;
+    return new Response("Bad gateway", { status: 502 });
+  });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Summarise this week");
+  const card = await screen.findByTestId("run-starting");
+  await userEvent.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
+  fail();
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  // Free again: Send is no longer held, and the words are in the box.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).not.toHaveAttribute("aria-disabled", "true"));
+  expect(screen.getByLabelText("Your message")).toHaveValue("Summarise this week");
+  expect(screen.getByTestId("composer-note")).toHaveTextContent("Your message is back in the box, ready to send again.");
+  expect(within(card).getByRole("button", { name: "Check again" })).toBeVisible();
+  expect(within(card).getByRole("link", { name: "Open Runs" })).toBeVisible();
+  // Check again sends the same request; the run it finds is cancelled and takes the card's place.
+  await userEvent.click(within(card).getByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(cancelsSent(fake)).toHaveLength(1));
+  const starts = fake.requestsTo("/v1/runs", "POST");
+  expect(new Set(starts.map((r) => r.headers.get("Idempotency-Key"))).size).toBe(1);
+  expect(await screen.findByTestId("chat-turn-end", {}, SLOW_WAIT)).toHaveTextContent("Cancelled");
 }, 20_000);
 
 test("in_a_message_by_message_chat_the_turn_says_it_stopped_and_the_words_stay_in_the_box", async () => {
@@ -94,6 +130,9 @@ test("in_the_run_dialog_cancel_run_is_in_the_card_the_footer_cancel_stays_held_a
   await user.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
   // The footer's Cancel closes the form; it stays held while the run starts, so there is one way to cancel the run.
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+  // The busy button says what the card says.
+  expect(within(dialog).getByRole("button", { name: "Cancelling" })).toHaveAttribute("aria-busy", "true");
+  expect(within(dialog).queryByRole("button", { name: "Starting" })).toBeNull();
   expect(within(card).getByTestId("run-start-cancelling")).toHaveTextContent("It stops as soon as it starts.");
 
   release();
@@ -102,4 +141,30 @@ test("in_the_run_dialog_cancel_run_is_in_the_card_the_footer_cancel_stays_held_a
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(cancelsSent(fake)).toHaveLength(1);
   await waitFor(() => expect(within(live).getByTestId("run-cancel-note")).toHaveTextContent("It stopped as soon as it started."), SLOW_WAIT);
+}, 20_000);
+
+test("in_the_run_dialog_an_unclear_start_frees_the_dialog_and_keeps_the_card", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Slow starter" });
+  let fail: () => void = () => {};
+  const failing = new Promise<void>((resolve) => (fail = resolve));
+  fake.on("POST", "/v1/runs", async () => {
+    await failing;
+    return new Response("Bad gateway", { status: 502 });
+  });
+  await renderSignedIn(fake, () => <RunAgent agent={{ ...fake.agents.find((a) => a.id === agent.id)!, lock: null }} version={1} inputSchema={null} />);
+  const user = userEvent.setup();
+  const run = await screen.findByRole("button", { name: "Run" }, { timeout: 5000 });
+  await waitFor(() => expect(run).toBeEnabled());
+  await user.click(run);
+  const dialog = await screen.findByRole("dialog", { name: "Run Slow starter" });
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  const card = within(dialog).getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
+  fail();
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  // The dialog can be closed again; the card stays with Check again and the way to Runs.
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeEnabled());
+  expect(within(card).getByRole("button", { name: "Check again" })).toBeVisible();
+  expect(within(card).getByRole("link", { name: "Open Runs" })).toBeVisible();
 }, 20_000);
