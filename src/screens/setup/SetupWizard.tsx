@@ -27,6 +27,7 @@ import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { cn } from "../../ds/cn";
 import { Link, navigate } from "../../shell/router";
+import { StepUpPrompt } from "../../shell/StepUpPrompt";
 import FirstAdmin from "./FirstAdmin";
 import MasterKeyStep from "./MasterKeyStep";
 import ProviderStep from "./ProviderStep";
@@ -71,11 +72,17 @@ export default function SetupWizard() {
     // The boundary is not optional here: this screen is drawn outside `AppShell`, so without one a
     // failed `getSetupStatus` — a server still starting up is the likely case — would unwind to the
     // root and leave a blank page in front of somebody installing the product.
-    <ReadErrorBoundary>
-      <Suspense fallback={<RouteFallback />}>
-        <Wizard token={token} />
-      </Suspense>
-    </ReadErrorBoundary>
+    <>
+      <ReadErrorBoundary>
+        <Suspense fallback={<RouteFallback />}>
+          <Wizard token={token} />
+        </Suspense>
+      </ReadErrorBoundary>
+      {/* Recording a step needs a recent second factor (oaf-api `complete_setup_step`). The shell's
+          prompt is not mounted here, so the wizard mounts its own: a step refused
+          `auth.step_up_required` asks for a code and is then retried (oaf-ui#265). */}
+      <StepUpPrompt />
+    </>
   );
 }
 

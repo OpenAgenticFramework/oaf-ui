@@ -10,7 +10,7 @@
  * claims "the setup link went out as a setup link and nothing else", "the password went out once"
  * and "no second master key was created" can be settled.
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import jsQR from "jsqr";
 import { beforeEach, expect, test } from "vitest";
@@ -606,6 +606,100 @@ test("a provider that already passed is offered on arrival and records step 4", 
   await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
   expect(fake.setupSteps[4]).toBe("done");
   expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(0);
+});
+
+// ---- a second factor that is no longer recent (oaf-ui#265) ---------------------------------------
+
+/** Step 4 with a working Ollama typed in and sent, as the operator does. */
+async function connectOllama(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("button", { name: "Connect and test" });
+  await user.type(screen.getByLabelText("Name"), "Local Ollama");
+  await user.type(screen.getByLabelText("Address"), "http://ollama.internal:11434");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+}
+
+test("a step completed with an expired second factor asks for a code in the wizard, then continues", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  // The code given at enrolment is older than the installation's window.
+  fake.stepUpDone = false;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await connectOllama(user);
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull();
+  expect(fake.setupSteps[4]).toBe("done");
+  // Refused once, stepped up, and sent again: one provider, saved once.
+  expect(fake.requestsTo("/v1/setup/steps/4", "POST")).toHaveLength(2);
+  expect(fake.requestsTo("/v1/auth/step-up", "POST")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  expect(fake.providers).toHaveLength(1);
+});
+
+test("a cancelled code prompt leaves step 4 open, and the retry does not save the provider again", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.stepUpDone = false;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await connectOllama(user);
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  // The refusal is said, the step is still open, and the provider that passed is offered.
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fake.setupSteps[4]).toBe("pending");
+  expect(screen.getByText("Local Ollama is already connected and passed its test.")).toBeVisible();
+
+  // The form's own button again: it records the step with the saved provider, after a code.
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(again).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(again).getByRole("button", { name: "Confirm" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  expect(fake.providers.map((x) => [x.name, x.status])).toEqual([["Local Ollama", "ok"]]);
+});
+
+test("a refused step 4 offers the provider it saved, and that button records the step without a second one", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.failNext("POST", "/v1/setup/steps/4", 503, "service.unavailable");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await connectOllama(user);
+  await screen.findByRole("alert");
+  expect(fake.setupSteps[4]).toBe("pending");
+
+  await user.click(screen.getByRole("button", { name: "Use Local Ollama and continue" }));
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  expect(fake.providers).toHaveLength(1);
+});
+
+test("the later steps ask for a code the same way: skipping step 5 with an expired second factor", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.stepUpDone = false;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Sign-in options");
+  await user.click(screen.getByRole("button", { name: "Skip for now" }));
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+  await waitFor(() => expect(fake.setupSteps[5]).toBe("skipped"));
+  await waitFor(() => expect(screen.getByTestId("setup-step")).not.toHaveTextContent("Sign-in options"));
 });
 
 test("test_sign_in_step_is_skippable_and_others_are_not", async () => {

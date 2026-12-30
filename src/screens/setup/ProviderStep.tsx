@@ -28,6 +28,11 @@
  * provider behind and not one per attempt, and a name the service holds unique is free again for
  * the retry. **A provider that already passed is offered on arrival**: a reload between a passing
  * test and `completeSetupStep(4)` landing finds it, and one button records the step with it.
+ *
+ * **A refused step does not save the provider twice.** Recording the step can be refused after the
+ * provider passed its test (a second factor that is no longer recent and a cancelled code prompt,
+ * oaf-ui#265; the server briefly down). The passing provider is kept and offered as above, and a
+ * second press of the form's button records the step with it instead of creating another copy.
  */
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -59,6 +64,8 @@ export default function ProviderStep() {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** A provider this screen stored whose test was refused: it exists, the step is not done, and a retry replaces it. */
   const [refused, setRefused] = useState<{ id: string; name: string } | null>(null);
+  /** A provider this screen stored whose test passed while recording the step was refused: a retry records the step with it. */
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   /** Providers already stored when the step was opened, for one that already passed its test. */
   const existing = useSuspenseQuery({
     queryKey: ["setup", "providers"],
@@ -72,7 +79,7 @@ export default function ProviderStep() {
     // Read once per arrival: what the step does after that is answered by the calls it makes.
     staleTime: Infinity,
   }).data;
-  const passing: Provider | undefined = existing.find((x) => x.status === "ok");
+  const passing: Pick<Provider, "name"> | undefined = saved ?? existing.find((x) => x.status === "ok");
 
   const adoptPassing = async () => {
     setBusy(true);
@@ -96,6 +103,11 @@ export default function ProviderStep() {
     setActing("submit");
     setError(null);
     try {
+      if (saved !== null) {
+        // Saved and tested already: only the step is left to record.
+        await completeStep(4, "done");
+        return;
+      }
       if (refused !== null) {
         // The failing one this screen stored goes first. Already gone (somebody removed it) is the
         // outcome wanted; any other refusal stops here, before a second provider is created.
@@ -118,6 +130,7 @@ export default function ProviderStep() {
         setError({ error: { code: data.test.error_code ?? "provider.unreachable", message: "", message_key: `errors.${data.test.error_code ?? "provider.unreachable"}`, details: {}, request_id: "" } });
         return;
       }
+      setSaved({ id: data.id, name: data.name });
       await completeStep(4, "done");
     } catch (thrown) {
       // What was typed stays: a refusal should cost a correction, not a retype.

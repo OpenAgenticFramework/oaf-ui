@@ -271,6 +271,34 @@ test("a runner nobody can reach is not a pass, and the finish stays out of reach
   await expect(page.getByRole("button", { name: "Finish and go to Home" })).toHaveCount(0);
 });
 
+test("an expired second factor at step 4 asks for a code, and the provider is saved once (oaf-ui#265)", async ({ page }) => {
+  // The operator's last code is older than the step-up window: recording step 4 is refused
+  // `auth.step_up_required` after the provider was saved and passed its test.
+  await visit(page, 3, "&second_factor_expired");
+  await connectProvider(page);
+
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(prompt).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  // Cancelled: the step stays open, the refusal is said, and the saved provider is offered.
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("Local Ollama is already connected and passed its test.")).toBeVisible();
+  await expect(page.getByTestId("setup-step")).toHaveText("Your AI");
+
+  // Tried again with a new code: the step is recorded and the wizard moves on.
+  await page.getByRole("button", { name: "Connect and test" }).click();
+  await expect(prompt).toBeVisible();
+  await prompt.getByLabel("Code").fill(CODE);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+
+  const urls = await page.evaluate(() => (window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls());
+  expect(urls.filter((u) => u.startsWith("POST /v1/providers?"))).toHaveLength(1);
+});
+
 test("test_setup_resumes_at_first_pending_step_after_reload", async ({ page }) => {
   await visit(page, 1);
   await completeThrough(page, "master_key");
