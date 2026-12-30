@@ -63,7 +63,8 @@
           "see_runs": "See runs",
           "runs_sr": ": {name}",
           "continue": "Continue",
-          "continue_sr": " building {name}"
+          "continue_sr": " building {name}",
+          "run_again": "Run again"
         },
         "see_all_runs": "See all runs",
         "see_runs_since_time": "See runs since {when}",
@@ -140,7 +141,8 @@
           "see_runs": "Ver ejecuciones",
           "runs_sr": ": {name}",
           "continue": "Continuar",
-          "continue_sr": " construyendo {name}"
+          "continue_sr": " construyendo {name}",
+          "run_again": "Ejecutar de nuevo"
         },
         "see_all_runs": "Ver todas las ejecuciones",
         "see_runs_since_time": "Ver ejecuciones desde las {when}",

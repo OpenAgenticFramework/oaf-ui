@@ -195,6 +195,27 @@ test("runs are grouped per agent with failed first, and test runs are left out",
   expect(within(rows[1]).getByRole("link", { name: "See runs: Meeting notes" })).toHaveAttribute("href", `/agents/${notes.id}?tab=runs`);
 });
 
+test("an agent's runs row offers Run again before See runs, for a role that may run it", async () => {
+  const fake = readyFake();
+  const notes = fake.publishAgent({ name: "Meeting notes" });
+  fake.plantRun({ agentId: notes.id, outcome: "succeeded", startedAt: now(), ended: true });
+  await renderSignedIn(fake, () => <Home />);
+  const list = await within(await screen.findByTestId("home-since")).findByRole("list", { name: "Runs" });
+  const links = within(within(list).getAllByRole("listitem")[0]).getAllByRole("link");
+  expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["Run again: Meeting notes", "See runs: Meeting notes"]);
+  // The agent's page on Chat, Run asked for once (`?start=run`): its box focused, or its input form.
+  expect(links[0]).toHaveAttribute("href", `/agents/${notes.id}?tab=chat&start=run`);
+});
+
+test("a viewer's runs row has no Run again", async () => {
+  const fake = readyFake("viewer");
+  const notes = fake.publishAgent({ name: "Meeting notes" });
+  fake.plantRun({ agentId: notes.id, outcome: "succeeded", startedAt: now(), ended: true });
+  await renderSignedIn(fake, () => <Home />);
+  const list = await within(await screen.findByTestId("home-since")).findByRole("list", { name: "Runs" });
+  expect(within(list).queryByRole("link", { name: /^Run again/ })).toBeNull();
+});
+
 /** Serves `/v1/runs` as a workspace where one kind's first page is full and has more behind it (the cap). */
 function fullPageOfRuns(fake: FakeApi, rows: (n: number) => Record<string, unknown>) {
   fake.on(

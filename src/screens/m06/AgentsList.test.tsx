@@ -17,7 +17,7 @@ function rows(): HTMLElement[] {
 
 /** The agent names in the list, top to bottom. */
 function names(): string[] {
-  return rows().map((row) => within(row).getByRole("link").textContent ?? "");
+  return rows().map((row) => within(row).getAllByRole("link")[0].textContent ?? "");
 }
 
 test("test_agents_list_shows_name_state_and_updated_and_opens_an_agent", async () => {
@@ -172,7 +172,7 @@ test("each agent shows its author: You for the signed-in person, a member's name
   await renderSignedIn(fake, () => <AgentsList />);
 
   await waitFor(() => expect(within(rows()[0]).getByText("You")).toBeVisible());
-  const byName = Object.fromEntries(rows().map((row) => [within(row).getByRole("link").textContent, row]));
+  const byName = Object.fromEntries(rows().map((row) => [within(row).getAllByRole("link")[0].textContent, row]));
   // Each card names the fact it shows (a card has no column header): "Author", then who.
   const authorOf = (row: HTMLElement) => within(row).getByText("Author").nextElementSibling;
   expect(authorOf(byName["Daily news"])).toHaveTextContent("You");

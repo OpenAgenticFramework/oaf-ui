@@ -24,7 +24,7 @@ const running = (page: Page) => page.evaluate(() => document.getAnimations().fil
 async function openSupportBot(page: Page, query: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HARNESS}?screens&providers&chat_agent&${query}&at=${encodeURIComponent("/agents")}`);
-  const link = page.locator("#main").getByRole("link", { name: "Support bot" });
+  const link = page.locator("#main").getByRole("link", { name: "Support bot", exact: true });
   const href = await link.getAttribute("href");
   await page.evaluate((to) => {
     window.history.pushState(null, "", to);
@@ -148,7 +148,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${HARNESS}?screens&providers&profile&theme=${theme}&at=${encodeURIComponent("/agents")}`);
     await inTheme(page, theme);
-    await page.locator("#main").getByRole("link", { name: "Open draft" }).click();
+    await page.locator("#main").getByRole("link", { name: "Open draft", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Open draft" })).toBeVisible();
     const notice = page.getByTestId("agent-no-model").first();
     await expect(notice).toBeVisible();
@@ -171,6 +171,6 @@ for (const theme of ["light", "dark"] as const) {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/c-agents-list-no-match-${theme}.png` });
     await page.getByRole("button", { name: "Clear search" }).click();
     await expect(page.getByRole("searchbox", { name: "Search agents" })).toHaveValue("");
-    await expect(page.getByRole("link", { name: "Open draft" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open draft", exact: true })).toBeVisible();
   });
 }

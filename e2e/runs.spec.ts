@@ -67,7 +67,7 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   // The run advances a state a second, as it will against the stack.
   test.setTimeout(90_000);
   await visit(page, "/agents", "&run&theme=light");
-  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  await page.locator("#main").getByRole("link", { name: "Digest bot", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Digest bot" })).toBeVisible();
 
   await watchRunStates(page);

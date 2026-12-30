@@ -25,7 +25,7 @@ async function openAgent(page: Page, name: string, query = "&theme=light", locke
   await visit(page, "/agents", query);
   // Somebody else (Bruno Díaz) holds its lock: the published version is shown read-only, as it stands.
   if (lockedBy) await page.evaluate((agent) => (window as unknown as { __oafLockAs(name: string): void }).__oafLockAs(agent), name);
-  await page.locator("#main").getByRole("link", { name }).click();
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
@@ -53,7 +53,7 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page
   // The card names its author fact ("Author", then who): the author is known once it reads "You".
   await expect(row.getByText("You", { exact: true })).toBeVisible();
   const skip = (await reads()).sent.length;
-  await row.getByRole("link", { name: "Invoice reader" }).click();
+  await row.getByRole("link", { name: "Invoice reader", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Invoice reader" })).toBeVisible();
   await expect(page.getByText(/Bruno Díaz is editing/)).toBeVisible();
   const polls = async () => {

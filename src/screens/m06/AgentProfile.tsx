@@ -29,7 +29,7 @@
  * tabs were touched, and only the fields that changed are sent.
  */
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Hand, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, Hand, MessageSquare, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
 import { memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -38,6 +38,7 @@ import { RUN_POLL_MS } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
+import { useToastIfProvided } from "../../ds/components/toast";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AGENT_DIRECTORY_KEY, AgentRobotAvatar, useAgentDirectory } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
@@ -86,7 +87,8 @@ import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
-import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
+import { ChatPanel, type ChatRequest, type FocusRequest, type FormRun } from "./ChatPanel";
+import { ASSISTANT_CONVERSE } from "../m15/assistant";
 import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
@@ -181,6 +183,24 @@ export default function AgentProfile({
   // `?thread=` names the conversation to open: the run page's "Ask another question" carries the
   // run's thread, so the next question continues the conversation that run belonged to.
   const [openThreadId] = useState(() => new URLSearchParams(window.location.search).get("thread"));
+  // `?start=run`: Run was pressed elsewhere (the agents list, Home). Read once, then taken out of the address so a
+  // reload does not run it again; acted on once the agent and its version are read.
+  const [startAsked, setStartAsked] = useState(() => new URLSearchParams(window.location.search).get("start") === "run");
+  // Why a Run asked for from elsewhere could not be done here; shown once as a notice.
+  const [startRefused, setStartRefused] = useState<{ why: "role" | "unpublished"; name: string } | null>(null);
+  const toast = useToastIfProvided();
+  const refusalShown = useRef<typeof startRefused>(null);
+  useEffect(() => {
+    if (!startRefused || refusalShown.current === startRefused) return;
+    refusalShown.current = startRefused;
+    toast?.({ title: t(`agent_page.start_refused.${startRefused.why}`, { name: startRefused.name }) });
+  }, [startRefused, toast, t]);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("start") !== "run") return;
+    url.searchParams.delete("start");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   // Read fresh on every open (a profile left in the cache could be minutes behind a lock), and keep
   // the agent cache the runs list and the run page share in step with it.
@@ -330,7 +350,11 @@ export default function AgentProfile({
   const [chatRequest, setChatRequest] = useState<ChatRequest | undefined>(undefined);
   /** The latest draft run, from Chat to the diagram (only the diagram re-renders with its events). */
   const [runTrace] = useState(createRunTraceStore);
-  /** The latest run "Run with the input form" started: Chat shows it as a turn (decision 20). */
+  /** Run (or Try) in the head asking for Chat: that target, its message box focused. */
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | undefined>(undefined);
+  /** Run pressed elsewhere for an agent whose input is a form: the form opens (`RunAgent`'s `openRequest`). */
+  const [formOpen, setFormOpen] = useState<number | undefined>(undefined);
+  /** The latest run "Run…" started from the input form: Chat shows it as a turn (decision 20). */
   const [formRunStarted, setFormRunStarted] = useState<FormRun | undefined>(undefined);
   /** Chat was entered from Edit: with unpublished changes, it suggests the Draft target (decision 15). */
   const [fromEdit, setFromEdit] = useState(false);
@@ -712,16 +736,18 @@ export default function AgentProfile({
     // After a publish the agent goes back to its conversation (proposal v1 section 3.3).
     if (!liveFill) setTabRequest({ tab: "chat", at: Date.now() });
   };
-  const draftActions = (publish: boolean, primary = false) =>
+  const draftActions = (publish: boolean, primary = false, quiet = false) =>
     draftShown &&
     publish && (
-      <Suspense fallback={null}>
+      // The button's room is kept while its code loads, so nothing under the head moves when it arrives (oaf-ui#344).
+      <Suspense fallback={<span aria-hidden className="inline-block h-control-sm w-24" />}>
         <DraftActions
           agent={agent}
           canPublish={publish}
           holding={holding}
           dirty={canvas ? saveBlocks : editable && dirty}
           primary={primary}
+          quiet={quiet}
           onPublished={onPublished}
           onLockRefused={refusedForLock}
         />
@@ -730,18 +756,63 @@ export default function AgentProfile({
   // The version that runs decides what it asks for: the button waits for it, and stays off if it
   // cannot be read, rather than guessing from the draft.
   const inputSchema = version.isSuccess ? declaredInput(version.data.definition) : null;
-  // On the agent page a message is a run (section 4.1), so Run stays only for an agent whose input is
-  // a form the chat cannot express, and says so.
   const formRun = fieldsOf(inputSchema).length > 0;
-  const runButton = published && agent.current_version != null && allowed.run && (!canvas || formRun) && (
+  // The builder's split view keeps Run as it was: the form, or a message, in a dialog.
+  const runButton = !canvas && published && agent.current_version != null && allowed.run && (
+    <RunAgent agent={agent} version={agent.current_version} ready={version.isSuccess} inputSchema={inputSchema} />
+  );
+  // The agent page (oaf-ui run button): Run is always in the head when there is a published version and the role may
+  // run it. A message in Chat is a run (section 4.1), so Run opens Chat on the published version with its box focused;
+  // an agent whose input is a form says "Run…" and opens the form, whose run then continues in Chat (decision 20).
+  const mayRun = published && agent.current_version != null && allowed.run;
+  const runName = t("agents.profile.run_title", { name: agent.name });
+  const askChat = (target: FocusRequest["target"]) => {
+    setFocusRequest((last) => ({ target, at: (last?.at ?? 0) + 1 }));
+    setTabRequest((last) => ({ tab: "chat", at: (last?.at ?? 0) + 1 }));
+  };
+  // The published version could not be read: whether Run takes a form is unknown, so Run stays off and says why
+  // rather than guessing a message run that would skip the form.
+  const runOff = mayRun && version.isError;
+  // A Run asked for from the agents list or Home (`?start=run`), done once the version is read. When it cannot be
+  // done here, a notice says why instead of dropping it in silence (rev-351 P3-1).
+  if (startAsked && agent && (!mayRun || version.isSuccess || version.isError)) {
+    setStartAsked(false);
+    if (!mayRun) setStartRefused({ why: published && agent.current_version != null ? "role" : "unpublished", name: agent.name });
+    else if (canvas && version.isSuccess) {
+      if (formRun) setFormOpen((n) => (n ?? 0) + 1);
+      else askChat("published");
+    }
+  }
+  const headRun = canvas && mayRun && (runOff ? (
+    <>
+      <span id="agent-run-off" className="text-sm text-fg-muted" data-testid="run-off">
+        {t("agent_page.run_off", { version: agent.current_version ?? "" })}
+      </span>
+      <Button size="sm" disabled aria-describedby="agent-run-off" aria-label={runName} data-testid="agent-run-off">
+        {t("agents.profile.run")}
+      </Button>
+    </>
+  ) : (
     <RunAgent
       agent={agent}
-      version={agent.current_version}
+      version={agent.current_version!}
+      // Busy until the version is read: only then is it known whether Run opens a form.
       ready={version.isSuccess}
       inputSchema={inputSchema}
-      label={canvas ? t("agent_page.run_with_form") : undefined}
-      onStarted={canvas ? (started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 })) : undefined}
+      label={formRun ? t("agent_page.run_form") : t("agents.profile.run")}
+      accessibleName={runName}
+      openRequest={formOpen}
+      onMessageRun={() => askChat("published")}
+      onStarted={(started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 }))}
     />
+  ));
+  // A draft that was never published (or is stopped) has nothing to Run: Try runs the draft in Chat instead, beside
+  // Publish, and the line says so. Never a dead button.
+  const tryButton = canvas && !published && mayDraft && (
+    <Button size="sm" variant="secondary" aria-label={t("agent_page.try_name", { name: agent.name })} onClick={() => askChat("draft")} data-testid="agent-try">
+      <MessageSquare aria-hidden />
+      {t("agent_page.try")}
+    </Button>
   );
 
   if (canvas) {
@@ -770,14 +841,31 @@ export default function AgentProfile({
       : conflict
         ? { kind: "conflict" }
         : autosave.status;
-    const below = canEdit && (holding || dirty || parked || !published || unpublished || state.kind !== "idle") && (
+    const saving = canEdit && (holding || dirty || parked || !published || unpublished || state.kind !== "idle");
+    // One primary action (#643): Run for a published agent (Publish beside it, quiet), Publish for a draft (Try quiet).
+    const headActions = (tryButton || showPublish || headRun) && (
+      <span className="oaf-panel-head__run-actions ms-auto flex flex-wrap items-center gap-2" data-run={headRun ? "" : undefined}>
+        {tryButton}
+        {showPublish && draftActions(true, !headRun, !!headRun)}
+        {headRun}
+      </span>
+    );
+    const below = (saving || published || headActions) && (
       <>
-        <SaveIndicator
-          status={state}
-          idle={t(published ? (unpublished ? "agent_page.flag_unpublished_long" : "agent_page.save_state_saved") : "agent_page.save_state_draft")}
-          holderName={state.kind === "lock_lost" ? otherName(state.holder) : null}
-        />
-        {showPublish && <span className="ms-auto flex flex-wrap items-center gap-2">{draftActions(true, true)}</span>}
+        {saving ? (
+          <SaveIndicator
+            status={state}
+            idle={t(published ? (unpublished ? "agent_page.flag_unpublished_long" : "agent_page.save_state_saved") : tryButton ? "agent_page.save_state_draft_try" : "agent_page.save_state_draft")}
+            holderName={state.kind === "lock_lost" ? otherName(state.holder) : null}
+          />
+        ) : (
+          published && (
+            <span className="oaf-panel-head__run-line text-sm text-fg-muted" data-testid="run-line">
+              {t("agent_page.run_line", { version: agent.current_version ?? "" })}
+            </span>
+          )
+        )}
+        {headActions}
       </>
     );
     const keepMine = () => {
@@ -863,11 +951,12 @@ export default function AgentProfile({
             publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : version.isError ? null : undefined}
             request={chatRequest}
             formRun={formRunStarted}
+            focusRequest={focusRequest}
             trace={runTrace}
             // Saving a run as a test writes the draft's tests: as the Tests section allows it.
             saveTest={canType && canEdit && agent.state === "draft" ? { ensureLock: takeLock } : null}
-            // Explain is Chat's own (a view in Chat's place, oaf-ui#102); Run sits beside it.
-            tools={runButton}
+            // Explain is Chat's own (a view in Chat's place, oaf-ui#102); Run is in the head now.
+            tools={null}
           />
         }
         editTop={
@@ -903,11 +992,15 @@ export default function AgentProfile({
                 {t(published && !unpublished ? "agent_page.autosave_hint_next_version" : "agent_page.autosave_hint")}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
-              <Suspense fallback={null}>
-                <ChangeWithAssistantButton target={{ kind: "agent", id: agent.id }} />
-              </Suspense>
-            </div>
+            {/* Only when the button will show, and its room kept while its code loads: the section list under it
+                does not move when it arrives, so a press on a section lands (oaf-ui#344). */}
+            {actions.has(ASSISTANT_CONVERSE) && actions.has("agent.edit") && (
+              <div className="flex min-h-control-sm flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
+                <Suspense fallback={<span aria-hidden className="inline-block h-control-sm" />}>
+                  <ChangeWithAssistantButton target={{ kind: "agent", id: agent.id }} />
+                </Suspense>
+              </div>
+            )}
           </>
         }
         sections={sections}

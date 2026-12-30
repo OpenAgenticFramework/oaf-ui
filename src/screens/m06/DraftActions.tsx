@@ -50,6 +50,7 @@ export default function DraftActions({
   onPublished,
   onLockRefused,
   primary = false,
+  quiet = false,
 }: {
   agent: Agent;
   canPublish: boolean;
@@ -63,6 +64,8 @@ export default function DraftActions({
   onLockRefused(body: ApiErrorBody): void;
   /** Publish as the page's one primary whoever holds the lock (the agent page's panel head, slice C3a). */
   primary?: boolean;
+  /** Publish beside Run (a published agent with changes): Run is the page's one primary, so Publish is secondary. */
+  quiet?: boolean;
 }) {
   const t = useT();
   const client = useApi();
@@ -138,7 +141,7 @@ export default function DraftActions({
   return (
     <>
       {canPublish && (
-        <Button ref={publishButton} size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask}
+        <Button ref={publishButton} size="sm" variant={!quiet && (primary || !holding) ? "primary" : "secondary"} onClick={ask}
           busy={busy}
           busyLabel={t("ds.busy.publishing")}
           disabledReason={dirty ? t("agent_feedback.wait_saved") : undefined}

@@ -16,7 +16,7 @@ const HARNESS = "/ds-gallery.html";
 async function openAgent(page: Page, name: string) {
   await page.goto(`${HARNESS}?screens&providers&agent_io&theme=light&at=${encodeURIComponent("/agents")}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await page.locator("#main").getByRole("link", { name }).click();
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
@@ -63,7 +63,8 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
 
 test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({ page }) => {
   await openAgent(page, "Stars report");
-  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
+  // Run in the panel's head says "Run…" for an agent with an input form; its name says which agent.
+  await page.getByRole("button", { name: "Run Stars report", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Stars report" });
   await expect(dialog.getByLabel("org (required)")).toHaveValue("SemClone");
   await dialog.getByRole("button", { name: "Start the run" }).click();

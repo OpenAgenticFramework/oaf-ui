@@ -136,7 +136,6 @@
       "conflict_same": "Your changes and theirs touch the same fields with the same values.",
       "no_model": "This agent has no model, so it cannot answer. Choose one in the AI & Tools section of Edit before trying or publishing it.",
       "open_ai_tools": "Open AI & Tools",
-      "run_with_form": "Run with the input form",
       "flag_needs_you": "Needs you",
       "flag_needs_you_long": "A run of this agent is waiting for a person",
       "chat": {
@@ -165,7 +164,8 @@
         "form_run_you": "You, with the input form",
         "form_run_no_input": "No input",
         "published_under": "Published v{version} is live now. This conversation stays with the draft.",
-        "published_under_pick": "Talk to Published v{version}"
+        "published_under_pick": "Talk to Published v{version}",
+        "run_placeholder": "Write a message to run Published v{version}"
       },
       "unpublished_badge": "Unpublished changes",
       "run_picker": {
@@ -183,6 +183,16 @@
         "not_found": "We can't find this run, or you can't open it.",
         "reading": "Reading the run…",
         "open_run": "Open the run page"
+      },
+      "run_line": "Runs Published v{version}",
+      "run_form": "Run…",
+      "try": "Try",
+      "try_name": "Try the {name} draft",
+      "save_state_draft_try": "Not published. Try runs the draft.",
+      "run_off": "You can't run Published v{version} now: it could not be read. Reload the page to try again.",
+      "start_refused": {
+        "role": "You can't run {name}: it isn't allowed for you.",
+        "unpublished": "{name} isn't published, so it can't run yet."
       }
     }
   },
@@ -323,7 +333,6 @@
       "conflict_same": "Tus cambios y los suyos tocan los mismos campos con los mismos valores.",
       "no_model": "Este agente no tiene modelo, así que no puede responder. Elige uno en la sección IA y herramientas de Editar antes de probarlo o publicarlo.",
       "open_ai_tools": "Abrir IA y herramientas",
-      "run_with_form": "Ejecutar con el formulario de entrada",
       "flag_needs_you": "Te necesita",
       "flag_needs_you_long": "Una ejecución de este agente espera a una persona",
       "chat": {
@@ -352,7 +361,8 @@
         "form_run_you": "Tú, con el formulario de entrada",
         "form_run_no_input": "Sin entrada",
         "published_under": "Publicado v{version} ya está activo. Esta conversación sigue con el borrador.",
-        "published_under_pick": "Hablar con Publicado v{version}"
+        "published_under_pick": "Hablar con Publicado v{version}",
+        "run_placeholder": "Escribe un mensaje para ejecutar Publicado v{version}"
       },
       "unpublished_badge": "Cambios sin publicar",
       "run_picker": {
@@ -370,6 +380,16 @@
         "not_found": "No encontramos esta ejecución, o no puedes abrirla.",
         "reading": "Leyendo la ejecución…",
         "open_run": "Abrir la página de la ejecución"
+      },
+      "run_line": "Ejecuta Publicado v{version}",
+      "run_form": "Ejecutar…",
+      "try": "Probar",
+      "try_name": "Probar el borrador de {name}",
+      "save_state_draft_try": "Sin publicar. Probar ejecuta el borrador.",
+      "run_off": "No se puede ejecutar Publicado v{version} ahora: no se pudo leer. Recarga la página para reintentar.",
+      "start_refused": {
+        "role": "No puedes ejecutar {name}: no está permitido para ti.",
+        "unpublished": "{name} no está publicado, así que aún no se puede ejecutar."
       }
     }
   }
