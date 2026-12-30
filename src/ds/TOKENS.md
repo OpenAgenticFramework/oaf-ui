@@ -12,7 +12,7 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
    fails the lint on colours.
 2. **Layers.** `--oaf-ref-*` is read only by `tokens.css`. Semantic tokens (`--oaf-color-*`, `--oaf-space-*`, ...) are
    what classes map to. Component tokens (`--oaf-button-*`, `--oaf-diagram-*`, `--oaf-canvas-*`, `--oaf-shell-*`,
-   `--oaf-run-status-*`, `--oaf-flow-trio-*`) are read only by that component. Plain CSS (like `canvas/canvas.css`) reads `var(--oaf-*)`
+   `--oaf-run-status-*`) are read only by that component. Plain CSS (like `canvas/canvas.css`) reads `var(--oaf-*)`
    semantic or component tokens, never `ref`.
 3. **Missing a value?** Add a token to `tokens.css` (both themes if it is a colour), map it in `index.css`, list its
    pairs in `contrast.ts`, document it here. Never write the value in place.
@@ -285,7 +285,8 @@ seed (`avatar_seed`; `src/ds/avatar/robot.ts`, the algorithm is written there). 
   never a status, an action, a heading or another illustration. `contrast.ts` checks each ink against its tint and
   the surfaces (`bg-page`, `bg-surface`, `bg-subtle`, `bg-hover`, `bg-selected`, `bg-canvas`), ≥ 3:1 (measured ≥ 5.3:1).
 - **Agent templates** have a robot too, drawn from the template's slug (`templateRobotId`, `screens/starters`): the
-  same robot on its card (32), in New agent's template choices (24) and on its form's head (32). A workflow template
+  same robot on its card (in LED, inside the card's flow drawing, "Illustrations"; no avatar beside the title, user
+  2026-12-30), in New agent's template choices (24) and on its form's head (32). A workflow template
   has none. The agent made from a template gets its own robot, a seed the service stores for it (template robots
   are not agents and do not count for uniqueness), and the made screen shows the new robot (48, once, `fb-pop`) and
   uses it on the agent's row (24) and its Open button (16, the button's icon size). Never a generic bot glyph.
@@ -465,7 +466,7 @@ and a fallback face for each.
 the accent. Only there: decorative, `aria-hidden`, never a control, a link or a state.
 
 Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full scope"): `Illustration` from
-`src/ds/illustration` with a named drawing (`name`). The drawings are inline SVG drawn for oaf-ui and versioned in
+`src/ds/illustration` with a named drawing (`name`), or a card's flow (`flow`, below). The drawings are inline SVG drawn for oaf-ui and versioned in
 `src/ds/illustration/drawings.tsx`; nothing is copied from another product or picture. Never draw one in a view.
 
 - **Vocabulary.** OAF's diagram in miniature: steps as rounded boxes and circles, edges with a chevron, left to right
@@ -512,6 +513,20 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   word is cut
   (`typography.md` › Supporting Dynamic Type: "consider using a stacked layout where text appears above secondary
   items").
+- **A card's flow** (`flow`, `flow.tsx`; user, 2026-12-29): the strip at the top of a template card and of a
+  workflow card is a drawing laid out from the card's data, never a picture per card: the input's symbol, the steps of
+  the main path (a box per step, its kind inside: a dot for a tool, eyes and an antenna for an agent, a person's check
+  under it for an approval, a diamond with a side route for a decision, an hourglass for a wait, two lines for a
+  transform, a box behind for a repeat or a step that runs once per item, a line over a step that an earlier one feeds
+  past), the output's symbol. An agent template's middle is its own robot (its avatar's traits, in LED). Repeats of
+  a kind in a row draw once; more than three steps draw the first, three dots and the last, so every strip is one
+  size and nothing overlaps; an incomplete draft's unclassified slots are dim, "under construction". Size `strip`:
+  `--oaf-illustration-strip-height` 76, as wide as the card, the 200 by 48 drawing at 1.25x
+  (`--oaf-illustration-strip-drawing-width` by `-height`, 250 by 60); under 600 px 60 high with the drawing at 1x
+  (200 by 48). Tint: `line` for a workflow, `blue` for an agent. Like Home's cards, the card is the one container: the
+  panel's hairline is transparent outside forced colours. The symbols live in `flowSymbols.tsx` only (a new slug
+  needs its symbol there and its words in `i18n/lazy/flowTrio.json`). Its card says the flow in one sentence for a
+  screen reader (`FlowSentence`, screen-reader-only text after the title), since the drawing is `aria-hidden`.
 - **Meaning.** Always decoration: the panel is `aria-hidden`, never a control, a link or a state. The words beside it
   carry the meaning; a status stays on the status tokens and is written in words (the blocked page's "Can't open",
   in the blocked tone with its icon, under a neutral drawing).
@@ -519,7 +534,8 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   `connections`, `templates`, `needsYou`; otherwise `empty`), every `NoMatch` (`noMatch`), the blocked page
   (`blocked`, `notFound`), onboarding (`onboarding`, then `onboardingAsk` during the questions) and Home's four example
   cards (`exampleNews`, `exampleEmail`, `exampleTriage`, `exampleNotes`; the cards are raised, `bg-surface`, so the
-  dark panel reads inside them, and on phones, where the cards fold to one line, the drawing is a thumbnail). Not on list rows, toolbars, the canvas (the
+  dark panel reads inside them, and on phones, where the cards fold to one line, the drawing is a thumbnail), and a
+  card's flow on Templates and the Workflows list (`flow`). Not on list rows, toolbars, the canvas (the
   empty canvas keeps its 56 px tile, `--oaf-feedback-tile`) or next to an agent's avatar in its place: drawings never
   replace avatars.
 
@@ -690,7 +706,7 @@ Only to show a change of state or where something comes from or goes. Animate `t
   a shake), `duration-illustrate` 640 (an empty state's drawing). One-off gestures go up to 480 and 640 ms and play once.
 - Loops: `duration-loop` 1200 and `duration-loop-slow` 2400, only while an in-progress state lasts (spinner, sweeping
   ring, dots, loading bar, skeleton sheen, a live run's edge flow), while the person points at or focuses something
-  that shows a flow (a diagram edge or its step, the flow trio's card), and for the Needs you ring until it is seen
+  that shows a flow (a diagram edge or its step, a card with a flow drawing), and for the Needs you ring until it is seen
   (`--oaf-motion-attention-seen-after`, 4800 ms: two rings in view with the tab visible). Nothing else loops: at rest a
   diagram is still (HIG `motion.md › Providing feedback`). No luminance changes more than once a second.
 - Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places), and
@@ -703,16 +719,10 @@ Only to show a change of state or where something comes from or goes. Animate `t
   2 px ring for 4 s (an outcome that just arrived), still dashes, the arrowhead and a mid-edge chevron (diagram edges). The classes
   below do it by themselves.
 - Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
-- The flow trio (`patterns/FlowTrio.tsx`, a card's INPUT, PROCESS, OUTPUT header) is still at rest and loops only while
-  its card is hovered or holds the focus (`FLOW_HOST`): each symbol lifts in turn and a dot travels each arrow, one cycle
-  of `--oaf-flow-trio-cycle` (`duration-loop-slow`). Its sizes are `--oaf-flow-trio-*` (symbol 28, arrow 24, dot 6,
-  height `--oaf-flow-trio-height`: symbols only, no words, so every header is one fixed height and cards line up; each
-  step's name is a tooltip on hover, the whole sentence on the card's keyboard focus, and the header's accessible name).
-  Its container has a `border-width` line in `--oaf-flow-trio-border-color` (`border-strong`, 3:1 on the card) and the
-  card's radius (`--oaf-flow-trio-radius`, `radius-lg`), the same for an incomplete draft (its unclassified slots
-  drawn "under construction").
-  Under reduced motion nothing moves and the arrows, drawn at rest, keep the direction. Its symbols are its own sprite,
-  not lucide: a new slug needs a symbol there and its words in `i18n/lazy/flowTrio.json`.
+- A card's flow drawing (`Illustration` with `flow`, "Illustrations" below) is still at rest and loops only while its
+  card is hovered or holds the focus (`FLOW_HOST`): a light runs through it from input to output, one cycle of
+  `--oaf-illustration-sweep-cycle` (`duration-loop-slow`), `transform` only. Under reduced motion nothing moves and the
+  chevrons, drawn at rest, keep the direction.
 
 ### Feedback classes
 

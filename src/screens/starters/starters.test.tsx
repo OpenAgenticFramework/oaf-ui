@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** Templates (oaf-ui#68): the list, and one template's form, over `FakeApi`. */
-import { screen, waitFor, within } from "@testing-library/react";
+import { renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -10,7 +10,10 @@ import { FAKE_NEWSLETTER } from "../../api/fake.starters";
 import { FLOW_HOST } from "../../ds/patterns/flowTrioSlugs";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
-import { TEMPLATE_TRIOS, trioOf } from "./starters";
+import { ANSWER } from "../../ds/illustration";
+import { drawnSteps, unitsOf, type Flow } from "../../ds/illustration/flow";
+import { useFlowSentence } from "../../ds/patterns/FlowStrip";
+import { flowOf, TEMPLATE_FLOWS } from "./starters";
 import Templates from "./Templates";
 import { UseStarter } from "./UseStarter";
 
@@ -46,13 +49,13 @@ test("lists the templates, each with its kind, and the whole card is one way to 
   expect(within(card).getByText(/^Workflow/)).toBeVisible();
   // A workflow template opens its own form: its title is the card's one control, named by the template alone.
   expect(within(card).getByRole("link", { name: "Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
-  // No "Use" button any more, and nothing else in the card takes the focus (the strip adds no stop).
+  // No "Use" button any more, and nothing else in the card takes the focus (the drawing adds no stop).
   expect(within(card).queryByRole("button")).toBeNull();
   expect(card.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
-  // Its note, said in the card's last line too, since a tap on the strip opens the card.
-  expect(within(card).getByText((_, el) => el?.tagName === "P" && el.textContent === "Workflow · can ask for approval")).toBeVisible();
-  // Seen, not read twice: the strip's name already says it.
-  expect(within(card).getByText("· can ask for approval", { exact: false, selector: "span" })).toHaveAttribute("aria-hidden", "true");
+  // Its note is in the card's last line, seen and read by everybody (the drawing is decoration).
+  const last = within(card).getByText("Workflow · can ask for approval");
+  expect(last.tagName).toBe("P");
+  expect(last.closest("[aria-hidden]")).toBeNull();
   const agent = screen.getByRole("article", { name: "Answers from my documents" });
   const choose = within(agent).getByRole("button", { name: "Answers from my documents" });
   expect(choose).toHaveAttribute("aria-haspopup", "dialog");
@@ -101,7 +104,11 @@ test("somebody who cannot edit workflows sees the templates and is not offered t
   for (const card of screen.getAllByRole("article")) {
     expect(card.querySelectorAll("a, button")).toHaveLength(0);
     expect(card.className).not.toMatch(/hover:/);
+    // Nothing to reach either: the drawing is no stop, even where the card has no control of its own.
+    expect(card.querySelectorAll("[tabindex]")).toHaveLength(0);
   }
+  // The approval note is in the last line for them too, not behind a stop.
+  expect(within(screen.getByRole("article", { name: "Newsletter" })).getByText("Workflow · can ask for approval")).toBeVisible();
 });
 
 test("somebody who cannot edit workflows gets no form from its address either", async () => {
@@ -344,62 +351,108 @@ test("a template's form opened by the New agent modal has the name it was given 
   expect(await screen.findByRole("textbox", { name: /^Name/ }, SLOW)).toHaveValue("Morning issue");
 });
 
-test("a workflow template's card shows what it takes, does and gives; an agent template's card does not", async () => {
+/** A card's flow drawing (`FlowStrip`): the one LED drawing, laid out from the template's main path. */
+const drawingOf = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-illustration="flow"]');
+const stepsOf = (card: HTMLElement) => [...drawingOf(card)!.querySelectorAll("[data-flow-step]")].map((g) => g.getAttribute("data-flow-step"));
+
+test("every template's card starts with its flow drawn in LED, decorative, and says the flow in words after its title", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const newsletter = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  expect(within(newsletter).getByRole("img", { name: "Schedule, then Human approval, then Notice. Can ask for approval." })).toBeVisible();
-  const leads = screen.getByRole("article", { name: "Lead finder" });
-  expect(within(leads).getByRole("img", { name: "Manual start, then Agent, then Document." })).toBeVisible();
-  // On a card that can be used, no header is a stop of the keyboard, not even one with a note.
-  expect(within(leads).getByRole("img")).not.toHaveAttribute("tabindex");
-  expect(within(newsletter).getByRole("img")).not.toHaveAttribute("tabindex");
-  // Agent templates wait for a decision (morph plan Q5): their card is as it was.
-  const agent = screen.getByRole("article", { name: "Answers from my documents" });
-  expect(within(agent).queryByRole("img")).toBeNull();
-  // It keeps the strip's space, empty and hidden from assistive technology, so its title lines up with the others.
-  expect(agent.firstElementChild).toHaveAttribute("data-flow-space");
-  expect(agent.firstElementChild).toHaveAttribute("aria-hidden", "true");
-  expect(agent.firstElementChild).toBeEmptyDOMElement();
-  // The card's own heading stays its name; the header moves while the card is hovered or holds the focus.
+  const drawing = drawingOf(newsletter)!;
+  expect(newsletter.firstElementChild).toBe(drawing);
+  expect(drawing).toHaveAttribute("data-size", "strip");
+  expect(drawing).toHaveAttribute("data-tint", "line");
+  expect(drawing).toHaveAttribute("aria-hidden", "true");
+  // Its own main path (oaf-api newsletter.py): readers once per feed (past which the memory feeds the merge), the
+  // writer, the approval; not one picture per kind of card.
+  expect(stepsOf(newsletter)).toEqual(["agent", "agent", "approval"]);
+  // The words: every drawn step, once, in order, right after the title, for a screen reader only: the readers (for each
+  // feed) and the writer are two steps, said apart (rev-359).
+  const sentence = within(newsletter).getByText("Schedule, then Agent for each item, then Agent, then Human approval, then Notice.");
+  expect(sentence).toHaveClass("sr-only");
+  expect(sentence.previousElementSibling).toHaveTextContent("Newsletter");
+  // Decoration, never a stop: the card is still one control, its title; no image role anywhere.
+  expect(within(newsletter).queryByRole("img")).toBeNull();
+  expect(newsletter.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
   expect(newsletter).toHaveClass(FLOW_HOST);
-  expect(screen.getByRole("article", { name: "Answers from my documents" })).not.toHaveClass(FLOW_HOST);
+  // An agent template: its chat input, its own robot in the middle, the answer in the chat; in the agents' blue.
+  const agent = screen.getByRole("article", { name: "Answers from my documents" }) as HTMLElement;
+  expect(drawingOf(agent)).toHaveAttribute("data-tint", "blue");
+  expect(stepsOf(agent)).toEqual([]);
+  expect(drawingOf(agent)!.querySelector("[data-flow-robot]")).toHaveAttribute("data-flow-robot", "answers-from-documents");
+  expect(within(agent).getByText("Chat message, then Agent, then Answer.")).toHaveClass("sr-only");
+  expect(agent).toHaveClass(FLOW_HOST);
+  // No icon strip any more: no sprite, no symbols by reference, no empty space where every card has a drawing.
+  expect(document.querySelector(".oaf-flow-sprite, [data-flow-space]")).toBeNull();
 });
 
-test("a template the table does not know keeps its card unchanged", async () => {
+test("an agent template the table does not list yet still shows its own robot, seeded by its slug, inside its drawing", async () => {
+  const fake = new FakeApi();
+  const docs = fake.starters.items.find((item) => item.slug === "answers-from-documents")!;
+  fake.starters.items = [{ ...docs, slug: "brand-new-agent", title: { en: "Brand new agent", es: "Agente nuevo" } }];
+  await renderSignedIn(fake, () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Brand new agent" }, SLOW)) as HTMLElement;
+  const drawing = drawingOf(card)!;
+  expect(drawing).toHaveAttribute("data-tint", "blue");
+  expect(drawing.querySelector("[data-flow-robot]")).toHaveAttribute("data-flow-robot", "brand-new-agent");
+  // Only what every agent does: a chat message in, its robot, an answer in the chat.
+  expect(within(card).getByText("Chat message, then Agent, then Answer.")).toHaveClass("sr-only");
+  expect(card).toHaveClass(FLOW_HOST);
+});
+
+test("a template the table does not know has no drawing; beside cards with one it keeps the space, empty and hidden", async () => {
   const fake = new FakeApi();
   fake.starters.items = [...fake.starters.items, { ...FAKE_NEWSLETTER, slug: "brand-new", title: { en: "Brand new", es: "Nuevo" } }];
   await renderSignedIn(fake, () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Brand new" }, SLOW)) as HTMLElement;
-  expect(within(card).queryByRole("img")).toBeNull();
+  expect(drawingOf(card)).toBeNull();
+  expect(within(card).queryByText(/, then /)).toBeNull();
   expect(card).not.toHaveClass(FLOW_HOST);
+  expect(card.firstElementChild).toHaveAttribute("data-flow-space");
+  expect(card.firstElementChild).toHaveAttribute("aria-hidden", "true");
+  expect(card.firstElementChild).toBeEmptyDOMElement();
 });
 
-test("the fixed trios cover the six workflow templates the service ships, and the Spanish header follows", async () => {
-  expect(Object.keys(TEMPLATE_TRIOS).sort()).toEqual(["competitor-watch", "lead-finder", "lead-research", "market-research", "newsletter", "website-to-csv"]);
-  expect(trioOf("seo-check")).toBeNull();
-  expect(trioOf("answers-from-documents")).toBeNull();
-  expect(trioOf("toString")).toBeNull();
+test("the fixed flows cover the eight templates the service ships, by their real main paths, and Spanish follows", async () => {
+  expect(Object.keys(TEMPLATE_FLOWS).sort()).toEqual([
+    "answers-from-documents",
+    "competitor-watch",
+    "lead-finder",
+    "lead-research",
+    "market-research",
+    "newsletter",
+    "seo-check",
+    "website-to-csv",
+  ]);
+  expect(flowOf({ slug: "toString", kind: "workflow" })).toBeNull();
+  // Agent templates: chat in, the robot (seeded by the slug, as its avatar), a report file or an answer in the chat.
+  expect(flowOf({ slug: "seo-check", kind: "agent" })).toMatchObject({ tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: "seo-check" }], output: "document" });
+  expect(flowOf({ slug: "answers-from-documents", kind: "agent" })).toMatchObject({ tint: "blue", input: "chat", output: ANSWER });
+  // Market research has four steps: the drawing has room for three, so it draws the first, a leader and the last.
+  expect(unitsOf(flowOf({ slug: "market-research", kind: "workflow" })!.steps).map((u) => (u.kind === "leader" ? "…" : u.step.kind))).toEqual(["agent", "…", "approval"]);
+  // Every drawn step is said: the sentence has one part per drawn step, plus the input and the output.
+  const parts = (flow: Flow) => {
+    const { result } = renderHook(() => useFlowSentence(), { wrapper: ({ children }) => <>{children}</> });
+    return result.current(flow).replace(/\.$/, "").split(", then ");
+  };
+  for (const [slug, flow] of Object.entries(TEMPLATE_FLOWS)) expect(parts(flow), slug).toHaveLength(drawnSteps(flow.steps).length + 2);
   await i18n.changeLanguage("es");
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Boletín" }, SLOW)) as HTMLElement;
-  expect(within(card).getByRole("img", { name: "Horario, luego Aprobación humana, luego Aviso. Puede pedir aprobación." })).toBeVisible();
+  expect(within(card).getByText("Horario, luego Agente para cada elemento, luego Agente, luego Aprobación humana, luego Aviso.")).toHaveClass("sr-only");
+  expect(within(card).getByText("Flujo de trabajo · puede pedir aprobación")).toBeVisible();
 });
 
-test("a template that can send without asking says, on its header, that it can ask for approval", async () => {
-  const user = userEvent.setup();
+test("only a template that can send without asking says it can ask for approval, in its last line", async () => {
   const fake = new FakeApi();
   // The same template without the switch: approval always, so no note.
   fake.starters.items = [{ ...FAKE_NEWSLETTER, fields: FAKE_NEWSLETTER.fields.filter((f) => f.name !== "auto_send") }];
   const { unmount } = await renderSignedIn(fake, () => <Templates path="/templates" />);
   const plain = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  expect(within(plain).getByRole("img", { name: "Schedule, then Human approval, then Notice." })).toBeVisible();
+  expect(within(plain).getByText(/^Workflow$/)).toBeVisible();
+  expect(within(plain).queryByText(/can ask for approval/)).toBeNull();
   unmount();
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
-  expect(within(card).getByRole("img", { name: /Can ask for approval\.$/ })).toBeVisible();
-  // The card's one control: its keyboard focus shows the whole sentence with the note.
-  const open = within(card).getByRole("link", { name: "Newsletter" });
-  for (let i = 0; i < 40 && document.activeElement !== open; i++) await user.tab();
-  expect(open).toHaveFocus();
-  expect((await screen.findAllByText(/Can ask for approval\./, {}, SLOW)).length).toBeGreaterThan(0);
+  expect(within(card).getByText("Workflow · can ask for approval")).toBeVisible();
 });

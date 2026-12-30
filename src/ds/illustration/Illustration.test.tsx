@@ -119,12 +119,23 @@ describe("Illustration", () => {
 });
 
 describe("illustration.css modes", () => {
-  test("motion: one draw-in only when motion is allowed, never looping", () => {
-    expect(mediaBlock("(prefers-reduced-motion: no-preference)")).toMatch(/animation: oaf-illustration-draw var\(--oaf-motion-duration-illustrate\)/);
-    expect(css).not.toMatch(/infinite/);
+  test("motion: one draw-in only when motion is allowed, never looping; only a card's flow loops, while its card is pointed at", () => {
+    const motion = mediaBlock("(prefers-reduced-motion: no-preference)");
+    expect(motion).toMatch(/animation: oaf-illustration-draw var\(--oaf-motion-duration-illustrate\)/);
+    // The one loop: a card's flow light, under the card's hover or focus only, one slow cycle (TOKENS.md "Motion").
+    const loops = [...css.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map((m) => m[1].trim());
+    expect(loops).toEqual([".oaf-flow-host:is(:hover, :focus-within) .oaf-illustration__sweep-band"]);
+    expect(motion).toMatch(/animation: oaf-illustration-sweep var\(--oaf-illustration-sweep-cycle\) linear infinite/);
     // Outside that block nothing animates.
     const outside = css.replace(mediaBlock("(prefers-reduced-motion: no-preference)"), "");
     expect(outside).not.toMatch(/animation:/);
+  });
+
+  test("increased contrast and forced colours: a card's flow light is a distinct solid mark, wider than the trace", () => {
+    const more = mediaBlock("(prefers-contrast: more)");
+    expect(more).toMatch(/\.oaf-illustration__sweep\s*\{[^}]*stroke-dasharray:\s*none;[^}]*stroke-width:\s*calc\(var\(--oaf-illustration-stroke-more\) \* 2\)/);
+    const forced = mediaBlock("(forced-colors: active)");
+    expect(forced).toMatch(/\.oaf-illustration \.oaf-illustration__sweep\s*\{[^}]*stroke:\s*Highlight;[^}]*stroke-width:\s*calc\(var\(--oaf-illustration-stroke-more\) \* 2\)/);
   });
 
   test("increased contrast: no dots, no inner grid, solid wider trace", () => {

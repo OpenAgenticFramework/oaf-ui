@@ -1,11 +1,12 @@
 {
   "en": {
     "flowTrio": {
-      "label": "{input}, then {process}, then {output}.",
+      "sentence": "{flow}.",
+      "then": "{before}, then {after}",
+      "each": "{step} for each item",
       "unclassified": "Not classified",
       "incomplete": "Under construction",
       "incomplete_label": "Incomplete draft. {trio}",
-      "can_ask_approval": "Can ask for approval",
       "input": {
         "manual": "Manual start",
         "schedule": "Schedule",
@@ -34,16 +35,18 @@
         "external": "External action",
         "handoff": "Handoff",
         "report": "Report"
-      }
+      },
+      "answer": "Answer"
     }
   },
   "es": {
     "flowTrio": {
-      "label": "{input}, luego {process}, luego {output}.",
+      "sentence": "{flow}.",
+      "then": "{before}, luego {after}",
+      "each": "{step} para cada elemento",
       "unclassified": "Sin clasificar",
       "incomplete": "En construcción",
       "incomplete_label": "Borrador incompleto. {trio}",
-      "can_ask_approval": "Puede pedir aprobación",
       "input": {
         "manual": "Inicio manual",
         "schedule": "Horario",
@@ -72,7 +75,8 @@
         "external": "Acción externa",
         "handoff": "Traspaso",
         "report": "Informe"
-      }
+      },
+      "answer": "Respuesta"
     }
   }
 }

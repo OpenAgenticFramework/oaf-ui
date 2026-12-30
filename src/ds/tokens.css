@@ -342,6 +342,13 @@
   --oaf-illustration-thumb-height: 44px;
   --oaf-illustration-thumb-drawing-width: 72px;
   --oaf-illustration-thumb-drawing-height: 34px;
+  /* a card's flow drawing (flow.tsx, user 2026-12-29): a strip as wide as the card, 76 px high, the drawing at 1.25x
+     (250 by 60); on a phone 60 px, at 1x (200 by 48). While its card is hovered or focused a light runs through it
+     once per cycle, input to output. */
+  --oaf-illustration-strip-height: 76px;
+  --oaf-illustration-strip-drawing-width: 250px;
+  --oaf-illustration-strip-drawing-height: 60px;
+  --oaf-illustration-sweep-cycle: var(--oaf-motion-duration-loop-slow);
   --oaf-illustration-radius: var(--oaf-radius-lg);
 
   /* component: diagram (the agent diagram and the edit canvas) */
@@ -372,21 +379,6 @@
   --oaf-diagram-edge-draw-duration: var(--oaf-motion-duration-slow);
   --oaf-diagram-edge-draw-stagger: var(--oaf-motion-duration-slow);
   --oaf-diagram-handle-size: 12px;
-
-  /* component: flow trio (patterns/flowTrio.css), a card's INPUT, PROCESS, OUTPUT header. One cycle: each symbol
-     lifts in turn and a dot travels each arrow; it runs only while the card is hovered or holds the focus. */
-  --oaf-flow-trio-symbol: 28px;
-  /* Symbols only (no words), so one fixed height: the symbol and an inset-sm above and below, plus its line. */
-  --oaf-flow-trio-height: calc(var(--oaf-flow-trio-symbol) + 2 * var(--oaf-space-inset-sm) + 2 * var(--oaf-border-width));
-  --oaf-flow-trio-stroke: 1.75;
-  --oaf-flow-trio-link: 24px;
-  --oaf-flow-trio-pulse: 6px;
-  --oaf-flow-trio-travel: 18px;
-  --oaf-flow-trio-lift: 1.15;
-  --oaf-flow-trio-cycle: var(--oaf-motion-duration-loop-slow);
-  /* Its container's line: a non-text part, 3:1 on the card in both themes (check:contrast), and the card's radius. */
-  --oaf-flow-trio-border-color: var(--oaf-color-border-strong);
-  --oaf-flow-trio-radius: var(--oaf-radius-lg);
 
   /* component: menu. The leading slot of an item that can carry the selected mark: the mark sits at inline-sm, and
      the label starts after it (a 16 px icon and its gap). */
@@ -852,6 +844,10 @@
     /* an illustration's panel on a phone: 160 by 96 (the 152 by 80 drawing still fits at 1x) */
     --oaf-illustration-panel-width: 160px;
     --oaf-illustration-panel-height: 96px;
+    /* a card's flow drawing on a phone: 60 px, the 200 by 48 drawing at 1x */
+    --oaf-illustration-strip-height: 60px;
+    --oaf-illustration-strip-drawing-width: 200px;
+    --oaf-illustration-strip-drawing-height: 48px;
   }
 }
 

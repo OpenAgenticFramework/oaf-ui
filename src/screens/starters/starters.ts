@@ -7,7 +7,7 @@ import { Bot, Workflow, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import type { Trio } from "../../ds/patterns/flowTrioSlugs";
+import { ANSWER, type Flow } from "../../ds/illustration";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/starters.json";
 import { useMyActions } from "../../api/react";
@@ -39,21 +39,48 @@ export function templateRobotId(starter: Pick<Starter, "slug">): string {
 export const KIND_ICON: Record<Starter["kind"], LucideIcon> = { agent: Bot, workflow: Workflow };
 
 /**
- * What each workflow template takes, does and gives, fixed per slug: `GET /v1/starters` sends no graph, so the card
- * reads it here (morph plan S2), by the rule the API will use for workflows (human approval first). Read from the
- * graph each template builds in oaf-api `src/oaf_api/starters/<module>.py`; a change there must change this line.
- * A template with `auto_send` on builds no approval step; it still shows "approval" here, and its card adds
- * "Can ask for approval" (plan answer 6). Agent templates (`seo-check`, `answers-from-documents`) and any slug not
- * listed get no header (plan answer 5).
+ * What each template takes, does and gives, for its card's flow drawing (`FlowStrip`; user, 2026-12-29): `GET
+ * /v1/starters` sends no graph, so the card reads it here (a UI table, user 2026-12-30: no API change). Read from the
+ * graph each template builds in oaf-api `src/oaf_api/starters/<module>.py`; a change there must change its line.
+ *
+ * - The steps are its main path in data-flow order. Data steps (`data.code`) and memory (`memory.read`,
+ *   `memory.save`) are left out; sending the email is the output (`notify`), not a step.
+ * - `each`: an agent that runs once per item (`per_item`). `around`: the memory read also feeds the merge, past the
+ *   readers (newsletter, competitor-watch).
+ * - A template with `auto_send` on builds no approval step; its approval is drawn all the same (it is there by
+ *   default) and its card adds "can ask for approval".
+ * - An agent template is its chat input, its own robot (seeded by its slug, as its avatar) and what it gives back:
+ *   SEO check saves a report (`files.save_artifact`), Answers from my documents answers in the chat.
+ *
+ * A workflow slug not listed gets no drawing; an agent slug not listed still gets its robot (`flowOf`).
  */
-export const TEMPLATE_TRIOS: Readonly<Record<string, Trio>> = {
-  newsletter: { input: "schedule", process: "approval", output: "notify" },
-  "competitor-watch": { input: "schedule", process: "approval", output: "notify" },
-  "market-research": { input: "manual", process: "approval", output: "notify" },
-  "website-to-csv": { input: "manual", process: "agent", output: "document" },
-  "lead-finder": { input: "manual", process: "agent", output: "document" },
-  "lead-research": { input: "manual", process: "agent", output: "document" },
+export const TEMPLATE_FLOWS: Readonly<Record<string, Flow>> = {
+  // newsletter.py: daily -> read (agent.published, per_item) -> together (merge, also fed by recall) -> write
+  // (agent.quick) -> approve -> send
+  newsletter: workflowFlow("schedule", [{ kind: "agent", each: true, around: true }, { kind: "agent" }, { kind: "approval" }], "notify"),
+  // competitor_watch.py: daily -> look (agent.published, per_item) -> together (merge, also fed by recall) -> approve -> send
+  "competitor-watch": workflowFlow("schedule", [{ kind: "agent", each: true, around: true }, { kind: "approval" }], "notify"),
+  // market_research.py: start -> plan (agent.quick) -> search (serpapi.search) -> write (agent.quick) -> approve -> send
+  "market-research": workflowFlow("manual", [{ kind: "agent" }, { kind: "tool" }, { kind: "agent" }, { kind: "approval" }], "notify"),
+  // lead_finder.py: start -> choose (agent.quick) -> find, search (http.get) -> save (output.write_file)
+  "lead-finder": workflowFlow("manual", [{ kind: "agent" }, { kind: "tool" }, { kind: "tool" }], "document"),
+  // table.py (both): start -> read (agent.published, per_item) -> save (output.write_file)
+  "lead-research": workflowFlow("manual", [{ kind: "agent", each: true }], "document"),
+  "website-to-csv": workflowFlow("manual", [{ kind: "agent", each: true }], "document"),
+  // seo_check.py: used by chat; saves its report (files.save_artifact) and replies in the chat
+  "seo-check": { tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: templateRobotId({ slug: "seo-check" }) }], output: "document" },
+  // documents.py: questions by chat; a short answer in the chat that names its document
+  "answers-from-documents": {
+    tint: "blue",
+    input: "chat",
+    steps: [{ kind: "robot", robotSeed: templateRobotId({ slug: "answers-from-documents" }) }],
+    output: ANSWER,
+  },
 };
+
+function workflowFlow(input: Flow["input"], steps: Flow["steps"], output: Flow["output"]): Flow {
+  return { tint: "line", input, steps, output };
+}
 
 /**
  * The workflow templates that make at least one agent, read from oaf-api `src/oaf_api/starters/<module>.py` (the
@@ -67,9 +94,16 @@ export function makesAgents(starter: Pick<Starter, "slug" | "kind">): boolean {
   return starter.kind === "agent" || WORKFLOWS_WITH_AGENTS.has(starter.slug);
 }
 
-/** The trio of the template `slug`, or null when the table has none. */
-export function trioOf(slug: string): Trio | null {
-  return Object.hasOwn(TEMPLATE_TRIOS, slug) ? TEMPLATE_TRIOS[slug] : null;
+/**
+ * The flow of a template: its line in the table. An agent template the table does not list yet (the service shipped
+ * it before this build) still shows its own robot, never none (robots are never lost): what every agent does, a chat
+ * message in, its robot (seeded by its slug, as its avatar), an answer in the chat. A workflow template not listed has
+ * no drawing (its steps are unknown).
+ */
+export function flowOf(starter: Pick<Starter, "slug" | "kind">): Flow | null {
+  if (Object.hasOwn(TEMPLATE_FLOWS, starter.slug)) return TEMPLATE_FLOWS[starter.slug];
+  if (starter.kind !== "agent") return null;
+  return { tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: templateRobotId(starter) }], output: ANSWER };
 }
 
 export function startersQuery(client: ReturnType<typeof useApi>) {

@@ -49,6 +49,7 @@ export function LinkCard({
   href,
   title,
   header,
+  description,
   leading,
   status,
   facts = [],
@@ -59,11 +60,13 @@ export function LinkCard({
   href: string;
   title: string;
   /**
-   * Above the title, across the card: a workflow's flow trio (`FlowTrio`). Not interactive (the stretched link
-   * covers it); with none, the card starts at its title, unless the page passes the strip's empty space
-   * (`FlowTrioSpace`) so its title lines up with cards that have a strip.
+   * Above the title, across the card: a workflow's flow drawing (`FlowStrip`). Decorative and not interactive (the
+   * stretched link covers it); with none, the card starts at its title, unless the page passes the strip's empty space
+   * (`FlowStripSpace`) so its title lines up with cards that have a strip.
    */
   header?: ReactNode;
+  /** Right after the title row, for a screen reader only: what the header's drawing shows, in words (`FlowSentence`). */
+  description?: ReactNode;
   /** Before the title, on its first line: an agent's avatar (decorative, `aria-hidden`). */
   leading?: ReactNode;
   status?: ReactNode;
@@ -97,6 +100,7 @@ export function LinkCard({
         </Heading>
         {status && <div className="flex shrink-0">{status}</div>}
       </div>
+      {description}
       {facts.length > 0 && (
         <dl className="grid grid-cols-details gap-x-inline-md gap-y-stack-xs text-ui">
           {facts.map((fact) => (
