@@ -112,6 +112,28 @@ test("under reduced motion nothing moves on hover or focus, and the chevrons sta
   expect(await drawing(page, "Lead finder").evaluate((el) => [...el.querySelectorAll("defs path")].filter((p) => /l3 3-3 3$/.test(p.getAttribute("d") ?? "")).length)).toBe(2);
 });
 
+for (const mode of ["increased contrast", "forced colours"] as const) {
+  test(`in ${mode} the light is a distinct solid mark over the solid trace, wider and visible mid-sweep`, async ({ page }) => {
+    await page.emulateMedia(mode === "increased contrast" ? { contrast: "more" } : { forcedColors: "active" });
+    await visit(page);
+    await card(page, "Lead finder").scrollIntoViewIfNeeded();
+    await card(page, "Lead finder").hover();
+    await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
+    const look = await drawing(page, "Lead finder").evaluate((el) => {
+      const trace = getComputedStyle(el.querySelector(".oaf-illustration__trace")!);
+      const sweep = getComputedStyle(el.querySelector(".oaf-illustration__sweep")!);
+      return { trace: [trace.strokeWidth, trace.stroke, trace.strokeDasharray], sweep: [sweep.strokeWidth, sweep.stroke, sweep.strokeDasharray, sweep.opacity] };
+    });
+    // Solid (no dots) and twice the trace's width, so the lit part shows over the line, not only at its edges.
+    expect(look.trace[0]).toBe("2px");
+    expect(look.sweep[0]).toBe("4px");
+    expect(look.sweep[2]).toBe("none");
+    expect(look.sweep[3]).toBe("1");
+    // In forced colours, the system highlight against the CanvasText trace.
+    if (mode === "forced colours") expect(look.sweep[1]).not.toBe(look.trace[1]);
+  });
+}
+
 test("a draft with an unclassified slot is drawn dim, under construction; a published one with old data is not", async ({ page }) => {
   await visit(page);
   await expect(card(page, "Half built").getByText("Incomplete draft. Manual start, then Under construction, then Under construction.")).toHaveCount(1);

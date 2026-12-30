@@ -52,7 +52,7 @@ export const KIND_ICON: Record<Starter["kind"], LucideIcon> = { agent: Bot, work
  * - An agent template is its chat input, its own robot (seeded by its slug, as its avatar) and what it gives back:
  *   SEO check saves a report (`files.save_artifact`), Answers from my documents answers in the chat.
  *
- * A slug not listed gets no drawing.
+ * A workflow slug not listed gets no drawing; an agent slug not listed still gets its robot (`flowOf`).
  */
 export const TEMPLATE_FLOWS: Readonly<Record<string, Flow>> = {
   // newsletter.py: daily -> read (agent.published, per_item) -> together (merge, also fed by recall) -> write
@@ -94,9 +94,16 @@ export function makesAgents(starter: Pick<Starter, "slug" | "kind">): boolean {
   return starter.kind === "agent" || WORKFLOWS_WITH_AGENTS.has(starter.slug);
 }
 
-/** The flow of the template `slug`, or null when the table has none. */
-export function flowOf(slug: string): Flow | null {
-  return Object.hasOwn(TEMPLATE_FLOWS, slug) ? TEMPLATE_FLOWS[slug] : null;
+/**
+ * The flow of a template: its line in the table. An agent template the table does not list yet (the service shipped
+ * it before this build) still shows its own robot, never none (robots are never lost): what every agent does, a chat
+ * message in, its robot (seeded by its slug, as its avatar), an answer in the chat. A workflow template not listed has
+ * no drawing (its steps are unknown).
+ */
+export function flowOf(starter: Pick<Starter, "slug" | "kind">): Flow | null {
+  if (Object.hasOwn(TEMPLATE_FLOWS, starter.slug)) return TEMPLATE_FLOWS[starter.slug];
+  if (starter.kind !== "agent") return null;
+  return { tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: templateRobotId(starter) }], output: ANSWER };
 }
 
 export function startersQuery(client: ReturnType<typeof useApi>) {

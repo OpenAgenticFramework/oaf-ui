@@ -131,6 +131,13 @@ describe("illustration.css modes", () => {
     expect(outside).not.toMatch(/animation:/);
   });
 
+  test("increased contrast and forced colours: a card's flow light is a distinct solid mark, wider than the trace", () => {
+    const more = mediaBlock("(prefers-contrast: more)");
+    expect(more).toMatch(/\.oaf-illustration__sweep\s*\{[^}]*stroke-dasharray:\s*none;[^}]*stroke-width:\s*calc\(var\(--oaf-illustration-stroke-more\) \* 2\)/);
+    const forced = mediaBlock("(forced-colors: active)");
+    expect(forced).toMatch(/\.oaf-illustration \.oaf-illustration__sweep\s*\{[^}]*stroke:\s*Highlight;[^}]*stroke-width:\s*calc\(var\(--oaf-illustration-stroke-more\) \* 2\)/);
+  });
+
   test("increased contrast: no dots, no inner grid, solid wider trace", () => {
     const more = mediaBlock("(prefers-contrast: more)");
     expect(more).toMatch(/\.oaf-illustration__dots\s*\{\s*display: none;/);

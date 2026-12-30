@@ -13,15 +13,15 @@
  *   hourglass. A transform: two lines. A repeat: a box behind it. Unclassified: the box, empty, with the dot grid.
  * - `each`: the step runs once per item (a box behind it). `around`: an earlier step also feeds a later one, past this
  *   one (a fan-out that meets again at a merge: a line over it).
- * - **The agent of an agent template** (`robot`): its own robot, the same head, eyes, antenna and corners as its avatar
- *   (`robot.ts`, seeded the same way), drawn in LED.
+ * - **The agent of an agent template** (`robot`): its own robot, every shape of its avatar at the same place and size
+ *   (`robot.ts`, seeded the same way; `robotMarks`), drawn in LED.
  * - **Long flows**: repeats of one kind in a row draw once; more than three steps draw the first, three dots and the
  *   last. The drawing is one size whatever the flow, so nothing overlaps and every card's strip is alike.
  * - **An incomplete draft**: its unclassified slots are drawn dim, the input and output ones with the "under
  *   construction" symbol.
  */
 import type { ReactNode } from "react";
-import { robot } from "../avatar/robot";
+import { robot, type RobotShape } from "../avatar/robot";
 import type { FlowInput, FlowOutput, FlowProcess } from "../patterns/flowTrioSlugs";
 import { ANSWER_STROKES, symbolStrokes } from "./flowSymbols";
 
@@ -104,17 +104,54 @@ function symbol(x: number, strokes: ReactNode, dim: boolean): ReactNode {
   );
 }
 
-/** The robot's shapes (32 by 32) drawn as LED: its ink as lines, the holes cut in it (eyes) as solid dots. */
+/** How a robot shape is drawn in LED: a line (`line`), a ring (`ring`) or a solid dot (`dot`). */
+export type RobotMark = "line" | "ring" | "dot";
+
+/**
+ * How each of a robot's shapes (`robot.ts`, in drawing order) is drawn in LED, so the face is the avatar's everywhere
+ * (user rule: robots identical everywhere, never lost). The avatar is a filled silhouette with holes cut in it; the LED
+ * drawing is its lines. Its ink is drawn as lines; a hole (a `cut` circle, an eye) as a solid dot, except a hole with an
+ * ink circle inside it (a ringed eye with its pupil), which stays a ring with the pupil a solid dot in it.
+ */
+export function robotMarks(shapes: readonly RobotShape[]): RobotMark[] {
+  const inside = (outer: RobotShape, inner: RobotShape) =>
+    outer.tag === "circle" && inner.tag === "circle" && inner.r < outer.r && Math.hypot(inner.cx - outer.cx, inner.cy - outer.cy) + inner.r <= outer.r;
+  const pupils = new Set<number>();
+  const ringed = new Set<number>();
+  shapes.forEach((outer, i) => {
+    if (outer.tag !== "circle" || outer.tone !== "cut") return;
+    shapes.forEach((inner, j) => {
+      if (inner.tone === "ink" && inside(outer, inner)) {
+        pupils.add(j);
+        ringed.add(i);
+      }
+    });
+  });
+  return shapes.map((shape, i) => {
+    if (pupils.has(i)) return "dot";
+    if (shape.tag === "circle" && shape.tone === "cut") return ringed.has(i) ? "ring" : "dot";
+    return "line";
+  });
+}
+
+/** The robot's shapes (32 by 32) drawn as LED (`robotMarks`), at the same places and sizes as its avatar's. */
 function robotShapes(seed: string, x: number): ReactNode {
   const scale = ROBOT / 32;
+  const { shapes } = robot(seed, 32);
+  const marks = robotMarks(shapes);
   return (
     <g transform={`translate(${x} ${CY - ROBOT / 2}) scale(${scale})`} data-flow-robot={seed}>
-      {robot(seed, 32).shapes.map((shape, i) => {
+      {shapes.map((shape, i) => {
+        const mark = marks[i];
         if (shape.tag === "circle") {
-          return shape.tone === "cut" ? <g key={i}>{dot(shape.cx, shape.cy, Math.max(shape.r, 1.4))}</g> : <circle key={i} cx={shape.cx} cy={shape.cy} r={shape.r} />;
+          return mark === "dot" ? (
+            <circle key={i} data-robot-mark="dot" className="nd" fill="currentColor" stroke="none" cx={shape.cx} cy={shape.cy} r={shape.r} />
+          ) : (
+            <circle key={i} data-robot-mark={mark} cx={shape.cx} cy={shape.cy} r={shape.r} />
+          );
         }
-        if (shape.tag === "rect") return <rect key={i} x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.rx} />;
-        return <path key={i} d={shape.d} />;
+        if (shape.tag === "rect") return <rect key={i} data-robot-mark="line" x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.rx} />;
+        return <path key={i} data-robot-mark="line" d={shape.d} />;
       })}
     </g>
   );

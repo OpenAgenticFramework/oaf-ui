@@ -113,7 +113,7 @@ function TemplateList() {
                     starter={starter}
                     mayUse={mayUse}
                     language={i18n.language}
-                    keepSpace={shown.some((other) => flowOf(other.slug))}
+                    keepSpace={shown.some((other) => flowOf(other))}
                     onChoose={() => setChoosing(starter)}
                   />
                 </li>
@@ -176,8 +176,8 @@ function TemplateCard({
   const t = useT();
   const id = useId();
   const title = local(starter.title, language);
-  // What the template takes, does and gives (fixed per slug); none for a slug the table lacks.
-  const flow = flowOf(starter.slug);
+  // What the template takes, does and gives (fixed per slug); an unlisted agent template still has its robot.
+  const flow = flowOf(starter);
   // The whole card is this control's target (its `after:` covers the card).
   const stretched =
     "cursor-pointer text-left text-accent underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none";

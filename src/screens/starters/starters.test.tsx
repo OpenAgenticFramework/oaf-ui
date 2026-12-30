@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** Templates (oaf-ui#68): the list, and one template's form, over `FakeApi`. */
-import { screen, waitFor, within } from "@testing-library/react";
+import { renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -11,7 +11,8 @@ import { FLOW_HOST } from "../../ds/patterns/flowTrioSlugs";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import { ANSWER } from "../../ds/illustration";
-import { unitsOf } from "../../ds/illustration/flow";
+import { drawnSteps, unitsOf, type Flow } from "../../ds/illustration/flow";
+import { useFlowSentence } from "../../ds/patterns/FlowStrip";
 import { flowOf, TEMPLATE_FLOWS } from "./starters";
 import Templates from "./Templates";
 import { UseStarter } from "./UseStarter";
@@ -365,8 +366,9 @@ test("every template's card starts with its flow drawn in LED, decorative, and s
   // Its own main path (oaf-api newsletter.py): readers once per feed (past which the memory feeds the merge), the
   // writer, the approval; not one picture per kind of card.
   expect(stepsOf(newsletter)).toEqual(["agent", "agent", "approval"]);
-  // The words: every step, once, right after the title, for a screen reader only.
-  const sentence = within(newsletter).getByText("Schedule, then Agent, then Human approval, then Notice.");
+  // The words: every drawn step, once, in order, right after the title, for a screen reader only: the readers (for each
+  // feed) and the writer are two steps, said apart (rev-359).
+  const sentence = within(newsletter).getByText("Schedule, then Agent for each item, then Agent, then Human approval, then Notice.");
   expect(sentence).toHaveClass("sr-only");
   expect(sentence.previousElementSibling).toHaveTextContent("Newsletter");
   // Decoration, never a stop: the card is still one control, its title; no image role anywhere.
@@ -382,6 +384,20 @@ test("every template's card starts with its flow drawn in LED, decorative, and s
   expect(agent).toHaveClass(FLOW_HOST);
   // No icon strip any more: no sprite, no symbols by reference, no empty space where every card has a drawing.
   expect(document.querySelector(".oaf-flow-sprite, [data-flow-space]")).toBeNull();
+});
+
+test("an agent template the table does not list yet still shows its own robot, seeded by its slug, inside its drawing", async () => {
+  const fake = new FakeApi();
+  const docs = fake.starters.items.find((item) => item.slug === "answers-from-documents")!;
+  fake.starters.items = [{ ...docs, slug: "brand-new-agent", title: { en: "Brand new agent", es: "Agente nuevo" } }];
+  await renderSignedIn(fake, () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Brand new agent" }, SLOW)) as HTMLElement;
+  const drawing = drawingOf(card)!;
+  expect(drawing).toHaveAttribute("data-tint", "blue");
+  expect(drawing.querySelector("[data-flow-robot]")).toHaveAttribute("data-flow-robot", "brand-new-agent");
+  // Only what every agent does: a chat message in, its robot, an answer in the chat.
+  expect(within(card).getByText("Chat message, then Agent, then Answer.")).toHaveClass("sr-only");
+  expect(card).toHaveClass(FLOW_HOST);
 });
 
 test("a template the table does not know has no drawing; beside cards with one it keeps the space, empty and hidden", async () => {
@@ -408,16 +424,22 @@ test("the fixed flows cover the eight templates the service ships, by their real
     "seo-check",
     "website-to-csv",
   ]);
-  expect(flowOf("toString")).toBeNull();
+  expect(flowOf({ slug: "toString", kind: "workflow" })).toBeNull();
   // Agent templates: chat in, the robot (seeded by the slug, as its avatar), a report file or an answer in the chat.
-  expect(flowOf("seo-check")).toMatchObject({ tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: "seo-check" }], output: "document" });
-  expect(flowOf("answers-from-documents")).toMatchObject({ tint: "blue", input: "chat", output: ANSWER });
+  expect(flowOf({ slug: "seo-check", kind: "agent" })).toMatchObject({ tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: "seo-check" }], output: "document" });
+  expect(flowOf({ slug: "answers-from-documents", kind: "agent" })).toMatchObject({ tint: "blue", input: "chat", output: ANSWER });
   // Market research has four steps: the drawing has room for three, so it draws the first, a leader and the last.
-  expect(unitsOf(flowOf("market-research")!.steps).map((u) => (u.kind === "leader" ? "…" : u.step.kind))).toEqual(["agent", "…", "approval"]);
+  expect(unitsOf(flowOf({ slug: "market-research", kind: "workflow" })!.steps).map((u) => (u.kind === "leader" ? "…" : u.step.kind))).toEqual(["agent", "…", "approval"]);
+  // Every drawn step is said: the sentence has one part per drawn step, plus the input and the output.
+  const parts = (flow: Flow) => {
+    const { result } = renderHook(() => useFlowSentence(), { wrapper: ({ children }) => <>{children}</> });
+    return result.current(flow).replace(/\.$/, "").split(", then ");
+  };
+  for (const [slug, flow] of Object.entries(TEMPLATE_FLOWS)) expect(parts(flow), slug).toHaveLength(drawnSteps(flow.steps).length + 2);
   await i18n.changeLanguage("es");
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Boletín" }, SLOW)) as HTMLElement;
-  expect(within(card).getByText("Horario, luego Agente, luego Aprobación humana, luego Aviso.")).toHaveClass("sr-only");
+  expect(within(card).getByText("Horario, luego Agente para cada elemento, luego Agente, luego Aprobación humana, luego Aviso.")).toHaveClass("sr-only");
   expect(within(card).getByText("Flujo de trabajo · puede pedir aprobación")).toBeVisible();
 });
 

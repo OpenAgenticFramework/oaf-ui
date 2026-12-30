@@ -166,13 +166,15 @@
   .oaf-illustration__dots {
     display: none;
   }
+  /* the light: a solid line twice the trace's width, so it shows over the solid trace, not only at its edges */
   .oaf-illustration__sweep {
     stroke-dasharray: none;
-    stroke-width: var(--oaf-illustration-stroke-more);
+    stroke-width: calc(var(--oaf-illustration-stroke-more) * 2);
   }
 }
 
-/* Forced colours: solid lines in the system ink on the system ground; no dots, grid, glow or wash. */
+/* Forced colours: solid lines in the system ink on the system ground; no dots, grid, glow or wash. A card's flow light
+   is a solid line twice the trace's width in the system highlight, distinct from the trace. */
 @media (forced-colors: active) {
   .oaf-illustration,
   .oaf-illustration[data-tint] {
@@ -191,8 +193,9 @@
   .oaf-illustration__dots {
     display: none;
   }
-  .oaf-illustration__sweep {
+  .oaf-illustration .oaf-illustration__sweep {
+    stroke: Highlight;
     stroke-dasharray: none;
-    stroke-width: var(--oaf-illustration-stroke-more);
+    stroke-width: calc(var(--oaf-illustration-stroke-more) * 2);
   }
 }

@@ -36,7 +36,7 @@ export function FlowStripSpace() {
 
 /**
  * The flow in one sentence, for a screen reader only: every step of the main path (repeats of a kind in a row once, as
- * drawn), not only the ones the drawing has room for. An incomplete draft starts with "Incomplete draft." and says
+ * drawn; one that runs per item "for each item"), not only the ones the drawing has room for. An incomplete draft starts with "Incomplete draft." and says
  * "Under construction" for each slot not built yet.
  */
 export function useFlowSentence(): (flow: Flow) => string {
@@ -44,11 +44,11 @@ export function useFlowSentence(): (flow: Flow) => string {
   return (flow) => {
     const building = (slug: string) => flow.incomplete === true && slug === UNCLASSIFIED;
     const word = (stage: "input" | "process" | "output", slug: string) => (building(slug) ? t("flowTrio.incomplete") : t(wordKey(stage, slug)));
-    const step = (s: FlowStep) => (s.kind === "robot" ? t("flowTrio.process.agent") : word("process", s.kind));
-    // A kind once per run of it in a row (a per-item step beside a plain one of the same kind is drawn apart, said once).
-    const middle = drawnSteps(flow.steps)
-      .map(step)
-      .filter((said, i, all) => i === 0 || said !== all[i - 1]);
+    const kind = (s: FlowStep) => (s.kind === "robot" ? t("flowTrio.process.agent") : word("process", s.kind));
+    // A step that runs once per item says so, so two steps of one kind drawn apart (Newsletter's readers, then its
+    // writer) are said apart too: every drawn step is said, in order.
+    const step = (s: FlowStep) => (s.each ? t("flowTrio.each", { step: kind(s) }) : kind(s));
+    const middle = drawnSteps(flow.steps).map(step);
     const parts = [word("input", flow.input), ...middle, flow.output === ANSWER ? t("flowTrio.answer") : word("output", flow.output)];
     const sentence = t("flowTrio.sentence", { flow: parts.reduce((before, after) => t("flowTrio.then", { before, after })) });
     return flow.incomplete ? t("flowTrio.incomplete_label", { trio: sentence }) : sentence;

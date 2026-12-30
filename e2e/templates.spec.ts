@@ -170,7 +170,7 @@ for (const theme of ["light", "dark"] as const) {
 test("'can ask for approval' is in the card's last line, and the flow is said once in words after the title (en, es)", async ({ page }) => {
   await visit(page, "/templates", "&theme=light");
   await expect(card(page, "Newsletter").getByText("Workflow · can ask for approval")).toBeVisible();
-  await expect(card(page, "Newsletter").getByText("Schedule, then Agent, then Human approval, then Notice.")).toHaveClass(/sr-only/);
+  await expect(card(page, "Newsletter").getByText("Schedule, then Agent for each item, then Agent, then Human approval, then Notice.")).toHaveClass(/sr-only/);
   await expect(card(page, "Answers from my documents").getByText("Chat message, then Agent, then Answer.")).toHaveClass(/sr-only/);
   await visit(page, "/templates", "&theme=light&lang=es");
   await expect(main(page).getByText("Inicio manual, luego Agente, luego Herramienta, luego Documento.")).toHaveCount(1);
@@ -296,6 +296,41 @@ for (const viewport of [
   });
 }
 
+for (const width of [320, 390, 768, 1440]) {
+  test(`at 200 % text the cards reflow at ${width} px: no sideways scroll, every drawing whole, every title in full`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await visit(page, "/templates", "&theme=light");
+    await expect(main(page).locator('[data-illustration="flow"]')).toHaveCount(3);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await settled(page);
+    const fit = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      cards: [...document.querySelectorAll("#main article")].map((c) => {
+        const box = c.getBoundingClientRect();
+        // The drawn lines (not the svg's box): on screen against their own size, the same scale both ways.
+        const lines = c.querySelector<SVGGraphicsElement>('[data-illustration="flow"] .oaf-illustration__trace')!;
+        const svg = lines.getBoundingClientRect();
+        const own = lines.getBBox();
+        const title = c.querySelector("h3")!;
+        return {
+          inside: svg.left >= box.left && svg.right <= box.right,
+          scale: [svg.width / own.width, svg.height / own.height],
+          title: title.scrollHeight <= title.clientHeight + 1,
+          right: box.right <= document.documentElement.clientWidth,
+        };
+      }),
+    }));
+    expect(fit.page, JSON.stringify(fit)).toBe(true);
+    for (const c of fit.cards) {
+      expect(c.inside && c.right && c.title, JSON.stringify(fit)).toBe(true);
+      // A picture sized in pixels (TOKENS.md): larger text grows the words, never the drawing; it is whole, at most its
+      // size (1x on a phone, 1.25x wide; a 320 px card narrower than it scales it down, never crops it), never stretched.
+      expect(c.scale[0]).toBeLessThanOrEqual(width < 600 ? 1.01 : 1.26);
+      expect(c.scale[0], JSON.stringify(c)).toBeCloseTo(c.scale[1], 2);
+    }
+  });
+}
+
 /** The card's links and buttons, and anything else that takes the focus. */
 const interactive = (scope: ReturnType<Page["locator"]>) => scope.locator("a, button, input, select, textarea, [tabindex]");
 
@@ -312,7 +347,9 @@ test("the whole card is one control: no Use button, one stop of the keyboard, na
     await expect(control, name).toHaveCount(1);
     await expect(card(page, name).getByRole(role, { name, exact: true })).toBeVisible();
     // Its target is the card (more than 44 by 44, HIG): the control's box covers it, so the topmost element at each
-    // corner of the card (4 px in) is the control itself (its stretched ::after hits as the control).
+    // corner of the card (4 px in) is the control itself (its stretched ::after hits as the control). In view first:
+    // `elementFromPoint` sees only the viewport (a tall card runs past WebKit's 1280 by 720, rev-359).
+    await card(page, name).scrollIntoViewIfNeeded();
     const box = (await card(page, name).boundingBox())!;
     expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
     const corners = [

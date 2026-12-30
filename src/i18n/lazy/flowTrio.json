@@ -3,6 +3,7 @@
     "flowTrio": {
       "sentence": "{flow}.",
       "then": "{before}, then {after}",
+      "each": "{step} for each item",
       "unclassified": "Not classified",
       "incomplete": "Under construction",
       "incomplete_label": "Incomplete draft. {trio}",
@@ -42,6 +43,7 @@
     "flowTrio": {
       "sentence": "{flow}.",
       "then": "{before}, luego {after}",
+      "each": "{step} para cada elemento",
       "unclassified": "Sin clasificar",
       "incomplete": "En construcción",
       "incomplete_label": "Borrador incompleto. {trio}",

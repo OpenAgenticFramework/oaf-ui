@@ -14,7 +14,9 @@ import { AgentRobotAvatar, type AgentAvatarSize } from "../../ds/avatar";
 import { i18n } from "../../i18n";
 import NewAgentDialog from "../m06/NewAgentDialog";
 import { renderSignedIn } from "../harness";
-import { makesAgents, templateRobotId } from "./starters";
+import { robot, robotFeatures } from "../../ds/avatar/robot";
+import { ANSWER, Illustration } from "../../ds/illustration";
+import { makesAgents, TEMPLATE_FLOWS, templateRobotId } from "./starters";
 import Templates from "./Templates";
 import { UseStarter } from "./UseStarter";
 
@@ -70,6 +72,46 @@ test("an agent template's card shows its own robot once, inside its flow drawing
     expect(avatars(workflow)).toHaveLength(0);
     expect(workflow.querySelector("svg.lucide-workflow, [data-flow-robot]")).toBeNull();
   }
+});
+
+test("the LED robot of every template is its avatar's face: every shape at the same place and size, ringed eyes ringed", () => {
+  // Every agent template's robot (the table's, and an unlisted one's), plus seeds that draw every kind of eye.
+  const seeds = [
+    ...Object.values(TEMPLATE_FLOWS).flatMap((flow) => flow.steps.flatMap((step) => (step.robotSeed ? [step.robotSeed] : []))),
+    templateRobotId({ slug: "brand-new-agent" }),
+  ];
+  expect(seeds).toEqual(expect.arrayContaining(["seo-check", DOCS]));
+  const eyes = new Set<number>();
+  for (let i = 0; eyes.size < 8 && i < 500; i++) {
+    const seed = `eyes-${i}`;
+    if (!eyes.has(robotFeatures(seed).eyes)) {
+      eyes.add(robotFeatures(seed).eyes);
+      seeds.push(seed);
+    }
+  }
+  expect(eyes.size).toBe(8);
+  for (const seed of seeds) {
+    const { container, unmount } = render(<Illustration flow={{ tint: "blue", input: "chat", steps: [{ kind: "robot", robotSeed: seed }], output: ANSWER }} draw={false} />);
+    const drawn = [...container.querySelectorAll(`defs [data-flow-robot="${seed}"] > *`)];
+    const shapes = robot(seed, 32).shapes;
+    expect(drawn, seed).toHaveLength(shapes.length);
+    shapes.forEach((shape, i) => {
+      const el = drawn[i];
+      const at = `${seed} #${i} ${shape.tag}:${shape.tone}`;
+      expect(el.tagName, at).toBe(shape.tag);
+      if (shape.tag === "circle") expect([el.getAttribute("cx"), el.getAttribute("cy"), el.getAttribute("r")], at).toEqual([String(shape.cx), String(shape.cy), String(shape.r)]);
+      if (shape.tag === "rect") expect([el.getAttribute("x"), el.getAttribute("y"), el.getAttribute("width"), el.getAttribute("height")], at).toEqual([String(shape.x), String(shape.y), String(shape.width), String(shape.height)]);
+      if (shape.tag === "path") expect(el.getAttribute("d"), at).toBe(shape.d);
+    });
+    // A ringed eye (a hole with a pupil in it, as SEO check's) keeps its ring around a solid pupil: never one dot.
+    const marks = drawn.map((el) => el.getAttribute("data-robot-mark"));
+    if (robotFeatures(seed).eyes === 5) {
+      expect(marks.filter((m) => m === "ring"), seed).toHaveLength(2);
+      expect(drawn.filter((el) => el.getAttribute("data-robot-mark") === "ring").every((el) => !el.classList.contains("nd")), seed).toBe(true);
+    }
+    unmount();
+  }
+  expect(robotFeatures("seo-check").eyes).toBe(5);
 });
 
 test("the agent template's form shows the same robot, a template badge and the agent's own robot above Create", async () => {
