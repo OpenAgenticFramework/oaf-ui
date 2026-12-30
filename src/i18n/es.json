@@ -2338,7 +2338,8 @@
       "messages_scroll": "Mensajes",
       "away": "Conversación oculta hasta que respondas.",
       "away_show": "Mostrar conversación",
-      "away_hide": "Ocultar conversación"
+      "away_hide": "Ocultar conversación",
+      "away_status": "Una solicitud espera que la apruebes o rechaces. La conversación queda oculta hasta que respondas."
     },
     "workflow_builder": {
       "title": "Construyendo un flujo de trabajo con el asistente",

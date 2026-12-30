@@ -6,8 +6,9 @@
  * holds the steps, the platform's approval signal is not the person's message, and no tool id is
  * ever shown. One test per "Done when" item; `e2e/m15-builder.spec.ts` repeats them in a browser.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { RunEvent } from "../../api/runs";
@@ -134,13 +135,17 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
     expect(within(chat).queryByRole("region", { name: "Messages" })).toBeNull();
     expect(within(chat).getByTestId("conversation-away")).toHaveTextContent("Conversation hidden until you answer");
     expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
+    // Said aloud as well, from outside the conversation that stepped away (review of oaf-ui#349).
+    expect(within(chat).getByTestId("conversation-status")).toHaveTextContent("A request is waiting for you to approve or reject.");
     await user.click(within(chat).getByRole("button", { name: "Show conversation" }));
     const messages = within(chat).getByRole("region", { name: "Messages" });
     // Focus follows the button that went away: to the conversation now shown.
     await waitFor(() => expect(messages).toHaveFocus());
-    // Pinned: out of the conversation's scroll, just above the box, which is back to its four rows.
+    // Pinned: out of the conversation's scroll, just above the box. The request keeps its room while the
+    // conversation is shown (the sheet scrolls), and the box, still unable to send, its two rows.
     expect(messages).not.toContainElement(card);
-    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "4");
+    expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
+    expect(within(chat).getByTestId("conversation-status")).toHaveTextContent(/^$/);
     expect(within(chat).getByRole("button", { name: "Hide conversation" })).toHaveAttribute("aria-controls", messages.id);
     const waiting = within(chat).getByTestId("waiting-for-you");
     // The Needs you badge leads (the solid status pill), then the line.
@@ -167,6 +172,43 @@ test("beside the diagram (no sheet) a waiting request leaves the conversation an
   expect(within(chat).queryByTestId("conversation-away")).toBeNull();
   expect(within(chat).queryByRole("button", { name: /conversation$/ })).toBeNull();
   expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "4");
+  expect(within(chat).getByTestId("conversation-status")).toHaveTextContent(/^$/);
+});
+
+test("on a phone a request arriving while the person reads the conversation moves their focus to Show conversation", async () => {
+  // Review of oaf-ui#349: the conversation steps away when a request arrives, and the focus it held went to
+  // the page's body. It goes to the control that stands in for the conversation instead.
+  const width = window.innerWidth;
+  window.innerWidth = 390;
+  try {
+    const fake = new FakeApi();
+    fake.makeAssistantReady();
+    const { id } = await call(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+    const response = await fake.fetch(`${fake.baseUrl}/v1/assistant/conversations/${id}`, { headers: { authorization: `Bearer ${fake.mintToken()}` } });
+    const conversation = await response.json();
+    let arrive = () => undefined as void;
+    function Arriving() {
+      const [request, setRequest] = useState(false);
+      arrive = () => setRequest(true);
+      return (
+        <AssistantChat
+          conversation={conversation}
+          onShowSteps={() => undefined}
+          waitingForYou={request ? <p>Waiting for you</p> : undefined}
+          pinned={request ? <button type="button">Approve</button> : undefined}
+        />
+      );
+    }
+    await renderSignedIn(fake, () => <Arriving />);
+    const messages = await screen.findByRole("region", { name: "Messages" });
+    messages.focus();
+    act(() => arrive());
+    expect(screen.queryByRole("region", { name: "Messages" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show conversation" })).toHaveFocus();
+    expect(screen.getByTestId("conversation-status")).toHaveTextContent("A request is waiting for you to approve or reject.");
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("the time a person takes to answer is not counted as the assistant taking a while", async () => {

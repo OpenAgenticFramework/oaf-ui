@@ -10,6 +10,7 @@
  * you badge.
  */
 import { Button } from "../../ds/components/button";
+import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import { showPane } from "../../ds/patterns/SplitPanes";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
@@ -50,10 +51,15 @@ function CardLink({ action }: { action: PendingAction }) {
   );
 }
 
-/** Brings the card of the request on screen, its pane first when the panes are tabs, and moves there. */
+/**
+ * Brings the card of the request on screen, its pane first when the panes are tabs, and moves there. Centred,
+ * except on a phone's sheet, where it is brought from its start: a card taller than the dock it sits in,
+ * centred there, would open on its middle with its title out of sight (review of oaf-ui#349). Wider panels
+ * keep the centring they had (review of #360).
+ */
 function showCard(actionId: string): void {
   showPane("main");
   const card = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(actionId)}"]`);
-  card?.scrollIntoView({ block: "center" });
+  card?.scrollIntoView({ block: window.matchMedia(MOBILE_QUERY).matches ? "start" : "center" });
   card?.focus({ preventScroll: true });
 }
