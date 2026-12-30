@@ -15,7 +15,7 @@
  * first sign-in answers `auth.email_not_verified`, and the code field appears beside it. The
  * password is kept for that one step, because the code is checked together with it.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useApi, useSessionHolder } from "../../api/react";
 import type { ApiErrorBody } from "../../api/errors";
@@ -119,6 +119,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   /** Read once: the focus starts on the first field left to fill. */
   const [prefilled] = useState(() => email !== "");
   const [password, setPassword] = useState("");
+  const passwordField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   /** Which button the work in flight came from, so that one shows it (busy) and the rest wait. */
   const [acting, setActing] = useState<string | null>(null);
@@ -136,6 +137,17 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   // A notice from the root (a session that ended) stands until the person tries again, and is
   // derived rather than copied into state: an effect that copies a prop is a render out of date.
   const shown = error ?? (tried ? null : (notice ?? null));
+
+  /**
+   * Back to the password after an attempt that cleared it (oaf-ui#166): the person retypes it there, and
+   * the keyboard is not left on the page. Only when the focus is where the attempt left it (on Sign in or
+   * nowhere): a person who went to another field while it was checked is not taken from it. There is
+   * nothing to select, the password having been cleared.
+   */
+  const refocusPassword = () => {
+    const at = document.activeElement;
+    if (!at || at === document.body || (at instanceof HTMLButtonElement && at.type === "submit")) passwordField.current?.focus();
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -156,7 +168,10 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       const body = asErrorBody(thrown);
       const notConfirmed = body.error.code === "auth.email_not_verified";
       // Kept only for the code step, which checks it again with the code.
-      if (!notConfirmed) setPassword("");
+      if (!notConfirmed) {
+        setPassword("");
+        refocusPassword();
+      }
       setUnconfirmed(notConfirmed);
       setError(notConfirmed ? inOwnWords(body) : body);
     } finally {
@@ -262,6 +277,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
               type="password"
               autoComplete="current-password"
               autoFocus={prefilled}
+              ref={passwordField}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

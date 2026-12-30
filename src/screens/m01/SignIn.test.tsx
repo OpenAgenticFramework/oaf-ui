@@ -166,6 +166,41 @@ test("a wrong password is shown by its own message, not as a generic failure", a
   expect(screen.getByLabelText("Password")).toHaveValue("");
 });
 
+test("after a refused sign-in the focus is in the password field, which is empty and ready to retype (oaf-ui#166)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await signIn(fake, "not the password");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The email or password is wrong.");
+  const password = screen.getByLabelText("Password");
+  expect(password).toHaveValue("");
+  await waitFor(() => expect(password).toHaveFocus());
+  // The keyboard goes on from there: what is typed lands in the password, and Enter sends it.
+  const user = userEvent.setup();
+  await user.keyboard(`${FAKE_PASSWORD}{Enter}`);
+  await waitFor(() => expect(fake.requestsTo("/v1/auth/login/password")).toHaveLength(2));
+});
+
+test("a person who went to another field while the password was checked is not taken back from it (oaf-ui#166)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  let answer: (r: Response) => void = () => {};
+  let held: Parameters<typeof fake.answerUnheld>[0] | undefined;
+  fake.on("POST", "/v1/auth/login/password", (req) => {
+    held = req;
+    return new Promise<Response>((resolve) => (answer = resolve));
+  });
+  renderScreen(fake, () => <SignIn />);
+  await signInAs(fake.me.email);
+  await screen.findByRole("button", { name: /Checking/ });
+  // Fixing the address while the old one is being checked.
+  const email = screen.getByLabelText("Email");
+  email.focus();
+  fake.accounts.delete(fake.me.email);
+  answer(await fake.answerUnheld(held!));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(email).toHaveFocus();
+});
+
 test("an account that needs a second factor is taken to the challenge, not left on the form", async () => {
   const fake = new FakeApi({ signedIn: false });
   fake.secondFactorEmails.add(fake.me.email);
