@@ -356,8 +356,11 @@ default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` ·
 `below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
 On the agent page row 2 is always there for a published agent: "Runs Published vN" and **Run**, the page's one primary
 (Publish beside it, secondary, while there are changes to publish); a never-published draft has Try (secondary) beside
-Publish instead, and no Run. Row 2 holds its buttons' room while their code loads, so nothing under the head moves
-(oaf-ui#344). In a `BottomSheet`'s peek its buttons share the full width at the 44 px touch size, under the toggle.
+Publish instead, and no Run. Whoever may edit has **Edit** (secondary, first in the row) while Edit is not the tab
+shown: it opens the Edit tab and puts focus on it. Row 2 holds its buttons' room while their code loads, so nothing
+under the head moves (oaf-ui#344). In a `BottomSheet`'s peek its buttons share the full width at the 44 px touch size,
+under the toggle; a button never shrinks below its icon and label, so at large text (200 %) the row wraps and the
+buttons on the next line share it.
 When the name's floor and the actions do not fit on one line (large text), the actions wrap to a second line at its
 end, never past the panel's edge; the agent's avatar shrinks to 20 px before it would leave.
 
