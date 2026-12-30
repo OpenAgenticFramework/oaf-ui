@@ -8,9 +8,11 @@
  * - A published agent opens on Chat; whoever may edit has Edit first in the head's row, before Run, named
  *   "Edit <agent>". It opens the Edit tab, focused, and leaves the row while Edit is the tab. A role without edit
  *   has neither the button nor the tab. A draft opens on Edit with no Edit button; Chat brings it.
- * - After "Show on the diagram" (`?tab=runs&run=`), a move to Edit, another page and the browser's Back, the page
- *   opens on Edit (the tab left), the run still on the diagram.
- * - On a phone Edit and Run share the folded sheet's peek at the 44 px touch size, and a tap raises the sheet on Edit.
+ * - After the run page's "Show on the diagram", Edit by the head's button, another page and the browser's Back, the
+ *   page opens on Edit (the tab left), the run's path still marked on the diagram.
+ * - On a phone Edit and Run share the folded sheet's peek at the 44 px touch size, and a tap raises the sheet on Edit;
+ *   under reduced motion a keyboard press still lands focus on the Edit tab. At 200 % text the buttons wrap rather
+ *   than spill past their boxes.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, inTheme } from "./helpers";
@@ -74,17 +76,21 @@ test("a never-published draft opens on Edit with no Edit button; Chat brings it,
   await expect(rowButtons(page).first()).toHaveAccessibleName("Edit Open draft");
 });
 
-test("Back after Show on the diagram and a move to Edit opens Edit, the run still on the diagram", async ({ page }) => {
+test("Back after Show on the diagram, Edit by the head's button and another page opens Edit, the run still marked", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HARNESS}?screens&tool_moments&theme=light&at=${encodeURIComponent("/agents")}`);
-  const href = await page.locator("#main").getByRole("link", { name: "Research bot", exact: true }).first().getAttribute("href", { timeout: FIRST_PAINT_MS });
+  await expect(page.locator("#main").getByRole("link", { name: "Research bot", exact: true }).first()).toBeVisible({ timeout: FIRST_PAINT_MS });
   const runs = await page.evaluate(() => (window as unknown as { __oafToolMoments: Record<string, string> }).__oafToolMoments);
   const runId = runs.over;
-  // As the run page's "Show on the diagram" names it.
-  await page.goto(`${HARNESS}?screens&tool_moments&theme=light&at=${encodeURIComponent(`/agents/${href!.split("/").pop()}?tab=runs&run=${runId}`)}`);
+  // The run's own page, and its "Show on the diagram" link as a person follows it.
+  await page.goto(`${HARNESS}?screens&tool_moments&theme=light&at=${encodeURIComponent(`/runs/${runId}`)}`);
+  await page.getByTestId("run-open-diagram").click({ timeout: FIRST_PAINT_MS });
   await expect(page.getByRole("heading", { level: 1, name: "Research bot" })).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(tab(page, "Runs")).toHaveAttribute("aria-selected", "true");
-  await tab(page, "Edit").click();
+  const marked = page.locator(".oaf-ad__line[data-run]");
+  await expect(marked.first()).toBeAttached({ timeout: FIRST_PAINT_MS });
+  await head(page).getByRole("button", { name: "Edit Research bot", exact: true }).click();
+  await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(new RegExp(`tab=edit.*run=${runId}|run=${runId}.*tab=edit`));
   // Another page, then the browser's Back.
   await page.getByRole("button", { name: "Menu" }).click();
@@ -94,7 +100,26 @@ test("Back after Show on the diagram and a move to Edit opens Edit, the run stil
   await expect(page.getByRole("heading", { level: 1, name: "Research bot" })).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("combobox", { name: /^Run on the diagram/ })).toHaveAttribute("data-run", runId);
+  // The run's path is still drawn on the diagram, not only named in the picker.
+  await expect(marked.first()).toBeAttached({ timeout: FIRST_PAINT_MS });
 });
+
+/** Every button of the head's row holds its icon and label inside its own box, and the row stays inside the screen. */
+async function rowFits(page: Page) {
+  return head(page).locator(".oaf-panel-head__run-actions button").evaluateAll((buttons) =>
+    buttons.map((b) => {
+      const box = b.getBoundingClientRect();
+      const inner = [...b.childNodes].map((n) => {
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        return r.getBoundingClientRect();
+      });
+      const left = Math.min(...inner.map((r) => r.left));
+      const right = Math.max(...inner.map((r) => r.right));
+      return { name: b.getAttribute("aria-label") ?? b.textContent, inside: left >= box.left - 0.5 && right <= box.right + 0.5, onScreen: box.left >= 0 && box.right <= window.innerWidth };
+    }),
+  );
+}
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -118,6 +143,34 @@ test.describe("on a phone", () => {
     await edit.tap();
     await expect(sheet).toHaveAttribute("data-state", "expanded");
     await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("under reduced motion, Edit by keyboard from the folded peek puts focus on the Edit tab (rev-357 P2-3)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openAgent(page, "run&theme=light", "Digest bot");
+    await expect(page.getByRole("region", { name: "Agent panel" })).toHaveAttribute("data-state", "peek");
+    await page.getByRole("button", { name: "Edit Digest bot", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true");
+    await expect(tab(page, "Edit")).toBeFocused();
+  });
+
+  test("at 200 % text the peek's buttons wrap rather than spill, in Spanish, with two and with three (rev-357 P2-1)", async ({ page }) => {
+    // Two: Editar and Ejecutar on a published agent.
+    await openAgent(page, "run&lang=es&theme=light", "Digest bot");
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(page.getByRole("button", { name: "Editar Digest bot", exact: true })).toBeVisible();
+    for (const b of await rowFits(page)) expect(b, JSON.stringify(b)).toMatchObject({ inside: true, onScreen: true });
+    // Three: Editar, Probar and Publicar on a draft's Chat.
+    await visit(page, "profile&lang=es&theme=light");
+    const href = await page.locator("#main").getByRole("link", { name: "Open draft", exact: true }).getAttribute("href");
+    await visit(page, "profile&lang=es&theme=light", `${href}?tab=chat`);
+    await expect(page.getByRole("heading", { level: 1, name: "Open draft" })).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(page.getByRole("button", { name: "Editar Open draft", exact: true })).toBeVisible();
+    const row = await rowFits(page);
+    expect(row.length).toBeGreaterThanOrEqual(3);
+    for (const b of row) expect(b, JSON.stringify(b)).toMatchObject({ inside: true, onScreen: true });
   });
 });
 

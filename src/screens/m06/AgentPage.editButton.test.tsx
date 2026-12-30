@@ -9,6 +9,8 @@
  *   has no Edit button, as it has no Edit tab. A draft opens on Edit, so Edit shows only once another tab is chosen.
  * - The tab the address names wins over a run named with it: `?tab=edit&run=` (Back after "Show on the diagram"
  *   and a move to Edit) opens Edit, the run still on the diagram. A run with no tab, or with Runs, opens Runs.
+ * - A tab named that this person does not have is not asked for: a viewer's `?tab=edit&run=` opens Runs, folded on a
+ *   phone, as before.
  * - On a phone Edit is in the folded sheet's peek, and a tap raises the sheet on Edit.
  */
 import { screen, waitFor, within } from "@testing-library/react";
@@ -124,6 +126,20 @@ test("Back to ?tab=edit&run= (after Show on the diagram and a move to Edit) open
   await waitFor(() => expect(diagram.querySelector('[data-node-id="agent"]')).toHaveAttribute("data-run", "failed"), SLOW);
 });
 
+test("a viewer's ?tab=edit&run= opens Runs with the run on the diagram, as the link did before (rev-357 P2-2)", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  fake.agentAllowedActions.set(agent.id, ["run"]);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [], status: "timed_out" });
+  window.history.pushState(null, "", `/agents/${agent.id}?tab=edit&run=${runId}`);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: "Triage bot" });
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(tab("Runs")).toHaveAttribute("aria-selected", "true");
+  const diagram = screen.getByRole("region", { name: "Agent diagram" });
+  await waitFor(() => expect(diagram.querySelector('[data-node-id="agent"]')).toHaveAttribute("data-run", "failed"), SLOW);
+});
+
 describe("on a phone", () => {
   const phone = () =>
     vi.spyOn(window, "matchMedia").mockImplementation(
@@ -174,7 +190,18 @@ describe("on a phone", () => {
     view.unmount();
 
     window.history.pushState(null, "", `/agents/${agent.id}?tab=runs&run=${runId}`);
-    await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+    const again = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+    await screen.findByRole("heading", { level: 1, name: "Triage bot" });
+    expect(screen.getByRole("button", { name: "Open Runs" })).toHaveAttribute("aria-expanded", "false");
+    again.unmount();
+
+    // A viewer has no Edit: the same link asks for the run, so Runs, folded (rev-357 P2-2).
+    const viewerFake = new FakeApi();
+    const shared = viewerFake.publishAgent({ name: "Triage bot" });
+    viewerFake.agentAllowedActions.set(shared.id, ["run"]);
+    const sharedRun = viewerFake.plantTraceRun({ agentId: shared.id, steps: [], status: "timed_out" });
+    window.history.pushState(null, "", `/agents/${shared.id}?tab=edit&run=${sharedRun}`);
+    await renderSignedIn(viewerFake, () => <AgentProfile agentId={shared.id} {...FAST} />);
     await screen.findByRole("heading", { level: 1, name: "Triage bot" });
     expect(screen.getByRole("button", { name: "Open Runs" })).toHaveAttribute("aria-expanded", "false");
   });

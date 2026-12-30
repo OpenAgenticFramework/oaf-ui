@@ -338,7 +338,9 @@
   margin-inline-end: calc(var(--oaf-space-inset-md) - var(--oaf-space-inline-xs) - var(--oaf-size-control-md) - var(--oaf-space-inline-sm));
 }
 .oaf-bsheet__peek .oaf-panel-head__run-actions { flex: 1 0 100%; margin-inline-start: 0; }
-.oaf-bsheet__peek .oaf-panel-head__run-actions > :is(button, a) { flex: 1 1 0; min-width: 0; min-height: var(--oaf-size-target-min); }
+/* Equal shares while the labels fit; a button never shrinks below its icon and label (fit-content), so at large text
+   (200 %) the row wraps and the buttons that moved down share the next line (rev-357 P2-1; HIG accessibility.md). */
+.oaf-bsheet__peek .oaf-panel-head__run-actions > :is(button, a) { flex: 1 1 0; min-width: fit-content; min-height: var(--oaf-size-target-min); }
 .oaf-bsheet__peek .oaf-panel-head__below:has([data-run]) .oaf-panel-head__run-line { display: none; }
 .oaf-bsheet__toggle {
   flex: none;

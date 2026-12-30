@@ -84,12 +84,22 @@ export function tabFromUrl(search: string): PanelTabId | null {
 }
 
 /**
- * A phone folds the sheet to its peek for a run in the address, so the diagram shows it, when the address asks for
- * the run there (Runs, or no tab named). Another tab named with it (Edit, left for another page and come back to)
- * asks for that tab: the sheet opens on it.
+ * The tab the address asks for among the tabs this person has: the tab named when they have it, else Runs for a run
+ * named (a viewer's `?tab=edit&run=` opens Runs, the run first, rev-357 P2-2), else none.
  */
-function foldsForRun(search: string): boolean {
-  return runFromUrl(search) !== null && tabFromUrl(search) === "runs";
+function tabFor(search: string, allowed: readonly PanelTabId[]): PanelTabId | null {
+  const named = tabFromUrl(search);
+  if (named && allowed.includes(named)) return named;
+  return runFromUrl(search) !== null ? "runs" : null;
+}
+
+/**
+ * A phone folds the sheet to its peek for a run in the address, so the diagram shows it, when the address asks for
+ * the run there (Runs, or no tab this person has named). Another tab named with it (Edit, left for another page and
+ * come back to) asks for that tab: the sheet opens on it.
+ */
+function foldsForRun(search: string, allowed: readonly PanelTabId[]): boolean {
+  return runFromUrl(search) !== null && tabFor(search, allowed) === "runs";
 }
 
 /**
@@ -280,12 +290,12 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // Below 960 px the open panel lies over the stage, the tools row's end under it (review 313b P1-1).
   const overlayNow = useMediaQuery(OVERLAY_PANEL_QUERY);
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
-  const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
+  const [tab, setTabState] = useState<PanelTabId>(() => tabFor(window.location.search, allowed) ?? (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
   // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
   // for the tab itself, so the sheet opens on it (oaf-ui#141, A4). A run in the address asks for the run on
   // the diagram: the sheet stays at its peek (Runs chosen, folded) so the marks show, as on the workflow page. A run
   // named with another tab (`?tab=edit&run=`, the tab left before Back) opens the sheet on that tab (`foldsForRun`).
-  const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && !foldsForRun(window.location.search)));
+  const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && !foldsForRun(window.location.search, allowed)));
   const [wide, setWide] = useState(false);
   // The Edit section pushed in the panel; `null` is the list of sections.
   const [section, setSection] = useState<string | null>(null);
@@ -551,10 +561,10 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     setMovesSeen(moves);
     setPicked(runFromUrl(window.location.search) ?? undefined);
     setChatRunAtPick(chatRun);
-    const named = tabFromUrl(window.location.search);
-    if (named && allowed.includes(named)) setTabState(named);
+    const named = tabFor(window.location.search, allowed);
+    if (named) setTabState(named);
     // A link to a run on a phone folds the sheet to its peek, so the diagram shows it.
-    if (phone && foldsForRun(window.location.search)) setOpen(false);
+    if (phone && foldsForRun(window.location.search, allowed)) setOpen(false);
   }
   // Chat started a run since the pick: the pick goes (the address too, below), and Chat's run shows.
   const chatMoved = picked !== undefined && chatRun !== null && chatRun !== chatRunAtPick;
@@ -577,12 +587,20 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const chatShown = picked === undefined && shownRun === null ? chatRun : null;
   const pickerValue = chatShown ?? (check.state === "ok" || check.state === "pending" ? shownRun : null);
   // The head's Edit: the Edit tab chosen as a press on the tab would, the sheet raised from its peek, and focus on the
-  // tab once drawn (the button itself leaves the row while Edit is the tab).
+  // tab once it can take it (the button itself leaves the row while Edit is the tab). The sheet's body may still be
+  // hidden for a frame or more as it opens (at once under reduced motion, rev-357 P2-3), so each frame tries again
+  // until the tab holds focus, for a second at most.
   const openEdit = () => {
     setTab("edit");
     setDetails(null);
     setOpen(true);
-    requestAnimationFrame(() => document.getElementById(panelId)?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+    let tries = 0;
+    const step = () => {
+      const tabEl = document.getElementById(panelId)?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      tabEl?.focus();
+      if ((!tabEl || document.activeElement !== tabEl) && ++tries < 60) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   };
   const pickRun = (runId: string | null) => {
     setPicked(runId);
