@@ -98,8 +98,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("with reduced motion the step is shown the same way", async ({ page, browserName }) => {
-  test.fixme(browserName === "webkit", "oaf-ui#342: the log goes back to its top");
+test("with reduced motion the step is shown the same way", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { runId, step } = await planted(page);
   await openRun(page, `/runs/${runId}`);

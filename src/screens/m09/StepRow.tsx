@@ -53,7 +53,8 @@ export function keepInView(el: HTMLElement): () => void {
     return Math.abs((top + bottom) / 2 + by - window.innerHeight / 2);
   };
   // Where the page stood with the row nearest. Only the page's own travel from there counts as a scroll away: a panel
-  // that grows, or a pane that goes back to its top, moves the row too, and is not the person's doing.
+  // that grows, a pane that goes back to its top, or a page that gets shorter moves the row too, and is not the
+  // person's doing.
   let stood = window.scrollY;
   const observer = new ResizeObserver(() => {
     if (!inView(el)) el.scrollIntoView({ block: "center", behavior: "auto" });
@@ -62,6 +63,13 @@ export function keepInView(el: HTMLElement): () => void {
   for (let node: HTMLElement | null = el.parentElement; node; node = node.parentElement) observer.observe(node);
   const moves = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
   const scrolled = () => {
+    // The page got shorter (the run's workbench took its height after the first scroll) and the browser cut the
+    // scroll back to the page's new end: the page moved, not the person (oaf-ui#342).
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    if (window.scrollY < stood && window.scrollY >= end - 1) {
+      stood = window.scrollY;
+      return;
+    }
     const now = offCentre();
     const before = offCentre(window.scrollY - stood);
     if (now > before + DRIFT_PX) stop();

@@ -46,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = "";
   scrollPageTo(0);
+  pageHeight(0);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -53,6 +54,11 @@ afterEach(() => {
 /** Where the page is scrolled to, as a scroll event finds it. */
 function scrollPageTo(y: number) {
   Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+}
+
+/** How tall the page is: the browser keeps the scroll inside it. */
+function pageHeight(h: number) {
+  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: h });
 }
 
 /** The row's list is a pane of its own that scrolls, this far down the screen. */
@@ -119,6 +125,32 @@ test("a scroll that brings the row nearer (its own, smooth) does not stop it", (
   window.dispatchEvent(new Event("scroll"));
   pushOffScreen();
   expect(scrolls).toBe(1);
+});
+
+test("a page that gets shorter and cuts the scroll back to its end does not stop it (oaf-ui#342)", () => {
+  // The first scroll went to the row with the page still its full height (the run's workbench not yet sized).
+  pageHeight(2300);
+  scrollPageTo(1500);
+  keepInView(row);
+  // The workbench takes its height: the page is now 130 px taller than the window, and the browser cuts the
+  // scroll back to that end, which carries the row far below the middle.
+  pageHeight(window.innerHeight + 130);
+  scrollPageTo(130);
+  rowTop += 1370;
+  window.dispatchEvent(new Event("scroll"));
+  pushOffScreen();
+  expect(scrolls).toBe(1);
+});
+
+test("a scroll back up that stops short of the page's end is still the person's", () => {
+  pageHeight(window.innerHeight + 2000);
+  scrollPageTo(1500);
+  keepInView(row);
+  scrollPageTo(1200);
+  rowTop += 300;
+  window.dispatchEvent(new Event("scroll"));
+  pushOffScreen();
+  expect(scrolls).toBe(0);
 });
 
 test(`it lets go after ${SETTLE_MS} ms`, () => {
