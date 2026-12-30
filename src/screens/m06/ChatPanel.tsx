@@ -62,6 +62,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
+import { useStartCancel } from "../m09/startCancel";
 import { ExplainButton, ExplainChatView, useExplainSession } from "../m15/ExplainPanel";
 import { useTestsChanged } from "./agentTests";
 import type { Agent } from "./agents";
@@ -476,6 +477,8 @@ interface DraftTurn {
   files: readonly FileRef[];
   /** The run's status as last read (Save as test waits for "succeeded"). */
   status?: RunStatus;
+  /** Cancel run was pressed while it started (oaf-ui#99). */
+  cancelRequested?: boolean;
 }
 
 /**
@@ -530,6 +533,8 @@ export function RunChat({
   const ownAttachments = useAttachments({ kind: "agent", id: agent.id });
   const attachments = shared?.attachments ?? ownAttachments;
   const [sending, setSending] = useState(false);
+  /** Cancel run while the start is out (oaf-ui#99, option B). */
+  const starting = useStartCancel();
   const busy = sending || turns.some((turn) => turn.runId !== null && !turn.over);
   const update = (key: string, change: Partial<DraftTurn>) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, ...change } : turn)));
   const settled = useCallback((key: string) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, over: true } : turn))), []);
@@ -564,29 +569,46 @@ export function RunChat({
       update(key, { files });
       const input = withFiles({ [RUN_INPUT_FIELD]: text }, files)!;
       let runId: string;
+      let cancelRequested: boolean;
       if (draft) {
         // What the person sees is what runs: the change still waiting for its pause is written first.
         await flush?.();
-        const { data, error } = await client.POST("/v1/agents/{agent_id}/test-runs", {
-          params: { path: { agent_id: agent.id } },
-          body: { input, ...(remembers ? { thread_key: threadKey } : {}) },
-        });
-        if (!data) throw error;
-        runId = data.run_id;
+        // A test run takes no key, so it is never sent again on its own: an unclear start points to Runs.
+        const started = await starting.start(
+          () =>
+            client.POST("/v1/agents/{agent_id}/test-runs", {
+              params: { path: { agent_id: agent.id } },
+              body: { input, ...(remembers ? { thread_key: threadKey } : {}) },
+            }),
+          (data) => data.run_id,
+          { replay: false },
+        );
+        if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
+        if (!started.data) throw started.error;
+        runId = started.data.run_id;
+        cancelRequested = started.cancelRequested;
       } else {
-        // One key per message, so a double press is one run (as Chat and Run do).
-        const { data, error } = await client.POST("/v1/runs", {
-          headers: { "Idempotency-Key": key },
-          body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input, test: false }),
-        });
-        if (!data) throw error;
-        runId = data.id;
+        // One key per message, so a double press is one run (as Chat and Run do); Check again (oaf-ui#99) reuses it.
+        const started = await starting.start(
+          () =>
+            client.POST("/v1/runs", {
+              headers: { "Idempotency-Key": key },
+              body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input, test: false }),
+            }),
+          (data) => data.id,
+        );
+        if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
+        if (!started.data) throw started.error;
+        runId = started.data.id;
+        cancelRequested = started.cancelRequested;
       }
-      update(key, { runId });
+      update(key, { runId, cancelRequested });
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+      // A cancelled message stays in the box, ready to send again (oaf-ui#99).
+      if (cancelRequested) return;
       // Words typed while it started are the next message, not something to throw away.
       setQuestion((now) => (now === text ? "" : now));
       if (!given) attachments.clear(files);
-      void queryClient.invalidateQueries({ queryKey: ["runs"] });
     } catch (thrown) {
       update(key, { error: asErrorBody(thrown), over: true });
     } finally {
@@ -674,11 +696,12 @@ export function RunChat({
                     steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
                     answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />}
                     actions={draft && saveTest && turn.status === "succeeded" ? <SaveRunAsTest agentId={agent.id} runId={turn.runId} ensureLock={saveTest.ensureLock} /> : undefined}
+                    cancelRequested={turn.cancelRequested}
                   />
                 ) : turn.error ? (
                   <ApiErrorMessage error={turn.error} />
                 ) : (
-                  <RunStarting />
+                  <RunStarting cancel={starting.view} />
                 )}
               </li>
             ))}
@@ -780,6 +803,7 @@ function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number
             pollMs={pollMs}
             onProgress={(run, events) => progress(r.at, run, events)}
             steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
+            cancelRequested={r.cancelRequested}
           />
         </li>
       ))}

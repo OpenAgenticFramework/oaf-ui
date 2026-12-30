@@ -1373,6 +1373,20 @@ if (params.has("hold_version_read")) {
   };
   (window as unknown as { __oafReleaseVersionRead(): void }).__oafReleaseVersionRead = () => release();
 }
+// `?hold_run_start` (oaf-ui#99): every `POST /v1/runs` waits for `window.__oafReleaseRunStart()`, so a spec
+// can see a slow start, press Cancel run, and then let the id come back.
+if (params.has("hold_run_start")) {
+  const inner = fake.fetch;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+    if (method.toUpperCase() === "POST" && /\/v1\/runs$/.test(url.pathname)) await gate;
+    return inner(input, init);
+  };
+  (window as unknown as { __oafReleaseRunStart(): void }).__oafReleaseRunStart = () => release();
+}
 // The screens route on the address, so the harness puts the address where the test asks. The
 // document itself stays the one Vite served; only the path and fragment the app reads change.
 const at = params.get("at");

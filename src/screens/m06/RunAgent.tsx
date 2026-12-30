@@ -51,6 +51,7 @@ import { SchemaForm, schemaFieldId } from "../../ds/patterns/SchemaForm";
 import { OTHER_INPUT, WHOLE_INPUT, fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
+import { useStartCancel } from "../m09/startCancel";
 import type { Agent } from "./agents";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { addCatalogue } from "../../i18n/lazy";
@@ -63,6 +64,8 @@ export interface StartedRun {
   runId: string;
   /** One line per field given ("Topic: Licensing"), the message itself, or "" for no input. */
   summary: string;
+  /** Cancel run was pressed while it started (oaf-ui#99): its card says it stops as soon as it starts. */
+  cancelRequested?: boolean;
 }
 
 /** The input as the person gave it: each field by its label, or the message itself; attached files by name. */
@@ -127,7 +130,9 @@ export function RunAgent({
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [started, setStarted] = useState<string | null>(null);
+  const [started, setStarted] = useState<{ runId: string; cancelRequested: boolean } | null>(null);
+  /** Cancel run while the start is out (oaf-ui#99, option B); the footer's Cancel stays held meanwhile. */
+  const starting = useStartCancel();
   // One key per distinct input: a retry of the same request reuses it, a changed input gets a new one.
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
@@ -140,24 +145,38 @@ export function RunAgent({
       const input = withFiles(given, files);
       const body = JSON.stringify(input ?? null);
       if (attempt.current?.body !== body) attempt.current = { body, key: newId() };
-      const { data: run, error: refused } = await client.POST("/v1/runs", {
-        headers: { "Idempotency-Key": attempt.current.key },
-        body: topLevelRun({
-          definition: { kind: "agent", id: agent.id, version },
-          // No input at all when nothing was given (M06 #593 point 2), not an empty message.
-          ...(input === undefined ? {} : { input }),
-          test: false,
-        }),
-      });
+      const key = attempt.current.key;
+      const {
+        data: run,
+        error: refused,
+        cancelRequested,
+        skipped,
+      } = await starting.start(
+        () =>
+          client.POST("/v1/runs", {
+            // Check again (oaf-ui#99) sends this same request with this same key.
+            headers: { "Idempotency-Key": key },
+            body: topLevelRun({
+              definition: { kind: "agent", id: agent.id, version },
+              // No input at all when nothing was given (M06 #593 point 2), not an empty message.
+              ...(input === undefined ? {} : { input }),
+              test: false,
+            }),
+          }),
+        (data) => data.id,
+      );
+      // Cancelled before the request went out: nothing was sent, and the form stays as it was.
+      if (skipped) return false;
       if (!run) {
         setError(asErrorBody(refused));
         return false;
       }
       attempt.current = null;
-      // The form's work is done: the dialog closes and the run is shown where it is read (decision 20).
+      // The form's work is done: the dialog closes and the run is shown where it is read (decision 20),
+      // a cancelled one too, saying it stops as soon as it starts.
       setOpen(false);
-      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields, t("attach_files.field")) });
-      else setStarted(run.id);
+      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields, t("attach_files.field")), cancelRequested });
+      else setStarted({ runId: run.id, cancelRequested });
       // The runs list and the agent's Runs tab show it from now on.
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
       return true;
@@ -260,7 +279,7 @@ export function RunAgent({
       {/* No page to take it: the run shows here, live. */}
       {started && !open && (
         <div data-testid="run-started" className="order-last basis-full">
-          <LiveRunCard runId={started} answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />} />
+          <LiveRunCard runId={started.runId} cancelRequested={started.cancelRequested} answerLeading={<AgentRobotAvatar agentId={agent.id} robotSeed={agent.avatar_seed} pictureFileId={agent.avatar_file_id} size={20} />} />
         </div>
       )}
       {!open && error && (
@@ -302,7 +321,7 @@ export function RunAgent({
               {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
             </Form>
             {error && <ApiErrorMessage error={error} />}
-            {busy && !attachments.uploading && <RunStarting />}
+            {busy && !attachments.uploading && <RunStarting cancel={starting.view} />}
             <DialogFooter>
               {/* Held only while the run starts; the busy button beside it says why. */}
               <Button variant="secondary" onClick={close} disabled={busy}>
