@@ -619,6 +619,22 @@ if (params.has("unpublished_agent")) {
     edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
   });
 }
+// `?publish_step` (oaf-ui#155): "Weekly report", published as v1, whose `write` step calls "Report writer",
+// published and changed since; the draft adds a step. Its publish step names the agent and the version it runs.
+if (params.has("publish_step")) {
+  const writer = fake.publishAgent({ name: "Report writer" });
+  const start = { id: "start", kind: { slug: "trigger.webhook", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" as const };
+  const write = { id: "write", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: writer.id }, position: { x: 300, y: 0 }, mode: "per_item" as const };
+  const report = fake.workflows.draft("Weekly report", { nodes: [start, write], edges: [{ from_node: "start", from_port: "main", to_node: "write", to_port: "main" }] });
+  fake.workflows.publishAsSomebody(report.id);
+  writer.prompt = "Shorter, please.";
+  const row = fake.workflows.row(report.id)!;
+  row.graph = {
+    ...row.graph,
+    nodes: [...(row.graph.nodes ?? []), { ...write, id: "proofread", position: { x: 600, y: 0 }, on_error: "stop", always_run: false, retry: { count: 0, backoff: "fixed", delay_s: 0, max_delay_s: 0 } }],
+    edges: [...(row.graph.edges ?? []), { from_node: "write", from_port: "main", to_node: "proofread", to_port: "main" }],
+  };
+}
 // ---- the agent run view (oaf-ui#16) -----------------------------------------------------------
 // `?agent_trace` plants an agent run whose model fell back to another model, with tool calls (one
 // of them outside content, one a text-only knowledge search), an awaited child run, and usage; a

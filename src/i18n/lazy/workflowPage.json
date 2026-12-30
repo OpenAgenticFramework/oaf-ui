@@ -31,6 +31,24 @@
         "from_run_no_input": "That run kept no input. Type it below.",
         "loading_thing": "tests",
         "publish_needs_results": "Publishing waits until the test results have been read."
+      },
+      "publish_step": {
+        "title": "Publish {name}",
+        "first": "This makes version 1.",
+        "next": "This makes a new version. Published v{version} keeps running until you confirm.",
+        "again": "This makes a new version.",
+        "running": "For people who run it",
+        "triggers_one": "Its trigger starts the new version.",
+        "triggers_other": "Its {count} triggers start the new version.",
+        "in_flight": "Runs already going finish on v{version}.",
+        "connection_changes_one": "{count} connection between steps changes.",
+        "connection_changes_other": "{count} connections between steps change.",
+        "outside": "What it can do outside OAF",
+        "outside_none": "Nothing outside OAF.",
+        "agents": "Agents in its steps",
+        "agent_pinned": "{name} runs its Published v{version}. Its unpublished changes are not included.",
+        "agent_blocks": "Publishing is refused until it is published. Publish it first, then this workflow.",
+        "agent_blocks_ask": "Publishing is refused until it is published. Ask whoever made it to publish it."
       }
     }
   },
@@ -66,6 +84,24 @@
         "from_run_no_input": "Esa ejecución no guardó su entrada. Escríbela abajo.",
         "loading_thing": "pruebas",
         "publish_needs_results": "Para publicar hay que esperar a que se lean los resultados de las pruebas."
+      },
+      "publish_step": {
+        "title": "Publicar {name}",
+        "first": "Esto crea la versión 1.",
+        "next": "Esto crea una versión nueva. Publicado v{version} sigue en servicio hasta que confirmes.",
+        "again": "Esto crea una versión nueva.",
+        "running": "Para quien lo ejecuta",
+        "triggers_one": "Su activador inicia la versión nueva.",
+        "triggers_other": "Sus {count} activadores inician la versión nueva.",
+        "in_flight": "Las ejecuciones en curso terminan en v{version}.",
+        "connection_changes_one": "Cambia {count} conexión entre pasos.",
+        "connection_changes_other": "Cambian {count} conexiones entre pasos.",
+        "outside": "Lo que puede hacer fuera de OAF",
+        "outside_none": "Nada fuera de OAF.",
+        "agents": "Agentes de sus pasos",
+        "agent_pinned": "{name} ejecuta su Publicado v{version}. Sus cambios sin publicar no se incluyen.",
+        "agent_blocks": "Publicar se rechaza hasta que esté publicado. Publícalo primero y luego este flujo de trabajo.",
+        "agent_blocks_ask": "Publicar se rechaza hasta que esté publicado. Pide a quien lo creó que lo publique."
       }
     }
   }

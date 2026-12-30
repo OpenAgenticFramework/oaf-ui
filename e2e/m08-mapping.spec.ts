@@ -157,9 +157,11 @@ test("publish with failing tests asks for a reason and sends it", async ({ page 
   await expect(tests.getByTestId("workflow-test-result")).toHaveText("Failed");
   await makePublishable(page);
   await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByTestId("publish-with-tests").getByText("The workflow's tests did not pass, so it was not published.")).toBeVisible();
-  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Upstream fix lands tomorrow");
-  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  // Publish asks first (oaf-ui#155); the failing tests turn the same step into the reason.
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByTestId("workflow-publish-step").getByText("The workflow's tests did not pass, so it was not published.")).toBeVisible();
+  await page.getByTestId("workflow-publish-step").getByLabel("Why publish with failing tests?").fill("Upstream fix lands tomorrow");
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish anyway" }).click();
   // The page reads the workflow again: published (oaf-ui#114: the head says Published v1).
   await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
   expect((await planted(page)).override).toBe("Upstream fix lands tomorrow");

@@ -271,6 +271,7 @@ type User = ReturnType<typeof userEvent.setup>;
 /** The head's Publish. */
 async function publish(user: User) {
   await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
 }
 /** A run of the draft from the Run tab: the test run. */
 async function testRun(user: User) {

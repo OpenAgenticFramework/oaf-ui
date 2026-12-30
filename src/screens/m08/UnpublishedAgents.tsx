@@ -9,6 +9,10 @@
  * first, above the form, and offers what fixes it: **Publish** the agent here (whoever may publish
  * agents), or its page to do it there. The run is still possible: the warning is a warning.
  *
+ * **Before a publish** (oaf-ui#155, `publishing`) the same notice sits in the publish step: publish refuses such a
+ * workflow (`workflow.reference_not_published`), so it says that instead of the run's words, and its body has
+ * `bodyId` for the Publish it holds off to point at.
+ *
  * Which agents are unpublished comes from the list of agents the person may read (`readable.ts`, one
  * cached read the runs list shares), so nothing is asked by id. An agent the person may not read is not
  * claimed either way.
@@ -39,7 +43,7 @@ export function agentIdsOf(graph: WorkflowGraph): string[] {
   return out;
 }
 
-export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
+export function UnpublishedAgents({ graph, publishing = false, bodyId }: { graph: WorkflowGraph; publishing?: boolean; bodyId?: string }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -117,7 +121,11 @@ export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
         )
       }
     >
-      <p>{t(mayPublish ? "workflowCanvas.run.agent_unpublished_body" : "workflowCanvas.run.agent_unpublished_body_ask")}</p>
+      <p id={bodyId}>
+        {publishing
+          ? t(mayPublish ? "workflowPage.publish_step.agent_blocks" : "workflowPage.publish_step.agent_blocks_ask")
+          : t(mayPublish ? "workflowCanvas.run.agent_unpublished_body" : "workflowCanvas.run.agent_unpublished_body_ask")}
+      </p>
       {error && <ApiErrorMessage error={error} />}
     </Banner>
   );

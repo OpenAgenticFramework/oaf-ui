@@ -70,6 +70,7 @@ test("Publish saves the pending change first and names the revision that save re
   await addStep(user, "Manual start");
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saving"));
   await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.versions.get(wf.id)).toHaveLength(1));
   // The version holds the step added just before Publish, and publish named the saved revision.
   expect(fake.workflows.versions.get(wf.id)![0].frozen.nodes.map((n) => n.id)).toContain("manual");

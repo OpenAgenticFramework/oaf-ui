@@ -49,8 +49,10 @@ test("a published webhook step gives its address and a signing secret, and a cal
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);
   await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
-  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Calling it from outside");
-  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  // Publish asks first (oaf-ui#155); the failing tests turn the same step into the reason.
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByTestId("workflow-publish-step").getByLabel("Why publish with failing tests?").fill("Calling it from outside");
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish anyway" }).click();
   await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
 
   await showSteps(page);
@@ -100,8 +102,10 @@ async function publishAndOpenTriggers(page: Page) {
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);
   await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
-  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Triggers in one place");
-  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  // Publish asks first (oaf-ui#155); the failing tests turn the same step into the reason.
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByTestId("workflow-publish-step").getByLabel("Why publish with failing tests?").fill("Triggers in one place");
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish anyway" }).click();
   await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
   // Leaving Edit and coming back opens its root, which lists the workflow's parts.
   await page.getByRole("tab", { name: "Run", exact: true }).click();
@@ -155,8 +159,10 @@ test("test_every_screen_passes_axe (the published webhook step)", async ({ page 
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);
   await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
-  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("axe");
-  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  // Publish asks first (oaf-ui#155); the failing tests turn the same step into the reason.
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByTestId("workflow-publish-step").getByLabel("Why publish with failing tests?").fill("axe");
+  await page.getByTestId("workflow-publish-step").getByRole("button", { name: "Publish anyway" }).click();
   await showSteps(page);
   await page.getByRole("button", { name: "Open step intake" }).first().click();
   await page.getByTestId("workflow-webhook").getByRole("button", { name: "Create signing secret" }).click();

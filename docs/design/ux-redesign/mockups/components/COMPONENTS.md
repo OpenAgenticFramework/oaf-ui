@@ -157,6 +157,18 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   the top on desktop and becomes a bottom sheet on mobile.
 - **Dialog:** only for confirming the irreversible (Delete, Unpublish). Use `role="alertdialog"` +
   `aria-describedby`. The body says exactly what will be lost.
+- **Publish confirmation** (agent and workflow, oaf-ui#145 and #155): the one other confirmation, because
+  publishing changes what other people run. A `role="dialog"` whose body says what changes for them (the
+  version that stays live until it is confirmed, the triggers that move, the runs that finish on the old
+  one). It opens with the focus on Publish, so Enter confirms what the person chose (user decision on
+  #155; HIG `alerts.md`: the default button sits on the trailing side or at the top of a stack, and
+  Cancel is never the default); on the reason field when one is needed (Publish anyway, `--danger`, is
+  never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet whose body
+  scrolls under a footer that stays at the bottom (Publish above Cancel, a neutral divider, clear of the
+  home indicator), so the action is always in reach however long the step is.
+- After a dialog's action the focus goes back to the opener; when the action took the opener away
+  (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
+  never to the body, and a focus the person moved meanwhile is left where it is.
 - Both: `.oaf-scrim` behind, `aria-modal="true"`, `aria-labelledby` → the title (`.oaf-h2`), focus
   trapped, Esc closes, focus returns to the opener. Structure: `__header` (title + close
   `--ghost --icon`), `__body`, `__footer` (actions right-aligned, primary last; stacked on mobile with the

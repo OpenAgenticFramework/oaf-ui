@@ -17,19 +17,20 @@
  * - **Publish** (`publishWorkflow`) is offered while this person holds the lock. It first saves any
  *   pending draft change (`sync.flush`) and names the revision that save returned in `If-Match`, so
  *   what is published is what is on screen. It stays off until the tests and their results have
- *   loaded; a read that failed is shown with **Try again**. Refused with `workflow.tests_failed`, it
+ *   loaded; a read that failed is shown with **Try again**. It asks first, in the publish step
+ *   (`WorkflowPublishDialog`, oaf-ui#155). Refused with `workflow.tests_failed`, the step
  *   asks for a reason and offers **Publish anyway**, which sends `override_failing_tests.reason`
  *   (audited by the service, and the version records `tests_overridden`).
  * - **The latest test of what is on screen** (`last_test`, OpenAgenticFramework#628) is shown beside
  *   Publish: "Last test failed" (its run linked) or "No passing test". Publish refuses that draft
- *   (`workflow.test_not_passed`) unless a reason is given, so the same reason form opens; the reason is
+ *   (`workflow.test_not_passed`) unless a reason is given, so the step opens on that reason; the reason is
  *   at most 500 characters, the service's bound.
  * - Every test write goes through `sync` too: the pending save first, the workflow read again after
  *   (each write moves the draft revision). A refusal or a request with no answer is shown here.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, ListChecks, LoaderCircle, Plus, Rocket, Trash2, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage, walkPages } from "../../api/paging";
@@ -55,6 +56,8 @@ import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest
 import { revisionTag, TEST_REREAD_MS, testGateOf, workflowKey, type Workflow } from "./workflows";
 import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
+import { returnFocus, returnFocusIfLost, useFocusKeeper } from "../../ds/returnFocus";
+import WorkflowPublishDialog from "./WorkflowPublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
@@ -248,7 +251,7 @@ export function TestsPanel({
           ))}
         </ul>
       )}
-      {canPublish && !actionsAbove && <PublishWithTests workflow={workflow} sync={sync} ready={tests.isSuccess && results.isSuccess} problems={problems} />}
+      {canPublish && !actionsAbove && <PublishWithTests workflow={workflow} sync={sync} ready={tests.isSuccess && results.isSuccess} problems={problems} graph={graph} />}
     </section>
   );
 }
@@ -511,7 +514,10 @@ function AddTest({
   );
 }
 
-/** Publish the draft on screen; when tests fail, publish anyway with a reason. */
+/**
+ * Publish the draft on screen, once confirmed in the publish step (`WorkflowPublishDialog`, oaf-ui#155); when
+ * tests fail, publish anyway with a reason given there.
+ */
 export function PublishWithTests({
   workflow,
   sync,
@@ -519,6 +525,7 @@ export function PublishWithTests({
   problems = (workflow.problems ?? []) as GraphProblem[],
   testing = false,
   className = "border-t border-border pt-4",
+  graph = workflow.graph as unknown as WorkflowGraph,
 }: {
   workflow: Workflow;
   sync: DraftSync;
@@ -534,20 +541,50 @@ export function PublishWithTests({
    */
   testing?: boolean;
   className?: string;
+  /** The draft on screen (the editor's), which the publish step reads; else the one last read. */
+  graph?: WorkflowGraph;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
   const reasonId = useId();
   const client = useApi();
   const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
   const [failing, setFailing] = useState(false);
-  const [reason, setReason] = useState("");
-  const [tried, setTried] = useState(false);
+  // The step is not a Radix trigger's: Cancel and Esc put focus back here, as on the agent page (AGT-3).
+  const publishButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [published, setPublished] = useState<number | null>(null);
   const gate = testGateOf(workflow);
   const [gated, setGated] = useState(false);
   const blocked = problems.length > 0;
+  // A gate the page already knows of asks for the reason up front, with no refused request first.
+  const ask = () => {
+    askingNow.current = true;
+    setError(null);
+    setFailing(gate !== null || gated);
+    setAsking(true);
+  };
+  const close = () => {
+    askingNow.current = false;
+    setAsking(false);
+    setFailing(false);
+    setError(null);
+  };
+  // After a publish the page may take Publish away a moment later: the focus then goes to the page's heading.
+  const keeper = useFocusKeeper(publishButton);
+  // Radix reports the step's focus trap letting go on any unmount, also the one StrictMode plays while it is
+  // open: the focus is only given back once the step was really closed (set where it opens and closes).
+  const askingNow = useRef(false);
+  // Publishing leaves nothing to publish, so the page may take this away while its button has the focus:
+  // the focus goes to the page's heading then, not to the body (review P2-1). A layout effect: its cleanup
+  // runs while the button is still in the page, so whether it had the focus can be read.
+  useLayoutEffect(() => {
+    const button = publishButton.current;
+    return () => {
+      if (button !== null && document.activeElement === button) returnFocusIfLost(() => null);
+    };
+  }, []);
 
   const publish = useMutation({
     mutationFn: async (override: string | null) => {
@@ -566,6 +603,9 @@ export function PublishWithTests({
       if (version === null) return;
       setPublished(version.version);
       setFailing(false);
+      askingNow.current = false;
+      setAsking(false);
+      keeper.keep();
       // Publishing re-points the workflow's triggers at the new version (OpenAgenticFramework#656):
       // rows read before it name the old one, and Run now would call the trigger stopped.
       return Promise.all([queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) }), queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) })]);
@@ -574,7 +614,7 @@ export function PublishWithTests({
       const body = asErrorBody(thrown);
       if (body.error.code === "workflow.tests_failed") setFailing(true);
       if (body.error.code === "workflow.test_not_passed") {
-        // The reason form says why; the refusal itself is not shown as an error too.
+        // The reason the step asks for says why; the refusal itself is not shown as an error too.
         setGated(true);
         setFailing(true);
         return;
@@ -591,7 +631,7 @@ export function PublishWithTests({
           {t("workflows.tests.published", { version: published })}
         </p>
       )}
-      {error && <WorkflowRefusal error={error} />}
+      {error && !asking && <WorkflowRefusal error={error} />}
       {gate && testing && (
         <p role="status" data-testid="publish-test-gate" data-testing="" className="inline-flex items-center gap-inline-sm text-sm font-medium text-fg">
           <LoaderCircle aria-hidden className="fb-spin size-4 text-activity" />
@@ -613,53 +653,36 @@ export function PublishWithTests({
           )}
         </div>
       )}
-      {failing ? (
-        <form
-          className="grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setTried(true);
-            if (reason.trim() !== "") publish.mutate(reason.trim());
-          }}
-        >
-          <Field
-            label={gated || gate ? t("workflows.tests.override_reason_gate") : t("workflows.tests.override_reason")}
-            description={t("workflows.tests.override_hint")}
-            error={tried && reason.trim() === "" ? t("workflows.tests.override_required") : undefined}
-            announceError
-          >
-            {(p) => <Textarea {...p} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              variant="danger"
-              busy={publish.isPending}
-              busyLabel={t("ds.busy.publishing")}
-              disabled={blocked}
-              disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
-              aria-describedby={blocked ? reasonId : undefined}
-            >
-              {t("workflows.tests.publish_anyway")}
-            </Button>
-            <Button variant="secondary" onClick={() => setFailing(false)} disabledReason={publish.isPending ? t("ds.disabled.busy") : undefined}>
-              {t("ds.cancel")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          className="w-fit"
-          onClick={() => publish.mutate(null)}
+      <Button
+        ref={publishButton}
+        className="w-fit"
+        onClick={ask}
+        busy={publish.isPending}
+        busyLabel={t("ds.busy.publishing")}
+        disabled={blocked}
+        disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
+        aria-describedby={blocked ? reasonId : undefined}
+        aria-haspopup="dialog"
+        // A held Enter that confirmed the step repeats on this Publish once the focus is back: it opens nothing.
+        onKeyDown={(e) => e.repeat && e.preventDefault()}
+      >
+        <Rocket aria-hidden />
+        {t("workflows.tests.publish")}
+      </Button>
+      {asking && (
+        <WorkflowPublishDialog
+          workflow={workflow}
+          graph={graph}
+          gate={gate}
+          failing={failing}
+          gated={gated}
+          error={error}
           busy={publish.isPending}
-          busyLabel={t("ds.busy.publishing")}
-          disabled={blocked}
-          disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
-          aria-describedby={blocked ? reasonId : undefined}
-        >
-          <Rocket aria-hidden />
-          {t("workflows.tests.publish")}
-        </Button>
+          onConfirm={() => publish.mutate(null)}
+          onOverride={(reason) => publish.mutate(reason)}
+          onClose={close}
+          onClosed={() => !askingNow.current && returnFocus(publishButton.current)}
+        />
       )}
       {blocked && (
         <p id={reasonId} className="inline-flex max-w-prose items-start gap-inline-sm text-sm text-fg-muted" data-testid="publish-blocked">

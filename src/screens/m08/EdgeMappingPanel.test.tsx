@@ -169,6 +169,7 @@ test("tests run, report, and publish with failing tests asks for a reason and se
   const saved = await screen.findByTestId("workflow-test");
   expect(within(saved).getByTestId("workflow-test-result")).toHaveTextContent("Failed");
   await user.click(screen.getByRole("button", { name: "Publish" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
   await screen.findByText("The workflow's tests did not pass, so it was not published.");
   await user.click(screen.getByRole("button", { name: "Publish anyway" }));
   expect(await screen.findByText("Give a reason to publish anyway.")).toBeVisible();

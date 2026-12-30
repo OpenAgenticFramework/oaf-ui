@@ -39,13 +39,18 @@ export interface Readable {
   agentPictures: ReadonlyMap<string, string>;
   /** The readable agents' robot seeds (`avatar_seed`), by agent id. */
   agentSeeds: ReadonlyMap<string, string>;
+  /**
+   * The readable published agents whose draft differs from their live version (`unpublished_changes`), by id
+   * with that live version (`current_version`): a workflow step runs the live one, not those changes.
+   */
+  agentsWithChanges: ReadonlyMap<string, number>;
 }
 
-type Named = { id: string; name: string; current_version?: number | null; avatar_seed?: string; avatar_file_id?: string | null };
+type Named = { id: string; name: string; current_version?: number | null; unpublished_changes?: boolean; avatar_seed?: string; avatar_file_id?: string | null };
 
 type NamedPage = { items: Named[]; next_cursor?: string | null };
 
-type AgentExtras = { unpublished: Set<string>; pictures: Map<string, string>; seeds: Map<string, string> };
+type AgentExtras = { unpublished: Set<string>; changed: Map<string, number>; pictures: Map<string, string>; seeds: Map<string, string> };
 
 async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, extras?: AgentExtras): Promise<Map<string, string>> {
   const out = new Map<string, string>();
@@ -55,6 +60,7 @@ async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>,
     for (const item of data.items) {
       out.set(item.id, item.name);
       if (extras && item.current_version == null) extras.unpublished.add(item.id);
+      if (extras && item.current_version != null && item.unpublished_changes === true) extras.changed.set(item.id, item.current_version);
       if (extras && item.avatar_file_id) extras.pictures.set(item.id, item.avatar_file_id);
       if (extras && item.avatar_seed) extras.seeds.set(item.id, item.avatar_seed);
     }
@@ -88,9 +94,9 @@ export function useReadable(): Readable | null | undefined {
     // Every row asks; a refusal is the answer for all of them, not a reason for each to ask again.
     retryOnMount: false,
     queryFn: async (): Promise<Readable> => {
-      const extras: AgentExtras = { unpublished: new Set(), pictures: new Map(), seeds: new Map() };
+      const extras: AgentExtras = { unpublished: new Set(), changed: new Map(), pictures: new Map(), seeds: new Map() };
       const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), extras), readAll((c) => workflowsPage(client, c))]);
-      return { agents, workflows, unpublishedAgents: extras.unpublished, agentPictures: extras.pictures, agentSeeds: extras.seeds };
+      return { agents, workflows, unpublishedAgents: extras.unpublished, agentsWithChanges: extras.changed, agentPictures: extras.pictures, agentSeeds: extras.seeds };
     },
   });
   if (query.isError) return null;

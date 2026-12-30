@@ -39,6 +39,8 @@ test("publish on the agent page opens one step with the changes since the live v
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
   const step = await screen.findByRole("dialog", { name: "Publish Triage bot" });
+  // It opens on Publish, so Enter confirms what the person chose (user decision on oaf-ui#155).
+  await waitFor(() => expect(within(step).getByRole("button", { name: "Publish" })).toHaveFocus());
   expect(within(step).getByText("This makes a new version. Published v1 keeps serving until you confirm.")).toBeVisible();
   const changes = await within(step).findByTestId("publish-changes");
   expect(within(changes).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Instructions", "Tools"]);
@@ -63,6 +65,10 @@ test("publish on the agent page opens one step with the changes since the live v
   await waitFor(() => expect(agent.current_version).toBe(2));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
+  // Nothing is left to publish, so Publish has left the page: the focus is on the page's heading, not the
+  // body (review P2-1; the keeper's fallback, since the dialog gave it back to a Publish that then left).
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Publish" })).toBeNull());
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Triage bot" })).toHaveFocus());
 });
 
 test("the first publish says it makes version 1 and lists no changes, and a tool that acts unattended says so", async () => {

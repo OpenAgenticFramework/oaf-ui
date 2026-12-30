@@ -105,10 +105,13 @@ test("publishing the next version leaves edit mode and releases the lock (OpenAg
   await addStep(user, "Manual start");
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
   await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.row(wf.id)!.published_version).toBe(2));
   await waitFor(() => expect(screen.queryByTestId("save-status")).toBeNull());
   expect(screen.queryByText("Editing the next version")).toBeNull();
   await waitFor(() => expect(screen.getByTestId("workflow-status")).toHaveTextContent("Published v2"));
+  // Publish went with edit mode: the focus is on the page's heading, not dropped to the body (review P2-1).
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Order sync" })).toHaveFocus());
   await waitFor(() => expect(fake.workflows.locks.get(wf.id)).toBeUndefined());
 });
 
