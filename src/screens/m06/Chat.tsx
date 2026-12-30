@@ -651,6 +651,8 @@ export function Chat({
           }),
         (started) => started.id,
         {
+          // A send of these same words still out from before (unclear) is the same run by this key: this send takes it over.
+          key,
           // Unclear at first, then found (Check again, or the first answer after all): it is cancelled already,
           // and its turn takes the place of the unclear card.
           onLate: (late) => {
@@ -659,6 +661,11 @@ export function Chat({
             setInFlight({ runId: late.data.id, question: text, files, threadKey, attempt: 0, checking: false, cancelRequested: late.cancelRequested, cancelFailed: late.cancelFailed });
             void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
             void queryClient.invalidateQueries({ queryKey: ["runs"] });
+          },
+          // Unclear at first, then the service said no: nothing started, so the card goes and the refusal shows.
+          onRefused: (late) => {
+            setUnclearTurn(null);
+            setError(asErrorBody(late));
           },
         },
       );

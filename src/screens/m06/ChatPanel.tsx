@@ -582,6 +582,8 @@ export function RunChat({
       // Unclear at first, then found (the first answer after all, or Check again): cancelled already, shown in its turn.
       const onLate = (late: { cancelRequested: boolean; cancelFailed: boolean; endedFirst: boolean }, runId: string) =>
         update(key, { runId, unclear: false, cancelRequested: late.cancelRequested, cancelFailed: late.cancelFailed });
+      // Unclear at first, then the service said no: nothing started, and the turn says why.
+      const onRefused = (late: unknown) => update(key, { unclear: false, error: asErrorBody(late), over: true });
       let runId: string;
       let outcome: { cancelRequested: boolean; cancelFailed: boolean; endedFirst: boolean };
       if (draft) {
@@ -595,7 +597,7 @@ export function RunChat({
               body: { input, ...(remembers ? { thread_key: threadKey } : {}) },
             }),
           (data) => data.run_id,
-          { replay: false, onLate: (late) => onLate(late, late.data.run_id) },
+          { replay: false, stale: true, onLate: (late) => onLate(late, late.data.run_id), onRefused },
         );
         if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
         if (started.unclear) return void update(key, { unclear: true, unclearReason: started.reason });
@@ -611,7 +613,8 @@ export function RunChat({
               body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input, test: false }),
             }),
           (data) => data.id,
-          { onLate: (late) => onLate(late, late.data.id) },
+          // Each message has its own key, so nothing is taken over; each turn hears of its own run, even an earlier one.
+          { key, stale: true, onLate: (late) => onLate(late, late.data.id), onRefused },
         );
         if (started.skipped) return void setTurns((all) => all.filter((turn) => turn.key !== key));
         if (started.unclear) return void update(key, { unclear: true, unclearReason: started.reason });

@@ -171,12 +171,16 @@ export function RunAgent({
           }),
         (data) => data.id,
         {
+          // A start of this same form still out from before (unclear) is the same run by this key: this one takes it over.
+          key,
           // Unclear at first, then found: cancelled already, and shown where a run is read, as any start is.
           onLate: (late) => {
             attempt.current = null;
             setOpen(false);
             handOver(late.data.id, input, late);
           },
+          // Unclear at first, then the service said no: nothing started; the card goes and the refusal shows.
+          onRefused: (late) => setError(asErrorBody(late)),
         },
       );
       // Cancelled before the request went out: nothing was sent, and the form stays as it was.

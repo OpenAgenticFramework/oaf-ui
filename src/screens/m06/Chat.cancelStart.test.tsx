@@ -168,3 +168,54 @@ test("in_the_run_dialog_an_unclear_start_frees_the_dialog_and_keeps_the_card", a
   expect(within(card).getByRole("button", { name: "Check again" })).toBeVisible();
   expect(within(card).getByRole("link", { name: "Open Runs" })).toBeVisible();
 }, 20_000);
+
+/** A start that fails without the service's answer (502) until `refuse()`, after which the next start is refused (409). */
+function failThenRefuse(fake: FakeApi) {
+  let fail: () => void = () => {};
+  const failing = new Promise<void>((resolve) => (fail = resolve));
+  fake.on("POST", "/v1/runs", async () => {
+    await failing;
+    return new Response("Bad gateway", { status: 502 });
+  });
+  const refuse = () => fake.on("POST", "/v1/runs", () => Response.json({ error: { code: "thread.busy", message: "Busy" } }, { status: 409 }));
+  return { fail: () => fail(), refuse };
+}
+
+test("in_chat_check_again_answered_with_a_refusal_shows_it_and_leaves_no_starting_card", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  const start = failThenRefuse(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Summarise this week");
+  const card = await screen.findByTestId("run-starting");
+  await userEvent.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
+  start.fail();
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  start.refuse();
+  await userEvent.click(within(card).getByRole("button", { name: "Check again" }));
+  // The run did not start: the refusal shows, the card goes, and the words stay in the box.
+  expect(await screen.findByRole("alert")).toBeVisible();
+  await waitFor(() => expect(screen.queryByTestId("run-starting")).toBeNull());
+  expect(screen.getByLabelText("Your message")).toHaveValue("Summarise this week");
+}, 20_000);
+
+test("in_the_run_dialog_check_again_answered_with_a_refusal_shows_it", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Slow starter" });
+  const start = failThenRefuse(fake);
+  await renderSignedIn(fake, () => <RunAgent agent={{ ...fake.agents.find((a) => a.id === agent.id)!, lock: null }} version={1} inputSchema={null} />);
+  const user = userEvent.setup();
+  const run = await screen.findByRole("button", { name: "Run" }, { timeout: 5000 });
+  await waitFor(() => expect(run).toBeEnabled());
+  await user.click(run);
+  const dialog = await screen.findByRole("dialog", { name: "Run Slow starter" });
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  const card = within(dialog).getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }, SLOW_WAIT));
+  start.fail();
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  start.refuse();
+  await user.click(within(card).getByRole("button", { name: "Check again" }));
+  expect(await within(dialog).findByRole("alert")).toBeVisible();
+  await waitFor(() => expect(within(dialog).queryByTestId("run-starting")).toBeNull());
+}, 20_000);

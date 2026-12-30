@@ -40,6 +40,7 @@ function Starter({
   const [out, setOut] = useState(false);
   const [ended, setEnded] = useState<StartAnswer<Run> | null>(null);
   const [late, setLate] = useState<LateRun<Run> | null>(null);
+  const [refusedLate, setRefusedLate] = useState(false);
   const [sends, setSends] = useState(0);
   const go = async () => {
     starting.begin();
@@ -54,7 +55,7 @@ function Starter({
             body: topLevelRun({ definition: { kind: "agent", id: agentId, version: 1 }, input: { message: "Hi" }, test: false }),
           }),
         (run) => run.id,
-        { replay, onLate: setLate },
+        { replay, key: replay ? KEY : undefined, onLate: setLate, onRefused: () => setRefusedLate(true) },
       );
       setEnded(answer);
     } finally {
@@ -76,6 +77,7 @@ function Starter({
         </output>
       )}
       {ended && <output data-testid="ended-extra">{JSON.stringify({ unclear: ended.unclear ?? false, skipped: ended.skipped ?? false, cancelFailed: ended.cancelFailed })}</output>}
+      {refusedLate && <output data-testid="refused-late">refused</output>}
       {late && <output data-testid="late">{JSON.stringify({ id: late.data.id, cancelRequested: late.cancelRequested })}</output>}
     </>
   );
@@ -371,4 +373,97 @@ test("a_live_card_whose_cancel_was_asked_while_it_started_says_cancelling_until_
   const card = await screen.findByTestId("live-run");
   await waitFor(() => expect(within(card).getByTestId("run-working")).toHaveTextContent("Cancelling"));
   expect(within(card).getByTestId("run-cancel-note")).toHaveTextContent("It stops as soon as it starts.");
+});
+
+/** Answers the next `POST /v1/runs` with a refusal (409) once `release()` is called. */
+function refuseStart(fake: FakeApi) {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", "/v1/runs", async () => {
+    await held;
+    return Response.json({ error: { code: "thread.busy", message: "Busy" } }, { status: 409 });
+  });
+  return () => release();
+}
+
+test("check_again_answered_with_a_refusal_drops_the_card_and_hands_the_refusal_to_the_screen", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Busy bot" });
+  fake.on("POST", "/v1/runs", () => new Promise<Response>(() => {}));
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={150} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const card = screen.getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  const refuse = refuseStart(fake);
+  await user.click(within(card).getByRole("button", { name: "Check again" }));
+  refuse();
+  // Nothing started: the screen hears the refusal, and no "Starting" card with a Cancel run is left behind.
+  expect(await screen.findByTestId("refused-late")).toBeVisible();
+  await waitFor(() => expect(screen.queryByTestId("run-starting")).toBeNull());
+  expect(fake.requests.filter((r) => /\/cancel$/.test(r.path))).toHaveLength(0);
+});
+
+test("a_first_request_refused_after_the_wait_hands_the_refusal_to_the_screen", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Late no bot" });
+  const refuse = refuseStart(fake);
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={120} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const card = screen.getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+  refuse();
+  expect(await screen.findByTestId("refused-late")).toBeVisible();
+  await waitFor(() => expect(screen.queryByTestId("run-starting")).toBeNull());
+});
+
+test("sending_the_same_words_again_after_no_answer_takes_the_run_over_and_the_first_press_does_not_cancel_it", async () => {
+  const fake = new FakeApi();
+  fake.holdRuns = true;
+  const agent = fake.publishAgent({ name: "Again bot" });
+  // The first request is held past the wait; the second, with the same key, answers at once (one run, S30-3).
+  const release = holdStarts(fake);
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={120} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const card = screen.getByTestId("run-starting");
+  await user.click(await within(card).findByRole("button", { name: "Cancel run" }));
+  await waitFor(() => expect(card).toHaveAttribute("data-phase", "unknown"));
+
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  const result = await ended();
+  expect(result).toEqual({ id: expect.any(String), cancelRequested: false, refused: false });
+  release();
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(2));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  // The first request's answer is the same run, now the person's again: no cancel, and nothing shown late.
+  expect(fake.requestsTo(`/v1/runs/${result.id}/cancel`, "POST")).toHaveLength(0);
+  expect(screen.queryByTestId("late")).toBeNull();
+});
+
+test("a_cancel_that_never_answers_counts_as_not_taken_after_the_same_wait", async () => {
+  const fake = new FakeApi();
+  fake.holdRuns = true;
+  const agent = fake.publishAgent({ name: "Hanging cancel bot" });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", "/v1/runs", async (req) => {
+    await held;
+    const answer = await fake.answerUnheld(req);
+    const run = (await answer.clone().json()) as Run;
+    fake.on("POST", `/v1/runs/${run.id}/cancel`, () => new Promise<Response>(() => {}));
+    return answer;
+  });
+  await renderSignedIn(fake, () => <Starter agentId={agent.id} answerWaitMs={150} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Go" }));
+  await user.click(await within(screen.getByTestId("run-starting")).findByRole("button", { name: "Cancel run" }));
+  release();
+  // Not Cancelling for ever with the box held: the start resolves, the cancel counted as not taken.
+  const result = await ended();
+  expect(result.cancelRequested).toBe(false);
+  expect(JSON.parse(screen.getByTestId("ended-extra").textContent ?? "{}")).toMatchObject({ cancelFailed: true });
 });

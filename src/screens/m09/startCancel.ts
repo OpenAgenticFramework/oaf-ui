@@ -94,9 +94,16 @@ interface Attempt {
   again: (() => void) | null;
   /** Hands the box back with the start unclear; set once the request is out. */
   release: (reason: UnclearReason) => void;
+  /** The `Idempotency-Key` it was sent with, if any. */
+  key?: string;
+  /**
+   * A later send went with the same key while this one was still out: by that key it is the same run (S30-3),
+   * and the later send is the person's choice to run it, so this one's press no longer cancels it.
+   */
+  superseded: boolean;
 }
 
-const freshAttempt = (): Attempt => ({ wanted: false, started: false, done: false, again: null, release: () => {} });
+const freshAttempt = (): Attempt => ({ wanted: false, started: false, done: false, again: null, release: () => {}, superseded: false });
 
 export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answerWaitMs?: number } = {}) {
   const client = useApi();
@@ -104,6 +111,8 @@ export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answe
   const [reason, setReason] = useState<UnclearReason | undefined>(undefined);
   const [replayable, setReplayable] = useState(false);
   const live = useRef<Attempt>(freshAttempt());
+  /** Attempts whose request is still out, the one on screen and any it replaced. */
+  const out = useRef(new Set<Attempt>());
   useEffect(() => () => clearTimeout(live.current.timer), []);
 
   const show = useCallback((attempt: Attempt, next: StartPhase, why?: UnclearReason) => {
@@ -134,17 +143,22 @@ export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answe
   /** Asks for the cancel. */
   const cancel = useCallback(
     async (runId: string): Promise<CancelOutcome> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const { error } = await client.POST("/v1/runs/{run_id}/cancel", { params: { path: { run_id: runId } }, body: {} });
+        // The cancel gets the same limit as the start: past it, it did not go through as far as anyone can tell.
+        const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("cancel.no_answer")), answerWaitMs)));
+        const { error } = await Promise.race([client.POST("/v1/runs/{run_id}/cancel", { params: { path: { run_id: runId } }, body: {} }), late]);
         if (!error) return { cancelRequested: true, endedFirst: false, cancelFailed: false };
         // It ended first: its card says how, and that it could not be cancelled.
         if (isApiErrorBody(error) && error.error.code === "run.not_cancellable") return { cancelRequested: true, endedFirst: true, cancelFailed: false };
         return { cancelRequested: false, endedFirst: false, cancelFailed: true };
       } catch {
         return { cancelRequested: false, endedFirst: false, cancelFailed: true };
+      } finally {
+        clearTimeout(timer);
       }
     },
-    [client],
+    [client, answerWaitMs],
   );
 
   /** Waits `answerWaitMs` for the attempt's answer, then says it is unclear and hands the box back. */
@@ -163,10 +177,27 @@ export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answe
     <T>(
       post: () => Promise<Posted<T>>,
       idOf: (data: T) => string,
-      { replay = true, onLate }: { replay?: boolean; onLate?: (late: LateRun<T>) => void } = {},
+      {
+        replay = true,
+        key,
+        onLate,
+        onRefused,
+        stale = false,
+      }: {
+        replay?: boolean;
+        /** The `Idempotency-Key` the request carries: an earlier send with this key still out is taken over. */
+        key?: string;
+        /** The run turned up after the start was unclear (it is cancelled already). */
+        onLate?: (late: LateRun<T>) => void;
+        /** The service said no after the start was unclear: the run did not start. */
+        onRefused?: (error: unknown) => void;
+        /** Call `onLate` and `onRefused` even once a newer send is on screen (a screen that keeps each send's turn). */
+        stale?: boolean;
+      } = {},
     ): Promise<StartAnswer<T>> => {
       const attempt = live.current;
       setReplayable(replay);
+      attempt.key = key;
       return new Promise((resolve) => {
         let answered = false;
         const answer = (value: StartAnswer<T>) => {
@@ -184,11 +215,16 @@ export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answe
           return;
         }
         attempt.started = true;
+        if (key !== undefined) for (const earlier of out.current) if (earlier !== attempt && earlier.key === key) earlier.superseded = true;
+        out.current.add(attempt);
         const finish = async (data: T | undefined, error: unknown) => {
           if (attempt.done) return;
           attempt.done = true;
+          out.current.delete(attempt);
           clearTimeout(attempt.timer);
           attempt.again = null;
+          // Taken over by a later send of the same key: that send shows the run, and nothing is cancelled here.
+          if (attempt.superseded) return;
           const outcome = data !== undefined && attempt.wanted ? await cancel(idOf(data)) : { ...none, cancelRequested: attempt.wanted };
           const current = live.current === attempt;
           if (current) {
@@ -197,9 +233,12 @@ export function useStartCancel({ answerWaitMs = CANCEL_ANSWER_WAIT_MS }: { answe
             setReason(undefined);
           }
           if (!answered) answer({ data, error, ...outcome });
-          // Unclear before: the run turned up after all. It was cancelled above; the screen shows it if this is
-          // still the send on screen.
-          else if (data !== undefined && current) onLate?.({ data, ...outcome });
+          // Unclear before: the run turned up after all (cancelled above), or the service said no (nothing started).
+          // The screen shows it if this is still the send on screen, or if it keeps each send's turn.
+          else if (current || stale) {
+            if (data !== undefined) onLate?.({ data, ...outcome });
+            else onRefused?.(error);
+          }
         };
         attempt.release = (why) => {
           if (attempt.done) return;
