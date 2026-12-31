@@ -79,7 +79,7 @@ One responsive pattern on every screen:
 ## Button · `.oaf-btn`
 | Variant | Use |
 |---|---|
-| `--primary` | THE action of the region (Create and try, Send, Publish, Approve). One per region. |
+| `--primary` | THE action of the region (Create draft, Send, Publish, Approve). One per region. |
 | `--secondary` | Alternatives next to the primary (Create, Reject, View changes). |
 | `--ghost` | Low-weight actions in toolbars and footers (Cancel, Copy, Details). |
 | `--danger` | Only the confirm button of a destructive dialog. |
@@ -98,7 +98,7 @@ and requires `aria-label`. `--block` gives full width. Keyboard hint: `<span cla
 | held (section save) | A section that saves each field as it is left (Settings, Models) holds its controls while the save runs: `aria-disabled="true"`, never native `disabled`, so the focused control keeps focus. Looks are kept (only `cursor: progress`); the reason is the section's status line ("Saving…", `role="status"`), linked with `aria-describedby`. A held control opens, presses and chooses nothing. |
 
 **a11y:** a `<button>` for actions and an `<a>` for navigation, never the other way round. The label is a
-verb plus an object ("Create and try", "Try again with the same input"), never "OK" or "Accept". The
+verb plus an object ("Create draft", "Try again with the same input"), never "OK" or "Accept". The
 busy state change is announced by the surrounding live region, not by the button.
 
 ## DisabledReason · `.oaf-disabled-reason`
