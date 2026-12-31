@@ -79,7 +79,7 @@ import { mayOpen, readablePicture, readableSeed, useReadable } from "./readable"
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, useRunName, useRunHeading } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
-import { answeredBeforeOver, shortDuration } from "./runSteps";
+import { finishingOf, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 import { useParentStep, type ParentStep } from "./parentStep";
 import { runsListHref } from "./runsFilters";
@@ -294,15 +294,16 @@ function moreAlone(run: Run): boolean {
   return isRunOver(run) && !canTryAgain(run) && run.definition.kind !== "agent";
 }
 
-function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeof useTryAgain> }) {
+function HeaderActions({ run, tryAgain, finishing }: { run: Run; tryAgain: ReturnType<typeof useTryAgain>; finishing: boolean }) {
   const t = useT();
-  // Cancel stays mounted after the run ends: an open confirmation then says the run has ended instead of
-  // vanishing under the person's cursor (`CancelRun` hides its own button once the run is over).
+  // Cancel stays mounted after the run ends, and while it is finishing: an open confirmation then says the run has
+  // ended instead of vanishing under the person's cursor. `CancelRun` hides its own button once the run is over or
+  // finishing, so the button goes while the badge says Finishing and the dialog stays (oaf-ui#144, A9).
   if (!isRunOver(run))
     return (
       <>
         <OnDiagramLink run={run} />
-        <CancelRun run={run} />
+        <CancelRun run={run} finishing={finishing} />
         <MoreActions run={run} />
       </>
     );
@@ -571,6 +572,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // "Needs you" only when a person has something to answer: a workflow waiting for its agent step reads
   // as working (oaf-ui#142, A2).
   const waitOn = useWaitOn(run, events);
+  // The answer is in and the run is only wrapping up: the badge says Finishing, and Cancel is not offered (oaf-ui#144, A9).
+  const finishing = finishingOf(run, events);
   const [explain, explainButton] = useExplain(runId);
   const tryAgain = useTryAgain(run);
   // The h1 is what ran, as the runs list names the row; the input's words stand under it.
@@ -701,7 +704,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 {heading === undefined && !error && <HeadingSkeleton />}
                 {run && (
                   <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
-                    <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
+                    <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={finishing} />
                     {empty && (
                       <span data-testid="run-empty-output">
                         <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
@@ -720,7 +723,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               // Cancel's open confirmation survives the run ending.
               <div className="grid justify-items-end gap-2 max-sm:justify-items-start [&:not(:has(>:not(:empty)))]:hidden">
                 <div className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="run-actions">
-                  <HeaderActions run={run} tryAgain={tryAgain} />
+                  <HeaderActions run={run} tryAgain={tryAgain} finishing={finishing} />
                 </div>
                 {/* A moving workflow run's "Step n of m", under the actions (ph3b), filled by its view. */}
                 <div ref={setProgressSlot} data-testid="run-progress-slot" className="oaf-run-progress-slot w-full empty:hidden" />

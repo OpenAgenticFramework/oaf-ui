@@ -22,7 +22,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 
-export function CancelRun({ run }: { run: Run }) {
+/**
+ * `finishing`: the answer is in and the run is only wrapping up (the badge says Finishing, oaf-ui#144, A9). It is
+ * treated as ended here: no button, and an open dialog says there is nothing left to cancel.
+ */
+export function CancelRun({ run, finishing = false }: { run: Run; finishing?: boolean }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -30,10 +34,10 @@ export function CancelRun({ run }: { run: Run }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
-  // Read-only once it has ended: no button. But an open dialog stays open when the run ends under
-  // it, so a refusal (`run.not_cancellable`, the run finished between the click and the answer) is
-  // still read, and the dialog says the run has ended instead of offering to cancel it.
-  const over = isRunOver(run);
+  // Read-only once it has ended, or while it finishes: no button. But an open dialog stays open when the run ends
+  // (or starts finishing) under it, so a refusal (`run.not_cancellable`, the run finished between the click and the
+  // answer) is still read, and the dialog says the run has ended instead of offering to cancel it.
+  const over = isRunOver(run) || finishing;
   if (over && !open) return null;
 
   const cancel = async () => {

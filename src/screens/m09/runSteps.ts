@@ -74,6 +74,15 @@ export function answeredBeforeOver(run: Run | undefined, events: readonly RunEve
   return run !== undefined && !isRunOver(run) && run.status !== "waiting" && answerOf(undefined, events) !== null;
 }
 
+/**
+ * The run page says "Finishing": the answer is in and the run is still `running` or `starting`. The status badge
+ * and the Cancel button both read this one rule, so they cannot disagree about whether the run can still be stopped
+ * (oaf-ui#144, A9).
+ */
+export function finishingOf(run: Run | undefined, events: readonly RunEvent[]): boolean {
+  return run !== undefined && (run.status === "running" || run.status === "starting") && answeredBeforeOver(run, events);
+}
+
 /** The steps of `run` as milestones, oldest first. Empty before anything has been read. */
 export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]): Milestone[] {
   if (!run) return [];

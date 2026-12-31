@@ -150,6 +150,12 @@ if (params.has("planted_run")) {
   }
 }
 if (params.has("run_held")) fake.holdRuns = true;
+// `?run_finishing` plants an agent run whose answer is in while its status is still `running`: the run page reads
+// Finishing and stays there, so the place where Cancel must not be offered can be reached in a browser (oaf-ui#144, A9).
+if (params.has("run_finishing")) {
+  fake.publishAgent({ name: "Trial agent" });
+  fake.plantTraceRun({ status: "running", steps: [{ type: "run.output.produced", payload: { answer: "The pool reopens on Saturday." } }] });
+}
 // ---- slice 3: the agents list, the agent page's chat, the runs list ----------------------------
 // `?chat_agent` plants a published agent with conversation memory, a draft beside it, and one run,
 // so the three screens have something to show. Its thread runs answer with the question and how
