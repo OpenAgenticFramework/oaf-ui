@@ -19,7 +19,13 @@
  *   old key working until the person revokes it from that same notice: nothing breaks halfway through a
  *   change (the user's answer to the mockup's question, 2026-12-31).
  * - **Revoke cannot be undone**, so it asks first (HIG `alerts.md`: an alert for "an uncommon destructive
- *   action that they can't undo"), with Cancel as the safe way out.
+ *   action that they can't undo"), with Cancel as the safe way out. When the dialog closes the focus goes back to
+ *   the button that opened it; when that button is gone (the key is revoked) it goes to the section's heading, and
+ *   after "Revoke the old one" to the notice's "I've saved it" (review-424 P2-1).
+ * - **Replace is offered only on a key whose role the person may give** (`grantableRoles`): on any other the
+ *   service can only answer `auth.role_too_high` (review-424 P2-2). Revoke stays, as the service allows it.
+ * - **A value shown once is brought into view and takes the focus** as it appears, so on a phone it is not
+ *   above the screen while the finger is on a row far below (review-424 P2-3).
  *
  * The key's state is a word and an icon, never colour alone: Active, Expires in N days (14 or fewer), Expired,
  * Revoked. Keys that still work come first.
@@ -28,7 +34,7 @@
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Ban, Clock, Plus, RefreshCw } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
@@ -42,6 +48,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { SecretOnce } from "../../ds/patterns/SecretOnce";
+import { returnFocusIfLost } from "../../ds/returnFocus";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/apiKeys.json";
@@ -94,9 +101,17 @@ function dayFromNow(days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * Kept off the one-year ceiling: the service measures it on its database's clock, so a browser clock a little ahead
+ * would make "1 year" a refusal (review-424 P3-2).
+ */
+const CEILING_MARGIN_MS = 60 * 60_000;
+/** The longest life a key may be given from here: a year, less the margin. */
+const MAX_LIFE_MS = 365 * DAY_MS - CEILING_MARGIN_MS;
+
 /** The expiry a lifetime gives, or null when the chosen date is outside tomorrow to a year from today. */
 function expiryFor(lifetime: Lifetime, date: string): Date | null {
-  if (lifetime !== "date") return new Date(Date.now() + Number(lifetime) * DAY_MS);
+  if (lifetime !== "date") return new Date(Date.now() + Math.min(Number(lifetime) * DAY_MS, MAX_LIFE_MS));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < dayFromNow(1) || date > dayFromNow(365)) return null;
   // The start of that day where the person is: never past the service's one-year ceiling.
   const [y, m, d] = date.split("-").map(Number);
@@ -124,6 +139,19 @@ export default function ApiKeys() {
   const [creating, setCreating] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  // What had the focus when Revoke was pressed: it gets it back when the dialog closes, if it is still there.
+  const revokeOpener = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const openRevoke = (key: ApiKey) => {
+    revokeOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRevoking(key);
+  };
+  /** Where the focus goes once a dialog or the notice has closed and what had it may be gone. */
+  const restFocus = (from: HTMLElement | null) =>
+    returnFocusIfLost(() => {
+      if (from?.isConnected && !from.matches(":disabled")) return from;
+      return document.querySelector<HTMLElement>("[data-secret-close]") ?? heading.current;
+    });
   const [replacing, setReplacing] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
@@ -135,7 +163,7 @@ export default function ApiKeys() {
     setReplacing(old.api_key_id);
     setError(null);
     try {
-      const life = Math.min(365 * DAY_MS, Math.max(DAY_MS, Date.parse(old.expires_at) - Date.parse(old.created_at)));
+      const life = Math.min(MAX_LIFE_MS, Math.max(DAY_MS, Date.parse(old.expires_at) - Date.parse(old.created_at)));
       const { data, error: refused } = await client.POST("/v1/api-keys", {
         body: { name: old.name, role: old.role, expires_at: new Date(Date.now() + life).toISOString() },
       });
@@ -153,7 +181,7 @@ export default function ApiKeys() {
   return (
     <section className="grid gap-4" aria-labelledby="api-keys-title">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="api-keys-title" className="mr-auto text-base font-semibold text-fg">
+        <h2 id="api-keys-title" ref={heading} tabIndex={-1} className="mr-auto text-base font-semibold text-fg focus:outline-none focus-visible:outline-2">
           {t("apiKeys.title")}
         </h2>
         {!creating && keys.length > 0 && (
@@ -174,8 +202,11 @@ export default function ApiKeys() {
       {shown && (
         <ShownOnce
           shown={shown}
-          onClose={() => setShown(null)}
-          onRevokeOld={() => shown.replaced && setRevoking(shown.replaced)}
+          onClose={() => {
+            setShown(null);
+            restFocus(null);
+          }}
+          onRevokeOld={() => shown.replaced && openRevoke(shown.replaced)}
         />
       )}
       {creating && (
@@ -197,13 +228,16 @@ export default function ApiKeys() {
           </Button>
         </div>
       ) : (
-        keys.length > 0 && <KeyTable keys={keys} now={now} replacing={replacing} onReplace={(k) => void replace(k)} onRevoke={setRevoking} />
+        keys.length > 0 && <KeyTable keys={keys} now={now} replacing={replacing} onReplace={(k) => void replace(k)} onRevoke={openRevoke} />
       )}
       {keys.length > 0 && <p className="text-sm text-fg-muted">{t("apiKeys.footnote")}</p>}
       {revoking && (
         <RevokeKey
           apiKey={revoking}
-          onClose={() => setRevoking(null)}
+          onClose={() => {
+            setRevoking(null);
+            restFocus(revokeOpener.current);
+          }}
           onRevoked={() => {
             if (shown?.replaced?.api_key_id === revoking.api_key_id) setShown({ ...shown, oldRevoked: true });
           }}
@@ -228,6 +262,7 @@ function KeyTable({
 }) {
   const t = useT();
   const date = useDate();
+  const mayGive = new Set(grantableRoles(useMe().role));
   return (
     <Table stack>
       <TableCaption className="sr-only">{t("apiKeys.caption")}</TableCaption>
@@ -262,18 +297,20 @@ function KeyTable({
               <TableCell slot="actions" className="text-right whitespace-nowrap">
                 {live && (
                   <span className="inline-flex flex-wrap gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      aria-label={t("apiKeys.replace_named", { name: key.name })}
-                      busy={replacing === key.api_key_id}
-                      busyLabel={t("ds.busy.creating")}
-                      disabled={replacing !== null && replacing !== key.api_key_id}
-                      onClick={() => onReplace(key)}
-                    >
-                      <RefreshCw aria-hidden />
-                      {t("apiKeys.replace")}
-                    </Button>
+                    {mayGive.has(key.role) && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={t("apiKeys.replace_named", { name: key.name })}
+                        busy={replacing === key.api_key_id}
+                        busyLabel={t("ds.busy.creating")}
+                        disabled={replacing !== null && replacing !== key.api_key_id}
+                        onClick={() => onReplace(key)}
+                      >
+                        <RefreshCw aria-hidden />
+                        {t("apiKeys.replace")}
+                      </Button>
+                    )}
                     <Button variant="secondary" size="sm" aria-label={t("apiKeys.revoke_named", { name: key.name })} onClick={() => onRevoke(key)}>
                       {t("apiKeys.revoke")}
                     </Button>
@@ -315,8 +352,18 @@ function KeyBadge({ state }: { state: KeyState }) {
 function ShownOnce({ shown, onClose, onRevokeOld }: { shown: Shown; onClose(): void; onRevokeOld(): void }) {
   const t = useT();
   const replacing = shown.replaced && !shown.oldRevoked;
+  const box = useRef<HTMLDivElement>(null);
+  // A new value comes into view and takes the focus (its field, which selects it for copying): on a phone the
+  // notice is above the list, far from the row whose Replace was pressed. Moved without animation under reduced motion.
+  useEffect(() => {
+    const at = box.current;
+    if (!at) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
+    at.scrollIntoView?.({ block: "center", behavior: still ? "auto" : "smooth" });
+    at.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [shown.value]);
   return (
-    <div className="max-w-content">
+    <div ref={box} className="max-w-content scroll-my-stack-lg">
       <SecretOnce
         secret={shown.value}
         onClose={onClose}
@@ -496,7 +543,7 @@ function RevokeKey({ apiKey, onClose, onRevoked }: { apiKey: ApiKey; onClose(): 
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void revoke()}>
+          <Button variant="danger" busy={busy} busyLabel={t("apiKeys.revoke_dialog.busy")} onClick={() => void revoke()}>
             {t("apiKeys.revoke_dialog.submit")}
           </Button>
         </DialogFooter>

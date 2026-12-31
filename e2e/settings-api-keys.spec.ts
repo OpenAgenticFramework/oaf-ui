@@ -124,6 +124,29 @@ test("on a phone each key is a card and the page does not scroll sideways", asyn
   }
 });
 
+test("on a phone the value shown once comes into view with the focus on it (review-424 P2-3)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "&api_keys");
+  // CI deploy's card is below the fold at 390 px; its Replace is pressed from there.
+  const replace = page.getByRole("button", { name: "Replace CI deploy" });
+  await replace.scrollIntoViewIfNeeded();
+  await replace.click();
+  const value = page.getByTestId("api-key-value");
+  await expect(value).toBeFocused();
+  await expect(value).toBeInViewport();
+});
+
+test("the focus returns to Revoke when its dialog is closed with Escape (review-424 P2-1)", async ({ page }) => {
+  await visit(page, "&api_keys");
+  const revoke = page.getByRole("button", { name: "Revoke Nightly export" });
+  await revoke.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(revoke).toBeFocused();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`api keys pass axe (${theme})`, async ({ page }) => {
     await visit(page, "&api_keys", theme);

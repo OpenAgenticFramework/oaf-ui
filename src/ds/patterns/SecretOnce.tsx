@@ -130,7 +130,7 @@ export function SecretOnce({
           {copied ? t("agents.entry.copied") : w.copy}
         </Button>
         {actions ?? (
-          <Button size="sm" onClick={onClose}>
+          <Button size="sm" data-secret-close onClick={onClose}>
             {w.saved}
           </Button>
         )}

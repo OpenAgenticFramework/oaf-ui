@@ -148,14 +148,77 @@ test("replace makes a new key with the same name and role, keeps the old one unt
 
 test("a refusal from the service is shown by its key", async () => {
   const fake = fakeAs("admin");
-  fake.apiKeys.plant({ name: "Owner key", role: "owner" });
+  fake.apiKeys.plant({ name: "CI deploy", role: "builder" });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <ApiKeys />);
 
-  // An admin replacing an owner's key asks for a role above their own.
-  await user.click(await screen.findByRole("button", { name: "Replace Owner key" }));
-  expect(await screen.findByText("You cannot give a role higher than your own.")).toBeVisible();
+  // The person's role changed since the page was read: the service refuses, and says why.
+  await screen.findByRole("button", { name: "Replace CI deploy" });
+  fake.me = { ...fake.me, role: "builder" };
+  await user.click(screen.getByRole("button", { name: "Replace CI deploy" }));
+  expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
   expect(screen.queryByTestId("api-key-value")).toBeNull();
+});
+
+test("Replace is offered only on keys whose role the person may give; Revoke on every live key (review-424 P2-2)", async () => {
+  const fake = fakeAs("admin");
+  fake.apiKeys.plant({ name: "Owner key", role: "owner" });
+  fake.apiKeys.plant({ name: "Admin key", role: "admin" });
+  await renderSignedIn(fake, () => <ApiKeys />);
+
+  expect(await screen.findByRole("button", { name: "Revoke Owner key" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Replace Owner key" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Replace Admin key" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Revoke Admin key" })).toBeVisible();
+});
+
+test("the focus goes back to Revoke after Cancel, to the heading after a revoke, to I've saved it after Revoke the old one (review-424 P2-1)", async () => {
+  const fake = fakeAs("admin");
+  fake.apiKeys.plant({ name: "Nightly export", role: "builder" });
+  fake.apiKeys.plant({ name: "CI deploy", role: "operator" });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <ApiKeys />);
+
+  const revoke = await screen.findByRole("button", { name: "Revoke Nightly export" });
+  revoke.focus();
+  await user.keyboard("{Enter}");
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Revoke Nightly export" })).toHaveFocus());
+
+  await user.keyboard("{Enter}");
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke key" }));
+  // Its button left with the key: the section's heading has the focus, never the body.
+  await waitFor(() => expect(screen.getByRole("heading", { name: "API keys" })).toHaveFocus());
+
+  await user.click(screen.getByRole("button", { name: "Replace CI deploy" }));
+  await user.click(await screen.findByRole("button", { name: "Revoke the old one" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke key" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "I've saved it" })).toHaveFocus());
+
+  // Closing the notice leaves the focus on the heading.
+  await user.click(screen.getByRole("button", { name: "I've saved it" }));
+  await waitFor(() => expect(screen.getByRole("heading", { name: "API keys" })).toHaveFocus());
+});
+
+test("a value shown once is brought into view and its field takes the focus (review-424 P2-3)", async () => {
+  const scrolled: Element[] = [];
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this);
+  };
+  try {
+    const fake = fakeAs("admin");
+    fake.apiKeys.plant({ name: "CI deploy", role: "builder" });
+    const user = userEvent.setup();
+    await renderSignedIn(fake, () => <ApiKeys />);
+
+    await user.click(await screen.findByRole("button", { name: "Replace CI deploy" }));
+    const value = await screen.findByTestId("api-key-value");
+    await waitFor(() => expect(value).toHaveFocus());
+    expect(scrolled.some((el) => el.contains(value))).toBe(true);
+  } finally {
+    Element.prototype.scrollIntoView = original;
+  }
 });
 
 test("Settings offers API keys to admins and owners only; anybody else's address opens General and reads nothing", async () => {

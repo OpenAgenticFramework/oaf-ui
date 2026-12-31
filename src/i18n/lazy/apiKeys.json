@@ -69,7 +69,8 @@
       "revoke_dialog": {
         "title": "Revoke “{name}”?",
         "body": "Anything using it stops working at once. This cannot be undone.",
-        "submit": "Revoke key"
+        "submit": "Revoke key",
+        "busy": "Revoking"
       }
     }
   },
@@ -143,7 +144,8 @@
       "revoke_dialog": {
         "title": "¿Revocar «{name}»?",
         "body": "Lo que la use deja de funcionar en el acto. No se puede deshacer.",
-        "submit": "Revocar clave"
+        "submit": "Revocar clave",
+        "busy": "Revocando"
       }
     }
   }

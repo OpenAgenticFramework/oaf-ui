@@ -10,7 +10,7 @@
  * - **Admins and owners only** (`auth.forbidden` below admin): every operation here.
  * - `createApiKey`: no expiry is `auth.expiry_required`; a role above the caller's is
  *   `auth.role_too_high`; an expiry outside `(now, now + 1 year]` or a name outside 1 to 200 characters is
- *   `request.validation`. The answer is the only one that carries the key's **value**; no read returns it.
+ *   `request.validation` (422). The answer is the only one that carries the key's **value**; no read returns it.
  * - `revokeApiKey`: one `auth.api_key_not_found` for an unknown or an already revoked key; 204 otherwise.
  * - `rotateCurrentApiKey` is a key's own operation (only an API key that is `self_rotating` may call it),
  *   so a session gets `auth.credential_kind_not_accepted`, as from the service.
@@ -37,7 +37,8 @@ export interface ApiKeyRequest {
 /** Highest first, as M01 orders them. */
 export const API_KEY_ROLES: readonly Role[] = ["owner", "admin", "builder", "operator", "viewer"];
 const NAME_MAX = 200;
-const YEAR_MS = 366 * 24 * 60 * 60_000;
+/** The service's ceiling is `interval '1 year'`; 365 days is the shorter of its two lengths. */
+const YEAR_MS = 365 * 24 * 60 * 60_000;
 
 function atLeast(held: Role, wanted: Role): boolean {
   return API_KEY_ROLES.indexOf(held) <= API_KEY_ROLES.indexOf(wanted);
@@ -84,13 +85,13 @@ export class FakeApiKeys {
     const body = (raw ?? {}) as { name?: unknown; role?: unknown; expires_at?: unknown };
     if (body.expires_at === undefined || body.expires_at === null) return this.host.error(400, "auth.expiry_required");
     const role = body.role as Role;
-    if (!API_KEY_ROLES.includes(role)) return this.host.error(400, "request.validation");
+    if (!API_KEY_ROLES.includes(role)) return this.host.error(422, "request.validation");
     if (!atLeast(this.host.role(), role)) return this.host.error(403, "auth.role_too_high");
     const name = typeof body.name === "string" ? body.name : "";
     const expires = typeof body.expires_at === "string" ? Date.parse(body.expires_at) : NaN;
     const now = this.host.now();
     if (name.length < 1 || name.length > NAME_MAX || Number.isNaN(expires) || expires <= now || expires > now + YEAR_MS) {
-      return this.host.error(400, "request.validation");
+      return this.host.error(422, "request.validation");
     }
     const row: FakeApiKey = {
       api_key_id: `key_${++this.seq}`,
@@ -118,7 +119,7 @@ export class FakeApiKeys {
     const role = (raw as { role?: Role } | null)?.role;
     const row = this.keys.find((k) => k.api_key_id === id);
     if (!row || row.revoked) return this.host.error(404, "auth.api_key_not_found");
-    if (!role || !API_KEY_ROLES.includes(role)) return this.host.error(400, "request.validation");
+    if (!role || !API_KEY_ROLES.includes(role)) return this.host.error(422, "request.validation");
     if (!atLeast(this.host.role(), role)) return this.host.error(403, "auth.role_too_high");
     row.role = role;
     return this.host.json(row);
