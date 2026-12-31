@@ -106,6 +106,18 @@ test("when the assistant is done: Try it opens the agent's chat on the draft, Pu
   expect(screen.queryByTestId("builder-next-steps")).toBeNull();
 });
 
+test("the Assistant tab skips no heading level under the panel's h1: the done card and the approval card are h2 (oaf-ui#167)", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const next = await screen.findByTestId("builder-next-steps", {}, { timeout: 5_000 });
+  expect(within(next).getByRole("heading", { level: 2, name: "The draft is ready" })).toBeVisible();
+  const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+  expect(levels[0]).toBe(1);
+  levels.forEach((level, i) => {
+    if (i > 0) expect(level, `heading ${i} of ${levels.join(",")}`).toBeLessThanOrEqual(levels[i - 1]! + 1);
+  });
+});
+
 test("the last step opens the Steps tab, not a modal: every step and the changes, beside the diagram", async () => {
   const { fake, conversation } = await builtAndQuiet();
   const user = userEvent.setup();

@@ -95,7 +95,7 @@ test("while the run waits on the person its card is in the conversation, and the
   const { fake, user, chat } = await built();
   // Inline in the conversation (redesign C4b), with the way out the held box needs.
   const card = await within(chat).findByTestId("approval-card");
-  expect(within(card).getByRole("heading", { level: 3 })).toHaveTextContent(/^Test /);
+  expect(within(card).getByRole("heading", { level: 2 })).toHaveTextContent(/^Test /);
   expect(within(chat).getByText(/To ask it something else first, reject the request\./)).toBeVisible();
 
   // A message that has no answer yet, as when the run stopped at the request mid-turn.
@@ -231,7 +231,7 @@ test("the time a person takes to answer is not counted as the assistant taking a
 test("the line is in Spanish for a person who reads Spanish", async () => {
   const { chat } = await built();
   await i18n.changeLanguage("es");
-  await waitFor(() => expect(within(within(chat).getByTestId("approval-card")).getByRole("heading", { level: 3 })).toHaveTextContent(/^Probar /));
+  await waitFor(() => expect(within(within(chat).getByTestId("approval-card")).getByRole("heading", { level: 2 })).toHaveTextContent(/^Probar /));
   expect(within(chat).getByText(/Para pedirle otra cosa antes, rechaza la solicitud\./)).toBeVisible();
 });
 
