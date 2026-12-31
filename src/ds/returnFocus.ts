@@ -41,6 +41,17 @@ export function focusPageHeading(options: { skip?: ReadonlySet<Element>; prevent
   return null;
 }
 
+/**
+ * Whether the focus is at rest: on nothing (it fell to the body when what had it left the page) or on the page's
+ * heading, where the shell and a dialog's fallback put it (it is focusable from code only). A control that asks for
+ * the person's attention as it appears (a connection card) may take a focus that is at rest, and never one the
+ * person has put somewhere.
+ */
+export function focusAtRest(): boolean {
+  const at = document.activeElement;
+  return at === null || at === document.body || (at instanceof HTMLElement && at.matches("#main h1[tabindex='-1']"));
+}
+
 /** Whether nothing has the focus: it fell to the body when what had it left the page. */
 const lost = () => document.activeElement === null || document.activeElement === document.body;
 

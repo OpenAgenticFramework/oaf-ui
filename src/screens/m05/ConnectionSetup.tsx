@@ -35,6 +35,7 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { focusAtRest } from "../../ds/returnFocus";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -112,13 +113,12 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
       // gone; the first field is where a keyboard user expects to be, so it is put there. Not
       // cleared on unmount: StrictMode's second run must not cancel the first run's only chance. It does nothing
       // once the form is gone (a test environment may be torn down by then, with no document left).
-      // Where the form does not take the focus (a request card), only a dropped focus (on the
-      // body) is picked up: taking it from anywhere else would pull it from wherever the person
+      // Where the form does not take the focus (a request card), only a focus at rest (dropped on the
+      // body, or on the page's heading, where a route change puts it) is picked up: taking it from anywhere else would pull it from wherever the person
       // is, or from a refusal that has just taken it.
       window.setTimeout(() => {
         if (!mounted.current) return;
-        const at = document.activeElement;
-        const free = takeFocus ? !box.current?.contains(at) : at === null || at === document.body;
+        const free = takeFocus ? !box.current?.contains(document.activeElement) : focusAtRest();
         if (box.current && free) box.current.querySelector("input")?.focus();
       }, 50);
     } else if (before !== step.at) heading.current?.focus();
