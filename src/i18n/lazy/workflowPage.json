@@ -19,7 +19,12 @@
       },
       "publish": {
         "blocked_count_one": "{count} problem stops it from running: {first}",
-        "blocked_count_other": "{count} problems stop it from running: {first}"
+        "blocked_count_other": "{count} problems stop it from running: {first}",
+        "lock_lapsed": "Nothing was published: your editing session ended.",
+        "lock_lapsed_hint": "Take editing again, then publish. Your saved changes are kept.",
+        "lock_again_hint": "You are editing again. Publish once more.",
+        "lock_taken": "Nothing was published: someone else started editing.",
+        "edit_again": "Edit again"
       },
       "tests": {
         "form_hint": "Keep the canvas in view to pick the step it checks. Esc cancels.",
@@ -72,7 +77,12 @@
       },
       "publish": {
         "blocked_count_one": "{count} problema impide que se ejecute: {first}",
-        "blocked_count_other": "{count} problemas impiden que se ejecute: {first}"
+        "blocked_count_other": "{count} problemas impiden que se ejecute: {first}",
+        "lock_lapsed": "No se publicó nada: tu sesión de edición terminó.",
+        "lock_lapsed_hint": "Vuelve a tomar la edición y publica de nuevo. Tus cambios guardados se conservan.",
+        "lock_again_hint": "Vuelves a editar. Publica una vez más.",
+        "lock_taken": "No se publicó nada: otra persona empezó a editar.",
+        "edit_again": "Editar de nuevo"
       },
       "tests": {
         "form_hint": "Mantén el diagrama a la vista para elegir el paso que comprueba. Esc cancela.",

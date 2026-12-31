@@ -241,6 +241,9 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [unsaved, setUnsaved] = useState(false);
   if (isEditing && unsaved !== dirty) setUnsaved(dirty);
   const [discarded, setDiscarded] = useState(false);
+  // A publish the service refused for the lock (oaf-ui#55): said until the next publish step opens, also once the
+  // page took the lock again by itself (the Edit tab does), so the person knows the publish did not happen.
+  const [publishLock, setPublishLock] = useState<"lapsed" | "taken" | null>(null);
   const [wasEditing, setWasEditing] = useState(isEditing);
   if (wasEditing !== isEditing) {
     setWasEditing(isEditing);
@@ -249,6 +252,15 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     if (!isEditing) setUnsaved(false);
   }
   const { lost } = lock;
+  const publishLockLost = useCallback(
+    (code: string, holder: string | null) => {
+      const lapsed = code === "workflow.lock_not_held";
+      // `lock_not_held` says nobody holds it: Edit is offered at once, with no wait for the next poll.
+      lost(lapsed ? null : holder, lapsed);
+      setPublishLock(lapsed ? "lapsed" : "taken");
+    },
+    [lost],
+  );
   const draftError = draft?.error ?? null;
   useEffect(() => {
     if (draftError && LOCK_CODES.has(draftError)) lost(null);
@@ -647,6 +659,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         className=""
         beforeAsk={live === null ? takeToPublish : undefined}
         onDismiss={giveBackAfterPublish}
+        onLockLost={publishLockLost}
+        onAsk={() => setPublishLock(null)}
       />
     </span>
   );
@@ -688,6 +702,37 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       />
     );
   }
+
+  // On every tab, in the head with Publish: the step it was said for is gone, and so may be the tab it opened on.
+  const publishLockNotice = publishLock !== null && (
+    <Banner
+      compact
+      tone="warning"
+      urgent
+      className="basis-full"
+      data-testid="publish-lock-lost"
+      title={t(publishLock === "lapsed" ? "workflowPage.publish.lock_lapsed" : "workflowPage.publish.lock_taken")}
+      actions={
+        freeToTake ? (
+          <Button size="sm" variant="ghost" onClick={() => void takeLock()}>
+            {t("workflowPage.publish.edit_again")}
+          </Button>
+        ) : undefined
+      }
+    >
+      {isEditing ? t("workflowPage.publish.lock_again_hint") : publishLock === "lapsed" ? t("workflowPage.publish.lock_lapsed_hint") : undefined}
+    </Banner>
+  );
+
+  // Always this shape once there is anything in the row, so Publish is not mounted again (its step closed) when the
+  // notice comes or goes.
+  const headBelow =
+    publishLockNotice || below ? (
+      <>
+        {publishLockNotice}
+        {below}
+      </>
+    ) : undefined;
 
   const flags: RibbonFlag[] = [];
   if (!published || unpublished || dirty)
@@ -909,7 +954,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         }}
         badges={badges}
         menu={menu}
-        below={below}
+        below={headBelow}
         flags={flags}
         run={run}
         edit={edit}
