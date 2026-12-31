@@ -158,16 +158,29 @@ test("the set-up form in a request card picks up a focus a route change left on 
   const fake = new FakeApi();
   ask(fake);
   const id = fake.pendingActions.at(-1)!.id;
+  // The heading has the focus from the moment it is on the page, before the card's form can exist, whatever the
+  // load: no step waits for the page to be drawn before the focus is set.
+  let headingHadFocus = false;
   await renderSignedIn(fake, () => (
     <main id="main">
-      <h1 tabIndex={-1}>Build</h1>
+      <h1
+        tabIndex={-1}
+        ref={(el) => {
+          el?.focus();
+          headingHadFocus = document.activeElement === el;
+        }}
+      >
+        Build
+      </h1>
       <PendingActionPage actionId={id} />
     </main>
   ));
-  screen.getByRole("heading", { level: 1, name: "Build" }).focus();
-  const name = await screen.findByRole("textbox", { name: "Name" });
-  await waitFor(() => expect(name).toHaveFocus());
-});
+  const heading = await screen.findByRole("heading", { level: 1, name: "Build" }, { timeout: 10_000 });
+  expect(headingHadFocus).toBe(true);
+  const name = await screen.findByRole("textbox", { name: "Name" }, { timeout: 10_000 });
+  await waitFor(() => expect(name).toHaveFocus(), { timeout: 5_000 });
+  expect(heading).not.toHaveFocus();
+}, 30_000);
 
 test("the request's reason is drawn as markdown, not raw markers", async () => {
   const fake = new FakeApi();
