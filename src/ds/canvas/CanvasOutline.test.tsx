@@ -15,14 +15,15 @@ import { flowLabels } from "./Canvas";
 import { DraftSaveError, InMemoryDraft, useWorkflowDraft } from "./draft";
 import { CATALOGUE_V1, sampleDraft } from "./fixtures";
 import { edgeKey, type CanvasTarget, type GraphProblem, type WorkflowGraph } from "./graph";
+import type { NodeKind } from "./nodeKinds";
 import type { CanvasMode, CanvasNodeContentProps } from "./types";
 
-function Host({ initial, mode = "edit", problems, onOpen, seen }: { initial: WorkflowGraph; mode?: CanvasMode; problems?: GraphProblem[]; onOpen?: (t: CanvasTarget) => void; seen?: WorkflowGraph[] }) {
+function Host({ initial, mode = "edit", problems, onOpen, seen, kinds = CATALOGUE_V1 }: { initial: WorkflowGraph; mode?: CanvasMode; problems?: GraphProblem[]; onOpen?: (t: CanvasTarget) => void; seen?: WorkflowGraph[]; kinds?: readonly NodeKind[] }) {
   const [graph, setGraph] = useState(initial);
   return (
     <CanvasOutline
       graph={graph}
-      kinds={CATALOGUE_V1}
+      kinds={kinds}
       mode={mode}
       problems={problems}
       onOpen={onOpen}
@@ -344,4 +345,39 @@ test("an agent step's row shows its agent's avatar, as the drawn node does; othe
   expect(within(avatar).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(avatar).toHaveClass("size-5");
   expect(within(row("webhook")).queryByTestId("agent-avatar")).toBeNull();
+});
+
+// The service lists kinds ordered by slug, so `agent.*` comes before `trigger.*` (oaf-ui#177).
+const BY_SLUG = [...CATALOGUE_V1].sort((a, b) => a.slug.localeCompare(b.slug));
+
+test("the add-step form starts on a trigger while the graph has none, even though the catalogue lists agents first", () => {
+  expect(BY_SLUG[0].slug.startsWith("agent.")).toBe(true);
+  renderIn(<Host initial={{ nodes: [], edges: [] }} kinds={BY_SLUG} />);
+  const kind = screen.getByLabelText("Kind") as HTMLSelectElement;
+  expect(kind.value.startsWith("trigger.")).toBe(true);
+  // What the form shows first is what it will add.
+  expect(kind.selectedIndex).toBe(0);
+  const agent = { id: "ask", kind: { slug: "agent.published", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "per_item" as const };
+  // A graph with steps but no trigger still asks for one.
+  renderIn(<Host initial={{ nodes: [agent], edges: [] }} kinds={BY_SLUG} />);
+  expect((screen.getAllByLabelText("Kind")[1] as HTMLSelectElement).value.startsWith("trigger.")).toBe(true);
+});
+
+test("once the graph has a trigger, the add-step form starts on the first kind in group order; a pick is kept", async () => {
+  const user = userEvent.setup();
+  const trigger = { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" as const };
+  renderIn(<Host initial={{ nodes: [trigger], edges: [] }} kinds={BY_SLUG} />);
+  const kind = screen.getByLabelText("Kind") as HTMLSelectElement;
+  expect(kind.selectedIndex).toBe(0);
+  const first = kind.value;
+  await user.selectOptions(kind, "Filter");
+  expect(kind.value).toBe("data.filter@1");
+  expect(first).not.toBe(kind.value);
+});
+
+test("with no trigger kind to add, the form starts on the first kind in group order", () => {
+  renderIn(<Host initial={{ nodes: [], edges: [] }} kinds={BY_SLUG.filter((k) => k.group !== "trigger")} />);
+  const kind = screen.getByLabelText("Kind") as HTMLSelectElement;
+  expect(kind.selectedIndex).toBe(0);
+  expect(kind.value.startsWith("agent.")).toBe(true);
 });
