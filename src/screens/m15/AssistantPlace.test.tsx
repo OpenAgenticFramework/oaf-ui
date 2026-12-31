@@ -12,7 +12,7 @@ import Home from "../home/Home";
 import { AssistantChat } from "./AssistantChat";
 import { CONVERSATION_WAIT } from "./AssistantStopped";
 import { WIZARD_WAIT, wizardView } from "./OnboardingWizard";
-import { forgetSuggestionPrefills, forgetUnstored, messageText, type Turn } from "./assistant";
+import { forgetSuggestionPrefills, forgetUnstored, messageText, rawCallOf, textOf, type Turn } from "./assistant";
 
 afterEach(async () => {
   await act(async () => {
@@ -649,6 +649,45 @@ test("somebody else's conversation is read without an answer box, as an admin ma
   // The blocked look (feedback states, blocked B): the lock in the blocked tone beside the words.
   expect(line.querySelector("[data-lock]")).toHaveClass("text-blocked");
   expect(screen.queryByLabelText("Message the assistant")).toBeNull();
+});
+
+const RAW_CALL = '{"connection_kind":"public_https_address","cursor":"0","effect":"read","limit":10,"q":"hacker news api","source":"built_in"}';
+
+test("a reply that is only a tool call's arguments is a step line with the JSON behind its toggle, not the assistant's words (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL], ["assistant", "I found one."]] });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByText("I found one.")).toBeVisible();
+  // Never drawn as a reply: the one answer is the real one.
+  expect(screen.getAllByTestId("assistant-answer")).toHaveLength(1);
+  expect(screen.queryByText(/hacker news api/)).toBeNull();
+  // The same line a tool call gets, closed, with the arguments one click away.
+  const step = screen.getByTestId("assistant-tool-call");
+  expect(step).toHaveTextContent("Took a step");
+  await user.click(within(step).getByRole("button", { name: /Show/ }));
+  expect(within(step).getByText(/"q": "hacker news api"/)).toBeVisible();
+});
+
+test("only a whole reply of JSON objects is a call's arguments: prose around it, a fenced block and a person's JSON stay words", () => {
+  const turn = (role: "user" | "assistant", text: string) => ({ seq: 1, message: { role, parts: [{ type: "text", text }] } }) as Turn;
+  expect(rawCallOf(turn("assistant", RAW_CALL))).toEqual([JSON.parse(RAW_CALL)]);
+  expect(rawCallOf(turn("assistant", ` ${RAW_CALL}\n${RAW_CALL} `))).toHaveLength(2);
+  expect(textOf(turn("assistant", RAW_CALL))).toBe("");
+  for (const said of [`I will search: ${RAW_CALL}`, "```json\n" + RAW_CALL + "\n```", "{not json}", "[1, 2]", "Done."]) {
+    expect(rawCallOf(turn("assistant", said))).toBeNull();
+    expect(textOf(turn("assistant", said))).toBe(said);
+  }
+  // A person's own JSON is shown as typed.
+  expect(rawCallOf(turn("user", RAW_CALL))).toBeNull();
+  expect(textOf(turn("user", RAW_CALL))).toBe(RAW_CALL);
+});
+
+test("an onboarding reply that is only a tool call's arguments is not one of the questions (oaf-ui#379)", () => {
+  const turn = (seq: number, role: "user" | "assistant", text: string) => ({ seq, message: { role, parts: [{ type: "text", text }] } }) as Turn;
+  const view = wizardView([turn(1, "assistant", RAW_CALL), turn(2, "assistant", "What do you do?")], { completed: false, skipped: false });
+  expect(view.questions).toBe(1);
+  expect(view.shown.map((t) => textOf(t))).toEqual(["What do you do?"]);
 });
 
 test("a closed conversation says so and offers a new one", async () => {

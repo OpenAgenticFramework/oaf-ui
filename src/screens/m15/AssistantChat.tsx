@@ -67,6 +67,7 @@ import {
   isSpoken,
   lastUserSeq,
   latestSeq,
+  rawCallOf,
   readingOrder,
   rememberUnstored,
   suggestionPrefillOf,
@@ -656,7 +657,10 @@ function TurnView({
   if (approved !== null)
     return <ApprovalLine actionId={approved} rule={approvalRules?.get(approved)} fallback={<Bubble role="user" said={said} sent={sent} calls={[]} />} />;
   // In a builder the steps are the log's; the chat's line for them is `StepsLine`.
-  const calls = steps === "log" ? [] : turn.message.parts.flatMap((p) => (p.type === "tool_call" ? [p] : []));
+  const calls: ToolCallPart[] = steps === "log" ? [] : turn.message.parts.flatMap((p) => (p.type === "tool_call" ? [p] : []));
+  // A reply that is only a call's arguments (oaf-ui#379) is one more step line, its JSON behind the toggle.
+  const raw = steps === "log" ? null : rawCallOf(turn);
+  if (raw !== null) calls.push(...raw.map((args, i): ToolCallPart => ({ type: "tool_call", id: `raw-${turn.seq}-${i}`, name: "", arguments: args })));
   if (said.trim() === "" && calls.length === 0) return null;
   return <Bubble role={role} said={said} sent={sent} calls={calls} />;
 }
