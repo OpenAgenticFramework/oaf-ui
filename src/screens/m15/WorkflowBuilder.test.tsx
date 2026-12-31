@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import NewWorkflowDialog from "../m08/NewWorkflowDialog";
+import { headingOrderProblems } from "./headingOrder";
 import WorkflowBuilder, { workflowOf } from "./WorkflowBuilder";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 
@@ -361,6 +362,22 @@ test("a workflow build's connection request is the account set-up, never an appr
   expect(await screen.findByTestId("inline-connection-setup")).toBeVisible();
   expect(screen.queryByTestId("approval-card")).toBeNull();
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+});
+
+test("a workflow build's connection card skips no heading level under the panel's h1 (oaf-ui#167)", async () => {
+  const fake = builderFake();
+  const conversation = await quietBuild(fake);
+  const view = await renderSignedIn(fake, () => <WorkflowBuilder conversationId={conversation.id} pollMs={30} pendingPollMs={30} />);
+  fake.plantPendingAction({
+    kind: "form",
+    run_id: conversation.run_id,
+    created_by_run: conversation.run_id,
+    subject: "Connect an account: gmail",
+    form_schema: { type: "object", properties: {}, additionalProperties: false, "x-oaf-connection-kind": "gmail" },
+  });
+  const setup = await screen.findByTestId("inline-connection-setup");
+  expect(within(setup).getByRole("heading", { level: 2, name: "Connect an account" })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
 });
 
 test("one canvas and one panel, Assistant · Edit · Steps · History: no columns, and the request above the box (#120)", async () => {

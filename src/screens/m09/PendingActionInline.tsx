@@ -184,7 +184,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
     <Answered action={action} done={done} nameOf={nameOf} />
   ) : connectionKindOf(action) !== null ? (
     <Suspense>
-      <InlineConnectionSetup action={action} />
+      <InlineConnectionSetup action={action} level={3} />
     </Suspense>
   ) : action.kind === "form" ? (
     <>
