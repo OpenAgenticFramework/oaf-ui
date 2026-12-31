@@ -137,6 +137,31 @@ test.describe("with a fine pointer", () => {
     for (const h of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
   });
 
+  test("select items, the outline's native selects and its connection rows are drawn 44 tall", async ({ page }) => {
+    const heights = (scope: Locator) => scope.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    await page.goto("/ds-gallery.html");
+    await page.getByTestId("fruit").click();
+    const items = page.getByRole("listbox").getByRole("option");
+    await expect(items.first()).toBeVisible();
+    expect(await items.count()).toBeGreaterThan(1);
+    for (const h of await heights(items)) expect(h).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/ds-gallery.html?canvas=");
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+    await page.getByRole("button", { name: "Show steps as a list" }).click();
+    const outline = page.getByRole("region", { name: /^Outline of / });
+    await expect(outline).toBeVisible();
+    // A native select cannot carry the ::after region, so the select itself is drawn 44 tall.
+    const selects = outline.locator("select");
+    expect(await selects.count()).toBeGreaterThan(0);
+    for (const h of await heights(selects)) expect(h).toBeGreaterThanOrEqual(44);
+    // Each connection row: the list item that holds its Open connection button.
+    const opens = outline.getByRole("button", { name: /^Open connection / });
+    expect(await opens.count()).toBeGreaterThan(0);
+    for (const h of await opens.evaluateAll((els) => els.map((el) => el.closest("li")!.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+  });
+
   test("the design system's compact controls take the pointer over a full 44x44 region", async ({ page }) => {
     await page.goto("/ds-gallery.html");
     // A compact Button: drawn under 44, its region reaches 44 at every corner.

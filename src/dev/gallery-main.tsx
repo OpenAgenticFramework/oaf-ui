@@ -339,7 +339,8 @@ if (params.has("workflow_trios")) {
 // `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
 // workflow ("Order sync"), and a draft that member is editing ("Invoice review").
 // `window.__oafWorkflowSaveAsHolder()` adds a step to the locked draft as its holder would, behind
-// the screen; `window.__oafWorkflows()` names the three ids and lists every graph a save accepted.
+// the screen; `window.__oafWorkflowHolderEdit(edit)` saves any edit of it as the holder; `window.__oafWorkflows()`
+// names the three ids and lists every graph a save accepted.
 if (params.has("workflows")) {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
   const open = fake.workflows.draft("Support intake");
@@ -354,7 +355,12 @@ if (params.has("workflows")) {
   fake.workflows.publishAsSomebody(published.id);
   const locked = fake.workflows.draft("Invoice review", sample);
   fake.workflows.plantLock(locked.id, "usr_2");
-  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflows(): unknown };
+  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflowHolderEdit(edit: (graph: WorkflowGraph) => void): void; __oafWorkflows(): unknown };
+  w.__oafWorkflowHolderEdit = (edit) => {
+    const graph = JSON.parse(JSON.stringify(fake.workflows.row(locked.id)!.graph)) as WorkflowGraph;
+    edit(graph);
+    fake.workflows.saveAsHolder(locked.id, graph);
+  };
   w.__oafWorkflowSaveAsHolder = () => {
     const row = fake.workflows.row(locked.id)!;
     const graph = JSON.parse(JSON.stringify(row.graph)) as WorkflowGraph;

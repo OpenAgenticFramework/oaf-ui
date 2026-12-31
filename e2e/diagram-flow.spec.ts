@@ -180,6 +180,54 @@ test("canvas_blur_clears_the_lit_edges", async ({ page }) => {
   expectStill(await flows(canvasLines(page)));
 });
 
+test("canvas_a_focused_step_someone_else_deletes_lights_nothing_and_the_hovered_step_runs_its_edges", async ({ page }) => {
+  // A viewer of a draft another person holds: the holder's save takes the focused step away from outside the
+  // canvas, with no blur and no React Flow removal, so only the canvas' check that the step still exists stops the
+  // stale focus outranking the hover (Canvas.tsx, "A step that is gone ... lights nothing").
+  type Graph = { nodes: { id: string; kind: { slug: string; version: number }; settings: object; position: { x: number; y: number }; mode: string }[]; edges: { from_node: string; from_port: string; to_node: string; to_port: string }[] };
+  const holderEdit = (edit: "add" | "remove") =>
+    page.evaluate((edit) => {
+      const w = window as unknown as { __oafWorkflowHolderEdit(fn: (g: Graph) => void): void };
+      w.__oafWorkflowHolderEdit((g) => {
+        if (edit === "add") {
+          g.nodes.push({ id: "archive", kind: { slug: "output.write_file", version: 1 }, settings: {}, position: { x: 560, y: 0 }, mode: "per_item" });
+          g.edges.push({ from_node: "notify", from_port: "main", to_node: "archive", to_port: "main" });
+        } else {
+          g.nodes = g.nodes.filter((n) => n.id !== "archive");
+          g.edges = g.edges.filter((e) => e.to_node !== "archive" && e.from_node !== "archive");
+        }
+      });
+    }, edit);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/ds-gallery.html?screens&workflows&theme=light&at=${encodeURIComponent("/workflows")}`);
+  await page.locator("#main").getByRole("link", { name: "Invoice review", exact: true }).click();
+  await expect(page.getByTestId("workflow-lock")).toBeVisible({ timeout: 15_000 });
+  await holderEdit("add");
+  // The viewer re-reads every 2 to 3 s.
+  await expect(page.locator(".react-flow__node")).toHaveCount(3, { timeout: 5_000 });
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  // Tab to the new step: keyboard focus, `:focus-visible`.
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.id === "archive")) break;
+  }
+  await expect(page.locator('.react-flow__node[data-id="archive"]:focus-visible')).toHaveCount(1);
+  // The pointer on the first step: the focus outranks it, so only the focused step's edge is lit.
+  await page.locator('.react-flow__node[data-id="start"]').hover();
+  const lit = page.locator(".react-flow__edge.oaf-edge-lit .react-flow__edge-path");
+  await expect(lit).toHaveCount(1);
+  await expect(page.locator('.react-flow__edge.oaf-edge-lit[data-id*="archive"], .react-flow__edge.oaf-edge-lit[data-testid*="archive"]')).toHaveCount(1);
+
+  await holderEdit("remove");
+  await expect(page.locator(".react-flow__node")).toHaveCount(2, { timeout: 5_000 });
+  // The step under the pointer lights its own edge now, input to output.
+  await expect(lit).toHaveCount(1);
+  await expect(page.locator('.react-flow__edge.oaf-edge-lit[data-id*="archive"], .react-flow__edge.oaf-edge-lit[data-testid*="archive"]')).toHaveCount(0);
+  expectFlowing(await flows(lit));
+  await expectMovesTowardsTarget(lit.first());
+});
+
 test("canvas_keyboard_focus_on_an_edge_runs_that_edge", async ({ page }) => {
   await openCanvas(page, "readonly");
   for (let i = 0; i < 80; i++) {

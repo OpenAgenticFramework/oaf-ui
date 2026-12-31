@@ -7,7 +7,7 @@
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { errorResponse, FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
@@ -333,15 +333,28 @@ test("when every read of the panel fails it says so, not All quiet", async () =>
 });
 
 test("a Needs you item with a deadline says when it is due after its kind; one without says its kind alone", async () => {
+  // Pinned clock: the date is shown in full only when it is not today, so the wall clock would pick the wording.
+  vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const fake = readyFake();
   const agent = fake.publishAgent({ name: "Triage bot" });
-  const due = new Date(Date.now() + 2 * 86_400_000).toISOString();
-  fake.plantPendingAction({ subject: "Send the summary", run_id: fake.plantRun({ agentId: agent.id }), deadline: due });
-  fake.plantPendingAction({ subject: "Publish the newsletter", run_id: fake.plantRun({ agentId: agent.id }) });
+  const due = new Date(2026, 11, 31, 15, 0, 0);
+  fake.plantPendingAction({ subject: "Send the summary", run_id: fake.plantRun({ agentId: agent.id }), deadline: due.toISOString() });
+  const late = fake.plantRun({ agentId: agent.id });
+  fake.plantPendingAction({ subject: "Publish the newsletter", run_id: late });
+  // The row without a deadline gets its run well after the other: neither line may be read before its own run.
+  fake.on("GET", `/v1/runs/${late}`, async (req) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return fake.answerUnheld(req);
+  });
   await renderSignedIn(fake, () => <Home />);
   const group = await within(await screen.findByTestId("home-since")).findByRole("list", { name: /Needs you/ });
-  const row = (subject: string) => within(group).getAllByRole("listitem").find((li) => li.textContent?.includes(subject))!;
-  await waitFor(() => expect(row("Send the summary")).toHaveTextContent(/Agent · Due \w/));
-  expect(row("Publish the newsletter")).toHaveTextContent("Agent");
-  expect(row("Publish the newsletter")).not.toHaveTextContent("Due");
+  const meta = (subject: string) => within(group).getAllByRole("listitem").find((li) => li.textContent?.includes(subject))?.querySelector("p.text-caption")?.textContent;
+  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(due);
+  expect(date).toMatch(/^Dec 31, 2026/);
+  // Each row reads its own run, so each line is awaited on its own.
+  await waitFor(() => expect(meta("Send the summary")).toBe(`Agent · Due ${date}`));
+  await waitFor(() => expect(meta("Publish the newsletter")).toBe("Agent"), { timeout: 4000 });
 });

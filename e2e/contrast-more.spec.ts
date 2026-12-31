@@ -150,7 +150,7 @@ test.describe("forced colours", () => {
     expect(await active.evaluate((el) => getComputedStyle(el).color)).toBe(await systemColour(page, "HighlightText"));
   });
 
-  test("a pressed toggle keeps a Highlight outline, and the current step's row in the outline a Highlight edge", async ({ page }) => {
+  test("a pressed toggle keeps a solid outline, and the current step's row in the outline a visible Highlight edge", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${GALLERY}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
@@ -174,7 +174,20 @@ test.describe("forced colours", () => {
     expect((await drawing.evaluate(outline))[0]).toBe("none");
     const row = page.locator('li[data-node="notify"]');
     await expect(row).toHaveAttribute("aria-current", "true");
-    expect(await row.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(highlight);
+    // A visible edge: a width, a drawn style and the system Highlight, on every side.
+    const edge = (el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return (["Top", "Right", "Bottom", "Left"] as const).map((side) => ({
+        width: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)),
+        style: s.getPropertyValue(`border-${side.toLowerCase()}-style`),
+        colour: s.getPropertyValue(`border-${side.toLowerCase()}-color`),
+      }));
+    };
+    for (const side of await row.evaluate(edge)) {
+      expect(side.width).toBeGreaterThan(0);
+      expect(side.style).not.toMatch(/^(none|hidden)$/);
+      expect(side.colour).toBe(highlight);
+    }
     const other = page.locator('li[data-node="intake"]');
     expect(await other.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(highlight);
   });
