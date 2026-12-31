@@ -105,8 +105,9 @@ test("a run's step is named with its state and time, and the read-only canvas ne
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
   await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="triage"]')?.getAttribute("aria-label")).toMatch(/^Step triage, .+, Done · \d+(\.\d)? s$/), WAIT);
   expect(document.querySelector('.react-flow__node[data-id="reply"]')).toHaveAttribute("aria-label", expect.stringMatching(/, Skipped$/));
-  const describedBy = document.querySelector('.react-flow__node[data-id="triage"]')!.getAttribute("aria-describedby")!;
-  const description = document.getElementById(describedBy)!.textContent ?? "";
+  // The keyboard instructions come first; the step's meta (its state and time here) follows them (oaf-ui#173).
+  const describedBy = document.querySelector('.react-flow__node[data-id="triage"]')!.getAttribute("aria-describedby")!.split(" ");
+  const description = document.getElementById(describedBy[0])!.textContent ?? "";
   expect(description).toBe("Press Enter or Space to open a step.");
   expect(document.body.textContent).not.toMatch(/Press Delete/);
 });
