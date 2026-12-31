@@ -87,6 +87,12 @@
   width: var(--oaf-canvas-drawer-width);
   max-width: calc(100% - var(--oaf-size-target-min));
   min-height: 0;
+  /* In a short window at large text the head and the tabs can take the whole height (844 x 390 at 200 %: 451 px of
+     390, oaf-ui#405): the views keep a floor (below) and the panel scrolls, head and all, so what is under the head
+     is always reachable (WCAG 1.4.10 Reflow). Nothing scrolls here while the views have their floor. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--oaf-color-bg-surface);
   color: var(--oaf-color-fg);
   border-inline-start: var(--oaf-border-width) solid var(--oaf-color-border);
@@ -244,6 +250,9 @@
 
 /* Content: each tab's view is its own scroller, so each keeps its scroll position */
 .oaf-panel-content { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Docked, the content keeps a floor in rem (it grows with the text): 8 rem is below what a phone on its side leaves at
+   the default size (about 10 rem), so only large text in a short window reaches it. Under it the panel scrolls. */
+.oaf-rpanel .oaf-panel-content { flex-shrink: 0; flex-basis: 0; min-height: 8rem; }
 .oaf-panel-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .oaf-panel-view[hidden] { display: none; }
 
