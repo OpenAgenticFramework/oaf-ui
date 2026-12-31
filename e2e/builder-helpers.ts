@@ -187,3 +187,20 @@ export async function expectRequestReadable(
   await expectReadable(heading, "the title");
   await expectReadable(words, "the request's words");
 }
+
+/**
+ * On a short wide window (oaf-ui#352) the request is read and answered where it lands, with nothing scrolled by
+ * hand: its title and the start of its words show, and Approve and Reject are whole and can be pressed. The dock
+ * keeps its floor (12rem) or the whole card, whichever is less, never a strip.
+ */
+export async function expectRequestInView(page: Page) {
+  const dock = builderPanel(page).getByTestId("builder-requests");
+  const card = dock.getByTestId("approval-card");
+  const [box, cardBox] = [(await dock.boundingBox())!, (await card.boundingBox())!];
+  const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(box.height, "the dock's height").toBeGreaterThanOrEqual(Math.min(12 * rem, cardBox.height) - 0.5);
+  expect((await seenOf(card.getByRole("heading").first())).hit, "the title can be seen").toBe(true);
+  expect((await seenOf(card.getByTestId("approval-description"), { at: "top" })).hit, "the request's words start on screen").toBe(true);
+  for (const name of ["Approve", "Reject"]) await expectWhole(card.getByRole("button", { name }), name);
+  return { dock: Math.round(box.height), card: Math.round(cardBox.height) };
+}

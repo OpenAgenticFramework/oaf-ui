@@ -91,6 +91,8 @@ async function hitRegion(page: Page, id: string) {
 }
 
 test("the header links have a 44 px hit region at every pointer, drawn compact only for a fine pointer from 600 px", async ({ newContext }) => {
+  // Four fresh contexts, each loading the run page: about 30 s on a slower CI runner, so the default is too tight.
+  test.setTimeout(90_000);
   for (const width of [390, 1280]) {
     const fine = await linkHeights(newContext, { hasTouch: false, width });
     expect(fine.coarse).toBe(false);

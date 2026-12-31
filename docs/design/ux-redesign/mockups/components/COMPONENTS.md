@@ -79,7 +79,7 @@ One responsive pattern on every screen:
 ## Button · `.oaf-btn`
 | Variant | Use |
 |---|---|
-| `--primary` | THE action of the region (Create and try, Send, Publish, Approve). One per region. |
+| `--primary` | THE action of the region (Create draft, Send, Publish, Approve). One per region. |
 | `--secondary` | Alternatives next to the primary (Create, Reject, View changes). |
 | `--ghost` | Low-weight actions in toolbars and footers (Cancel, Copy, Details). |
 | `--danger` | Only the confirm button of a destructive dialog. |
@@ -98,7 +98,7 @@ and requires `aria-label`. `--block` gives full width. Keyboard hint: `<span cla
 | held (section save) | A section that saves each field as it is left (Settings, Models) holds its controls while the save runs: `aria-disabled="true"`, never native `disabled`, so the focused control keeps focus. Looks are kept (only `cursor: progress`); the reason is the section's status line ("Saving…", `role="status"`), linked with `aria-describedby`. A held control opens, presses and chooses nothing. |
 
 **a11y:** a `<button>` for actions and an `<a>` for navigation, never the other way round. The label is a
-verb plus an object ("Create and try", "Try again with the same input"), never "OK" or "Accept". The
+verb plus an object ("Create draft", "Try again with the same input"), never "OK" or "Accept". The
 busy state change is announced by the surrounding live region, not by the button.
 
 ## DisabledReason · `.oaf-disabled-reason`
@@ -136,6 +136,8 @@ Controls: `.oaf-input`, `.oaf-textarea`, `.oaf-select` (inside `.oaf-select-wrap
 ## Tabs · `.oaf-tabs > .oaf-tab`
 - **Route tabs**: `<nav aria-label>` with `<a class="oaf-tab">` and `aria-current="page"` on the current tab. The
   agent page does not use them: its Chat · Edit · Runs · Versions are the right panel's in-page tabs (v1.11).
+  Following one is a change inside one page (the heading stays), so the focus stays on the link used; it does not
+  go to the h1 as on a route change to another page (oaf-ui#95).
 - **In-page tabs** (the agent page's right panel, `.oaf-dock__tabs`): `role="tablist"` (`aria-label`), `role="tab"`
   (`aria-selected`, `aria-controls`, roving `tabindex`, optional `aria-keyshortcuts` + `data-shortcut`) and
   `role="tabpanel"` (`aria-labelledby`). ←/→ (wrap), Home/End move and select (mock.js); a `hidden` tab (a permission)
@@ -278,17 +280,26 @@ section.oaf-approval-dock[aria-labelledby]
 ```
 
 - Height: the title, the effect and the actions get their own room first; everything long is in the closed
-  `<details>`. The dock is capped at 45 % of the viewport at every size and scrolls inside, with Approve and
-  Reject sticky at its foot. On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes
-  first (oaf-ui#326, HIG Layout: order content by relative importance): while it waits, the conversation
-  steps away (hidden, out of the tab order and the accessibility tree) behind one line, "Conversation hidden
-  until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps
-  two rows instead of four. The dock has a floor of `min(12rem, 45dvh)` for as long as the request waits,
-  with the conversation away or shown: whatever does not fit then (large text, or the conversation shown)
+  `<details>`. Approve and Reject are sticky at the dock's foot. In a wider panel (≥ 600 px, oaf-ui#352) the
+  conversation keeps its 8rem, the composer keeps two rows instead of four while the request waits, and the
+  request keeps its whole height with a floor of 12rem: it never scrolls on its own, and when the three do not
+  fit (measured: 844×390, 1280×680, 1280×720, 1024×768, and by 2 px 1440×900; not 1920×1080) the view scrolls,
+  with Approve and Reject held at the view's foot and focus kept clear of them (the view's scroll padding). A
+  request arriving below the view's edge is brought on screen, whole when it fits, else from its title.
+  **HIG exception, named:** HIG Scroll views says "Avoid putting a scroll view inside another scroll view with the
+  same orientation". The request no longer nests; the conversation's 8rem still scrolls inside the view, because
+  the user chose to keep the conversation beside a waiting request in a wider panel (decision 2A, 2026-12-30) and
+  its history is longer than 8rem. On the phone's sheet the dock is capped at 45 % of the viewport and scrolls
+  inside, and the request comes first (oaf-ui#326, HIG Layout: order content by relative importance): while it
+  waits, the conversation steps away (hidden, out of the tab order and the accessibility tree) behind one line,
+  "Conversation hidden until you answer. Show conversation", and the composer, which cannot send until the
+  person answers, keeps two rows instead of four. The dock has a floor of `min(12rem, 45dvh)` for as long as
+  the request waits, with the conversation away or shown: whatever does not fit then (large text, or the conversation shown)
   makes the sheet scroll, and the request is never squeezed to a strip. At 390×844 with default text the
   builder's dock is 192 px, with the title, the first lines of the words and both buttons whole. Show
   conversation brings the conversation back above the dock (the sheet scrolls), and its "Waiting for you"
-  link scrolls the sheet to the card's start and focuses it (wider panels centre the card, as before). With text at 200 % the sheet's head leaves
+  link scrolls the sheet to the card's start and focuses it (wider panels centre the card, or bring it from its
+  start when it is as tall as their view). With text at 200 % the sheet's head leaves
   about 127 px below it in Chromium and 83.5 px in WebKit (#352): the dock keeps its 380 px floor, the title
   and the request's words are reached by scrolling the sheet, and so is each of Approve and Reject, whole in
   Chromium; in WebKit an 88 px button shows at most 83.5 px of itself and can still be pressed. Wider panels keep the conversation's own height (at least 128 px) and the composer's
@@ -534,7 +545,13 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
   label "Collapse navigation" / "Expand navigation". Shown only when the drawer is docked.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
-  close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
+  close it and return focus to the button, unless the address changed meanwhile (a followed link, the browser's Back or
+  Forward): then the new page's heading has the focus. Under `prefers-reduced-motion` it appears without sliding.
+- **Focus on a route change** (oaf-ui#95, WCAG 2.4.3): after a link, Back or Forward, the focus goes to the new page's
+  `h1` (focusable from code only, `tabindex="-1"`), so a keyboard user starts the page from its top and a screen reader
+  announces its title. Not on the first load. The h1 of the page being left is never the target, and the person's own
+  Tab, key or click while the page loads wins. Back and Forward keep the browser's scroll position. A route that
+  keeps the same heading (the sections of one page) leaves the focus on the link used.
 - **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
   above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
   attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting

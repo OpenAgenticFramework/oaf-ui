@@ -50,6 +50,7 @@ import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
 import { useCardTitle } from "./cardTitle";
+import "./requestDock.css";
 import { AssistantStopped, useConversationEnd, useSendInNew } from "./AssistantStopped";
 import { AssistantWorking } from "./AssistantWorking";
 import type { ModelFailure } from "./modelFailure";
@@ -112,6 +113,7 @@ export function AssistantChat({
   outbox,
   footer,
   pinned,
+  pinnedKey,
 }: {
   conversation: Conversation;
   onNew?: () => void;
@@ -150,6 +152,8 @@ export function AssistantChat({
   footer?: ReactNode;
   /** Between the conversation and the box, out of its scroll (a request pinned above the box on a phone). */
   pinned?: ReactNode;
+  /** Which requests `pinned` holds (their ids): a new one is brought on screen, even while another still waited. */
+  pinnedKey?: string;
 }) {
   const t = useT();
   const client = useApi();
@@ -173,7 +177,24 @@ export function AssistantChat({
   // On a phone's sheet (the panel's own breakpoint) a request waiting for the person comes first (oaf-ui#326):
   // the conversation steps away until it is answered, unless the person asks to see it. Wider panels keep
   // the conversation's own height, as before.
-  const phoneRequest = useMediaQuery(MOBILE_QUERY) && !!pinned && heldByPerson;
+  const phone = useMediaQuery(MOBILE_QUERY);
+  const phoneRequest = phone && !!pinned && heldByPerson;
+  // A wider panel keeps the conversation, and the request keeps its whole height, with a floor (oaf-ui#352): on a
+  // short window (a phone on its side, a laptop) the tab's view scrolls rather than squeezing the request to a
+  // strip, the one scroller, its Approve and Reject held at the view's foot (requestDock.css).
+  const wideRequest = !phone && !!pinned && heldByPerson;
+  const floorRef = useRef<HTMLDivElement>(null);
+  // A request arriving below the view's edge is brought on screen: whole when it fits, so nothing of it sits under
+  // its Approve and Reject; from its start (its title) when it is taller than the view, as on the phone.
+  useLayoutEffect(() => {
+    const floor = floorRef.current;
+    const view = floor?.closest<HTMLElement>(".oaf-panel-view");
+    if (!wideRequest || !floor || !view) return;
+    const at = floor.getBoundingClientRect();
+    const within = view.getBoundingClientRect();
+    if (at.bottom <= within.bottom) return;
+    view.scrollTop += at.height + 16 <= within.height ? at.bottom - within.bottom + 8 : at.top - within.top - 8;
+  }, [wideRequest, pinnedKey]);
   const [conversationShown, setConversationShown] = useState(false);
   // Shown for this wait only: once it ends, the next request comes first again (adjusted while rendering).
   const [wasPhoneRequest, setWasPhoneRequest] = useState(phoneRequest);
@@ -359,11 +380,11 @@ export function AssistantChat({
         else onSend();
       }}
     >
-      {/* On a phone's sheet, while a request docked above it waits, the box cannot send ("answer first"), so it
-          gives the request two of its four rows (oaf-ui#326); it can still be written in, and its handle still
-          enlarges it. */}
+      {/* While a request docked above it waits, the box cannot send ("answer first"), so it gives the request two
+          of its four rows, on a phone's sheet (oaf-ui#326) and in a wider panel (oaf-ui#352); it can still be
+          written in, and its handle still enlarges it. */}
       <Field label={t("assistant.chat.message")}>
-        {(p) => <Textarea {...p} ref={boxRef} rows={phoneRequest ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
+        {(p) => <Textarea {...p} ref={boxRef} rows={phoneRequest || wideRequest ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
       </Field>
       <div className="flex flex-wrap items-center gap-4">
         <Button
@@ -432,7 +453,10 @@ export function AssistantChat({
         // grows with the text, whether the conversation is away or shown: when the two do not fit (large text, or
         // the conversation shown), the sheet scrolls rather than squeezing the request to a strip. The wrapper
         // stays either way, so the request keeps where it was scrolled.
-        <div className={phoneRequest ? "flex min-h-[min(12rem,45dvh)] flex-col" : "flex min-h-0 flex-col"}>{pinned}</div>
+        // A wider panel's floor is oaf-request-floor (requestDock.css).
+        <div ref={floorRef} className={phoneRequest ? "flex min-h-[min(12rem,45dvh)] flex-col" : wideRequest ? "oaf-request-floor flex flex-col" : "flex min-h-0 flex-col"}>
+          {pinned}
+        </div>
       )}
       {error && <ApiErrorMessage error={error} />}
 

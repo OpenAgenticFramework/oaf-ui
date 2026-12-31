@@ -164,14 +164,17 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
   }
 });
 
-test("beside the diagram (no sheet) a waiting request leaves the conversation and the box as they are", async () => {
-  // oaf-ui#326 changes the phone's sheet only: a wider panel keeps the conversation and the box's four rows.
+test("beside the diagram (no sheet) a waiting request keeps the conversation, and the box gives it two rows", async () => {
+  // oaf-ui#326 sends the conversation away on the phone's sheet only: a wider panel keeps it. The box cannot send
+  // while the request waits, so it gives the request two of its four rows there too (oaf-ui#352, the user's
+  // decision of 2026-12-30), and the request has its floor.
   const { chat } = await built();
   await within(chat).findByTestId("approval-card", {}, { timeout: 5_000 });
   expect(within(chat).getByRole("region", { name: "Messages" })).toBeVisible();
   expect(within(chat).queryByTestId("conversation-away")).toBeNull();
   expect(within(chat).queryByRole("button", { name: /conversation$/ })).toBeNull();
-  expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "4");
+  expect(within(chat).getByLabelText("Message the assistant")).toHaveAttribute("rows", "2");
+  expect(within(chat).getByTestId("approval-card").closest(".oaf-request-floor")).not.toBeNull();
   expect(within(chat).getByTestId("conversation-status")).toHaveTextContent(/^$/);
 });
 
