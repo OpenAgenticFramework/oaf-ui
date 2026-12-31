@@ -171,9 +171,9 @@ export default function ProviderStep() {
             params: { path: { provider_id: same.id } },
             body: { key },
           });
+          // A refused key is an error answer (400 or 502), never a 200 with a failed test: the service tests first.
           if (!replaced) throw notReplaced;
           remember(replaced);
-          if (!replaced.test.ok) throw testRefusal(replaced.test.error_code);
         }
         await record();
         return;
@@ -258,13 +258,16 @@ export default function ProviderStep() {
         </Button>
       )}
       {formOpen && (
+        // The form's column and each field's may shrink: at 200 % text on a phone the address hint
+        // ("http://localhost:11434") is wider than the line, and the page breaks it instead of scrolling sideways.
         <Form
+          className="grid-cols-[minmax(0,1fr)]"
           onSubmit={(e) => {
             e.preventDefault();
             if (ready && !busy) void submit();
           }}
         >
-          <Field label={t("connections.provider_form.kind")}>
+          <Field className="grid-cols-[minmax(0,1fr)]" label={t("connections.provider_form.kind")}>
             {(p) => (
               <Select value={kind} onValueChange={(v) => setKind(v as ProviderKind)}>
                 <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
@@ -280,16 +283,16 @@ export default function ProviderStep() {
               </Select>
             )}
           </Field>
-          <Field label={t("connections.provider_form.name")} description={t("connections.provider_form.name_hint")}>
+          <Field className="grid-cols-[minmax(0,1fr)]" label={t("connections.provider_form.name")} description={t("connections.provider_form.name_hint")}>
             {(p) => <Input {...p} autoComplete="off" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
           {wantsBaseUrl && (
-            <Field label={t("connections.provider_form.base_url")} description={t("setup.provider.base_url_hint")}>
+            <Field className="grid-cols-[minmax(0,1fr)]" label={t("connections.provider_form.base_url")} description={t("setup.provider.base_url_hint")}>
               {(p) => <Input {...p} inputMode="url" autoComplete="off" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />}
             </Field>
           )}
           {wantsKey ? (
-            <Field label={t("connections.provider_form.key")} description={t("connections.provider_form.key_hint")}>
+            <Field className="grid-cols-[minmax(0,1fr)]" label={t("connections.provider_form.key")} description={t("connections.provider_form.key_hint")}>
               {(p) => (
                 <Input {...p} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
               )}

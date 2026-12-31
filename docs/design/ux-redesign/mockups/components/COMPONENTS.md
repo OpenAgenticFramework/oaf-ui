@@ -175,12 +175,14 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   end the ask and leave the screen as it was. While the code is being checked it cannot be dismissed
   (Cancel stays focusable with its reason, "Wait while the code is checked.", and × is hidden), since an
   accepted code replays the call; a check with no answer within 20 s ends the ask, the prompt lets go and
-  the call reports that the service could not be reached and to try again. On close the focus goes back to the button that asked; when the
+  the call says the code was not checked in time and to try again with a new code (not an outage: the
+  service answered, it asked for the code). On close the focus goes back to the button that asked; when the
   refusal took that button away, the screen that replaced it places the focus, else the page's heading.
   The dialog's one column may shrink and a word longer than its line breaks, so at 200 % text on a
   320 px phone nothing scrolls sideways, in English or Spanish.
   The setup wizard behind it follows the same rule without splitting ordinary words: only a word wider
-  than the whole line breaks (`overflow-wrap: break-word`, never `anywhere`), and on a page narrower than
+  than the whole line breaks (`overflow-wrap: break-word`, never `anywhere`; every grid column on the
+  way, the form's and each field's included, may shrink, or a long hint holds it wide), and on a page narrower than
   18 root ems (a phone at a large text size, never at the default one) the step drops its card frame and
   side padding and the title steps down one size, so lines keep room for whole words (HIG `typography.md`,
   "Consider adjusting your layout at large font sizes"). This overrides the setup card's frame at that

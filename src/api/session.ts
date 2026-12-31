@@ -8,7 +8,7 @@
  * thing kept in `sessionStorage`, and only until the attempt ends.
  */
 import createClient from "openapi-fetch";
-import { asErrorBody, errorCodeOf, isApiErrorBody, NetworkUnreachableError, type ApiErrorBody } from "./errors";
+import { asErrorBody, errorCodeOf, isApiErrorBody, NetworkUnreachableError, StepUpUnansweredError, type ApiErrorBody } from "./errors";
 import type { paths } from "./paths";
 import { sha256Hex } from "./sha256";
 
@@ -93,7 +93,7 @@ export interface SessionOptions {
 /**
  * A code check that takes longer than this ends the step-up (oaf-ui#265 review): the prompt cannot be dismissed
  * while a code is checked, so a stalled answer must not hold it open. The call that asked for the code fails
- * with `ui.network_unreachable`, and the person can try again.
+ * with `ui.step_up_unanswered`, and the person can try again.
  */
 export const STEP_UP_TIMEOUT_MS = 20_000;
 
@@ -668,9 +668,9 @@ export class SessionHolder {
         const code = await this.#prompter({ retry });
         if (code === null) return false;
         const checked = await this.#checkCode(code);
-        // No answer in time: the call fails as one the service did not answer, whose message says so and what to
-        // do next ("cannot be reached... try again"), not as the bare refusal that asked for the code.
-        if (checked === null) throw new NetworkUnreachableError(new Error("step-up check timed out"));
+        // No answer in time: the call fails saying the code was not checked and what to do next, not as the bare
+        // refusal that asked for the code, and not as a service out of reach (it did answer: it asked for a code).
+        if (checked === null) throw new StepUpUnansweredError();
         const { response, error } = checked;
         if (response.ok) {
           this.#stepUps += 1;

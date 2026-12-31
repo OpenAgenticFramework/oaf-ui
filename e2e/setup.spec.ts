@@ -401,6 +401,10 @@ test.describe("in Spanish at 200 % text on a 320 px phone (oaf-ui#265)", () => {
   test("the code prompt and the saved-provider action stay inside the screen", async ({ page }) => {
     await visit(page, 3, "&second_factor_expired");
     await page.addStyleTag({ content: "html { font-size: 200% }" });
+    // The form as it first opens: its address hint ("http://localhost:11434") is wider than the line.
+    await expect(page.getByLabel("Dirección")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await brokenWords(page)).toEqual([]);
     await page.getByLabel("Nombre").fill("Ollama de la oficina principal");
     await page.getByLabel("Dirección").fill("http://localhost:11434");
     await page.getByRole("button", { name: "Conectar y probar" }).click();
@@ -424,6 +428,18 @@ test.describe("in Spanish at 200 % text on a 320 px phone (oaf-ui#265)", () => {
     expect(fits.inside).toBe(true);
     expect(fits.page).toBeLessThanOrEqual(320);
     // And ordinary words stay whole: only a word wider than its whole line may break ("li/s/t/o" did).
+    expect(await brokenWords(page)).toEqual([]);
+  });
+});
+
+test.describe("in English at 200 % text on a 320 px phone (oaf-ui#265)", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("the provider form stays inside the screen, with whole words", async ({ page }) => {
+    await visit(page, 3);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(page.getByLabel("Address")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     expect(await brokenWords(page)).toEqual([]);
   });
 });

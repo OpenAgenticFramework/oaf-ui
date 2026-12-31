@@ -818,7 +818,7 @@ test("a code check that never answers ends after the deadline, and the step can 
 
   // No answer: the prompt lets go, the step stays open saying no answer came and what to do, and nothing is stuck.
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull(), { timeout: 3000 });
-  expect(await screen.findByRole("alert")).toHaveTextContent(en.ui.network_unreachable);
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.ui.step_up_unanswered);
   expect(fake.setupSteps[5]).toBe("pending");
 
   stall = false;
