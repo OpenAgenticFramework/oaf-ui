@@ -42,6 +42,7 @@ import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
+import { sendOnEnter } from "../../ds/components/sendOnEnter";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
@@ -410,7 +411,20 @@ export function AssistantChat({
           of its four rows, on a phone's sheet (oaf-ui#326) and in a wider panel (oaf-ui#352); it can still be
           written in, and its handle still enlarges it. */}
       <Field label={t("assistant.chat.message")}>
-        {(p) => <Textarea {...p} ref={boxRef} rows={phoneRequest || wideRequest ? 2 : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}
+        {(p) => (
+          <Textarea
+            {...p}
+            ref={boxRef}
+            rows={phoneRequest || wideRequest ? 2 : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            // The key rule of the agent chat too (oaf-ui#381): Enter sends, Shift+Enter adds a line. While the
+            // button is held (it says why under itself) or sending, Enter sends nothing.
+            aria-keyshortcuts="Enter Meta+Enter Control+Enter"
+            onKeyDown={(e) => sendOnEnter(e, text.trim() !== "" && !sending && (held == null || held === false), onSend)}
+            maxLength={20_000}
+          />
+        )}
       </Field>
       <div className="flex flex-wrap items-center gap-4">
         <Button
