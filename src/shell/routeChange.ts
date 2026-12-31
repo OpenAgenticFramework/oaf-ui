@@ -11,14 +11,16 @@
 export interface RouteChange {
   /** The page headings shown as the address changed: the page being left. */
   headings: ReadonlySet<Element>;
+  /** What had the focus as the address changed: it may be gone from the page by the time the shell looks. */
+  focused: Element | null;
   /** The browser made the change (Back, Forward), not the app's own `navigate` or `redirect`, which dispatch their own event. */
   trusted: boolean;
 }
 
-let last: RouteChange = { headings: new Set(), trusted: false };
+let last: RouteChange = { headings: new Set(), focused: null, trusted: false };
 
 if (typeof window !== "undefined") {
-  window.addEventListener("popstate", (e) => void (last = { headings: new Set(document.querySelectorAll("#main h1")), trusted: e.isTrusted }), true);
+  window.addEventListener("popstate", (e) => void (last = { headings: new Set(document.querySelectorAll("#main h1")), focused: document.activeElement, trusted: e.isTrusted }), true);
 }
 
 export const lastRouteChange = (): RouteChange => last;

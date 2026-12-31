@@ -551,7 +551,10 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
   `h1` (focusable from code only, `tabindex="-1"`), so a keyboard user starts the page from its top and a screen reader
   announces its title. Not on the first load. The h1 of the page being left is never the target, and the person's own
   Tab, key or click while the page loads wins. Back and Forward keep the browser's scroll position. A route that
-  keeps the same heading (the sections of one page) leaves the focus on the link used.
+  keeps the same heading (the sections of one page) leaves the focus on the link used; when Back or Forward
+  takes away the control that had it (a field of the section left), it lands on the link of the section that is open
+  (`aria-current="page"`), which names where the person is, else on the heading, never on the body. Two runs (or
+  any two records) are two pages: each page draws its own heading, so a move from one to the other is a route change.
 - **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
   above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
   attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting

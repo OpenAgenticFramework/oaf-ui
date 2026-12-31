@@ -118,3 +118,57 @@ test("route_focus_stays_on_the_section_link_inside_one_page", async ({ page }) =
   await page.waitForTimeout(500);
   await expect(models).toBeFocused();
 });
+
+test("route_focus_follows_a_move_from_one_run_to_another", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&run_pair&at=${encodeURIComponent("/runs")}`);
+  const [first, second] = await page.evaluate(() => (window as unknown as { __oafRunPair: string[] }).__oafRunPair);
+  const heading = page.locator("#main h1");
+  await expect(heading).toHaveText("Runs", { timeout: 60_000 });
+  const go = async (id: string) => {
+    // The person has used the page; the app moves to the run as its child-run and re-run links do.
+    await page.keyboard.press("Shift");
+    await page.evaluate((to) => {
+      window.history.pushState(null, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, `/runs/${id}`);
+  };
+  // The run page's code loads on first use (a cold dev server takes a while): the address changes when it is ready.
+  const LOAD = { timeout: 60_000 };
+  await go(first);
+  await expect(page.getByTestId("run-heading")).toBeVisible(LOAD);
+  await expect(heading).toBeFocused();
+  await heading.evaluate((el) => el.setAttribute("data-first-run", ""));
+  await go(second);
+  // The second run is its own page: a new heading takes the focus, not the first run's node.
+  await expect(heading).not.toHaveAttribute("data-first-run");
+  await expect(heading).toBeFocused();
+});
+
+test("route_focus_back_between_sections_lands_on_the_current_section_link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&workflows&at=${encodeURIComponent("/settings")}`);
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  const general = sections.locator('a[aria-current="page"]');
+  const generalName = (await general.textContent()) ?? "";
+  const models = sections.getByRole("link", { name: "Models" });
+  await models.focus();
+  await page.keyboard.press("Enter");
+  await expect(models).toHaveAttribute("aria-current", "page");
+  // Tab into the section: the control that has the focus goes when the section does.
+  for (let i = 0; i < 12 && (await sections.locator(":focus").count()) > 0; i++) await page.keyboard.press("Tab");
+  expect(await sections.locator(":focus").count()).toBe(0);
+  await page.goBack();
+  await expect(sections.getByRole("link", { name: generalName })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("link", { name: generalName })).toBeFocused();
+  await page.waitForTimeout(500);
+  await expect(sections.getByRole("link", { name: generalName })).toBeFocused();
+
+  // Into this section too, then Forward: the control goes with the section again, and the focus lands on the
+  // link of the section that is open.
+  for (let i = 0; i < 12 && (await sections.locator(":focus").count()) > 0; i++) await page.keyboard.press("Tab");
+  expect(await sections.locator(":focus").count()).toBe(0);
+  await page.goForward();
+  await expect(models).toHaveAttribute("aria-current", "page");
+  await expect(models).toBeFocused();
+});

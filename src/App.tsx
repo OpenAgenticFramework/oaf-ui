@@ -457,7 +457,7 @@ function SignedInPage({ path }: { path: string }) {
   const pending = /^\/runs\/pending\/([^/]+)$/.exec(path);
   if (pending) return <PendingActionPage key={pending[1]} actionId={decodeURIComponent(pending[1])} />;
   const run = /^\/runs\/([^/]+)$/.exec(path);
-  if (run) return <RunPage runId={decodeURIComponent(run[1])} />;
+  if (run) return <RunPage key={run[1]} runId={decodeURIComponent(run[1])} />;
   // Operator console (oaf-ui#127): Server, one page whose sections are Health, Maintenance, Run limits,
   // Telemetry, Trust, Sign-up, Email, Workspaces and Users, each at its own address. Every read in it is
   // refused by the API for anybody but the operator with a recent second factor. Somebody who is not
