@@ -84,7 +84,8 @@ export function eventSteps(milestones: readonly Milestone[], events: readonly Ru
   return out;
 }
 
-const STATE: Record<Milestone["state"], RunNodeState> = { done: "done", current: "running", failed: "failed", timed_out: "failed" };
+/** `stopped` (a run the person cancelled) is the skipped look, as the run's own Cancelled badge is, not the failure's red. */
+const STATE: Record<Milestone["state"], RunNodeState> = { done: "done", current: "running", failed: "failed", timed_out: "failed", stopped: "skipped" };
 
 /** The id of a chosen trace step's heading: where focus goes when the step is chosen. */
 const headingOf = (id: string) => `step-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
@@ -94,7 +95,7 @@ function useStepLabel(step: Milestone): string {
   const t = useT();
   const { i18n } = useTranslation();
   const ms = milestoneDuration(step);
-  const words = t(`runs.status.${step.state === "current" ? "running" : step.state === "done" ? "succeeded" : step.state}`);
+  const words = t(`runs.status.${step.state === "current" ? "running" : step.state === "done" ? "succeeded" : step.state === "stopped" ? "cancelled" : step.state}`);
   return ms !== null ? t("run_step.timing", { state: words, time: shortDuration(ms, i18n.language) }) : words;
 }
 

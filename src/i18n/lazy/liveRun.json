@@ -45,7 +45,9 @@
           "not_taken": "The cancel did not go through, so the run goes on. You can cancel it from its page.",
           "hold": "Wait until this run has stopped.",
           "back_in_box": "Your message is back in the box, ready to send again."
-        }
+        },
+        "files_all": "See all {count} files on the run page",
+        "files_all_more": "See all files on the run page"
       }
     }
   },
@@ -95,7 +97,9 @@
           "not_taken": "La cancelación no se aplicó, así que la ejecución sigue. Puedes cancelarla desde su página.",
           "hold": "Espera a que esta ejecución se detenga.",
           "back_in_box": "Tu mensaje volvió al cuadro, listo para enviarlo de nuevo."
-        }
+        },
+        "files_all": "Ver los {count} archivos en la página de la ejecución",
+        "files_all_more": "Ver todos los archivos en la página de la ejecución"
       }
     }
   }

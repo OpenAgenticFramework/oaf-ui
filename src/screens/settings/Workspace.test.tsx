@@ -157,3 +157,20 @@ test("a builder is offered only the sections they may use, and an address outsid
   expect(within(sections).getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByText("Acme")).toBeVisible();
 });
+
+test.each(["/settings/nope", "/settings/models/extra", "/settings/runs/"])("an address that names no settings section shows the not-found page, not General: %s", async (path) => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Settings path={path} />);
+  expect(await screen.findByRole("heading", { name: "We can't find this page" })).toBeVisible();
+  expect(screen.getByTestId("not-found")).toHaveTextContent(path);
+  // Nothing of the workspace page is drawn: no section links, no General form.
+  expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Workspace settings" })).toBeNull();
+});
+
+test("an unknown settings address says so even for a role that may open fewer sections", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "builder" };
+  await renderSignedIn(fake, () => <Settings path="/settings/nope" />);
+  expect(await screen.findByTestId("not-found")).toBeVisible();
+});
