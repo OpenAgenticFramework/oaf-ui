@@ -89,3 +89,22 @@ for (const viewport of VIEWPORTS) {
     });
   }
 }
+
+/** The gallery's edit lock with a long unbroken name (oaf-ui#140): the name wraps inside the banner, and nothing reaches past it. */
+const LONG_EDITOR = "Ximenabartolomeoconstantinopoulosmaximilianonaranjocastellanos";
+
+test("the edit lock wraps a long unbroken name inside its banner, at 390 and 1440, light and dark", async ({ page }) => {
+  await page.goto(HARNESS);
+  await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible();
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    for (const theme of ["light", "dark"] as const) {
+      await inTheme(page, theme);
+      const banner = page.locator('[data-tone="blocked"]').filter({ hasText: `${LONG_EDITOR} is editing` });
+      await banner.scrollIntoViewIfNeeded();
+      await expect(banner).toBeVisible();
+      expect(await overflow(banner), `${viewport.width} ${theme} banner scrollWidth - clientWidth`).toBeLessThanOrEqual(0);
+      expect(await reachPast(banner), `${viewport.width} ${theme} banner content past its right edge`).toBeLessThanOrEqual(0);
+    }
+  }
+});
