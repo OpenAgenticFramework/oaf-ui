@@ -6,6 +6,9 @@
  * existing steps (a clamp with a vh or vw middle term); type does not scale (the type roles stay fixed).
  */
 .home-view {
+  /* The columns below fold by the room the view has, in rem, so larger text folds them as a narrower window would
+     (WCAG 1.4.10 Reflow, oaf-ui#403); a viewport query alone cannot see the text size. */
+  container: home-view / inline-size;
   --home-air-top: clamp(var(--oaf-space-stack-lg), 8vh, calc(2 * var(--oaf-space-stack-2xl)));
   --home-air-cols: clamp(var(--oaf-space-stack-xl), 5vw, calc(2 * var(--oaf-space-stack-2xl)));
   --home-air-block: clamp(var(--oaf-space-stack-xl), 5vh, var(--oaf-space-stack-2xl));
@@ -36,12 +39,16 @@
   align-items: start;
 }
 @media (min-width: 1200px) {
-  .home-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  /* Nothing to start: the list is the page, and its groups sit side by side so an action stays near its row. */
-  .home-layout[data-build="none"] { grid-template-columns: minmax(0, 1fr); }
-  .home-layout[data-build="none"] .home-since { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-lg) var(--home-air-cols); align-items: start; }
-  .home-layout[data-build="none"] .home-since > :not(.home-group) { grid-column: 1 / -1; }
-  .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
+  /* 48 rem is 768 px at the default text size, under the view's narrowest desktop width (about 790 px at a 1200 px
+     window), so nothing moves there; at 125 % text and more the columns fold to one. */
+  @container home-view (min-width: 48rem) {
+    .home-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    /* Nothing to start: the list is the page, and its groups sit side by side so an action stays near its row. */
+    .home-layout[data-build="none"] { grid-template-columns: minmax(0, 1fr); }
+    .home-layout[data-build="none"] .home-since { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-lg) var(--home-air-cols); align-items: start; }
+    .home-layout[data-build="none"] .home-since > :not(.home-group) { grid-column: 1 / -1; }
+    .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
+  }
 }
 
 /*
@@ -50,7 +57,7 @@
  * keeps it: the heading starts beside the button, everything under it at the page's edge (mockup, phone).
  */
 .home-view { margin-inline-start: calc(-1 * var(--oaf-shell-offset, 0px)); }
-.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); text-wrap: balance; }
+.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); text-wrap: balance; overflow-wrap: anywhere; }
 
 /* ---- the start */
 .home-start { display: flex; flex-direction: column; gap: var(--home-air-block); min-width: 0; }
@@ -127,8 +134,12 @@
   color: var(--oaf-color-accent);
   text-decoration: underline;
   text-underline-offset: var(--oaf-link-underline-offset);
-  white-space: nowrap;
+  /* The words wrap when the window is narrow or the text large ("See runs since 12 Dec 2026, 11:29" at 200 % text,
+     WCAG 1.4.10): a link that cannot wrap pushes the whole page sideways. The arrow stays beside the last words. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+.home-link > svg { flex: none; }
 .home-link:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); border-radius: var(--oaf-radius-sm); }
 .home-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md); }
 .home-foot p { margin: 0; }
