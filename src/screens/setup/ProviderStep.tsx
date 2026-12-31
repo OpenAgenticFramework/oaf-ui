@@ -31,12 +31,15 @@
  *
  * **A refused step does not save the provider twice** (oaf-ui#265). Recording the step can be refused
  * after the provider passed its test (a second factor that is no longer recent and a cancelled code
- * prompt; the server briefly down). Whenever a passing provider exists, the one this screen just saved
- * or one found on arrival after a reload, the step offers it as the way on, and the form stays closed
- * until the person explicitly asks to connect a different one. A form sent with the same kind, name and
- * address as a passing keyless provider records the step with that one instead of creating a copy.
+ * prompt; the server briefly down). What the step saves is written into the cached provider list, so
+ * whenever a passing provider exists (saved a moment ago, before a trip to Home and back, or found after
+ * a reload) the step offers it as the way on, and the form stays closed until the person explicitly asks
+ * to connect a different one. A form sent with the same kind, name and address (where the kind has one)
+ * as a passing provider records the step with that one instead of creating a copy; the key is not
+ * compared, because it is never read back. A refused step reads the list again, so a provider removed
+ * elsewhere stops being offered.
  */
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { walkPages } from "../../api/paging";
@@ -52,9 +55,19 @@ import { useT } from "../../i18n";
 import { needsBaseUrl, needsKey, OFFERED_KINDS, type Provider, type ProviderKind } from "../connections/ProviderForm";
 import { useCompleteStep } from "./setup";
 
+/** The last of `list` that `pick` accepts: the cached list keeps what this screen saved at its end. */
+function latest(list: readonly Provider[], pick: (x: Provider) => boolean): Provider | undefined {
+  for (let i = list.length - 1; i >= 0; i--) if (pick(list[i])) return list[i];
+  return undefined;
+}
+
+/** The providers step 4 knows of: read on arrival, and kept current by what the step itself saves. */
+const PROVIDERS_KEY = ["setup", "providers"] as const;
+
 export default function ProviderStep() {
   const t = useT();
   const client = useApi();
+  const queryClient = useQueryClient();
   const completeStep = useCompleteStep();
   const [kind, setKind] = useState<ProviderKind>("ollama");
   const [name, setName] = useState("");
@@ -66,13 +79,13 @@ export default function ProviderStep() {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** A provider this screen stored whose test was refused: it exists, the step is not done, and a retry replaces it. */
   const [refused, setRefused] = useState<{ id: string; name: string } | null>(null);
-  /** A provider this screen stored whose test passed while recording the step was refused: it is the way on. */
-  const [saved, setSaved] = useState<Provider | null>(null);
+  /** Counts the refusals that left a provider this screen saved as the way on: each moves the focus to it. */
+  const [kept, setKept] = useState(0);
   /** The person chose to connect a different provider than the passing one offered. */
   const [other, setOther] = useState(false);
   /** Providers already stored when the step was opened, for one that already passed its test. */
   const existing = useSuspenseQuery({
-    queryKey: ["setup", "providers"],
+    queryKey: PROVIDERS_KEY,
     // Every page: one that passed may sit past a short or empty first page.
     queryFn: () =>
       walkPages(async (cursor) => {
@@ -80,24 +93,42 @@ export default function ProviderStep() {
         if (!data) throw failed;
         return data;
       }),
-    // Read once per arrival: what the step does after that is answered by the calls it makes.
+    // Read once per arrival. What the step saves or removes is written into this same cached list (not into
+    // the step's own state, which a trip to Home and back would lose), and a refused step reads it again.
     staleTime: Infinity,
   }).data;
-  const passing: Provider | undefined = saved ?? existing.find((x) => x.status === "ok");
+  /** The latest provider that passed its test: the one this screen saved last, or one found on arrival. */
+  const passing: Provider | undefined = latest(existing, (x) => x.status === "ok");
   const formOpen = passing === undefined || other;
   const useButton = useRef<HTMLButtonElement>(null);
   // The form that held the focus closed when its provider was kept: the way on takes the focus, not the body.
   useEffect(() => {
     const at = document.activeElement;
-    if (saved && (at === null || at === document.body)) useButton.current?.focus();
-  }, [saved]);
+    if (kept > 0 && (at === null || at === document.body)) useButton.current?.focus();
+  }, [kept]);
+
+  const remember = (provider: Provider) =>
+    queryClient.setQueryData<Provider[]>(PROVIDERS_KEY, (list = []) => [...list.filter((x) => x.id !== provider.id), provider]);
+  const forget = (id: string) => queryClient.setQueryData<Provider[]>(PROVIDERS_KEY, (list = []) => list.filter((x) => x.id !== id));
+  /**
+   * Records step 4. A refusal reads the providers again: the one offered may have been removed elsewhere (the
+   * server then refuses the step for want of a passing provider), and the offer must follow what is stored.
+   */
+  const record = async () => {
+    try {
+      await completeStep(4, "done");
+    } catch (thrown) {
+      void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      throw thrown;
+    }
+  };
 
   const adoptPassing = async () => {
     setBusy(true);
     setActing("adopt");
     setError(null);
     try {
-      await completeStep(4, "done");
+      await record();
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
@@ -114,22 +145,21 @@ export default function ProviderStep() {
     setActing("submit");
     setError(null);
     try {
-      // The same keyless provider as one that already passed: record the step with it, not a copy. A keyed
-      // one is never matched, since the key typed may be the change (it cannot be read back to compare).
-      const address = wantsBaseUrl ? baseUrl.trim() : null;
-      const same = wantsKey
-        ? undefined
-        : [saved, ...existing].find((x) => x !== null && x.status === "ok" && x.kind === kind && x.name === name.trim() && (x.base_url ?? null) === address);
-      if (same) {
-        await completeStep(4, "done");
-        return;
-      }
       if (refused !== null) {
         // The failing one this screen stored goes first. Already gone (somebody removed it) is the
         // outcome wanted; any other refusal stops here, before a second provider is created.
         const { response, error: notDeleted } = await client.DELETE("/v1/providers/{provider_id}", { params: { path: { provider_id: refused.id } } });
         if (!response.ok && response.status !== 404) throw notDeleted;
+        forget(refused.id);
         setRefused(null);
+      }
+      // The same connection as a provider that already passed (kind, name and, where there is one, address):
+      // record the step with it, not a copy. The key is not compared: it is never read back.
+      const address = wantsBaseUrl ? baseUrl.trim() : null;
+      const same = latest(existing, (x) => x.status === "ok" && x.kind === kind && x.name === name.trim() && (!wantsBaseUrl || (x.base_url ?? null) === address));
+      if (same) {
+        await record();
+        return;
       }
       const { data, error: notCreated } = await client.POST("/v1/providers", {
         body: {
@@ -141,17 +171,20 @@ export default function ProviderStep() {
       });
       if (!data) throw notCreated;
       if (!data.test.ok) {
+        remember(data);
         // Stored, and not working. Say which provider it was and why, and leave the step open.
         setRefused({ id: data.id, name: data.name });
         setError({ error: { code: data.test.error_code ?? "provider.unreachable", message: "", message_key: `errors.${data.test.error_code ?? "provider.unreachable"}`, details: {}, request_id: "" } });
         return;
       }
       try {
-        await completeStep(4, "done");
+        await record();
       } catch (notRecorded) {
-        // Saved and passing, the step refused: this provider is now the way on, never a second copy.
-        setSaved(data);
+        // Saved and passing, the step refused: this provider, written into the cached list (which outlives this
+        // screen), is now the way on. Written only now, so a step recorded at once never flashes the offer.
+        remember(data);
         setOther(false);
+        setKept((n) => n + 1);
         throw notRecorded;
       }
     } catch (thrown) {
@@ -170,12 +203,22 @@ export default function ProviderStep() {
       {/* Saved, but its test did not pass: what to do next, in the warning tone (F-059's shape). */}
       {refused !== null && <Banner tone="warning" title={t("setup.provider.refused", { name: refused.name })} data-testid="provider-refused" />}
       {passing && (
-        <div className="grid gap-2 rounded-md border border-border px-3 py-2">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border border-border px-3 py-2">
           <p className="inline-flex items-start gap-inline-xs text-sm text-fg">
             <CircleCheck aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-success" />
             {t("setup.provider.already_passing", { name: passing.name })}
           </p>
-          <Button ref={useButton} className="w-fit" busy={busy && acting === "adopt"} busyLabel={t("ds.busy.saving")} disabled={busy && acting !== "adopt"} onClick={() => void adoptPassing()}>
+          {/* The one primary while the form is closed; beside an open form, "Connect and test" is. A long name
+              wraps inside the button at large text sizes rather than spilling out of a fixed height. */}
+          <Button
+            ref={useButton}
+            variant={formOpen ? "secondary" : "primary"}
+            className="h-auto min-h-control-md w-fit max-w-full py-2 text-left"
+            busy={busy && acting === "adopt"}
+            busyLabel={t("ds.busy.saving")}
+            disabled={busy && acting !== "adopt"}
+            onClick={() => void adoptPassing()}
+          >
             {t("setup.provider.use_existing", { name: passing.name })}
           </Button>
         </div>
@@ -183,7 +226,7 @@ export default function ProviderStep() {
       {!formOpen && (
         <Button
           variant="secondary"
-          className="w-fit"
+          className="h-auto min-h-control-md w-fit max-w-full py-2 text-left"
           disabled={busy}
           onClick={() => {
             // A different provider starts from an empty form, not from the one already saved.

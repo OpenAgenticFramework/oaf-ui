@@ -173,9 +173,11 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   a modal for a short, self-contained task). Focus starts on Code, a 44 px field. Cancel, Esc and ×
   end the ask and leave the screen as it was. While the code is being checked it cannot be dismissed
   (Cancel stays focusable with its reason, "Wait while the code is checked.", and × is hidden), since an
-  accepted code replays the call. On close the focus goes back to the button that asked; when the
+  accepted code replays the call; a check with no answer within 20 s ends as refused, so the prompt lets
+  go and the step can be tried again. On close the focus goes back to the button that asked; when the
   refusal took that button away, the screen that replaced it places the focus, else the page's heading.
-  The dialog's one column may shrink, so at 200 % text on a 320 px phone nothing scrolls sideways.
+  The dialog's one column may shrink and a word longer than its line breaks, so at 200 % text on a
+  320 px phone nothing scrolls sideways, in English or Spanish.
 - After a dialog's action the focus goes back to the opener; when the action took the opener away
   (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
   never to the body, and a focus the person moved meanwhile is left where it is.

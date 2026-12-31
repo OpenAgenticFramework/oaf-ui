@@ -91,6 +91,8 @@ function Wizard({ token }: { token: string | null }) {
   // The finish's refusal outlives the finish screen: when it sends the person back to step 6, the
   // step is drawn with the words of the refusal that put it there (see `FinishStep`).
   const [finishRefusal, setFinishRefusal] = useState<ApiErrorBody | null>(null);
+  // The step the wizard opened on keeps the focus where the page put it; every later one may take it.
+  const [firstPlace] = useState<Place | null>(() => (status.open ? placeOf(status) : null));
   if (!status.open) return <Finished token={token} />;
   const place = placeOf(status);
   return (
@@ -99,6 +101,9 @@ function Wizard({ token }: { token: string | null }) {
           we are must not vanish and come back every time a step loads what it needs. */}
       <Suspense fallback={<RouteFallback />}>
         <StepBody place={place} token={token} finishRefusal={finishRefusal} onFinishRefused={setFinishRefusal} />
+        {/* In the same boundary as the step, so it mounts when the step's content does, however long its
+            reads take: a step that loads slowly still gets the focus once it is there. */}
+        <StepFocus key={String(place)} arrived={place !== firstPlace} />
       </Suspense>
     </SetupFrame>
   );
@@ -126,6 +131,24 @@ function StepBody({
   return <FinishStep onRefused={onFinishRefused} />;
 }
 
+/**
+ * A new step replaced the one whose button had the focus (a step recorded, often after a code): the new step's
+ * heading takes it, never the body. A focus the person or the step's own field already took is left alone.
+ */
+function StepFocus({ arrived }: { arrived: boolean }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!arrived) return;
+    const at = document.activeElement;
+    if (at !== null && at !== document.body) return;
+    const heading = marker.current?.closest("section")?.querySelector<HTMLElement>("h2");
+    if (!heading) return;
+    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    heading.focus();
+  }, [arrived]);
+  return <span ref={marker} hidden />;
+}
+
 /** The wizard's chrome: where we are, and what is still to come. */
 function SetupFrame({ place, states, children }: { place: Place; states: Record<number, string>; children: React.ReactNode }) {
   const t = useT();
@@ -133,26 +156,12 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
   const stepNumbers = [1, 2, 3, 4, 5, 6, 7] as const;
   const currentNumber = place === "finish" ? 7 : place;
   const settled = stepNumbers.filter((step) => states[step] === "done" || states[step] === "skipped").length;
-  const body = useRef<HTMLElement>(null);
-  const shown = useRef(place);
-  // A new step replaced the one whose button had the focus (a step recorded, often after a code): the new
-  // step's heading takes it, never the body. A focus the person or the step's own field took is left alone.
-  useEffect(() => {
-    if (shown.current === place) return;
-    shown.current = place;
-    const timer = setTimeout(() => {
-      const at = document.activeElement;
-      if (at !== null && at !== document.body) return;
-      const heading = body.current?.querySelector<HTMLElement>("h2");
-      if (!heading) return;
-      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-      heading.focus();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [place]);
   return (
-    <main className="oaf-plate mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
-      <header className="grid gap-1">
+    // At 200 % text on a 320 px phone the line is narrower than some single words ("OpenAgenticFramework", a step's
+    // name, "conectado"), and an implicit grid column grows to its widest content: the page scrolled sideways.
+    // So the columns may shrink (`minmax(0, 1fr)`) and a word wider than its line breaks (`wrap-anywhere`).
+    <main className="oaf-plate mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6 p-6 wrap-anywhere md:p-8">
+      <header className="grid grid-cols-[minmax(0,1fr)] gap-1">
         <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
         <h1 className="text-2xl font-semibold text-fg">{t("setup.title")}</h1>
         {/* The one line a test and a person both read for "where am I": the current step's name. */}
@@ -193,7 +202,7 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
           );
         })}
       </ol>
-      <section ref={body} className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">
         {children}
       </section>
     </main>

@@ -16,9 +16,10 @@ import jsQR from "jsqr";
 import { beforeEach, expect, test } from "vitest";
 import { Providers, Routes } from "../../App";
 import { errorResponse, FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
+import { SessionHolder } from "../../api/session";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
-import { createQueryClient } from "../../api/react";
+import { createQueryClient, ME_KEY } from "../../api/react";
 import { provideQueryClient, renderScreen, renderSignedIn } from "../harness";
 import { backupBody } from "./MasterKeyStep";
 import { StepUpPrompt } from "../../shell/StepUpPrompt";
@@ -712,7 +713,10 @@ test("a different provider is connected only when asked for, and the step is rec
   await screen.findByRole("button", { name: "Use Local Ollama and continue" });
 
   // Edits are made in a form the person opened on purpose, and what they typed is what is saved.
+  expect(screen.getByRole("button", { name: "Use Local Ollama and continue" })).toHaveClass("bg-accent");
   await user.click(screen.getByRole("button", { name: "Connect a different provider" }));
+  // One primary in the step: beside the open form, "Connect and test" is; the saved provider's action steps back.
+  expect(screen.getByRole("button", { name: "Use Local Ollama and continue" })).not.toHaveClass("bg-accent");
   await user.type(screen.getByLabelText("Name"), "Office Ollama");
   await user.type(screen.getByLabelText("Address"), "http://ollama.office:11434");
   await user.click(screen.getByRole("button", { name: "Connect and test" }));
@@ -736,6 +740,122 @@ test("a refused step 4 offers the provider it saved, and that button records the
   await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
   expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
   expect(fake.providers).toHaveLength(1);
+});
+
+test("a saved provider removed elsewhere stops being offered once step 4 is refused, and can be connected again", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.setupSteps[4] = "pending";
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const useIt = await screen.findByRole("button", { name: "Use Local Ollama and continue" });
+  // Somebody removes it from another tab: the server now refuses step 4 for want of a passing provider.
+  fake.providers.length = 0;
+  await user.click(useIt);
+  await screen.findByRole("alert");
+  // Read again: no longer offered, and the form is open to connect it anew.
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Use Local Ollama and continue" })).toBeNull());
+  await connectOllama(user);
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  expect(fake.providers.map((x) => [x.name, x.status])).toEqual([["Local Ollama", "ok"]]);
+});
+
+test("correcting a failed alternative back to the saved provider removes the failing one first", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.setupSteps[4] = "pending";
+  fake.unreachableBaseUrls.add("http://ollama.office:11434");
+  const saved = fake.providers[0];
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Connect a different provider" }));
+  await user.type(screen.getByLabelText("Name"), "Office Ollama");
+  await user.type(screen.getByLabelText("Address"), "http://ollama.office:11434");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  await screen.findByTestId("provider-refused");
+  expect(fake.providers).toHaveLength(2);
+
+  // Corrected to the connection that already passed: recorded with it, and the failing one is gone.
+  await user.clear(screen.getByLabelText("Name"));
+  await user.type(screen.getByLabelText("Name"), saved.name);
+  await user.clear(screen.getByLabelText("Address"));
+  await user.type(screen.getByLabelText("Address"), saved.base_url ?? "");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.providers.map((x) => x.id)).toEqual([saved.id]);
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+});
+
+test("a code check that never answers ends after the deadline, and the step can be tried again", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.stepUpDone = false;
+  let stall = true;
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (stall && request.url.endsWith("/v1/auth/step-up")) return new Promise<Response>(() => {});
+    return fake.fetch(request);
+  };
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch, channel: null, stepUpTimeoutMs: 300 });
+  await session.resume();
+  render(
+    <Providers session={session} queryClient={createQueryClient()}>
+      <SetupWizard />
+    </Providers>,
+  );
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  await within(dialog).findByRole("button", { name: /Checking/ });
+
+  // No answer: the prompt lets go, the step stays open with the refusal said, and nothing is stuck.
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull(), { timeout: 3000 });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm it's you to continue.");
+  expect(fake.setupSteps[5]).toBe("pending");
+
+  stall = false;
+  await user.click(screen.getByRole("button", { name: "Skip for now" }));
+  const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(again).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(again).getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(fake.setupSteps[5]).toBe("skipped"));
+});
+
+test("a finish screen that loads slowly still takes the focus on its heading", async () => {
+  const fake = atRunnerCheck();
+  let hold = false;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const inner = fake.fetch;
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (hold && new URL(request.url).pathname === "/v1/me" && request.method === "GET") await held;
+    return inner(request);
+  };
+  const queryClient = createQueryClient();
+  provideQueryClient(fake, queryClient);
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const run = await screen.findByRole("button", { name: "Run the check" });
+  // The finish reads the profile afresh, and that read is slow.
+  queryClient.removeQueries({ queryKey: ME_KEY });
+  hold = true;
+  await user.click(run);
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Finish and go to Home"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  release();
+
+  const heading = await screen.findByRole("heading", { level: 2, name: "You are ready" });
+  await waitFor(() => expect(heading).toHaveFocus());
 });
 
 test("Escape on the code prompt gives the focus back to the button that asked", async () => {
