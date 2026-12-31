@@ -29,6 +29,7 @@ import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import NotFoundPage from "../../shell/Blocked";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { ConnectionsFrame, type ConnectionsSection } from "../connections/ConnectionsFrame";
@@ -83,7 +84,10 @@ export default function Connections({ path }: { path: string }) {
       </Suspense>
     );
   }
-  const section = SECTION_OF[path] ?? "providers";
+  // `/connections` is AI providers. An address under it that names no section leads nowhere (oaf-ui#164); a
+  // section this person may not open (OAuth apps without `oauth_app.manage`) still falls back to providers.
+  const section = path === "/connections" ? "providers" : SECTION_OF[path];
+  if (!section) return <NotFoundPage path={path} />;
   if (section === "providers" || (section === "oauth_apps" && !actions.has("oauth_app.manage"))) return <Providers />;
   return (
     <ConnectionsFrame current={section}>

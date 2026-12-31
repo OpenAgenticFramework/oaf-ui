@@ -12,7 +12,8 @@ export type UiErrorCode =
   | "ui.session_expired"
   | "ui.stream_interrupted"
   | "ui.unknown_error_key"
-  | "ui.cookie_unavailable";
+  | "ui.cookie_unavailable"
+  | "ui.step_up_unanswered";
 
 /** A client-side error in the API's shape, so `ApiErrorMessage` shows both the same way. */
 export function uiError(code: UiErrorCode): ApiErrorBody {
@@ -27,7 +28,7 @@ export function uiError(code: UiErrorCode): ApiErrorBody {
  */
 export function asErrorBody(thrown: unknown): ApiErrorBody {
   if (isApiErrorBody(thrown)) return thrown;
-  if (thrown instanceof NetworkUnreachableError) return thrown.body;
+  if (thrown instanceof NetworkUnreachableError || thrown instanceof StepUpUnansweredError) return thrown.body;
   // A fetch outside the client (a page's code, a lazy screen) rejects with a bare `TypeError` when there is
   // no network. While the browser says it is offline, that is what it is: the offline variant, not
   // the unknown error (feedback states, offline A).
@@ -67,5 +68,17 @@ export class NetworkUnreachableError extends Error {
   constructor(cause?: unknown) {
     super("ui.network_unreachable", { cause });
     this.name = "NetworkUnreachableError";
+  }
+}
+
+/**
+ * Thrown when a step-up code check got no answer in time (`STEP_UP_TIMEOUT_MS`). The service did answer the
+ * call (it asked for the code), so this is not a network failure and does not mark the page offline.
+ */
+export class StepUpUnansweredError extends Error {
+  readonly body = uiError("ui.step_up_unanswered");
+  constructor() {
+    super("ui.step_up_unanswered");
+    this.name = "StepUpUnansweredError";
   }
 }

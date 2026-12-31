@@ -612,7 +612,8 @@
     "unknown_error_next_setup": "Look for this reference in the OAF service's logs, then try again.",
     "unknown_error_next_setup_no_reference": "Look in the OAF service's logs for what failed, then try again.",
     "download_link_refused": "This file's download link points somewhere other than OAF, so it was not opened. Trying again will not help: whoever runs OAF can get the file from this run for you.",
-    "cookie_unavailable": "You will need to sign in again after reloading this page."
+    "cookie_unavailable": "You will need to sign in again after reloading this page.",
+    "step_up_unanswered": "The code was not checked in time. Try again with a new code."
   },
   "errors": {
     "agent": {
@@ -2776,6 +2777,11 @@
       "checks_step": "The output of {step}",
       "assertions_of": "Assertions of {name}",
       "why_failed": "Why {name} failed",
+      "failure_of": "{kind}: {reason}",
+      "run_did_not_finish": "The test run failed before anything could be checked.",
+      "result_at": "Ran {when}",
+      "check_failed": "{kind}, failed",
+      "check_passed": "{kind}, passed",
       "add_title": "Add a test",
       "add_body": "The input starts a test run; the assertions say what it must produce.",
       "name": "Name",
