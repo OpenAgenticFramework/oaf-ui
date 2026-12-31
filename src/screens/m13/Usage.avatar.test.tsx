@@ -18,6 +18,9 @@ test("a readable agent's row links its name after its avatar; an unreadable one 
   fake.me = { ...fake.me, role: "admin" };
   const provider = fake.addProvider({ kind: "anthropic", name: "Anthropic prod", status: "ok" });
   const agent = fake.publishAgent({ name: "Report bot" });
+  // A stored seed other than the id: the row's robot is the seed's (#339), never one drawn from the id.
+  agent.avatar_seed = "robot-seed-b";
+  expect(robotFeatures(agent.avatar_seed).hue).not.toBe(robotFeatures(agent.id).hue);
   const gone = "agt_0123456789abcdef0123456789abcdef";
   const now = new Date().toISOString();
   fake.plantUsage({ provider_id: provider.id, version_ref: `agent:${agent.id}:1`, at: now, input_tokens: 100, output_tokens: 10, estimated_cost: "0.1" });
@@ -30,7 +33,7 @@ test("a readable agent's row links its name after its avatar; an unreadable one 
 
   const readable = rowOf(`agent:${agent.id}:1`);
   expect(await within(readable).findByRole("link", { name: "Report bot" })).toHaveAttribute("href", `/agents/${agent.id}`);
-  expect(within(readable).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
+  expect(within(readable).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("robot-seed-b").hue));
 
   const unreadable = rowOf(`agent:${gone}:3`);
   expect(await within(unreadable).findByText("An agent you can't see")).toBeVisible();

@@ -81,7 +81,7 @@ test("the Run form starts from the defaults, and a run sent without a value is f
   const user = userEvent.setup({ delay: null });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   // An agent with an input form keeps its Run button, named for the form (slice C3b).
-  const run = await screen.findByRole("button", { name: /^Run (?!with)/ });
+  const run = await screen.findByRole("button", { name: "Run Star checker" });
   await waitFor(() => expect(run).toBeEnabled());
   await user.click(run);
   const dialog = await screen.findByRole("dialog", { name: "Run Star checker" });
