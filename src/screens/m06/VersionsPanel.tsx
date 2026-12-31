@@ -40,7 +40,7 @@ import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
-import { MigrateVersionAction, shortGeneration } from "../shared/MigrateVersionAction";
+import { MigrateVersionAction, MoveToCurrentHint, shortGeneration } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationCandidateLine } from "../shared/MigrationCandidateLine";
 import { MigrationProgress } from "../shared/MigrationProgress";
@@ -235,6 +235,7 @@ export default function VersionsPanel({
           </TableBody>
         </Table>
       )}
+      {items && items.length > 0 && mayPublish && <MoveToCurrentHint target={`agent:${agentId}`} />}
       <PagerControls pager={pager} nextCursor={versions.data?.next_cursor} busy={versions.isFetching} />
       {open !== null && <VersionDetail agentId={agentId} version={open} />}
     </div>
