@@ -8,12 +8,16 @@
  * confirm the move starts in `migrationStore.ts` and Versions follows it (`MigrationProgress.tsx`).
  * While one move of the target is under way, the button of every version says so and does nothing.
  *
+ * What the button does is said before it is pressed (oaf-ui#134): `MoveToCurrentHint`, one line the list
+ * shows below its rows (not under every row's button), which each button points at.
+ *
  * The dialog, and its words, load when it is opened (`MigrateGeneration.tsx`). The button's own words
  * are in the versions catalogue, added here too so the button never depends on `LiveVersion.tsx`
  * having loaded first.
  */
 import { ArrowUpCircle } from "lucide-react";
 import { Suspense, useState } from "react";
+import { cn } from "../../ds/cn";
 import { Button } from "../../ds/components/button";
 import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
@@ -27,6 +31,25 @@ import { ACTIVE_PHASES, startMigration, useMigration, type CandidateStatusReader
 addCatalogue(words);
 
 const MigrateGenerationDialog = lazyRoute(() => import("./MigrateGeneration"));
+
+/** The id of the line that says what "Move to the current release" does, in the list of `target`. */
+function hintId(target: string): string {
+  return `migrate-hint-${target.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+}
+
+/**
+ * The line that says what **Move to the current release** does and when to use it, once for the list of
+ * `target`; every button of that list points at it. Shown where the buttons are (a role with the publish
+ * action, a list with rows), below the rows: above them it pushed the rows out of the narrow side panel.
+ */
+export function MoveToCurrentHint({ target, className }: { target: string; className?: string }) {
+  const t = useT();
+  return (
+    <p id={hintId(target)} className={cn("max-w-prose text-xs text-fg-muted", className)}>
+      {t("versions.move_to_current_hint")}
+    </p>
+  );
+}
 
 /** The first 12 hex digits of a generation digest, for a person to tell two apart. */
 export function shortGeneration(generation: string): string {
@@ -65,7 +88,7 @@ export function MigrateVersionAction({
         size="sm"
         variant="secondary"
         aria-disabled={busy || undefined}
-        aria-describedby={busy ? migrationNoteId(target) : undefined}
+        aria-describedby={busy ? migrationNoteId(target) : hintId(target)}
         // The disabled look of the DS rather than a faded copy (feedback states, 7a); the reason is the
         // progress section above, which every row's button points at (not repeated under each row).
         className={busy ? "cursor-not-allowed border-border bg-disabled text-fg-disabled hover:bg-disabled" : undefined}

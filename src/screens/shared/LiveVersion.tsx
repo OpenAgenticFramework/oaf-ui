@@ -11,9 +11,12 @@
  * - Every other retained version offers **Make this version live** (roll back), asked in a dialog:
  *   it changes what runs. The draft is untouched either way.
  *
- * A workflow's live version says what Reconnect does (oaf-ui#134): **Reconnect triggers**, with a line
- * under it, "Points the triggers at version N, the live one, again. The draft and runs in progress don't
- * change." (`triggers`, its entry points being its triggers).
+ * Either live version says what Reconnect does (oaf-ui#134), in a line under the button, in the words of
+ * what it points at: a workflow's is **Reconnect triggers**, "Points the triggers at version N, the live
+ * one, again. The draft and runs in progress don't change." (`triggers`, its entry points being its
+ * triggers); an agent's keeps **Reconnect entry points** and names what they are, "Points its webhooks,
+ * schedules and other triggers at version N, the live one, again. The draft and runs in progress don't
+ * change."
  *
  * Offered only while a version is live (a stopped target is published again by publishing) and to a
  * role with the publish action; the service decides the call, and a refusal is shown by its key.
@@ -45,7 +48,7 @@ export function LiveBadge() {
 /**
  * The roll-back control for one row. `rollback` answers `null` once the version is live, or the
  * refusal to show. `triggers`: the entry points are a workflow's triggers, so Reconnect is said in
- * those words and says what it does.
+ * those words. Either way a line under the button says what it does.
  */
 export function LiveVersionAction({
   version,
@@ -83,7 +86,7 @@ export function LiveVersionAction({
           className="w-fit"
           busy={busy}
           busyLabel={t("ds.busy.connecting")}
-          aria-describedby={triggers ? hintId : undefined}
+          aria-describedby={hintId}
           onClick={async () => {
             setReconnected(false);
             setReconnected(await run());
@@ -92,11 +95,9 @@ export function LiveVersionAction({
           <PlugZap aria-hidden />
           {t(triggers ? "versions.reconnect_triggers" : "versions.reconnect")}
         </Button>
-        {triggers && (
-          <p id={hintId} className="max-w-prose text-xs text-fg-muted">
-            {t("versions.reconnect_triggers_hint", { version })}
-          </p>
-        )}
+        <p id={hintId} className="max-w-prose text-xs text-fg-muted">
+          {t(triggers ? "versions.reconnect_triggers_hint" : "versions.reconnect_hint", { version })}
+        </p>
         {reconnected && (
           // Done, in the success look (F-040): the check draws once beside the words.
           <p role="status" className="flex items-start gap-inline-xs text-sm text-fg">

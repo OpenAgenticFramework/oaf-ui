@@ -28,3 +28,29 @@ test("Reconnect is busy while it runs, then says it is done in the success look"
   expect(done.querySelector("[data-draw-icon].text-success")).not.toBeNull();
   expect(screen.getByRole("button", { name: "Reconnect entry points" })).not.toHaveAttribute("aria-busy");
 });
+
+test("an agent's Reconnect says what it does, before it is pressed, in the agent's words", () => {
+  render(wrap(<LiveVersionAction version={3} isLive rollback={async () => null} />));
+  const button = screen.getByRole("button", { name: "Reconnect entry points" });
+  const hint = screen.getByText("Points its webhooks, schedules and other triggers at version 3, the live one, again. The draft and runs in progress don't change.");
+  expect(hint).toBeVisible();
+  expect(button).toHaveAccessibleDescription(hint.textContent ?? "");
+  // The workflow's words (its triggers) are not the agent's.
+  expect(screen.queryByText(/Points the triggers at version/)).toBeNull();
+});
+
+test("a workflow's Reconnect keeps its own words and line", () => {
+  render(wrap(<LiveVersionAction version={3} isLive rollback={async () => null} triggers />));
+  expect(screen.getByRole("button", { name: "Reconnect triggers" })).toHaveAccessibleDescription(/^Points the triggers at version 3, the live one, again\./);
+  expect(screen.queryByText(/Points its webhooks/)).toBeNull();
+});
+
+test("the agent's Reconnect line is in Spanish too", async () => {
+  const es = createI18n("es");
+  render(
+    <I18nextProvider i18n={es}>
+      <LiveVersionAction version={3} isLive rollback={async () => null} />
+    </I18nextProvider>,
+  );
+  expect(await screen.findByText(/^Vuelve a apuntar sus webhooks, programaciones y demás disparadores a la versión 3, la activa\./)).toBeVisible();
+});

@@ -312,6 +312,28 @@ test("another_persons_edit_lock_is_shown_by_its_key", async () => {
   expect(await within(section).findByText(/Version 2 was made from version 1/)).toBeVisible();
 });
 
+test("move_to_the_current_release_says_what_it_does_before_it_is_pressed_once_per_list", async () => {
+  const fake = new FakeApi();
+  const { agent, panel } = publishedAgent(fake);
+  await renderSignedIn(fake, panel);
+  const hint = await screen.findByText(/^Move to the current release makes a new live version from the one you choose/);
+  expect(hint).toBeVisible();
+  expect(hint).toHaveTextContent("Use it after the server is updated; the version you choose is not changed.");
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
+  // Nothing was sent to say it.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toHaveLength(0);
+});
+
+test("a_workflows_move_to_the_current_release_says_what_it_does_too", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
+  const hint = await screen.findByText(/^Move to the current release makes a new live version/);
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
+});
+
 test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
   const fake = new FakeApi();
   const { panel } = publishedAgent(fake);
@@ -319,6 +341,8 @@ test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
   await renderSignedIn(fake, panel);
   await row(1);
   expect(screen.queryByRole("button", { name: "Move to the current release" })).toBeNull();
+  // Nor is a line about a button the person does not have.
+  expect(screen.queryByText(/^Move to the current release makes/)).toBeNull();
 });
 
 const assertions = [{ type: "contains" as const, path: "summary", text: "story", case_sensitive: false }];
