@@ -10,7 +10,10 @@
  * - **The head** (`PanelHeader`): the name as the h1, the badges (Published vN or Draft, Unpublished), ⋯
  *   (`WorkflowMenu`). A second row only for a draft being edited (the save state and **Publish**, the one
  *   primary, shown only when there is something to publish) or for somebody else's lock ("<name> is editing"
- *   with **Take over** for whoever `listRoles` gives `workflow.lock_takeover`).
+ *   with **Take over** for whoever `listRoles` gives `workflow.lock_takeover`). **Publish is on every tab**
+ *   (oaf-ui#173): while nobody holds the lock, the head's Publish takes it (publishing needs it), opens the
+ *   publish step over the tab, and gives it back when the step is cancelled; a publish gives it back by itself.
+ *   Somebody else's lock keeps its line and Take over: publishing their half-made changes is not offered.
  * - **One lifecycle: draft → published → its next version** (OpenAgenticFramework#597). The lock is this
  *   page's (`useWorkflowEditLock`): a draft is taken on open; a published workflow's next version is taken
  *   **silently when Edit opens** (decision 23), never by a button. While this person holds it, the draft is
@@ -380,6 +383,21 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     }
   }, [tab, freeToTake, takeLock]);
 
+  // The lock Publish took outside Edit (oaf-ui#173): given back when its step is cancelled. A publish gives it
+  // back by itself (`useWorkflowEditLock`), and so does anything else that ends the edit: then it is not ours.
+  const [publishHold, setPublishHold] = useState(false);
+  if (publishHold && !isEditing) setPublishHold(false);
+  const takeToPublish = async () => {
+    const took = await takeLock();
+    if (took) setPublishHold(true);
+    return took;
+  };
+  const giveBackAfterPublish = () => {
+    if (!publishHold) return;
+    setPublishHold(false);
+    lock.release();
+  };
+
   // What is drawn (`Placement`: steps written with no position are laid out, display only).
   const [placement] = useState(() => new Placement());
   const live = isEditing && draft?.graph ? draft : null;
@@ -607,6 +625,24 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     </>
   );
   const somethingToPublish = graph.nodes.length > 0 && (!published || unpublished || dirty);
+  // Publish outside Edit (oaf-ui#173): the head offers it while nobody holds the lock, and takes the lock first.
+  const publishFree = canEdit && published && freeToTake && tab !== "edit";
+  const publishHere = live !== null || publishFree || (publishHold && isEditing);
+  const publishNode = canEdit && somethingToPublish && (
+    <span className="ms-auto">
+      <PublishWithTests
+        workflow={workflow}
+        sync={sync}
+        ready
+        problems={problems}
+        testing={testing}
+        graph={graph}
+        className=""
+        beforeAsk={live === null ? takeToPublish : undefined}
+        onDismiss={giveBackAfterPublish}
+      />
+    </span>
+  );
   let below: ReactNode = undefined;
   if (viewing !== null) {
     // An older version is being read: the head says so, with the way back, in place of the draft's save state,
@@ -626,16 +662,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         </Button>
       </>
     );
-  } else if (live) {
+  } else if (publishHere) {
+    // One shape for the lock taken by Edit and by Publish, so Publish stays mounted (its step open) while the
+    // lock it took arrives and the draft is read.
     below = (
       <>
-        <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />
-        {published && !unpublished && !dirty && <span className="text-sm text-fg-muted">{t("workflowCanvas.editing_next")}</span>}
-        {canEdit && somethingToPublish && (
-          <span className="ms-auto">
-            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} testing={testing} graph={graph} className="" />
-          </span>
-        )}
+        {live && <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />}
+        {live && published && !unpublished && !dirty && <span className="text-sm text-fg-muted">{t("workflowCanvas.editing_next")}</span>}
+        {publishNode}
       </>
     );
   } else if (heldByOther && (canEdit || holder)) {

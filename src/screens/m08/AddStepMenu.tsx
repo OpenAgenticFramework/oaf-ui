@@ -10,7 +10,7 @@
  * The same list opens from the "+" on a step's open output (`afterOutput`): there the triggers are left out,
  * since a trigger starts a workflow and never follows a step.
  */
-import { Pause, Plus, Search, Square } from "lucide-react";
+import { Pause, Plus, Search, Square, TriangleAlert } from "lucide-react";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { DefaultNodeContent, portText, type CanvasNodeContentProps } from "../../ds/canvas";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/pop
 import { Badge } from "../../ds/patterns/Badge";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { useReadable } from "../m09/readable";
 
 export interface AddStepListProps {
   kinds: readonly NodeKind[];
@@ -161,6 +162,29 @@ function TriggerFlag({ running, paused }: { running: boolean | undefined; paused
 }
 
 /**
+ * A step whose agent is not published yet (oaf-ui#173; mockup w3-b): one warning badge, "Agent not published".
+ * Publishing the workflow is refused until the agent is published (`workflow.reference_not_published`); the
+ * step's panel and the publish step say what to do. Read from the agents the person may read (`readable.ts`, the
+ * same cached list the publish step uses): an agent they may not read is not claimed either way.
+ */
+function AgentFlag({ agentId }: { agentId: string }) {
+  const t = useT();
+  const readable = useReadable();
+  if (!readable?.unpublishedAgents.has(agentId)) return null;
+  return (
+    <Badge tone="warning" icon={TriangleAlert} data-testid="agent-unpublished-flag">
+      {t("workflowCanvas.node.agent_unpublished")}
+    </Badge>
+  );
+}
+
+/** The agent a step calls (`settings.agent_id`), else `null`. */
+function agentOf(node: CanvasNodeContentProps["node"]): string | null {
+  const id = (node.settings as { agent_id?: unknown } | undefined)?.agent_id;
+  return typeof id === "string" && id !== "" ? id : null;
+}
+
+/**
  * The trigger steps that start nothing as things stand (`CanvasProps.unused`): each one that is off, Paused
  * or Stopped (mockup `paused:unused`). None while unpublished.
  */
@@ -171,7 +195,8 @@ export function offTriggers(triggers: ReadonlyMap<string, boolean> | undefined):
 
 /**
  * A step's meta on the workflow page (`CanvasProps.nodeMeta`, oaf-ui#134): a trigger's state when it is off,
- * and "Not reached" for a step the run on the canvas never reached once it is over (oaf-ui#175).
+ * "Not reached" for a step the run on the canvas never reached once it is over (oaf-ui#175), and "Agent not
+ * published" for a step whose agent is not published yet (oaf-ui#173).
  * The canvas draws it in the node and the outline on the side of the step's row, so both say the same.
  */
 export function StepMeta({ node }: CanvasNodeContentProps) {
@@ -180,11 +205,14 @@ export function StepMeta({ node }: CanvasNodeContentProps) {
   // A run that is over and never reached this step says so in the run page's words, not "Waiting".
   const unreached = api?.notReached?.has(node.id) === true;
   const trigger = api?.triggers && node.kind.slug.startsWith("trigger.") ? <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} /> : null;
-  if (!unreached) return trigger;
+  // Only a step that calls an agent reads the agents list.
+  const agentId = agentOf(node);
+  const agent = agentId !== null && <AgentFlag agentId={agentId} />;
   return (
     <>
-      <StatusBadge state="waiting" label={t("runs.workflow.not_reached")} />
+      {unreached && <StatusBadge state="waiting" label={t("runs.workflow.not_reached")} />}
       {trigger}
+      {agent}
     </>
   );
 }

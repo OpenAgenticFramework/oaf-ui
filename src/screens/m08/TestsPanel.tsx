@@ -526,6 +526,8 @@ export function PublishWithTests({
   testing = false,
   className = "border-t border-border pt-4",
   graph = workflow.graph as unknown as WorkflowGraph,
+  beforeAsk,
+  onDismiss,
 }: {
   workflow: Workflow;
   sync: DraftSync;
@@ -543,6 +545,13 @@ export function PublishWithTests({
   className?: string;
   /** The draft on screen (the editor's), which the publish step reads; else the one last read. */
   graph?: WorkflowGraph;
+  /**
+   * Runs before the publish step opens (oaf-ui#173: outside Edit, the edit lock is taken first, which publishing
+   * needs). Publish is busy meanwhile; `false` opens nothing (somebody else got the lock first, and the page says so).
+   */
+  beforeAsk?: () => Promise<boolean>;
+  /** The publish step was closed without publishing (Cancel, Esc, close): the page gives back what `beforeAsk` took. */
+  onDismiss?: () => void;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -558,8 +567,15 @@ export function PublishWithTests({
   const gate = testGateOf(workflow);
   const [gated, setGated] = useState(false);
   const blocked = problems.length > 0;
+  const [preparing, setPreparing] = useState(false);
   // A gate the page already knows of asks for the reason up front, with no refused request first.
-  const ask = () => {
+  const ask = async () => {
+    if (preparing) return;
+    if (beforeAsk) {
+      setPreparing(true);
+      const go = await beforeAsk().finally(() => setPreparing(false));
+      if (!go) return;
+    }
     askingNow.current = true;
     setError(null);
     setFailing(gate !== null || gated);
@@ -570,6 +586,7 @@ export function PublishWithTests({
     setAsking(false);
     setFailing(false);
     setError(null);
+    onDismiss?.();
   };
   // After a publish the page may take Publish away a moment later: the focus then goes to the page's heading.
   const keeper = useFocusKeeper(publishButton);
@@ -656,8 +673,8 @@ export function PublishWithTests({
       <Button
         ref={publishButton}
         className="w-fit"
-        onClick={ask}
-        busy={publish.isPending}
+        onClick={() => void ask()}
+        busy={publish.isPending || preparing}
         busyLabel={t("ds.busy.publishing")}
         disabled={blocked}
         disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
