@@ -17,7 +17,9 @@ function event(type: string, payload: Record<string, unknown>): RunEvent {
  * Every run event type M09 declares, copied from the contract rather than from the catalogue or from
  * `EVENT_LABEL`: section 4's *Emitted* table, in its order, with the `run.operation.*` and
  * `run.pending_action.*` rows spelled out. A list built from `en.json` would pass by construction;
- * this one fails the day a declared type has no words (oaf-ui#52, oaf-ui#84).
+ * this one fails the day a declared type has no words (oaf-ui#52, oaf-ui#84). `run.run.cancel_requested`
+ * is the one entry the table does not list: the orchestrator emits it when someone presses Cancel, so it
+ * is here (oaf-ui#168).
  */
 const RUN_EVENT_TYPES = [
   "run.run.queued",
@@ -28,6 +30,7 @@ const RUN_EVENT_TYPES = [
   "run.run.paused",
   "run.run.succeeded",
   "run.run.failed",
+  "run.run.cancel_requested",
   "run.run.cancelled",
   "run.run.timed_out",
   "run.step.started",
@@ -82,6 +85,12 @@ test("test_event_label_map_covers_exactly_the_types_m09_declares", () => {
   // map entry the contract does not declare is a label for an event nobody sends.
   expect([...M09_EVENT_TYPES].sort()).toEqual([...RUN_EVENT_TYPES].sort());
   for (const type of M09_EVENT_TYPES) expect(eventKey(type)).toBe(`runs.event.${EVENT_LABEL[type]}`);
+});
+
+test("a cancel request reads as words in en and es, not as its dotted name (oaf-ui#168)", () => {
+  expect(eventKey("run.run.cancel_requested")).toBe("runs.event.run_cancel_requested");
+  expect(translate("en", eventKey("run.run.cancel_requested"))).toBe("Cancel requested");
+  expect(translate("es", eventKey("run.run.cancel_requested"))).toBe("Cancelación solicitada");
 });
 
 test("test_a_new_pending_action_reads_as_asked_for_an_approval_in_en_and_es", () => {

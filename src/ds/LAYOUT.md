@@ -1043,7 +1043,8 @@ Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success
 spinner, `ActivitySpinner`: a still dashed circle under reduced motion; `aria-current="step"`) · `needs_you` (the hand
 in the Needs you tone, said "Needs you", `aria-current="step"`: the run waits for a person there) · `pending` (subtle
 circle) · `failed` (danger) · `timed_out` (a stopped timer in the warning tone, said "Timed out": a limit
-stopped the run there; approved 7c, never the failure red)) · `inline` (one
+stopped the run there; approved 7c, never the failure red) · `stopped` (a minus in a circle in the neutral tone, said
+"Stopped": the person cancelled the run there; what they asked for is never the failure red, oaf-ui#168)) · `inline` (one
 wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
 assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
 not a live region; the card or page holding it announces changes.

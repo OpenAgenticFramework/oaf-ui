@@ -1026,7 +1026,8 @@
       "pending": "Not yet",
       "failed": "Failed",
       "needs_you": "Needs you",
-      "timed_out": "Timed out"
+      "timed_out": "Timed out",
+      "stopped": "Stopped"
     },
     "loading": {
       "label": "Loading {thing}",
@@ -1510,6 +1511,7 @@
       "run_resumed": "Carrying on",
       "run_succeeded": "Finished",
       "run_failed": "Failed",
+      "run_cancel_requested": "Cancel requested",
       "run_cancelled": "Cancelled",
       "run_timed_out": "Ran out of time",
       "engine_started": "Started working",
