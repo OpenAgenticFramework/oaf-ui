@@ -880,7 +880,8 @@
       "code_error": "El código de este paso produjo un error.",
       "tool_error": "La herramienta devolvió un error.",
       "output_too_large": "La salida es demasiado grande; devuelve un archivo en su lugar.",
-      "file_unreadable": "No se pudo leer un archivo que este paso necesita."
+      "file_unreadable": "No se pudo leer un archivo que este paso necesita.",
+      "agent_message_missing": "El agente de este paso no recibió ningún mensaje con el que trabajar. En la conexión que llega a este paso, asigna un campo llamado \"task\"."
     },
     "notify": {
       "channel_kind_unavailable": "Ese tipo de canal todavía no está conectado aquí. Pide a un administrador que lo configure.",
