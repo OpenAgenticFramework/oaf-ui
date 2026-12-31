@@ -1045,6 +1045,35 @@ test("an answer in before the run's status caught up reads Finishing, not Workin
   expect(status).not.toHaveTextContent("Working");
   expect(status.querySelector("[data-answered]")).not.toBeNull();
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "answered");
+  // The badge says Finishing, so the run is no longer offered for cancelling (oaf-ui#144, A9).
+  expect(screen.queryByTestId("run-cancel")).toBeNull();
+});
+
+test("a cancel confirmation already open stays open when the answer lands, and says the run has ended (oaf-ui#144, A9)", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByTestId("run-cancel"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByTestId("run-cancel-description")).toHaveTextContent("The run stops and what it set up is removed.");
+
+  // The answer comes in while the run is still `running`: the next read plays the step the test puts after the one it is on.
+  const state = fake.runs.get(runId)!;
+  state.script = [...state.script.slice(0, state.position), { status: "running", events: [{ type: "run.output.produced", payload: { answer: "The pool reopens on Saturday." } }] }];
+  fake.holdRuns = false;
+  await waitFor(() => expect(screen.getByTestId("run-status").querySelector("[data-answered]")).not.toBeNull());
+
+  // The same dialog, not a new one: it did not vanish under the cursor. It no longer offers to cancel.
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(within(dialog).getByTestId("run-cancel-description")).toHaveTextContent("This run has already ended");
+  expect(within(dialog).queryByRole("button", { name: "Cancel run" })).toBeNull();
+  expect(screen.queryByTestId("run-cancel")).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Got it" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByTestId("run-cancel")).toBeNull();
 });
 
 // ---- feedback states (approved 2026-12-20) -----------------------------------------------------------

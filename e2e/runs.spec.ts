@@ -191,6 +191,14 @@ test("cancel_a_run_from_the_keyboard", async ({ page }) => {
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
 });
 
+test("cancel_is_not_offered_while_the_run_finishes", async ({ page }) => {
+  // The answer is in and the status still says running: the badge says Finishing, and the run page offers no Cancel (oaf-ui#144, A9).
+  await visit(page, "/runs/run_1", "&run_finishing&theme=light");
+  await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "running");
+  await expect(page.getByTestId("run-status")).toContainText("Finishing");
+  await expect(page.getByTestId("run-cancel")).toHaveCount(0);
+});
+
 test("download_artifact_from_run_view", async ({ page, browserName }) => {
   // The download link points at the API (the fake's `http://api.test`); answer it the way M18 does,
   // as an attachment, so the browser downloads and the page stays where it is.
