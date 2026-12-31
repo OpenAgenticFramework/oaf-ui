@@ -17,9 +17,15 @@
  */
 import type { ApiClient } from "./client";
 
-/** The route kinds an entry can name, in the contract's order (oaf-kernel `RouteKind`). */
-export const ROUTE_KINDS = ["provider", "key_test", "connection", "mcp", "watcher", "oauth", "webhook_delivery", "chat_delivery", "mail", "credential_free"] as const;
+/** The route kinds an entry can name, in oaf-kernel's `RouteKind` order. An entry read back may carry any of them. */
+export const ROUTE_KINDS = ["provider", "connection", "credential_free", "key_test", "watcher", "mcp", "oauth", "webhook_delivery", "chat_delivery", "mail"] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];
+/**
+ * The kinds a new entry may name. `mail` is in the kernel's type but the runner refuses an entry that names it until its
+ * mail migration lands (oaf-runner `allowlist.py`), and the refusal (`egress.allowlist_entry_invalid`, "not a valid host,
+ * address range or port") would name the wrong cause, so it is not offered. Add it back the day the runner accepts it.
+ */
+export const OFFERED_ROUTE_KINDS: readonly RouteKind[] = ROUTE_KINDS.filter((k) => k !== "mail");
 /** The kinds the add form shows at once; the rest wait behind a disclosure. */
 export const COMMON_ROUTE_KINDS: readonly RouteKind[] = ["provider", "key_test", "connection", "mcp"];
 /** What a provider needs: its live key test and the runs that use it. Setup step 4 adds exactly these. */
@@ -91,20 +97,76 @@ function ipv4(host: string): number[] | null {
 
 /**
  * Whether no entry can ever let the server reach `target`: loopback (`localhost` and its names, 127.0.0.0/8, `::1`),
- * unspecified, link-local (169.254.0.0/16, fe80::/10), multicast and the cloud-metadata addresses the contract names.
- * The runner refuses these before it reads the list, for every address a name resolves to (M10, "What an entry can
- * lift"), so the screens say so instead of offering an entry that changes nothing. Only the literal forms are known
- * here; a name that resolves to one is the runner's to refuse.
+ * unspecified, link-local (169.254.0.0/16, fe80::/10), site-local (fec0::/10), multicast, reserved (240.0.0.0/4),
+ * the benchmark and IETF ranges (198.18.0.0/15, 192.0.0.0/24), IPv4-compatible IPv6 (::/96) and the cloud-metadata
+ * addresses (169.254.169.254, 100.100.100.200, 168.63.129.16, fd00:ec2::254, fd20:ce::254). The runner refuses these
+ * before it reads the list, for every address a name resolves to (M10, "What an entry can lift"; oaf-runner
+ * `address_check.py`), so the screens say so instead of offering an entry that changes nothing.
+ *
+ * Only literal forms are known here: a name that resolves to one is the runner's to refuse. IPv6 forms that embed an
+ * IPv4 address (mapped, NAT64, 6to4, Teredo) are refused by the runner at write time too; they fall to its refusal.
  */
 export function neverAllowed(target: string): boolean {
   const host = normalTarget(target).split("/")[0];
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   const v4 = ipv4(host);
   if (v4) {
-    const [a, b] = v4;
-    return a === 127 || a === 0 || (a === 169 && b === 254) || (a >= 224 && a <= 239) || host === "100.100.100.200";
+    const [a, b, c] = v4;
+    return (
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      a >= 224 ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 192 && b === 0 && c === 0) ||
+      host === "100.100.100.200" ||
+      host === "168.63.129.16"
+    );
   }
-  if (host.includes(":")) return host === "::1" || host === "::" || /^fe[89ab]/.test(host) || host.startsWith("ff") || host === "fd00:ec2::254";
+  if (host.includes(":")) {
+    const words = ipv6Words(host);
+    if (!words) return false;
+    const [w0, w1] = words;
+    const unspecifiedOrLoopback = words.slice(0, 7).every((w) => w === 0) && words[7] <= 1;
+    const v4Compatible = words.slice(0, 6).every((w) => w === 0);
+    return unspecifiedOrLoopback || v4Compatible || (w0 & 0xffc0) === 0xfe80 || (w0 & 0xffc0) === 0xfec0 || w0 >> 8 === 0xff || host === "fd00:ec2::254" || (w0 === 0xfd20 && w1 === 0xce && words.slice(2).join() === "0,0,0,0,0,596");
+  }
+  return false;
+}
+
+/** The eight 16-bit words of an IPv6 literal, or `null` when it is not one. */
+function ipv6Words(host: string): number[] | null {
+  if (!/^[0-9a-f:]+$/.test(host) || host.split("::").length > 2) return null;
+  const [head, tail] = host.includes("::") ? host.split("::") : [host, null];
+  const part = (x: string) => (x === "" ? [] : x.split(":"));
+  const left = part(head);
+  const right = tail === null ? [] : part(tail);
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (tail === null && missing !== 0)) return null;
+  const all = [...left, ...Array(tail === null ? 0 : missing).fill("0"), ...right];
+  if (all.some((w) => w.length === 0 || w.length > 4)) return null;
+  return all.map((w) => parseInt(w, 16));
+}
+
+/**
+ * Whether `target` is an IP address or range that is not private, so no entry may name it: the kernel takes an IP
+ * target only wholly inside RFC 1918 (10/8, 172.16/12, 192.168/16), carrier-grade NAT (100.64/10) or fc00::/7, and a
+ * public address needs no entry anyway (M10, "What an entry can be"). A host name is never public here: what it
+ * resolves to is the runner's to check. An address `neverAllowed` covers is not counted again.
+ */
+export function publicAddress(target: string): boolean {
+  const [host, bits] = normalTarget(target).split("/");
+  if (neverAllowed(host)) return false;
+  const prefix = bits === undefined ? null : Number(bits);
+  const v4 = ipv4(host);
+  if (v4) {
+    const [a, b] = v4;
+    const n = prefix ?? 32;
+    const inside = (a === 10 && n >= 8) || (a === 172 && b >= 16 && b <= 31 && n >= 12) || (a === 192 && b === 168 && n >= 16) || (a === 100 && b >= 64 && b <= 127 && n >= 10);
+    return !inside;
+  }
+  const words = host.includes(":") ? ipv6Words(host) : null;
+  if (words) return !((words[0] & 0xfe00) === 0xfc00 && (prefix ?? 128) >= 7);
   return false;
 }
 

@@ -1212,6 +1212,8 @@
         "note": "Guardar pide un código de tu app de autenticación si no lo usaste hace poco. Puedes cambiarla después en Servidor, Salida.",
         "still_title": "{address} ya está permitida y la prueba sigue sin pasar",
         "still_body": "La lista ya no es la causa. Revisa que el proveedor esté en marcha en esa máquina y que escuche en la red, no solo en localhost, y vuelve a probar.",
+        "public_title": "{host} es una dirección pública, así que la lista no es la causa",
+        "public_body": "Las direcciones públicas no necesitan entrada. Revisa que el proveedor esté en marcha y que la dirección sea la correcta, y vuelve a probar.",
         "never_title": "{host} no se puede permitir",
         "never_body": "Este servidor nunca se conecta a localhost, 127.0.0.1 ni a otras direcciones loopback o link-local, por seguridad, y ninguna entrada de la lista lo cambia. Escribe la dirección de red de la máquina donde corre el proveedor, como http://10.0.0.20:11434, y vuelve a probar."
       }

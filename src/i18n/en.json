@@ -1212,6 +1212,8 @@
         "note": "Saving asks for a code from your authenticator app if you have not used one recently. You can change it later in Server, Egress.",
         "still_title": "{address} is allowed, and the test still does not pass",
         "still_body": "The allowlist is no longer the cause. Check that the provider is running on that machine and listens on the network, not only on localhost, then test again.",
+        "public_title": "{host} is a public address, so the allowlist is not the cause",
+        "public_body": "Public addresses need no entry. Check that the provider is running and that the address is right, then test again.",
         "never_title": "{host} cannot be allowed",
         "never_body": "This server never connects to localhost, 127.0.0.1 or other loopback and link-local addresses, for safety, and no allowlist entry changes that. Type the network address of the machine the provider runs on, such as http://10.0.0.20:11434, and test again."
       }

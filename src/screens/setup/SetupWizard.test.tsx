@@ -548,7 +548,7 @@ test("a refused private address is offered as an allowlist entry, and allowing i
   const fake = new FakeApi();
   fake.openFirstRun({ through: 3 });
   fake.unreachableBaseUrls.add("http://10.0.0.20:11434");
-  fake.egressAllowlist = [{ target: "mail.internal", port: 25, tenants: "all", route_kinds: ["mail"], reason: "Office mail" }];
+  fake.egressAllowlist = [{ target: "wiki.internal", port: 443, tenants: "all", route_kinds: ["connection"], reason: "Office wiki" }];
   const user = await refusedAt(fake, "http://10.0.0.20:11434");
   const workspace = fake.tenants[fake.me.membership_id];
 
@@ -571,7 +571,7 @@ test("a refused private address is offered as an allowlist entry, and allowing i
   // Written whole, the other entry kept, the new one for this workspace and the provider's two route kinds only.
   await waitFor(() => expect(fake.requestsTo("/v1/operator/egress-allowlist", "PUT")).toHaveLength(1));
   expect(fake.egressAllowlist).toEqual([
-    { target: "mail.internal", port: 25, tenants: "all", route_kinds: ["mail"], reason: "Office mail" },
+    { target: "wiki.internal", port: 443, tenants: "all", route_kinds: ["connection"], reason: "Office wiki" },
     { target: "10.0.0.20", port: 11434, tenants: [workspace.id], route_kinds: ["provider", "key_test"], reason: "Provider from first-run setup" },
   ]);
   // Tested again: the refused provider was replaced, and the step is done.
@@ -608,6 +608,21 @@ test("localhost is never offered as an entry: the step says what to type instead
   expect(offer).toHaveTextContent("Type the network address of the machine the provider runs on");
   expect(within(offer).queryByRole("button")).toBeNull();
   expect(fake.requestsTo("/v1/operator/egress-allowlist")).toHaveLength(0);
+});
+
+test("a public IP gets no offer: the step says the allowlist is not the cause (review of #425)", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://8.8.8.8:11434");
+  await refusedAt(fake, "http://8.8.8.8:11434");
+
+  const offer = await screen.findByTestId("egress-offer");
+  expect(offer).toHaveAttribute("data-offer", "public");
+  expect(offer).toHaveTextContent("8.8.8.8 is a public address, so the allowlist is not the cause");
+  expect(offer).toHaveTextContent("Check that the provider is running and that the address is right");
+  expect(screen.queryByRole("button", { name: "Allow this address and test again" })).toBeNull();
+  // With no offer leading, the form's own submit is the way on again.
+  expect(screen.getByRole("button", { name: "Connect and test" })).toHaveClass("bg-accent");
 });
 
 test("the Ollama address hint gives a private address and says never localhost, in both languages (oaf-ui#377)", () => {

@@ -21,7 +21,7 @@
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleCheck, Globe, Plus, ShieldBan, Trash2 } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import {
@@ -29,6 +29,9 @@ import {
   COMMON_ROUTE_KINDS,
   EGRESS_KEY,
   neverAllowed,
+  normalTarget,
+  OFFERED_ROUTE_KINDS,
+  publicAddress,
   readAllowlist,
   REASON_MAX,
   ROUTE_KINDS,
@@ -54,7 +57,13 @@ import { OperatorFrame } from "./OperatorFrame";
 addCatalogue(words);
 
 const WORKSPACES_KEY = ["operator", "egress-allowlist", "workspaces"] as const;
-const MORE_KINDS = ROUTE_KINDS.filter((k) => !COMMON_ROUTE_KINDS.includes(k));
+const MORE_KINDS = OFFERED_ROUTE_KINDS.filter((k) => !COMMON_ROUTE_KINDS.includes(k));
+
+/** The same entry, field by field: what Remove looks for in the list it reads again, so it drops that one and no other. */
+function sameEntry(a: EgressEntry, b: EgressEntry): boolean {
+  const tenants = (x: EgressEntry) => (x.tenants === "all" ? "all" : [...x.tenants].sort().join());
+  return sameAddress(a, b.target, b.port) && a.reason === b.reason && tenants(a) === tenants(b) && [...a.route_kinds].sort().join() === [...b.route_kinds].sort().join();
+}
 
 type Workspace = { id: string; name: string };
 
@@ -96,39 +105,71 @@ function Allowlist() {
   const [busy, setBusy] = useState<"add" | number | null>(null);
   /** The entry whose removal is being confirmed in its row. */
   const [confirming, setConfirming] = useState<number | null>(null);
+  /** A removal's outcome, said above the list; an add's is said beside Add (`AddEntry`), where the person is. */
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [added, setAdded] = useState("");
+  const [addError, setAddError] = useState<ApiErrorBody | null>(null);
+  /**
+   * Where the keyboard focus goes once the row question closes: the confirmation row replaces the row whose Remove had
+   * it, so without this it falls to the page (HIG `accessibility.md`). The index of the row whose Remove takes it (the
+   * same row after Cancel, the next one after Remove, the last if it was the last), or the empty state.
+   */
+  const focusRow = useRef<number | null>(null);
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const emptyBox = useRef<HTMLDivElement>(null);
+  // Runs once the question has closed and the list read again has drawn, which is when the buttons exist again.
+  useEffect(() => {
+    const row = focusRow.current;
+    if (row === null || confirming !== null || busy !== null) return;
+    focusRow.current = null;
+    if (entries.length === 0) emptyBox.current?.focus();
+    else removeButtons.current[Math.min(row, entries.length - 1)]?.focus();
+  }, [confirming, busy, entries]);
 
-  const run = async (what: "add" | number, work: () => Promise<string>): Promise<boolean> => {
-    setBusy(what);
+  // Read again after every write, refused or not: another operator may have changed the list, and a refusal leaves it as
+  // the server has it.
+  const reread = () => queryClient.invalidateQueries({ queryKey: EGRESS_KEY });
+
+  const remove = async (entry: EgressEntry, index: number) => {
+    setBusy(index);
     setError(null);
     setNotice("");
+    const address = `${entry.target}:${entry.port}`;
     try {
-      const done = await work();
-      setNotice(done);
-      return true;
+      let found = false;
+      await changeAllowlist(client, (list) => {
+        const at = list.findIndex((e) => sameEntry(e, entry));
+        found = at >= 0;
+        return found ? list.filter((_, i) => i !== at) : list;
+      });
+      setNotice(t(found ? "operator.egress.removed" : "operator.egress.already_gone", { address }));
+      setConfirming(null);
+      focusRow.current = index;
     } catch (thrown) {
       setError(asErrorBody(thrown));
-      return false;
     } finally {
-      // Read again either way: another operator may have changed the list, and a refusal leaves it as the server has it.
-      await queryClient.invalidateQueries({ queryKey: EGRESS_KEY });
+      await reread();
       setBusy(null);
     }
   };
 
-  const remove = (entry: EgressEntry, index: number) =>
-    run(index, async () => {
-      await changeAllowlist(client, (list) => list.filter((e) => !(sameAddress(e, entry.target, entry.port) && e.reason === entry.reason)));
-      setConfirming(null);
-      return t("operator.egress.removed", { address: `${entry.target}:${entry.port}` });
-    });
-
-  const add = (entry: EgressEntry) =>
-    run("add", async () => {
+  const add = async (entry: EgressEntry): Promise<boolean> => {
+    setBusy("add");
+    setAddError(null);
+    setAdded("");
+    try {
       await changeAllowlist(client, (list) => [...list, entry]);
-      return t("operator.egress.added", { address: `${entry.target}:${entry.port}` });
-    });
+      setAdded(t("operator.egress.added", { address: `${entry.target}:${entry.port}` }));
+      return true;
+    } catch (thrown) {
+      setAddError(asErrorBody(thrown));
+      return false;
+    } finally {
+      await reread();
+      setBusy(null);
+    }
+  };
 
   return (
     <>
@@ -142,7 +183,7 @@ function Allowlist() {
       </p>
       {error && <ApiErrorMessage error={error} />}
       {entries.length === 0 ? (
-        <div className="grid gap-stack-xs rounded-lg border border-border bg-surface p-inset-lg" data-testid="egress-empty">
+        <div ref={emptyBox} tabIndex={-1} className="grid gap-stack-xs rounded-lg border border-border bg-surface p-inset-lg" data-testid="egress-empty">
           <p className="font-semibold text-fg">{t("operator.egress.empty_title")}</p>
           <p className="text-sm text-fg-muted">{t("operator.egress.empty_body")}</p>
         </div>
@@ -173,7 +214,15 @@ function Allowlist() {
                           <p className="text-sm text-fg-muted">{t("operator.egress.remove_body")}</p>
                         </div>
                         <div className="flex flex-wrap gap-inline-sm">
-                          <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => setConfirming(null)}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busy !== null}
+                            onClick={() => {
+                              setConfirming(null);
+                              focusRow.current = i;
+                            }}
+                          >
                             {t("operator.egress.cancel")}
                           </Button>
                           <Button
@@ -225,6 +274,9 @@ function Allowlist() {
                   </TableCell>
                   <TableCell slot="actions" className="text-right">
                     <Button
+                      ref={(el) => {
+                        removeButtons.current[i] = el;
+                      }}
                       size="sm"
                       variant="ghost"
                       aria-label={t("operator.egress.remove_label", { address })}
@@ -241,7 +293,7 @@ function Allowlist() {
           </TableBody>
         </Table>
       )}
-      <AddEntry entries={entries} workspaces={workspaces} busy={busy === "add"} blocked={busy !== null && busy !== "add"} onAdd={add} />
+      <AddEntry entries={entries} workspaces={workspaces} busy={busy === "add"} blocked={busy !== null && busy !== "add"} added={added} error={addError} onAdd={add} />
     </>
   );
 }
@@ -251,12 +303,17 @@ function AddEntry({
   workspaces,
   busy,
   blocked,
+  added,
+  error,
   onAdd,
 }: {
   entries: EgressEntry[];
   workspaces: Workspace[];
   busy: boolean;
   blocked: boolean;
+  /** What the last add did, said beside Add (HIG `writing.md`: "display it as close to the problem as possible"). */
+  added: string;
+  error: ApiErrorBody | null;
   onAdd(entry: EgressEntry): Promise<boolean>;
 }) {
   const t = useT();
@@ -267,13 +324,16 @@ function AddEntry({
   const [picked, setPicked] = useState<string[]>([]);
   const [reason, setReason] = useState("");
 
-  const cleanTarget = target.trim();
+  // Saved in the form the kernel takes a host name in (lower case, no trailing dot, no brackets), which is also the form
+  // the runner compares a URL's host in; typed in any case, it is the same address.
+  const cleanTarget = normalTarget(target);
   const portNumber = /^\d+$/.test(port.trim()) ? Number(port.trim()) : NaN;
   const portOk = Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535;
   const never = cleanTarget !== "" && neverAllowed(cleanTarget);
+  const isPublic = cleanTarget !== "" && publicAddress(cleanTarget);
   const duplicate = cleanTarget !== "" && portOk && entries.some((e) => sameAddress(e, cleanTarget, portNumber));
   const ready =
-    cleanTarget !== "" && !never && !duplicate && portOk && kinds.length > 0 && (everyWorkspace || picked.length > 0) && reason.trim() !== "" && reason.length <= REASON_MAX;
+    cleanTarget !== "" && !never && !isPublic && !duplicate && portOk && kinds.length > 0 && (everyWorkspace || picked.length > 0) && reason.trim() !== "" && reason.length <= REASON_MAX;
 
   const toggle = <T,>(list: T[], item: T, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
   const kindBox = (k: RouteKind) => (
@@ -306,7 +366,7 @@ function AddEntry({
             target: cleanTarget,
             port: portNumber,
             tenants: everyWorkspace ? "all" : workspaces.filter((w) => picked.includes(w.id)).map((w) => w.id),
-            route_kinds: ROUTE_KINDS.filter((k) => kinds.includes(k)),
+            route_kinds: ROUTE_KINDS.filter((k) => OFFERED_ROUTE_KINDS.includes(k) && kinds.includes(k)),
             reason: reason.trim(),
           };
           void onAdd(entry).then((added) => {
@@ -320,17 +380,22 @@ function AddEntry({
           });
         }}
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-inline-md">
+        {/* Side by side only while the row is wide enough in the person's own text size: at 200 % on a phone the port's
+            box would grow with the text and squeeze the address to nothing, so they stack. */}
+        <div className="@container">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-inline-md @min-[30rem]:grid-cols-[minmax(0,1fr)_7rem]">
           <Field
             className="grid-cols-[minmax(0,1fr)]"
             label={t("operator.egress.target")}
-            description={never || duplicate ? undefined : t("operator.egress.target_hint")}
+            description={never || isPublic || duplicate ? undefined : t("operator.egress.target_hint")}
             error={
               never
                 ? t("operator.egress.target_never", { target: cleanTarget })
-                : duplicate
-                  ? t("operator.egress.target_duplicate", { address: `${cleanTarget}:${portNumber}` })
-                  : undefined
+                : isPublic
+                  ? t("operator.egress.target_public", { target: cleanTarget })
+                  : duplicate
+                    ? t("operator.egress.target_duplicate", { address: `${cleanTarget}:${portNumber}` })
+                    : undefined
             }
           >
             {(p) => <Input {...p} className="font-mono" autoComplete="off" spellCheck={false} value={target} onChange={(e) => setTarget(e.target.value)} />}
@@ -343,6 +408,7 @@ function AddEntry({
           >
             {(p) => <Input {...p} className="font-mono tabular-nums" inputMode="numeric" autoComplete="off" value={port} onChange={(e) => setPort(e.target.value)} />}
           </Field>
+          </div>
         </div>
         <fieldset className="grid min-w-0 gap-stack-xs" aria-describedby="egress-kinds-hint">
           <legend className="text-sm font-medium text-fg">{t("operator.egress.kinds_label")}</legend>
@@ -415,6 +481,15 @@ function AddEntry({
           </Button>
           <p className="text-xs text-fg-muted">{t("operator.egress.step_up_note")}</p>
         </div>
+        <p role="status" className="inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden" data-testid="egress-added">
+          {added && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+              {added}
+            </>
+          )}
+        </p>
+        {error && <ApiErrorMessage error={error} />}
       </Form>
     </section>
   );

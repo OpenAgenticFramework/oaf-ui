@@ -83,7 +83,7 @@ test("every workspace is a choice of its own, and says Health will warn about it
   await screen.findByTestId("egress-empty");
   await user.type(screen.getByLabelText("Address"), "10.0.9.0/24");
   await user.type(screen.getByLabelText("Port"), "443");
-  await user.click(screen.getByText("6 more route kinds"));
+  await user.click(screen.getByText("5 more route kinds"));
   await user.click(screen.getByLabelText(/Webhook deliveries/));
   const all = screen.getByLabelText("All workspaces");
   expect(all).toHaveAccessibleDescription(/Health will show it as a warning/);
@@ -161,4 +161,93 @@ test("the section is in Spanish too (oaf-ui#377)", async () => {
   } finally {
     await i18n.changeLanguage("en");
   }
+});
+
+test("after Cancel the focus is back on that row's Remove, and after Remove on the next row's (review of #425)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await screen.findByRole("table");
+
+  await user.click(screen.getByRole("button", { name: "Remove 10.0.0.20:11434" }));
+  await user.click(within(screen.getByRole("group", { name: "Remove 10.0.0.20:11434?" })).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Remove 10.0.0.20:11434" })).toHaveFocus());
+
+  await user.click(screen.getByRole("button", { name: "Remove 10.0.0.20:11434" }));
+  await user.click(within(screen.getByRole("group", { name: "Remove 10.0.0.20:11434?" })).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Remove 10.0.8.0/24:443" })).toHaveFocus());
+
+  // The last one gone, the focus lands on what says the list is empty, not on the page.
+  await user.click(screen.getByRole("button", { name: "Remove 10.0.8.0/24:443" }));
+  await user.click(within(screen.getByRole("group", { name: "Remove 10.0.8.0/24:443?" })).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(screen.getByTestId("egress-empty")).toHaveFocus());
+});
+
+test("Mail is not offered as a route kind, because the runner refuses an entry that names it (review of #425)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await screen.findByRole("table");
+  await user.click(screen.getByText("5 more route kinds"));
+  expect(screen.queryByLabelText(/^Mail/)).toBeNull();
+  expect(screen.getByLabelText(/Webhook deliveries/)).toBeVisible();
+});
+
+test("a host typed in upper case or with a trailing dot is saved in the form the kernel takes (review of #425)", async () => {
+  const fake = operatorFake([]);
+  const user = await open(fake);
+  await screen.findByTestId("egress-empty");
+  await user.type(screen.getByLabelText("Address"), "Ollama.Internal.");
+  await user.type(screen.getByLabelText("Port"), "11434");
+  await user.click(screen.getByLabelText(/Use an AI provider/));
+  await user.click(screen.getByLabelText("Acme"));
+  await user.type(screen.getByLabelText("Reason"), "Lab");
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  await waitFor(() => expect(fake.egressAllowlist.map((e) => e.target)).toEqual(["ollama.internal"]));
+});
+
+test("what an add did is said beside Add, refused or not, and not at the top of the page (review of #425)", async () => {
+  const fake = operatorFake([]);
+  const user = await open(fake);
+  await screen.findByTestId("egress-empty");
+  const form = screen.getByRole("region", { name: "Add an entry" });
+  const fill = async () => {
+    await user.type(screen.getByLabelText("Address"), "10.0.0.30");
+    await user.type(screen.getByLabelText("Port"), "443");
+    await user.click(screen.getByLabelText(/Connections/));
+    await user.click(screen.getByLabelText("Acme"));
+    await user.type(screen.getByLabelText("Reason"), "Wiki");
+  };
+  await fill();
+  fake.failNext("PUT", "/v1/operator/egress-allowlist", 400, "egress.allowlist_entry_invalid");
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  expect(await within(form).findByRole("alert")).toHaveTextContent("This allowlist entry is not a valid host, address range or port.");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  expect(await within(form).findByText("10.0.0.30:443 was added.")).toBeVisible();
+  expect(within(form).queryByRole("alert")).toBeNull();
+});
+
+test("a public IP is refused at the field: it needs no entry and the list takes only private ones (review of #425)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await screen.findByRole("table");
+  await user.type(screen.getByLabelText("Address"), "8.8.8.8");
+  expect(screen.getByLabelText("Address")).toHaveAccessibleDescription(/8.8.8.8 is a public address: public addresses need no entry/);
+  await user.clear(screen.getByLabelText("Address"));
+  // A range must lie wholly inside a private one: 10.0.0.0/7 reaches past 10/8.
+  await user.type(screen.getByLabelText("Address"), "10.0.0.0/7");
+  expect(screen.getByLabelText("Address")).toHaveAccessibleDescription(/is a public address/);
+  expect(screen.getByRole("button", { name: "Add entry" })).toBeDisabled();
+});
+
+test("a removal of an entry already gone says so, and drops no other entry (review of #425)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await screen.findByRole("table");
+  // Changed elsewhere after this page read it: same address, another reason.
+  fake.egressAllowlist[0] = { ...LAB, reason: "Lab Ollama, moved" };
+  await user.click(screen.getByRole("button", { name: "Remove 10.0.0.20:11434" }));
+  await user.click(within(screen.getByRole("group", { name: "Remove 10.0.0.20:11434?" })).getByRole("button", { name: "Remove" }));
+  expect(await screen.findByText("10.0.0.20:11434 was no longer on the list.")).toBeVisible();
+  expect(fake.egressAllowlist).toHaveLength(2);
 });

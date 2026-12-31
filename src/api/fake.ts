@@ -25,7 +25,7 @@ import { sha256Hex } from "./sha256";
 import { RUN_STATUSES, isRunOver } from "./runs";
 import type { components } from "./schema";
 import type { LiveVersionFields } from "./liveVersion";
-import { addressOf, admits, neverAllowed, ROUTE_KINDS, sameAddress, type EgressEntry } from "./egress";
+import { addressOf, admits, neverAllowed, normalTarget, OFFERED_ROUTE_KINDS, publicAddress, sameAddress, type EgressEntry } from "./egress";
 
 type Schemas = components["schemas"];
 type PendingSchemas = Schemas;
@@ -2911,9 +2911,11 @@ export class FakeApi {
    * endpoint and the protocol.
    */
   /**
-   * `updateEgressAllowlist`: the whole list, each entry as the kernel's `EgressAllowlistEntry` validates it (extra fields
-   * refused; target 1-253 characters, never a loopback, link-local or metadata address; one port 1-65535; workspace ids
-   * or `"all"`; at least one route kind and no repeats; a reason of 1-200 characters). Anything else is
+   * `updateEgressAllowlist`: the whole list, each entry as the kernel's `EgressAllowlistEntry` and the runner validate it
+   * (extra fields refused; target 1-253 characters in its own form: lower case, no trailing dot, no brackets, no
+   * wildcard; never a loopback, link-local or metadata address, and an IP target only inside a private range; one port
+   * 1-65535; ids of workspaces that exist, or `"all"`; at least one route kind, no repeats, and not `mail`, which the
+   * runner refuses until its migration lands; a reason of 1-200 characters). Anything else is
    * `egress.allowlist_entry_invalid` and nothing is stored, as the runner answers it.
    */
   private updateEgressAllowlist(req: RecordedRequest): Response {
@@ -2924,10 +2926,12 @@ export class FakeApi {
     for (const e of entries as Record<string, unknown>[]) {
       if (typeof e !== "object" || e === null || Object.keys(e).some((k) => !keys.includes(k))) return invalid();
       const { target, port, tenants, route_kinds: kinds, reason } = e;
-      if (typeof target !== "string" || target.length < 1 || target.length > 253 || target.includes("*") || neverAllowed(target)) return invalid();
+      if (typeof target !== "string" || target.length < 1 || target.length > 253 || target.includes("*") || target !== normalTarget(target) || target.includes("[")) return invalid();
+      if (neverAllowed(target) || publicAddress(target)) return invalid();
       if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) return invalid();
-      if (tenants !== "all" && (!Array.isArray(tenants) || tenants.length === 0 || tenants.some((x) => typeof x !== "string" || !x.startsWith("ten_")))) return invalid();
-      if (!Array.isArray(kinds) || kinds.length === 0 || new Set(kinds).size !== kinds.length || kinds.some((k) => !(ROUTE_KINDS as readonly unknown[]).includes(k))) return invalid();
+      const known = new Set(Object.values(this.tenants).map((t) => t.id));
+      if (tenants !== "all" && (!Array.isArray(tenants) || tenants.length === 0 || tenants.some((x) => typeof x !== "string" || !known.has(x)))) return invalid();
+      if (!Array.isArray(kinds) || kinds.length === 0 || new Set(kinds).size !== kinds.length || kinds.some((k) => !(OFFERED_ROUTE_KINDS as readonly unknown[]).includes(k))) return invalid();
       if (typeof reason !== "string" || reason.length < 1 || reason.length > 200) return invalid();
     }
     this.egressAllowlist = (entries as EgressEntry[]).map((e) => ({ ...e, tenants: e.tenants === "all" ? "all" : [...e.tenants], route_kinds: [...e.route_kinds] }));

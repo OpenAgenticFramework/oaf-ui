@@ -52,6 +52,8 @@ test("an entry is added and removed, the whole list written back each time (oaf-
   await expect(page.getByText("10.0.0.20:11434 was removed.")).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table).not.toContainText("10.0.0.20:11434");
+  // The keyboard focus is on the next row's Remove, not lost to the page.
+  await expect(page.getByRole("button", { name: "Remove 10.0.8.0/24:443" })).toBeFocused();
 });
 
 test("localhost is refused at the field while it is typed, and Add stays off (oaf-ui#377)", async ({ page }) => {
@@ -70,7 +72,7 @@ for (const theme of ["light", "dark"] as const) {
     await visitEgress(page, `&theme=${theme}`);
     await inTheme(page, theme);
     await expect(page.getByRole("table").getByRole("row")).toHaveCount(3);
-    await page.getByText("6 more route kinds").click();
+    await page.getByText("5 more route kinds").click();
     await settled(page);
     expect(await axe(page), theme).toEqual([]);
   });
@@ -93,5 +95,17 @@ test.describe("in Spanish on a 390 px phone (oaf-ui#377)", () => {
     await expect(question).toContainText("Las llamadas a esa dirección se rechazarán desde ahora");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(await axe(page)).toEqual([]);
+  });
+
+  test("at 200 % text the address and port fields stack instead of squeezing each other (review of #425)", async ({ page }) => {
+    await visitEgress(page, "&theme=light&lang=es", true);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await settled(page);
+    const address = (await page.getByLabel("Dirección").boundingBox())!;
+    const port = (await page.getByLabel("Puerto").boundingBox())!;
+    // Port sits below Address, and Address keeps a usable width.
+    expect(port.y).toBeGreaterThanOrEqual(address.y + address.height);
+    expect(address.width).toBeGreaterThan(200);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });

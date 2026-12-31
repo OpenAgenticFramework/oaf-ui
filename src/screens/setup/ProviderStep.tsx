@@ -30,7 +30,8 @@
  * kinds `provider` and `key_test`. It is added here rather than linked to: the operator console is not open during
  * setup. Allowing it then tests again; a test that still fails says the list is no longer the cause. A loopback or
  * link-local address gets no offer, because the runner refuses those before it reads the list (M10) and an entry would
- * change nothing; it is told to use the provider's network address instead.
+ * change nothing; it is told to use the provider's network address instead. Nor does a public IP address: it needs no
+ * entry and the kernel takes none for it, so the step says the list is not the cause.
  *
  * **One message for one refusal.** That the provider was saved and a retry replaces it is said inside the error, not in a
  * second banner below it, so the refusal, what it left behind and the offer read as two blocks and not three.
@@ -54,7 +55,7 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, ShieldBan } from "lucide-react";
-import { addressOf, admits, changeAllowlist, neverAllowed, PROVIDER_ROUTE_KINDS, sameAddress } from "../../api/egress";
+import { addressOf, admits, changeAllowlist, neverAllowed, PROVIDER_ROUTE_KINDS, publicAddress, sameAddress } from "../../api/egress";
 import { walkPages } from "../../api/paging";
 import { TENANT_KEY, useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -258,7 +259,7 @@ export default function ProviderStep() {
 
   const address = unreachable === null ? null : addressOf(unreachable);
   /** The offer's button is the way on while it is shown, so the form's own submit steps back to secondary: one primary. */
-  const offerLeads = address !== null && !neverAllowed(address.host) && allowed !== `${address.host}:${address.port}`;
+  const offerLeads = address !== null && !neverAllowed(address.host) && !publicAddress(address.host) && allowed !== `${address.host}:${address.port}`;
 
   return (
     <>
@@ -382,7 +383,8 @@ export default function ProviderStep() {
 
 /**
  * What a refused test on a typed address offers (oaf-ui#377): the conditional entry and its button, the same address
- * still refused once allowed, or, for an address no entry can lift, what to type instead.
+ * still refused once allowed, for a public IP that the list is not the cause, or, for an address no entry can lift, what
+ * to type instead.
  */
 function EgressOffer({ host, port, still, busy, blocked, onAllow }: { host: string; port: number; still: boolean; busy: boolean; blocked: boolean; onAllow(): void }) {
   const t = useT();
@@ -393,6 +395,12 @@ function EgressOffer({ host, port, still, busy, blocked, onAllow }: { host: stri
     return (
       <Banner tone="warning" icon={ShieldBan} title={t("setup.provider.egress.never_title", { host })} data-testid="egress-offer" data-offer="never">
         <p>{t("setup.provider.egress.never_body")}</p>
+      </Banner>
+    );
+  if (publicAddress(host))
+    return (
+      <Banner tone="warning" title={t("setup.provider.egress.public_title", { host })} data-testid="egress-offer" data-offer="public">
+        <p>{t("setup.provider.egress.public_body")}</p>
       </Banner>
     );
   if (still)
