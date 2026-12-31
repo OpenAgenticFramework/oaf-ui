@@ -19,20 +19,26 @@ export function returnFocus(opener: HTMLElement | null): void {
 }
 
 /**
- * Puts the focus on the page's heading (`#main h1`, else the first h1 anywhere) and says whether it landed. The
- * heading is focusable from code only: it is not a stop in the tab order. Shared by a dialog's action that took its
- * opener away and by the shell after a route change (oaf-ui#95), where a screen reader announces the new page's
- * title. A heading the page keeps hidden (the previous page's, while the next one's code loads) cannot take the
- * focus, so it does not count: the answer is false until a visible one is there.
+ * Puts the focus on the page's heading (`#main h1`, else the first h1 anywhere) and says whether it landed on it,
+ * which is the heading. The heading is focusable from code only: it is not a stop in the tab order. Shared by a
+ * dialog's action that took its opener away and by the shell after a route change (oaf-ui#95), where a screen
+ * reader announces the new page's title.
+ *
+ * - A heading the page keeps hidden (the previous page's, while the next one's code loads) cannot take the focus,
+ *   so it does not count: the answer is `null` until a visible one is there.
+ * - `skip`: headings that belong to the page being left. On a history traversal that page is still shown when the
+ *   shell looks, and a focus given to it is lost when it goes.
+ * - `preventScroll`: Back and Forward keep the scroll position the browser restores.
  */
-export function focusPageHeading(): boolean {
-  const headings = document.querySelectorAll<HTMLElement>("#main h1");
-  for (const heading of headings.length > 0 ? headings : document.querySelectorAll<HTMLElement>("h1")) {
+export function focusPageHeading(options: { skip?: ReadonlySet<Element>; preventScroll?: boolean } = {}): HTMLElement | null {
+  const inMain = document.querySelectorAll<HTMLElement>("#main h1");
+  for (const heading of inMain.length > 0 ? inMain : document.querySelectorAll<HTMLElement>("h1")) {
+    if (options.skip?.has(heading)) continue;
     if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-    heading.focus();
-    if (document.activeElement === heading) return true;
+    heading.focus({ preventScroll: options.preventScroll });
+    if (document.activeElement === heading) return heading;
   }
-  return false;
+  return null;
 }
 
 /** Whether nothing has the focus: it fell to the body when what had it left the page. */
