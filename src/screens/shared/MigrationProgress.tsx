@@ -11,6 +11,7 @@
  *   few seconds (`migrationStore.ts`), and the one that finds them all passed makes the version.
  * - **Failed**: nothing was made. The failing tests are marked, and the reason to go ahead anyway is
  *   asked here, in line, never in a dialog.
+ * - **Already current** (oaf-ui#358): "This version is already on the current release.", nothing to do.
  * - **Made**, **missing pieces** or another **refusal**: said here, until the person closes it.
  *
  * One polite live region, mounted empty, says each change of phase. The lines' outcomes come from
@@ -20,7 +21,7 @@
  * Failed once they are done.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpCircle, CheckCircle2, CircleCheck, LoaderCircle, XCircle } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, CircleCheck, Info, LoaderCircle, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
@@ -86,6 +87,8 @@ function announcement(t: ReturnType<typeof useT>, state: MigrationState): string
       return t("migrate_generation.done", { version: state.made, source: version });
     case "missing":
       return t("migrate_generation.announce_missing", { version });
+    case "current":
+      return t("migrate_generation.announce_current", { version });
     case "error":
       return t("migrate_generation.announce_error", { version });
   }
@@ -141,7 +144,9 @@ function Progress({
     ? t("migrate_generation.tests_title")
     : phase === "made"
       ? t("migrate_generation.made_title", { version })
-      : t("migrate_generation.progress_title", { version });
+      : phase === "current"
+        ? t("migrate_generation.current_title", { version })
+        : t("migrate_generation.progress_title", { version });
 
   return (
     <section aria-labelledby={`${id}-title`} className="grid gap-3 border-b border-border pb-4 text-sm" data-testid="migration-progress" data-phase={phase}>
@@ -212,6 +217,13 @@ function Progress({
           </ul>
         </Banner>
       )}
+      {phase === "current" && (
+        // Nothing to do, not a failure (oaf-ui#358): the version is on the release the server runs.
+        <p className="flex items-start gap-inline-xs">
+          <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-fg-muted" />
+          {t("migrate_generation.already_current")}
+        </p>
+      )}
       {state.error && <ApiErrorMessage error={state.error} />}
       {outcomes.isError && <ApiErrorMessage error={asErrorBody(outcomes.error)} />}
       {failedTitle && (
@@ -253,7 +265,7 @@ function Progress({
           </p>
         </div>
       )}
-      {(phase === "made" || phase === "missing" || phase === "error") && (
+      {(phase === "made" || phase === "missing" || phase === "current" || phase === "error") && (
         <div className="flex flex-wrap gap-2">
           {phase === "error" && (
             <Button size="sm" variant="secondary" onClick={() => retryMigration(target)}>

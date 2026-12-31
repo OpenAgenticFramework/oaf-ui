@@ -1389,6 +1389,14 @@ if (params.has("migration_tests")) {
   };
 }
 
+// `?already_current` (oaf-ui#358): every move to the current release is refused the way the service
+// refuses a version that is already on it (`request.validation`, `details.field = "target_generation"`).
+if (params.has("already_current")) {
+  const refusal = { status: 422, code: "request.validation", details: { field: "target_generation" } };
+  fake.agentMigrationRefusal = refusal;
+  fake.workflows.migrationRefusal = refusal;
+}
+
 // `?hold_version_read` (oaf-ui#340): every read of a published version waits for
 // `window.__oafReleaseVersionRead()`, so a spec can type and press Send before the agent page knows
 // whether that version remembers the conversation.
