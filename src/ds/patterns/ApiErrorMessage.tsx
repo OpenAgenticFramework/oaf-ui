@@ -115,13 +115,14 @@ export function isNetworkError(error: ApiErrorBody): boolean {
  * the only way on is Start again (a wizard with no retry), `setup` while OAF is being installed (the person reading it
  * is the one who runs OAF, so the service's logs are the next place to look).
  *
- * `children` add what the caller knows beyond the code, inside the same alert (the run page puts the
+ * `lead` is what the caller says first, inside the same alert, so a screen reader hears it with the message (the agent
+ * a refusal is about, when several are listed). `children` add what the caller knows beyond the code, inside the same alert (the run page puts the
  * step a run failed at and its own words there, OpenAgenticFramework#652).
  *
  * Feedback states (error B): it arrives once (`fb-enter`) and its icon pops. A network failure is the
  * offline variant (amber, WifiOff, "what you entered is still here"), not a red refusal: nothing was refused.
  */
-export function ApiErrorMessage({ error, nextStep = "try_again", children }: { error: ApiErrorBody; nextStep?: UnknownErrorNextStep; children?: ReactNode }) {
+export function ApiErrorMessage({ error, nextStep = "try_again", lead, children }: { error: ApiErrorBody; nextStep?: UnknownErrorNextStep; lead?: ReactNode; children?: ReactNode }) {
   const t = useT();
   const [showRef, setShowRef] = useState(false);
   const { text, known, secret, requestId, offline } = useApiErrorText(error);
@@ -137,6 +138,7 @@ export function ApiErrorMessage({ error, nextStep = "try_again", children }: { e
     >
       <Icon aria-hidden className={cn("fb-pop mt-0.5 size-4 shrink-0", offline && "text-offline")} />
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
+        {lead}
         <p className={offline ? "font-medium" : undefined}>{text}</p>
         {offline && <p className="text-fg-muted">{t("ds.offline.action_body")}</p>}
         {!known && !offline && (
