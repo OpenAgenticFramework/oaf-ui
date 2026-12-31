@@ -749,17 +749,55 @@ for (const [lang, words] of [
       const seen = await seenOf(target);
       return seen.hit && seen.visibleHeight >= Math.min(seen.height, seen.roomHeight) - 0.5 && seen.visibleWidth >= Math.min(seen.width, seen.roomWidth) - 0.5;
     };
-    // The window has no sideways scroll of its own, and the panel's head leaves room for something under it.
-    const room = await region.getByRole("tabpanel").evaluate((el) => el.getBoundingClientRect().height);
-    test.info().annotations.push({ type: "view", description: `844x390 200 % ${lang}: the view under the head is ${Math.round(room)} px` });
-    // By scrolling: a wheel over the panel brings the request's title and both buttons into view.
+    const view = region.getByRole("tabpanel");
+    const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const state = () =>
+      page.evaluate(() => {
+        const panelEl = document.querySelector<HTMLElement>(".oaf-rpanel")!;
+        const viewEl = document.querySelector<HTMLElement>(".oaf-panel-view:not([hidden])")!;
+        return {
+          panelScroll: panelEl.scrollTop,
+          panelRoom: panelEl.scrollHeight - panelEl.clientHeight,
+          viewRoom: viewEl.scrollHeight - viewEl.clientHeight,
+          viewHeight: viewEl.getBoundingClientRect().height,
+          sideways: Math.max(panelEl.scrollWidth - panelEl.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        };
+      });
+    // The panel is the one scroller: it scrolls, and the view under the head does not scroll on its own, has room for
+    // its floor (8 rem), and nothing runs sideways.
+    const at = await state();
+    test.info().annotations.push({ type: "view", description: `844x390 200 % ${lang}: the view is ${Math.round(at.viewHeight)} px, the panel scrolls ${Math.round(at.panelRoom)} px` });
+    expect(at.panelRoom, "the panel scrolls").toBeGreaterThan(0);
+    expect(at.viewHeight, "the view keeps its 8 rem floor").toBeGreaterThanOrEqual(8 * rem - 0.5);
+    expect(at.viewRoom, "the view is not a second scroller").toBeLessThanOrEqual(1);
+    expect(at.sideways, "nothing runs sideways").toBeLessThanOrEqual(0);
+    const wheelUntilWhole = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      for (let i = 0; i < 40 && !((await whole(approve)) && (await whole(reject))); i++) await page.mouse.wheel(0, 60);
+    };
+    // By scrolling, from the head: a wheel over the panel brings both buttons into view.
     const box = (await region.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 40 && !((await whole(approve)) && (await whole(reject))); i++) await page.mouse.wheel(0, 120);
-    expect(await whole(approve), "Approve is whole after scrolling").toBe(true);
-    expect(await whole(reject), "Reject is whole after scrolling").toBe(true);
-    // By keyboard: Tab to Approve from the card, and focus is where it can be seen.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await wheelUntilWhole(box.x + box.width / 2, box.y + 60);
+    expect(await whole(approve), "Approve is whole after scrolling over the head").toBe(true);
+    expect(await whole(reject), "Reject is whole after scrolling over the head").toBe(true);
+    // By scrolling, over the view with the panel half way: the wheel keeps moving the panel (it was trapped by a second
+    // scroller, and Approve stayed off screen).
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".oaf-rpanel")!.scrollTop = 150;
+    });
+    expect(await whole(approve), "Approve starts off screen with the panel half way").toBe(false);
+    const viewBox = (await view.boundingBox())!;
+    const [over, panelBefore] = [{ x: viewBox.x + viewBox.width / 2, y: Math.min(viewBox.y + 40, 380) }, (await state()).panelScroll];
+    await wheelUntilWhole(over.x, over.y);
+    expect((await state()).panelScroll, "the wheel over the view moved the panel").toBeGreaterThan(panelBefore);
+    expect(await whole(approve), "Approve is whole after scrolling over the view").toBe(true);
+    expect(await whole(reject), "Reject is whole after scrolling over the view").toBe(true);
+    // By keyboard, from the top: the panel and the view at 0, focus on the card, Tab to Approve, and focus can be seen.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".oaf-rpanel")!.scrollTop = 0;
+      document.querySelectorAll<HTMLElement>(".oaf-panel-view").forEach((el) => (el.scrollTop = 0));
+    });
+    expect(await whole(approve), "Approve is off screen before Tab").toBe(false);
     await request.focus();
     let focused = false;
     for (let i = 0; i < 20 && !focused; i++) {
