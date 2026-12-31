@@ -131,7 +131,8 @@
         "paused": "Paused",
         "paused_note": "Won’t start runs until triggers start again.",
         "stopped": "Stopped",
-        "stopped_note": "Won’t start runs until it is started again in Triggers."
+        "stopped_note": "Won’t start runs until it is started again in Triggers.",
+        "agent_unpublished": "Agent not published"
       },
       "run_picker": {
         "picker": "Run on the canvas",
@@ -306,7 +307,8 @@
         "paused": "En pausa",
         "paused_note": "No iniciará ejecuciones hasta que los activadores vuelvan a iniciarse.",
         "stopped": "Detenido",
-        "stopped_note": "No iniciará ejecuciones hasta que vuelva a iniciarse en Activadores."
+        "stopped_note": "No iniciará ejecuciones hasta que vuelva a iniciarse en Activadores.",
+        "agent_unpublished": "Agente sin publicar"
       },
       "run_picker": {
         "picker": "Ejecución en el lienzo",

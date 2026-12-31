@@ -27,6 +27,11 @@
  *   second one's effect. Every take waits for a release of the same workflow that is still on its way, so the
  *   release can never land after the take and leave the new editor without the lock it was given.
  *
+ * - **Publish outside Edit takes the lock for itself** (oaf-ui#173): a published workflow's next version can be
+ *   published from Run, Runs or Versions while nobody holds its lock. `edit` takes it (and says whether it did,
+ *   so a lock somebody else got first opens nothing), and `release` gives it back when the publish step is
+ *   cancelled. A publish gives it back by itself (the live version moves on, below).
+ *
  * Whether to offer `takeOver` (`takeOverWorkflowLock`, a tenant admin, audited) is the caller's
  * decision from `listRoles`; the service decides the call either way.
  */
@@ -55,7 +60,13 @@ export interface WorkflowEditLock {
   /** Bumped each time this person starts holding the lock: a new edit session, read fresh. */
   session: number;
   lost(holder: string | null): void;
-  edit(): Promise<void>;
+  /** Takes the lock; `true` once this person holds it, `false` when it was refused (somebody else got it first). */
+  edit(): Promise<boolean>;
+  /**
+   * Gives back a published workflow's lock this person holds (the publish step taken outside Edit, cancelled):
+   * the page goes back to viewing, and leaving editing releases the lock. Nothing for a draft or without the lock.
+   */
+  release(): void;
   takeOver(): Promise<void>;
   takeOverError: ApiErrorBody | null;
 }
@@ -268,11 +279,19 @@ export function useWorkflowEditLock(
       const body = asErrorBody(error);
       setState({ kind: "read_only", holder: holderOf(body), error: body.error.code === "workflow.locked" ? null : body, free: false });
       readInFull.current = true;
-      return;
+      return false;
     }
     editing(data);
+    return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, workflowId]);
+
+  // Leaving editing ends the session: the renewal effect stops and its cleanup releases the lock, as a publish does.
+  const release = useCallback(() => {
+    if (!published) return;
+    generation.current += 1;
+    setState((s) => (s?.kind === "editing" ? null : s));
+  }, [published]);
 
   const takeOver = useCallback(async () => {
     setTakeOverError(null);
@@ -286,7 +305,7 @@ export function useWorkflowEditLock(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, workflowId]);
 
-  return { state, session, lost, edit, takeOver, takeOverError };
+  return { state, session, lost, edit, release, takeOver, takeOverError };
 }
 
 /** An unexpired lock somebody other than `me` holds, else `null`. */
