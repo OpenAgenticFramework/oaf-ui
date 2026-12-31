@@ -10,6 +10,7 @@
         "usage": "Usage",
         "alerts": "Alerts",
         "notifications": "Notifications",
+        "keys": "API keys",
         "security": "Security",
         "danger": "Delete workspace"
       },
@@ -32,6 +33,7 @@
         "usage": "Uso",
         "alerts": "Alertas",
         "notifications": "Notificaciones",
+        "keys": "Claves de API",
         "security": "Seguridad",
         "danger": "Eliminar el espacio de trabajo"
       },

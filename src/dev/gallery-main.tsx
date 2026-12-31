@@ -1118,6 +1118,16 @@ if (params.has("alert_rules")) {
   const rule = fake.plantAlertRule({ condition: "workflow_failed", target: ["owner", "admin"] });
   fake.plantAlert(rule, { times: 3 });
 }
+// `?api_keys` plants Settings → API keys (oaf-ui#23) in each state: one active and used, one that ends in nine
+// days, one expired and one revoked.
+if (params.has("api_keys")) {
+  const day = 24 * 60 * 60_000;
+  const now = Date.now();
+  fake.apiKeys.plant({ name: "Nightly export", role: "builder", last_used_at: new Date(now - 2 * 60 * 60_000).toISOString() });
+  fake.apiKeys.plant({ name: "CI deploy", role: "admin", expires_at: new Date(now + 9.5 * day).toISOString(), last_used_at: new Date(now - day).toISOString() });
+  fake.apiKeys.plant({ name: "Old Zapier", role: "operator", expires_at: new Date(now - 30 * day).toISOString() });
+  fake.apiKeys.plant({ name: "Ana's test", role: "builder", revoked: true });
+}
 // `?usage` seeds what Settings → Usage totals: two providers, a published agent's calls (one of
 // them unpriced), a workflow's call, a platform key test, and one call from forty days ago that
 // only "All time" reaches. `?spend_limit=passed` adds a monthly soft limit this month's spend has

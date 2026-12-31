@@ -4,7 +4,7 @@
 /**
  * **Workspace settings by address** (oaf-ui#109; audit W7). One page, `Workspace settings`, with its
  * sections as links like Connections' (`ConnectionsFrame`): General · Models · Runs · Web access · Usage · Alerts ·
- * Notifications · Security · Delete workspace, each at its own address so a link, a reload, a new tab
+ * Notifications · API keys · Security · Delete workspace, each at its own address so a link, a reload, a new tab
  * and the browser's history all land on the same one, and `aria-current` says which is open.
  *
  * It used to be one 2,200-px page of inline forms and link cards to sub-pages that each had their own
@@ -13,7 +13,8 @@
  *
  * **A section a person may not use is left out**, never shown disabled, by the same actions the
  * sections were gated on before: Models `provider.read`, Usage `usage.read`, Alerts `alert.read`,
- * Notifications `notification_settings.manage`, Security for admins and owners (require two-factor)
+ * Notifications `notification_settings.manage`, API keys for admins and owners (M01 lets nobody else list or make one,
+ * oaf-ui#23), Security for admins and owners (require two-factor)
  * or whoever holds `assistant.settings.manage` (acting without asking), Delete `tenancy.delete`. Its
  * address opens General instead, so no read of a section somebody cannot use ever starts.
  * An address that names no section at all (`/settings/nope`) is not that case: it shows the not-found page
@@ -22,7 +23,7 @@
  * **The sections are a side list from 960 px**, one row of links that scrolls sideways below that
  * (oaf-ui#135). **Widths follow the mockups' layouts** (CONTRIBUTING-SCREENS.md): the frame is the list
  * width (1040 px) so the side list and a section fit side by side; the forms keep to the content width
- * (760 px) and the two sections whose main component is a table (Usage, Alerts) take the rest of the
+ * (760 px) and the sections whose main component is a table (Usage, Alerts, API keys) take the rest of the
  * row. The frame is centred in the work area and stays put from one section to the next.
  *
  * **A deleted workspace shows that, on every section**: nothing in it can be changed any more, and
@@ -60,7 +61,10 @@ addCatalogue(settingsWords);
  */
 const RequireTwoFactor = lazyRoute(() => import("./RequireTwoFactor"));
 
-export type SettingsSection = "general" | "models" | "runs" | "web" | "usage" | "alerts" | "notifications" | "security" | "danger";
+/** Settings → API keys (oaf-ui#23): loaded when this section draws it, with its own catalogue. */
+const ApiKeys = lazyRoute(() => import("./ApiKeys"));
+
+export type SettingsSection = "general" | "models" | "runs" | "web" | "usage" | "alerts" | "notifications" | "keys" | "security" | "danger";
 
 /** M04: the model defaults are read with this and changed with `provider.manage`. */
 const PROVIDER_READ = "provider.read";
@@ -75,6 +79,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSection; path: string }[] = [
   { id: "usage", path: "/settings/usage" },
   { id: "alerts", path: "/settings/alerts" },
   { id: "notifications", path: "/settings/notifications" },
+  { id: "keys", path: "/settings/api-keys" },
   { id: "security", path: "/settings/security" },
   { id: "danger", path: "/settings/danger" },
 ];
@@ -95,6 +100,7 @@ function useSections(): Set<SettingsSection> {
     usage: actions.has(USAGE_READ),
     alerts: actions.has(ALERT_READ),
     notifications: actions.has(NOTIFICATION_SETTINGS_MANAGE),
+    keys: mayInvite(me.role),
     security: mayInvite(me.role) || actions.has(ASSISTANT_SETTINGS_MANAGE),
     danger: actions.has(DELETE_ACTION),
   };
@@ -136,6 +142,12 @@ function Section({ id }: { id: SettingsSection }) {
       return <AlertRules />;
     case "notifications":
       return <ChatAdapterSettings />;
+    case "keys":
+      return (
+        <Suspense fallback={<RouteFallback />}>
+          <ApiKeys />
+        </Suspense>
+      );
     case "security":
       return (
         <>
@@ -154,7 +166,7 @@ function Section({ id }: { id: SettingsSection }) {
 }
 
 /** Sections whose main component is a table: the list width. The rest, forms: the content width. */
-const LIST_WIDTH: ReadonlySet<SettingsSection> = new Set(["usage", "alerts"]);
+const LIST_WIDTH: ReadonlySet<SettingsSection> = new Set(["usage", "alerts", "keys"]);
 
 /**
  * The page, its sections as a side list from 960 px and one row that scrolls sideways below that

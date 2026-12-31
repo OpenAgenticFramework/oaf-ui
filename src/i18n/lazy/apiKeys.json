@@ -1,0 +1,150 @@
+{
+  "en": {
+    "apiKeys": {
+      "title": "API keys",
+      "intro": "A key lets a script or another system use OAF's API in this workspace, with the role you give it.",
+      "new": "New key",
+      "caption": "API keys in this workspace",
+      "footnote": "A key lasts at most a year. Its value is shown only when it is made.",
+      "empty_title": "No API keys yet",
+      "empty_body": "Make one so a script, an integration or an app can use OAF for you. Pick the lowest role that is enough.",
+      "stale": "This list may be out of date.",
+      "column": {
+        "name": "Name",
+        "role": "Role",
+        "expires": "Expires",
+        "last_used": "Last used",
+        "state": "State",
+        "actions": "Actions"
+      },
+      "never": "Never",
+      "state": {
+        "active": "Active",
+        "expires_today": "Expires today",
+        "expires_soon_one": "Expires in {count} day",
+        "expires_soon_other": "Expires in {count} days",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "role": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "builder": "Builder",
+        "operator": "Operator",
+        "viewer": "Viewer"
+      },
+      "replace": "Replace",
+      "replace_named": "Replace {name}",
+      "revoke": "Revoke",
+      "revoke_named": "Revoke {name}",
+      "form": {
+        "title": "New key",
+        "name": "Name",
+        "name_help": "To recognise it later, for example where it is used.",
+        "name_needed": "Give the key a name.",
+        "role": "Role",
+        "role_help": "What the key may do. Up to your own role: {role}.",
+        "expires": "Expires",
+        "in_30": "In 30 days",
+        "in_90": "In 90 days",
+        "in_365": "In 1 year",
+        "on_date": "On a date",
+        "date": "Date",
+        "expires_on": "Expires on {date}. A key lasts at most a year.",
+        "date_needed": "Choose a date between tomorrow and one year from today.",
+        "create": "Create key"
+      },
+      "once": {
+        "title": "Copy this key now. It is shown only once.",
+        "label": "API key",
+        "copy": "Copy the key",
+        "saved": "I've saved it",
+        "use": "Send it with every call as",
+        "header": "Authorization: Bearer …",
+        "replaced": "New key for “{name}”. The old key keeps working until you revoke it: change the key where it is used, then revoke the old one.",
+        "revoke_old": "Revoke the old one",
+        "keep_both": "Keep both for now",
+        "old_revoked": "The old key is revoked."
+      },
+      "revoke_dialog": {
+        "title": "Revoke “{name}”?",
+        "body": "Anything using it stops working at once. This cannot be undone.",
+        "submit": "Revoke key"
+      }
+    }
+  },
+  "es": {
+    "apiKeys": {
+      "title": "Claves de API",
+      "intro": "Una clave deja que un script u otro sistema use la API de OAF en este espacio de trabajo, con el rol que le des.",
+      "new": "Nueva clave",
+      "caption": "Claves de API de este espacio de trabajo",
+      "footnote": "Una clave dura como máximo un año. Su valor se muestra solo al crearla.",
+      "empty_title": "Aún no hay claves de API",
+      "empty_body": "Crea una para que un script, una integración o una app use OAF por ti. Elige el rol más bajo que le baste.",
+      "stale": "Puede que esta lista no esté al día.",
+      "column": {
+        "name": "Nombre",
+        "role": "Rol",
+        "expires": "Vence",
+        "last_used": "Último uso",
+        "state": "Estado",
+        "actions": "Acciones"
+      },
+      "never": "Nunca",
+      "state": {
+        "active": "Activa",
+        "expires_today": "Vence hoy",
+        "expires_soon_one": "Vence en {count} día",
+        "expires_soon_other": "Vence en {count} días",
+        "expired": "Vencida",
+        "revoked": "Revocada"
+      },
+      "role": {
+        "owner": "Propietario",
+        "admin": "Administrador",
+        "builder": "Creador",
+        "operator": "Operador",
+        "viewer": "Lector"
+      },
+      "replace": "Reemplazar",
+      "replace_named": "Reemplazar {name}",
+      "revoke": "Revocar",
+      "revoke_named": "Revocar {name}",
+      "form": {
+        "title": "Nueva clave",
+        "name": "Nombre",
+        "name_help": "Para reconocerla después, por ejemplo dónde se usa.",
+        "name_needed": "Ponle un nombre a la clave.",
+        "role": "Rol",
+        "role_help": "Lo que la clave puede hacer. Hasta tu propio rol: {role}.",
+        "expires": "Vence",
+        "in_30": "En 30 días",
+        "in_90": "En 90 días",
+        "in_365": "En 1 año",
+        "on_date": "En una fecha",
+        "date": "Fecha",
+        "expires_on": "Vence el {date}. Una clave dura como máximo un año.",
+        "date_needed": "Elige una fecha entre mañana y dentro de un año.",
+        "create": "Crear clave"
+      },
+      "once": {
+        "title": "Copia esta clave ahora. Se muestra solo una vez.",
+        "label": "Clave de API",
+        "copy": "Copiar la clave",
+        "saved": "Ya la guardé",
+        "use": "Envíala en cada llamada como",
+        "header": "Authorization: Bearer …",
+        "replaced": "Nueva clave para «{name}». La anterior sigue funcionando hasta que la revoques: cambia la clave donde se usa y luego revoca la anterior.",
+        "revoke_old": "Revocar la anterior",
+        "keep_both": "Mantener ambas por ahora",
+        "old_revoked": "La clave anterior está revocada."
+      },
+      "revoke_dialog": {
+        "title": "¿Revocar «{name}»?",
+        "body": "Lo que la use deja de funcionar en el acto. No se puede deshacer.",
+        "submit": "Revocar clave"
+      }
+    }
+  }
+}
