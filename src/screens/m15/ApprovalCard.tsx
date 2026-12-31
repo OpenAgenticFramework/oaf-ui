@@ -229,7 +229,7 @@ export function ApprovalCard({
         <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
       </Disclosure>
       {answer.error && <AnswerError error={answer.error} />}
-      <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
+      <div data-sticky-actions={stickyActions ? "" : undefined} className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
         {stale && onAskAgain && (
           <Button
             size="sm"

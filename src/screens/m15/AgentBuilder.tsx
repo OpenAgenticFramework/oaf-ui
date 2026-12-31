@@ -81,14 +81,14 @@ import { AssistantChat } from "./AssistantChat";
 import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
-import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
+import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, refusedApprovals, type Change } from "./BuilderLog";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
 import { discardMenuKey, discardOffer, DiscardBuild } from "./DiscardBuild";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./builderChanges";
 import { modelFailureOf } from "./modelFailure";
-import { useRunPendingActions } from "./runPendingActions";
+import { useQueuedPublish, useRunPendingActions } from "./runPendingActions";
 import { ASSISTANT_CONVERSE, approvalRulesOf, turnsKey, type Conversation } from "./assistant";
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
@@ -184,11 +184,14 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
    * assistant has gone on (its log moved and it waits on nothing) without one: its log says why.
    */
   const [publishing, setPublishing] = useState<{ version: number | null; moved: number } | null>(null);
+  // An approved publish not yet carried out, however it was approved (its card here, or the Needs you page).
+  const refused = useMemo(() => refusedApprovals(lines), [lines]);
+  const queuedPublish = useQueuedPublish(conversation.run_id, agentId, { events, moved, stopped, refused, pollMs });
   const agentRead = useQuery({
     queryKey: [...profileKey(agentId ?? ""), "builder", moved],
     enabled: agentId !== null,
     placeholderData: (previous) => previous,
-    refetchInterval: publishing ? pollMs : false,
+    refetchInterval: publishing || queuedPublish ? pollMs : false,
     // Gone (404) is an answer, null; any other refusal is a failed read, so Discard never takes it for
     // "nothing built" (`discardOffer`).
     queryFn: async () => {
@@ -258,6 +261,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     const wentOn = moved > publishing.moved && !agentRead.isPlaceholderData && busy === null && !waiting;
     if (versionExists || wentOn || ended) setPublishing(null);
   }
+  const isPublishing = !ended && (publishing !== null || queuedPublish);
 
   // The panel.
   const [tab, setTabState] = useState<TabId>("assistant");
@@ -336,8 +340,8 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 
   // Publish asks the assistant, so it needs the box: not while a card is up (Approve is the primary
   // then), not while a turn runs, not once the agent is published with nothing new.
-  const offerPublish = built !== null && maySend && !ended && !waiting && publishing === null && (!published || unpublished);
-  const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
+  const offerPublish = built !== null && maySend && !ended && !waiting && !isPublishing && (!published || unpublished);
+  const done = built !== null && !ended && !waiting && !isPublishing && busy === null && lines.length > 0 && kept !== moved;
 
   const cards = connection ? (
     <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
@@ -356,7 +360,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     ))
   );
   // The requests sit above the box, in every size (proposal §3.5: "the approval over the composer"), as the
-  // workflow builder's: capped at 45 % of the view and scrolling inside, Approve and Reject at its foot.
+  // workflow builder's, Approve and Reject at its foot (`RequestsDock`).
   const pinned = waiting && (
     <RequestsDock ids={connection ? [connection.id] : requests.map((a) => a.id)}>{cards}</RequestsDock>
   );
@@ -365,9 +369,20 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   usePageTitle(name);
   const needsYou: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "needs-you" }] : [];
   const mayEdit = actions.has(AGENT_EDIT);
-  const below = built && (
+  // The state and Needs you sit in one row under the name, before the save state (oaf-ui#170): stacked beside
+  // the name they squeezed it to a word or two in the narrow panel. Needs you stays, as the only flag at the top
+  // while the panel is open (the ribbon shows only while it is closed).
+  const below = (
     <>
-      <BuilderStateLine state={publishing ? "publishing" : busy === "working" ? "working" : "saved"} />
+      <span data-testid="builder-badges" className="inline-flex flex-wrap items-center gap-inline-xs">
+        {built ? <AgentStateBadge state={built.state} version={built.current_version} unpublished={unpublished} /> : <AgentStateBadge state="draft" />}
+        {waiting && (
+          <span data-testid="needs-you">
+            <Badge tone="needs-you">{t("builder_canvas.needs_you")}</Badge>
+          </span>
+        )}
+      </span>
+      {built && <BuilderStateLine state={isPublishing ? "publishing" : busy === "working" ? "working" : "saved"} />}
       {offerPublish && (
         <div className="ms-auto">
           <Button data-testid="builder-publish" onClick={publish} disabledReason={busy === "working" ? t("builder_busy.publish_wait") : undefined} title={t("builder_canvas.publish_hint")}>
@@ -386,7 +401,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
       {runError && <ApiErrorMessage error={runError} />}
       {changes.isError && <ApiErrorMessage error={asErrorBody(changes.error)} />}
       {pending.isError && <ApiErrorMessage error={asErrorBody(pending.error)} />}
-      <LastStep lines={lines} approvalRules={approvalRules} onShow={showSteps} />
+      <LastStep lines={lines} approvalRules={approvalRules} working={busy === "working"} onShow={showSteps} />
       <div className="flex min-h-0 flex-1 flex-col">
         <AssistantChat
           conversation={conversation}
@@ -401,8 +416,9 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           // A line in the conversation, and the cards docked above the box.
           waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
           pinned={pinned || undefined}
+          pinnedKey={connection ? connection.id : requests.map((a) => a.id).join(" ")}
           footer={
-            publishing && built ? (
+            isPublishing && built ? (
               <AssistantWorking gerund={false} data-testid="builder-publishing" className="rounded-md border border-transparent bg-activity-bg p-3">
                 {t("ds.busy.publishing")}
                 <ThinkingDots /> <span className="font-normal text-fg">{t("builder_canvas.publishing_body", { name: built.name })}</span>
@@ -532,18 +548,8 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         header={
           <PanelHeader
             title={name}
-            badges={
-              <>
-                {built ? <AgentStateBadge state={built.state} version={built.current_version} unpublished={unpublished} /> : <AgentStateBadge state="draft" />}
-                {waiting && (
-                  <span data-testid="needs-you">
-                    <Badge tone="needs-you">{t("builder_canvas.needs_you")}</Badge>
-                  </span>
-                )}
-              </>
-            }
             actions={menu || undefined}
-            below={below || undefined}
+            below={below}
           />
         }
       />
