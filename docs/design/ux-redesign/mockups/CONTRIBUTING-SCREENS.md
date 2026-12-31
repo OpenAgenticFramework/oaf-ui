@@ -166,8 +166,9 @@ other state block carries `hidden`. mock.js only switches between them.
   attribute, outline badge + hand icon), never a status.
 - **Run statuses** (v1.7): Queued · Starting · **Working** · **Needs you** · **Done** · Failed · Cancelled · Timed out.
   Never "Running", "Succeeded", "Waiting", "In progress" or "Completed" as labels.
-- **"Try"** appears only in the action "Create and try" and in the retry action "Try again". Never a tab or
-  button called "Try" (v1.11: Chat on Draft replaces "Try draft").
+- **"Try"** appears only on the agent page's button **Try** (es: Probar), which opens **Chat** with the target set
+  to **Draft** and shows only while the agent is not published, and in the retry action "Try again". No tab is
+  called "Try", and no other button is (v1.11: Chat on Draft replaces "Try draft").
 - Spanish is the translation (the product ships en/es): Spanish copy and the Spanish fixture values live in
   the proposal §2 glossary, not in the screens.
 - Formats are en-US: 12-hour times ("10:32 AM"), a decimal point ("1.1 s"), a thousands comma ("2,140
