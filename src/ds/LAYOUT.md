@@ -136,6 +136,17 @@ page's left edge: the first row of a page keeps room beside the menu button, and
 the action's row, as the mockups' `.oaf-page-header__actions`. Pass the actions as one element (a `div` of buttons,
 or one button): that element is the row.
 
+**A header that is wrapped with other rows on a phone** (a title, a meta line and an action, as Runs): the wrapper is the
+page's first child, so the shell keeps the menu button's room (`--oaf-shell-offset`) for all of it, and the room grows
+with the text. Two hooks, both in `shell.css`, keep that from squeezing it:
+`data-phone-edge` on the action under the wrapped header gives that room back and takes the page's width (below
+600 px), as a header's own `action` does; `data-menu-drop` on the wrapper drops the whole block under the menu button
+once the page is under 12 rem wide (the page is a container named `menu-drop`, so its width in rem follows the text
+size; 12 rem leaves about 9 rem beside the button), and the action's icon marked `data-drop-icon` is hidden then so its
+words and count share a line. A 320 px phone is 18 rem wide at the default text size, so nothing moves there; text
+at 150 % drops it on a 320 px phone, 175 % on 390 px and 200 % up to about 430 px. Mark only a header whose words can be long (a Spanish title);
+`e2e/runs-header-large-text.spec.ts` is the check.
+
 ## A collection as cards: CardGrid
 
 A collection page whose items are things a person opens (a name, a status, a few facts) is a grid of cards
