@@ -91,7 +91,7 @@ import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdit
 import { clearRobotTaken, dropFromHistory, forgetLeft, noteRobotTaken } from "./robotSeeds";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
 import { ChatPanel, type ChatRequest, type FocusRequest, type FormRun } from "./ChatPanel";
-import { ASSISTANT_CONVERSE } from "../m15/assistant";
+import { mayBuildAgent } from "../m15/assistant";
 import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
@@ -1151,7 +1151,7 @@ export default function AgentProfile({
             )}
             {/* Only when the button will show, and its room kept while its code loads: the section list under it
                 does not move when it arrives, so a press on a section lands (oaf-ui#344). */}
-            {actions.has(ASSISTANT_CONVERSE) && actions.has("agent.edit") && (
+            {mayBuildAgent(actions) && (
               <div className="flex min-h-control-sm flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
                 <Suspense fallback={<span aria-hidden className="inline-block h-control-sm" />}>
                   <ChangeWithAssistantButton target={{ kind: "agent", id: agent.id }} />

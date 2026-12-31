@@ -7,7 +7,7 @@
  * (`undoAssistantChange`, oaf-api#529) included; the builders' change lists offer it.
  */
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useApi } from "../../api/react";
+import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
 
 export type AssistantStatus = components["schemas"]["NeedsProvider"] | components["schemas"]["ModelCannotUseTools"] | components["schemas"]["Ready"];
@@ -29,6 +29,14 @@ export const ASSISTANT_CONVERSE = "assistant.converse";
 export const ASSISTANT_PROFILE = "assistant.profile";
 export const AGENT_EDIT = "agent.edit";
 export const PROVIDER_MANAGE = "provider.manage";
+
+/**
+ * Who may build an agent with the assistant: `agent.edit` and `assistant.converse` together (the service
+ * decides each call either way). The one place the agent builder's gate is read: the builder's route
+ * (`AgentBuilder`), Home's start and the agent page's "Change with the assistant" all ask it.
+ */
+export const mayBuildAgent = (actions: ReadonlySet<string>) => actions.has(ASSISTANT_CONVERSE) && actions.has(AGENT_EDIT);
+export const useMayBuildAgent = () => mayBuildAgent(useMyActions());
 
 /** Where the workflow builder starts (oaf-ui#28): a sentence, then the split view under it. */
 export const BUILD_WORKFLOW_PATH = "/workflows/build";
