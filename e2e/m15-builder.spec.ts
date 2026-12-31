@@ -14,7 +14,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, openSection } from "./helpers";
-import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestInView, expectRequestReadable, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestInView, expectRequestReadable, newAgentModal, seenOf, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";
 const INBOX = "Sort the support inbox by urgency.";
@@ -721,6 +721,119 @@ test("on a laptop with text at 200 % the request keeps its floor and its Approve
   const title = (await card(page).getByRole("heading").first().boundingBox())!;
   expect(title.y >= 0 && title.y + Math.min(title.height, 40) <= 680, "the title starts on screen").toBe(true);
 });
+
+// ---- oaf-ui#405: text at 200 % in a short wide window (WCAG 1.4.10 Reflow): the request can be reached ----
+
+const WORDS200 = [
+  ["en", { panel: "Builder panel", name: /^Name/, description: /^Short description/, start: "Start with the assistant", approve: "Approve", reject: "Reject" }],
+  ["es", { panel: "Panel del constructor", name: /^Nombre/, description: /^Descripción corta/, start: "Empezar con el asistente", approve: "Aprobar", reject: "Rechazar" }],
+] as const;
+
+/** The builder at 200 % text in a window of this size, with the assistant's first request waiting in the panel. */
+async function buildAt200(page: Page, lang: "en" | "es", words: (typeof WORDS200)[number][1], width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&agent_builder&theme=light&lang=${lang}&at=${encodeURIComponent("/agents/build")}`);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const modal = page.getByRole("dialog");
+  await expect(modal).toBeVisible({ timeout: 15_000 });
+  await modal.getByRole("textbox", { name: words.name }).fill("Refund answers");
+  await modal.getByRole("textbox", { name: words.description }).fill(PLAIN);
+  await modal.getByRole("button", { name: words.start }).click();
+  await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
+  const region = page.getByRole("region", { name: words.panel });
+  const request = region.getByTestId("approval-card");
+  await expect(request).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  return { region, request, approve: request.getByRole("button", { name: words.approve }), reject: request.getByRole("button", { name: words.reject }) };
+}
+
+/** Whole where a person sees it, cut by no scroll around it, and a press on it lands on it. */
+async function isWhole(target: Locator) {
+  const seen = await seenOf(target);
+  return seen.hit && seen.visibleHeight >= Math.min(seen.height, seen.roomHeight) - 0.5 && seen.visibleWidth >= Math.min(seen.width, seen.roomWidth) - 0.5;
+}
+
+// Windows a little taller than 844 x 390 at 200 % (up to about 720 px): the panel's content is at its floor there too, and
+// the request must be on screen when it arrives, as it was on main (review of #414: it was left 2000 px down the panel).
+for (const [lang, words] of WORDS200) {
+  for (const [width, height] of [
+    [844, 600],
+    [844, 700],
+    [1280, 600],
+  ] as const) {
+    test(`at ${width} x ${height} with text at 200 % (${lang}) the request and Approve are on screen when it arrives`, async ({ page }) => {
+      const { request, approve, reject } = await buildAt200(page, lang, words, width, height);
+      expect(await isWhole(approve), "Approve is whole with no scrolling").toBe(true);
+      expect(await isWhole(reject), "Reject is whole with no scrolling").toBe(true);
+      expect((await seenOf(request.getByRole("heading").first())).hit, "the request's title can be seen").toBe(true);
+    });
+  }
+}
+
+for (const [lang, words] of WORDS200) {
+  test(`at 844 x 390 with text at 200 % (${lang}) the request, Approve and Reject can be reached by scrolling and by keyboard`, async ({ page }) => {
+    // Before: the panel's head filled the window, the view under it had 0 px, and the page clipped its overflow.
+    const { region, request, approve, reject } = await buildAt200(page, lang, words, 844, 390);
+    const whole = isWhole;
+    const view = region.getByRole("tabpanel");
+    const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const state = () =>
+      page.evaluate(() => {
+        const panelEl = document.querySelector<HTMLElement>(".oaf-rpanel")!;
+        const viewEl = document.querySelector<HTMLElement>(".oaf-panel-view:not([hidden])")!;
+        return {
+          panelScroll: panelEl.scrollTop,
+          panelRoom: panelEl.scrollHeight - panelEl.clientHeight,
+          viewRoom: viewEl.scrollHeight - viewEl.clientHeight,
+          viewHeight: viewEl.getBoundingClientRect().height,
+          sideways: Math.max(panelEl.scrollWidth - panelEl.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        };
+      });
+    // The panel is the one scroller: it scrolls, and the view under the head does not scroll on its own, has room for
+    // its floor (8 rem), and nothing runs sideways.
+    const at = await state();
+    test.info().annotations.push({ type: "view", description: `844x390 200 % ${lang}: the view is ${Math.round(at.viewHeight)} px, the panel scrolls ${Math.round(at.panelRoom)} px` });
+    expect(at.panelRoom, "the panel scrolls").toBeGreaterThan(0);
+    expect(at.viewHeight, "the view keeps its 8 rem floor").toBeGreaterThanOrEqual(8 * rem - 0.5);
+    expect(at.viewRoom, "the view is not a second scroller").toBeLessThanOrEqual(1);
+    expect(at.sideways, "nothing runs sideways").toBeLessThanOrEqual(0);
+    const wheelUntilWhole = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      for (let i = 0; i < 40 && !((await whole(approve)) && (await whole(reject))); i++) await page.mouse.wheel(0, 60);
+    };
+    // By scrolling, from the head: a wheel over the panel brings both buttons into view.
+    const box = (await region.boundingBox())!;
+    await wheelUntilWhole(box.x + box.width / 2, box.y + 60);
+    expect(await whole(approve), "Approve is whole after scrolling over the head").toBe(true);
+    expect(await whole(reject), "Reject is whole after scrolling over the head").toBe(true);
+    // By scrolling, over the view with the panel half way: the wheel keeps moving the panel (it was trapped by a second
+    // scroller, and Approve stayed off screen).
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".oaf-rpanel")!.scrollTop = 150;
+    });
+    expect(await whole(approve), "Approve starts off screen with the panel half way").toBe(false);
+    const viewBox = (await view.boundingBox())!;
+    const [over, panelBefore] = [{ x: viewBox.x + viewBox.width / 2, y: Math.min(viewBox.y + 40, 380) }, (await state()).panelScroll];
+    await wheelUntilWhole(over.x, over.y);
+    expect((await state()).panelScroll, "the wheel over the view moved the panel").toBeGreaterThan(panelBefore);
+    expect(await whole(approve), "Approve is whole after scrolling over the view").toBe(true);
+    expect(await whole(reject), "Reject is whole after scrolling over the view").toBe(true);
+    // By keyboard, from the top: the panel and the view at 0, focus on the card, Tab to Approve, and focus can be seen.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".oaf-rpanel")!.scrollTop = 0;
+      document.querySelectorAll<HTMLElement>(".oaf-panel-view").forEach((el) => (el.scrollTop = 0));
+    });
+    expect(await whole(approve), "Approve is off screen before Tab").toBe(false);
+    await request.focus();
+    let focused = false;
+    for (let i = 0; i < 20 && !focused; i++) {
+      await page.keyboard.press("Tab");
+      focused = await page.evaluate((name) => (document.activeElement as HTMLElement | null)?.textContent?.trim() === name, words.approve);
+    }
+    expect(focused, "Tab reaches Approve").toBe(true);
+    expect(await whole(approve), "the focused Approve can be seen").toBe(true);
+  });
+}
 
 // ---- Review of #399: focus is never hidden under the sticky actions, and a refused publish ends Publishing… ----
 

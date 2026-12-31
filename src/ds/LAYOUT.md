@@ -390,6 +390,14 @@ under the toggle; a button never shrinks below its icon and label, so at large t
 buttons on the next line share it.
 When the name's floor and the actions do not fit on one line (large text), the actions wrap to a second line at its
 end, never past the panel's edge; the agent's avatar shrinks to 20 px before it would leave.
+In a short window at large text the head and the tabs can take most of the window (451 px or more at 200 %). The docked
+panel's content then keeps a floor of 8 rem and the panel scrolls as a whole, head included, so the request under the
+head is reached by scrolling and by keyboard focus (WCAG 1.4.10 Reflow, oaf-ui#405). At 200 % this applies up to about
+720 px tall, not only at 844 x 390. The panel is then the one scroller: the view stops scrolling and lays out at its full
+height (a container query on the content's own height), so the wheel or a finger on the view moves the panel (HIG Scroll
+views: no scroll view inside another of the same orientation). A request that arrives is brought on screen in whichever
+box scrolls (the view, or the panel), and Approve and Reject stay pinned at the foot while the request is in view. The
+tabs share the panel's scroll position there; with room to spare each view scrolls on its own and the panel does not.
 
 - **Widths:** 440 (narrow) / 640 (`wide`) / one 336 between 960 and 1279 px (no wide toggle there; tabs and the ribbon go
   icon-only with a tooltip, the label stays the accessible name). It lies over the host; the host's main component

@@ -19,6 +19,7 @@ import words from "../../i18n/lazy/waitingForYou.json";
 import { connectionKindOf } from "../m09/connectionForm";
 import type { PendingAction } from "../m09/PendingActions";
 import { useCardTitle } from "./cardTitle";
+import { scrollerOf } from "./panelScroller";
 
 addCatalogue(words);
 
@@ -62,7 +63,9 @@ function showCard(actionId: string): void {
   const card = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(actionId)}"]`);
   // A wider panel too, when the card is as tall as the view it scrolls in (a short window, oaf-ui#352).
   const view = card?.closest<HTMLElement>(".oaf-panel-view");
-  const tall = !!card && !!view && card.offsetHeight >= view.clientHeight;
+  // The box that scrolls is the panel itself when the view is at its floor (oaf-ui#405).
+  const scroller = view ? scrollerOf(view) : null;
+  const tall = !!card && !!scroller && card.offsetHeight >= scroller.clientHeight;
   card?.scrollIntoView({ block: window.matchMedia(MOBILE_QUERY).matches || tall ? "start" : "center" });
   card?.focus({ preventScroll: true });
 }
