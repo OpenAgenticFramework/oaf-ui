@@ -267,7 +267,8 @@ test("the fade of the row has no motion, with or without reduced motion", async 
         mask: style.maskImage || style.webkitMaskImage,
       };
     });
-    expect(motion.transitions, reducedMotion).toEqual(["0s"]);
+    // `0s`, or the 1e-05 s the global reduced-motion rule leaves: no transition anyone could see.
+    for (const duration of motion.transitions) expect(Number.parseFloat(duration), reducedMotion).toBeLessThanOrEqual(0.001);
     expect(motion.animation, reducedMotion).toBe("none");
     expect(motion.scrollBehavior, reducedMotion).toBe("auto");
     expect(motion.running, reducedMotion).toBe(0);
