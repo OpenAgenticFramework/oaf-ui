@@ -243,6 +243,39 @@ test("on a phone the row fades at the edge that hides links, whatever the open s
   await expect(list).toHaveAttribute("data-fade", "end");
 });
 
+/**
+ * The fade is a state, not a motion: it appears and moves with the scroll without a transition or an animation on
+ * the row, and the row never smooth-scrolls itself, so `prefers-reduced-motion` has nothing to turn off here
+ * (HIG `motion.md`, "Make motion optional"). The static fade stays in either preference.
+ */
+test("the fade of the row has no motion, with or without reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/connections")}&theme=light`);
+    const list = page.getByRole("navigation", { name: "Connections sections" }).locator("ul");
+    await expect(list, reducedMotion).toHaveAttribute("data-fade", "end");
+    await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
+    await expect(list, reducedMotion).toHaveAttribute("data-fade", "start");
+    const motion = await list.evaluate((ul) => {
+      const style = getComputedStyle(ul);
+      return {
+        transitions: style.transitionDuration.split(",").map((d) => d.trim()),
+        animation: style.animationName,
+        scrollBehavior: style.scrollBehavior,
+        running: ul.getAnimations().length,
+        mask: style.maskImage || style.webkitMaskImage,
+      };
+    });
+    expect(motion.transitions, reducedMotion).toEqual(["0s"]);
+    expect(motion.animation, reducedMotion).toBe("none");
+    expect(motion.scrollBehavior, reducedMotion).toBe("auto");
+    expect(motion.running, reducedMotion).toBe(0);
+    // Still there: reduced motion keeps the fade, it only has no movement to remove.
+    expect(motion.mask, reducedMotion).not.toBe("none");
+  }
+});
+
 // One test per theme, not one test over both: the two halves share nothing, and as a single test
 // they shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 for (const theme of ["light", "dark"] as const) {
