@@ -1316,6 +1316,9 @@ if (setupThrough !== null) {
     fake.restoreInstallation(saved);
   } else {
     fake.openFirstRun({ through: Number(setupThrough) as 1 | 2 | 3 | 4 | 5 | 6 | 7, token: params.get("setup_token") ?? FAKE_SETUP_TOKEN });
+    // `&second_factor_expired`: the operator's last code is older than the step-up window, so the
+    // next step recorded is refused `auth.step_up_required` until a new code is given (oaf-ui#265).
+    if (params.has("second_factor_expired")) fake.stepUpDone = false;
     sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
   }
   // Every answered call may have changed the installation, so the snapshot is written after each

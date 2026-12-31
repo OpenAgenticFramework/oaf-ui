@@ -271,6 +271,161 @@ test("a runner nobody can reach is not a pass, and the finish stays out of reach
   await expect(page.getByRole("button", { name: "Finish and go to Home" })).toHaveCount(0);
 });
 
+test("an expired second factor at step 4 asks for a code, and the provider is saved once (oaf-ui#265)", async ({ page }) => {
+  // The operator's last code is older than the step-up window: recording step 4 is refused
+  // `auth.step_up_required` after the provider was saved and passed its test.
+  await visit(page, 3, "&second_factor_expired");
+  await connectProvider(page);
+
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(prompt).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  // The code field is a full 44 px target (HIG), like the dialog's buttons.
+  expect(Math.round((await prompt.getByLabel("Code").boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  // Cancelled: the step stays open, the refusal is said, and the saved provider is the way on.
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("Local Ollama is already connected and passed its test.")).toBeVisible();
+  await expect(page.getByTestId("setup-step")).toHaveText("Your AI");
+  const useIt = page.getByRole("button", { name: "Use Local Ollama and continue" });
+  await expect(useIt).toBeFocused();
+  await expect(page.getByRole("button", { name: "Connect and test" })).toHaveCount(0);
+
+  const posts = async () =>
+    (await page.evaluate(() => (window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls())).filter((u) => u.startsWith("POST /v1/providers?"));
+  expect(await posts()).toHaveLength(1);
+
+  // A reload offers the same provider, with the form closed.
+  await reboot(page);
+  await expect(useIt).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveCount(0);
+
+  // Tried again with a new code: the step is recorded and the wizard moves on.
+  await useIt.click();
+  await expect(prompt).toBeVisible();
+  await prompt.getByLabel("Code").fill(CODE);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+  // The new step's heading has the focus, not the body.
+  await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
+
+  // Nothing saved again after the reload: the one provider is the one from before it.
+  expect(await posts()).toHaveLength(0);
+});
+
+test("the code prompt fits a 320 px phone at 200 % text, without sideways scrolling (oaf-ui#265)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await visit(page, 4, "&second_factor_expired");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(prompt).toBeVisible();
+  const { scroll, client } = await prompt.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(scroll).toBeLessThanOrEqual(client);
+  for (const control of [prompt.getByLabel("Code"), prompt.getByRole("button", { name: "Cancel" }), prompt.getByRole("button", { name: "Confirm" })]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  // Escape gives the focus back to the button that asked.
+  await page.keyboard.press("Escape");
+  await expect(prompt).toBeHidden();
+  await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
+});
+
+/** Every `POST /v1/providers` this page's fake has answered. */
+async function providerPosts(page: Page): Promise<string[]> {
+  return (await page.evaluate(() => (window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls())).filter((u) => u.startsWith("POST /v1/providers?"));
+}
+
+/** Moves within the app as a link does (no reload): the router follows `popstate`. */
+async function goInApp(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+}
+
+test("a keyed provider sent again after a reload is not saved twice (oaf-ui#265)", async ({ page }) => {
+  await visit(page, 3, "&second_factor_expired");
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  const connectOpenAi = async () => {
+    await page.getByRole("combobox", { name: "Provider" }).click();
+    await page.getByRole("option", { name: "OpenAI", exact: true }).click();
+    await page.getByLabel("Name").fill("OpenAI prod");
+    await page.getByLabel("API key").fill("sk-a-key-that-works");
+    await page.getByRole("button", { name: "Connect and test" }).click();
+  };
+  await connectOpenAi();
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Use OpenAI prod and continue" })).toBeFocused();
+  expect(await providerPosts(page)).toHaveLength(1);
+
+  // Reloaded, the person asks for "a different" provider and types the same kind, name and key.
+  await reboot(page);
+  await page.getByRole("button", { name: "Connect a different provider" }).click();
+  await connectOpenAi();
+  await prompt.getByLabel("Code").fill(CODE);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+  expect(await providerPosts(page)).toHaveLength(0);
+});
+
+test("the saved provider is still offered after going Home and back in the same session (oaf-ui#265)", async ({ page }) => {
+  await visit(page, 3, "&second_factor_expired");
+  await connectProvider(page);
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Use Local Ollama and continue" })).toBeVisible();
+
+  await goInApp(page, "/");
+  await expect(page.getByTestId("setup-step")).toHaveCount(0);
+  await goInApp(page, "/setup");
+  // The cached list holds the provider this session saved: it is the way on, and the form is closed.
+  await expect(page.getByRole("button", { name: "Use Local Ollama and continue" })).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveCount(0);
+  // Asking for "a different" one and typing the same records the step with the saved one.
+  await page.getByRole("button", { name: "Connect a different provider" }).click();
+  await connectProvider(page);
+  await prompt.getByLabel("Code").fill(CODE);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+  expect(await providerPosts(page)).toHaveLength(1);
+});
+
+test.describe("in Spanish at 200 % text on a 320 px phone (oaf-ui#265)", () => {
+  test.use({ locale: "es-ES", viewport: { width: 320, height: 640 } });
+
+  test("the code prompt and the saved-provider action stay inside the screen", async ({ page }) => {
+    await visit(page, 3, "&second_factor_expired");
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await page.getByLabel("Nombre").fill("Ollama de la oficina principal");
+    await page.getByLabel("Dirección").fill("http://localhost:11434");
+    await page.getByRole("button", { name: "Conectar y probar" }).click();
+
+    const prompt = page.getByRole("dialog", { name: "Confirma que eres tú" });
+    await expect(prompt).toBeVisible();
+    const sideways = (el: Element) => el.scrollWidth - el.clientWidth;
+    expect(await prompt.evaluate(sideways)).toBeLessThanOrEqual(0);
+    await prompt.getByRole("button", { name: "Cancelar" }).click();
+
+    // The long primary wraps inside its own fill, and the page does not scroll sideways.
+    const useIt = page.getByRole("button", { name: "Usar Ollama de la oficina principal y continuar" });
+    await expect(useIt).toBeVisible();
+    const fits = await useIt.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      return { inside: text.top >= box.top - 0.5 && text.bottom <= box.bottom + 0.5 && box.right <= window.innerWidth, page: document.documentElement.scrollWidth };
+    });
+    expect(fits.inside).toBe(true);
+    expect(fits.page).toBeLessThanOrEqual(320);
+  });
+});
+
 test("test_setup_resumes_at_first_pending_step_after_reload", async ({ page }) => {
   await visit(page, 1);
   await completeThrough(page, "master_key");

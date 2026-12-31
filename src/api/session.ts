@@ -86,7 +86,16 @@ export interface SessionOptions {
   storage?: Storage;
   /** Where the session hint is kept (`SESSION_HINT_KEY`); defaults to `localStorage`. */
   hintStorage?: Storage | null;
+  /** How long a step-up code check may take before the step-up ends as refused (`STEP_UP_TIMEOUT_MS`). */
+  stepUpTimeoutMs?: number;
 }
+
+/**
+ * A code check that takes longer than this ends the step-up as refused (oaf-ui#265 review): the prompt cannot
+ * be dismissed while a code is checked, so a stalled answer must not hold it open. The refused call comes back
+ * as it was, and the person can try again.
+ */
+export const STEP_UP_TIMEOUT_MS = 20_000;
 
 export interface LocationLike {
   hash: string;
@@ -182,6 +191,7 @@ export class SessionHolder {
   /** Lets `#enrolment` go when it reaches `ENROLMENT_KEPT_MS`, whether or not anybody asks for it. */
   #enrolmentExpiry: ReturnType<typeof setTimeout> | null = null;
   #prompter: StepUpPrompter | null = null;
+  readonly #stepUpTimeoutMs: number;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
   readonly #channel: ChannelLike | null;
@@ -200,6 +210,7 @@ export class SessionHolder {
     this.#channel = opts.channel === undefined ? defaultChannel() : opts.channel;
     this.#storage = opts.storage ?? sessionStorage;
     this.#hints = opts.hintStorage === undefined ? (typeof localStorage === "undefined" ? null : localStorage) : opts.hintStorage;
+    this.#stepUpTimeoutMs = opts.stepUpTimeoutMs ?? STEP_UP_TIMEOUT_MS;
     this.#authPrefix = `${new URL(this.baseUrl).pathname.replace(/\/+$/, "")}/v1/auth/`;
     this.#channel?.addEventListener("message", this.#onMessage);
     this.#auth = createClient<paths>({ baseUrl: this.baseUrl, fetch: (req: Request) => this.#send(req) });
@@ -656,7 +667,9 @@ export class SessionHolder {
       for (let retry = false; ; retry = true) {
         const code = await this.#prompter({ retry });
         if (code === null) return false;
-        const { response, error } = await this.#auth.POST("/v1/auth/step-up", { body: { code } });
+        const checked = await this.#checkCode(code);
+        if (checked === null) return false;
+        const { response, error } = checked;
         if (response.ok) {
           this.#stepUps += 1;
           return true;
@@ -667,6 +680,28 @@ export class SessionHolder {
       }
     } finally {
       this.#setState(previous === "step_up" ? "signed_in" : previous);
+    }
+  }
+
+  /** `stepUp` with a deadline: `null` when the answer did not come in time (the request is aborted). */
+  async #checkCode(code: string) {
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        abort.abort();
+        resolve(null);
+      }, this.#stepUpTimeoutMs);
+    });
+    const answer = this.#auth.POST("/v1/auth/step-up", { body: { code }, signal: abort.signal }).catch((thrown: unknown) => {
+      // Aborted by the deadline: answered by `late`. Anything else (the network) goes up as before.
+      if (abort.signal.aborted) return null;
+      throw thrown;
+    });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
