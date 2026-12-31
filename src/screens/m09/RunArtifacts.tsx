@@ -139,7 +139,7 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
             {t("runs.artifacts.download")}
           </Button>
         ) : (
-          <span data-testid="artifact-state" className="max-w-[45%] shrink-0 text-right text-xs text-fg-muted">
+          <span data-testid="artifact-state" className="max-w-1/2 shrink-0 text-right text-xs text-fg-muted">
             {t(stateKey(file.state, status, over))}
           </span>
         )}
