@@ -22,10 +22,16 @@
  *   seconds) could go from queued to done between two reads, so the diagram never marked a live edge. The
  *   store shows a new run as working for at least `MIN_LIVE_MS` from the first time it hears of it: a run
  *   already over by then is held as working until that time is up, then shown as it ended.
+ * - **The newest run keeps the diagram** (oaf-ui#150). Chat and the input form write the one store, each card
+ *   on its own, so a slow read of an older run can arrive after a newer run's. Each of their writes carries the
+ *   run's `order` (`useRunOrder`: taken when its card appeared, that is when the page learned the run exists),
+ *   and a write ordered below the newest one written is left out, even after a cleared trace: an older run
+ *   never takes the diagram back, nor shows as working again. A write without an order (the run picker's, which
+ *   follows one run the person chose) is never left out.
  * - Any run of this page's Chat writes it: the draft's, the published version's (with or without
  *   conversation memory) and the input form's. The latest one is the diagram's.
  */
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { traceOf } from "../m09/trace";
@@ -34,6 +40,11 @@ import type { AgentDiagramData } from "./agentDiagramModel";
 export interface LiveTrace {
   run: Run;
   events: readonly RunEvent[];
+  /**
+   * When the page learned of this run, among the runs written to the store (`useRunOrder`). A write ordered below
+   * the newest one written is ignored; a write without an order never is.
+   */
+  order?: number;
   /**
    * This browser's clock minus the service's, as the store measured it (`createRunTraceStore`): add it to a
    * time the service wrote to read it on this clock. Unknown is 0.
@@ -60,12 +71,25 @@ export interface RunTraceStore {
 /** How long a new run shows as working on the diagram at least, however fast it ends. */
 export const MIN_LIVE_MS = 2000;
 
+let runOrders = 0;
+
+/**
+ * The order of a run card's run among this page's runs (`LiveTrace.order`): taken once, when the card first
+ * renders, which is when the page learns the run's id; a card that appears later has a higher one.
+ */
+export function useRunOrder(): number {
+  const [order] = useState(() => ++runOrders);
+  return order;
+}
+
 export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
   /** The latest read as written. */
   let latest: LiveTrace | null = null;
   /** What the diagram is shown: `latest`, or a run that ended too soon still held as working. */
   let shown: LiveTrace | null = null;
   let seen: { runId: string; at: number } | null = null;
+  /** The highest `order` written; kept through a cleared trace, so an older run does not come back after it. */
+  let newestOrder: number | null = null;
   /**
    * The clock offset for the run on show. An event that arrives new is about "now" on the service's clock,
    * so the time it arrived here minus its own time is the offset plus the delay of the read; the smallest
@@ -97,6 +121,11 @@ export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
       // The same read again (a re-render hears it twice) is not a change.
       if (next === latest || (next !== null && latest !== null && next.run === latest.run && next.events === latest.events)) return;
       if (next !== null) {
+        // A run older than the newest one written is not the diagram's any more, however late its read arrives.
+        if (next.order !== undefined) {
+          if (newestOrder !== null && next.order < newestOrder) return;
+          newestOrder = next.order;
+        }
         const newest = newestEvent(next.events);
         if (clock?.runId !== next.run.id) clock = { runId: next.run.id, newest, offset: null };
         else if (newest !== null && (clock.newest === null || newest > clock.newest)) {
