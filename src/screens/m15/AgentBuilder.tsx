@@ -611,7 +611,7 @@ function NodeDetails({ node, agentTitle, agentId, mayEdit }: { node: OpenNode; a
         {t("agent_page.details_title")}
       </h3>
       <dl className="grid gap-1 text-sm">
-        <dt className="sr-only">{t("agent_page.node")}</dt>
+        <dt className="sr-only">{t("agent_page.node_label")}</dt>
         <dd className="font-medium text-fg">{title}</dd>
         <dd className="text-fg-muted">{kind}</dd>
         {node.node?.notes.map((note) => (
