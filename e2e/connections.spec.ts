@@ -211,6 +211,38 @@ test("on a phone the Connections sections are one row that scrolls sideways, and
   }
 });
 
+/**
+ * At 390 px "APIs" ends 5 px short of the edge on the first three sections, so the row read as complete with
+ * "OAuth apps" and "Extensions" off screen (rev-396 P1-1). The edge that has more links must show it: the row fades there
+ * (a mask on the row, never a border), and the fade follows the scroll.
+ */
+test("on a phone the row fades at the edge that hides links, whatever the open section", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mask = (nav: ReturnType<Page["getByRole"]>) =>
+    nav.locator("ul").evaluate((ul) => {
+      const style = getComputedStyle(ul);
+      return style.maskImage || style.webkitMaskImage || "none";
+    });
+  for (const path of ["/connections", "/connections/services", "/connections/mcp", "/connections/extensions"]) {
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent(path)}&theme=light`);
+    const nav = page.getByRole("navigation", { name: "Connections sections" });
+    await expect(nav).toBeVisible();
+    const list = nav.locator("ul");
+    // The default sections start at the left: links are hidden at the end. The last one is open, so it is centred and both ends hide links.
+    await expect(list, path).toHaveAttribute("data-fade", path === "/connections/extensions" ? /^(both|start)$/ : /^(end|both)$/);
+    expect(await mask(nav), path).not.toBe("none");
+  }
+  // Scrolled to the end: the end no longer fades, the start does; scrolled back, the other way round.
+  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/connections")}&theme=light`);
+  const nav = page.getByRole("navigation", { name: "Connections sections" });
+  const list = nav.locator("ul");
+  await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
+  await expect(list).toHaveAttribute("data-fade", "start");
+  await expect(nav.getByRole("link", { name: "Extensions", exact: true })).toBeInViewport();
+  await list.evaluate((ul) => (ul.scrollLeft = 0));
+  await expect(list).toHaveAttribute("data-fade", "end");
+});
+
 // One test per theme, not one test over both: the two halves share nothing, and as a single test
 // they shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 for (const theme of ["light", "dark"] as const) {

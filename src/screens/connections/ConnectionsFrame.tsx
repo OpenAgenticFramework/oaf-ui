@@ -61,7 +61,7 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
           as on Settings. Not in the page's head: on a phone the head keeps room beside the menu button and
           the links would wrap in what is left. */}
       <div className="grid grid-cols-1 gap-stack-md">
-        {/* One row that scrolls sideways on a phone, as Settings' does (oaf-ui#165): five links wrapped to a second row left
+        {/* One row that scrolls sideways when it does not fit (a phone, 200 % text), as Settings' does (oaf-ui#165): five links wrapped to a second row left
             "Extensions" alone. The open one is scrolled into view, and a link reached with Tab scrolls itself in. `grid-cols-1`: a column that may be narrower than its
             content, or the row that does not wrap would widen the whole page. */}
         <SectionLinks

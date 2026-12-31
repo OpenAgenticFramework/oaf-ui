@@ -51,14 +51,17 @@ async function visit(fake: FakeApi, path: string, lang: Language = "en") {
 }
 
 /** The page's own `h1`, once it is drawn and the title has followed it. */
-async function settledTitle(): Promise<{ title: string; heading: string }> {
+async function settledTitle(path: string): Promise<{ title: string; heading: string }> {
+  // Only a page with sections at their own addresses may lead with a section (`Models - Workspace settings - ...`); the table
+  // test below pins those exactly, so on every other screen a stray prefix fails here.
+  const sectioned = /^\/(settings|connections)(\/|$)/.test(path);
   let heading = "";
   await waitFor(() => {
     const h1 = document.querySelector("h1");
     expect(h1?.textContent).toBeTruthy();
     heading = h1!.textContent!;
-    // A page with sections at their own addresses leads with the open section: `Models - Workspace settings - ...`.
-    expect(document.title === `${heading} - ${PRODUCT}` || document.title.endsWith(` - ${heading} - ${PRODUCT}`)).toBe(true);
+    const plain = document.title === `${heading} - ${PRODUCT}`;
+    expect(plain || (sectioned && document.title.endsWith(` - ${heading} - ${PRODUCT}`))).toBe(true);
   });
   return { title: document.title, heading };
 }
@@ -210,7 +213,7 @@ test("test_every_routed_screen_sets_its_own_title", async () => {
       const { fake } = seeded();
       // The ids a fresh fake hands out are the same, so the paths built from the first one still resolve.
       const view = await visit(fake, path, lang);
-      const { title } = await settledTitle().catch((e: unknown) => {
+      const { title } = await settledTitle(path).catch((e: unknown) => {
         throw new Error(`${lang} ${path}: ${String(e)}`);
       });
       expect(title, `${lang} ${path}`).not.toBe(PRODUCT);
@@ -219,7 +222,7 @@ test("test_every_routed_screen_sets_its_own_title", async () => {
     for (const path of SIGNED_OUT_PATHS) {
       const { fake } = seeded(false);
       const view = await visit(fake, path, lang);
-      const { title } = await settledTitle().catch((e: unknown) => {
+      const { title } = await settledTitle(path).catch((e: unknown) => {
         throw new Error(`${lang} ${path} (signed out): ${String(e)}`);
       });
       expect(title, `${lang} ${path}`).not.toBe(PRODUCT);
