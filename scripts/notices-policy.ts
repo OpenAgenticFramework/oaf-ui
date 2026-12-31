@@ -156,6 +156,24 @@ export function read(): Entry[] {
   return all;
 }
 
+/**
+ * The limits paragraph of the generated file. It records a choice, not a pending fix: the reader
+ * is kept as it is and its limit is stated, rather than widened case by case or compared against
+ * a second attribution generator (decided 2026-12-31, issue #19). It lives here so that it is
+ * written by the generator, and a test can hold the file to it.
+ */
+export const LIMITS =
+  "**What this file does not reach.** It reads notices from files named like a licence in each " +
+  "package's own directory, decoded as UTF-8, and stops at the licence terms. So it does not " +
+  "see a notice in a subdirectory such as `LICENSES/MIT.txt`, one placed after the terms, one " +
+  "in a non-UTF-8 encoding, an Apache `NOTICE` attribution written as prose rather than as a " +
+  "copyright line, or a holder named only in a manifest. None of those shapes occurs in this " +
+  "tree today, and `pnpm check:notices` cannot report one appearing: it renders the file the " +
+  "same way and would simply agree, so it proves the file is current, not complete. The reader " +
+  "is kept as it is and this limit is the recorded choice: no second source is compared and " +
+  "the reader is not widened. When a dependency is added or upgraded, open its licence files " +
+  "and check them against these shapes by hand.";
+
 export function render(entries: Entry[]): string {
   const byLicence = new Map<string, number>();
   for (const e of entries) byLicence.set(e.license, (byLicence.get(e.license) ?? 0) + 1);
@@ -234,13 +252,7 @@ export function render(entries: Entry[]): string {
       "reviewed and a plausible guess cannot. `0BSD` is listed although it requires no notice, " +
       "since a reader cannot tell *not required* from *forgotten*.",
     "",
-    "**What this file does not reach.** It reads notices from files named like a licence in each " +
-      "package's own directory, decoded as UTF-8, and stops at the licence terms. So it does not " +
-      "see a notice in a subdirectory such as `LICENSES/MIT.txt`, one placed after the terms, one " +
-      "in a non-UTF-8 encoding, an Apache `NOTICE` attribution written as prose rather than as a " +
-      "copyright line, or a holder named only in a manifest. None of those shapes occurs in this " +
-      "tree today, and `pnpm check:notices` cannot report one appearing: it renders the file the " +
-      "same way and would simply agree. Widening the reader is tracked separately.",
+    LIMITS,
     "",
   ].join("\n");
 

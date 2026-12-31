@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { noticesFor, noticesIn, Unreadable } from "./notices-policy.ts";
+import { LIMITS, noticesFor, noticesIn, render, TARGET, Unreadable } from "./notices-policy.ts";
 
 function pkg(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "notices-"));
@@ -193,5 +193,23 @@ describe("noticesFor", () => {
     mkdirSync(join(dir, "licenses"));
     writeFileSync(join(dir, "LICENSE"), "Copyright (c) 2026 Real\n");
     expect(noticesFor(dir).notices).toEqual(["Copyright (c) 2026 Real"]);
+  });
+});
+
+describe("the limits paragraph", () => {
+  test("is written by the generator, whatever the tree holds", () => {
+    // The reader is kept as it is and its limit is stated; the statement must come out of
+    // `render`, so that `gen:notices` rewrites it and `check:notices` fails on a hand edit.
+    expect(render([])).toContain(LIMITS);
+  });
+
+  test("states the choice and the limit of the check, and no longer promises a widening", () => {
+    expect(LIMITS).toContain("not complete");
+    expect(LIMITS).toContain("kept as it is");
+    expect(LIMITS).not.toContain("tracked separately");
+  });
+
+  test("the committed file carries the generated paragraph", () => {
+    expect(readFileSync(TARGET, "utf8")).toContain(LIMITS);
   });
 });
