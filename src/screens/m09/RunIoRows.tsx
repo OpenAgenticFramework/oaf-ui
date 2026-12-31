@@ -120,13 +120,13 @@ function RowLink({ link }: { link: IoRowLink }) {
       aria-current={link.current ? "true" : undefined}
       data-testid={link.testId}
       className={cn(
-        "inline-flex h-control-sm flex-none items-center hit-target gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm text-caption font-semibold whitespace-nowrap text-accent",
+        "inline-flex min-h-control-sm max-w-full min-w-0 items-center hit-target gap-1 rounded-sm border border-border-strong bg-surface px-inline-sm py-1 text-start text-caption font-semibold text-accent sm:shrink-0",
         "hover:border-border-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         "aria-[current=true]:border-fg aria-[current=true]:bg-selected aria-[current=true]:shadow-[inset_0_0_0_1px_var(--oaf-color-fg)] forced-colors:border-[LinkText] forced-colors:text-[LinkText]",
       )}
     >
-      <span className="underline underline-offset-2">{link.name}</span>
-      <Arrow aria-hidden className="size-icon-sm" />
+      <span className="min-w-0 wrap-anywhere underline underline-offset-2">{link.name}</span>
+      <Arrow aria-hidden className="size-icon-sm flex-none" />
     </a>
   );
 }
@@ -146,7 +146,7 @@ export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
           </span>
         ) : (
           <>
-            <span title={r.full ?? r.value} className="line-clamp-2 max-w-[80ch] min-w-0 text-sm text-fg sm:line-clamp-none sm:truncate" data-testid={`${testId}-value`}>
+            <span title={r.full ?? r.value} className="line-clamp-2 max-w-[80ch] min-w-0 text-sm wrap-anywhere text-fg sm:line-clamp-none sm:truncate" data-testid={`${testId}-value`}>
               {r.value}
             </span>
             {r.link && <RowLink link={r.link} />}
