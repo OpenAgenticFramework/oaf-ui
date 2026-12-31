@@ -248,18 +248,21 @@
 .oaf-panel-tab__icon { flex: none; width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
 .oaf-panel-tab__count { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 
-/* Content: each tab's view is its own scroller, so each keeps its scroll position */
+/* Content: each tab's view is its own scroller, so each keeps its scroll position (at the floor below the panel is the
+   one scroller and the tabs share its position) */
 .oaf-panel-content { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* Docked, the content keeps a floor in rem (it grows with the text): 8 rem is below what a phone on its side leaves at
-   the default size (about 10 rem), so only large text in a short window reaches it. Under it the panel scrolls, and it
-   is then the ONE scroller (HIG Scroll views: no scroll view inside another of the same orientation, oaf-ui#405): the
-   content is a size container (its height is its flex share, never its children's), and when that share is the floor the
-   view stops scrolling and lays out at its full height, so the wheel or a finger anywhere on the panel moves the panel.
-   The view's room is a flex share, so nothing here feeds back into it. */
+   the default size (about 10 rem). At 200 % text the floor applies in windows up to about 720 px tall (the head and the
+   tabs take 451 px or more). Under it the panel scrolls, and it is then the ONE scroller (HIG Scroll views: no scroll
+   view inside another of the same orientation, oaf-ui#405). The content is a size container (its height is its flex
+   share, never its children's). When that share is the floor, or a little over it (9.5 rem, about what the view's
+   content needs not to overflow by itself), the view stops scrolling and lays out at its full height, so a wheel or a
+   finger anywhere on the panel moves the panel. The view's room is a flex share, so nothing here feeds back into it.
+   A request arriving is brought on screen in whichever box scrolls (AssistantChat, panelScroller.ts). */
 .oaf-rpanel .oaf-panel-content { container: oaf-panel-content / size; flex-shrink: 0; flex-basis: 0; min-height: 8rem; }
 .oaf-panel-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .oaf-panel-view[hidden] { display: none; }
-@container oaf-panel-content (max-height: 8.5rem) {
+@container oaf-panel-content (max-height: 9.5rem) {
   .oaf-panel-view { flex: none; overflow: visible; }
 }
 

@@ -54,6 +54,7 @@ import "./requestDock.css";
 import { AssistantStopped, useConversationEnd, useSendInNew } from "./AssistantStopped";
 import { AssistantWorking } from "./AssistantWorking";
 import type { ModelFailure } from "./modelFailure";
+import { scrollerOf } from "./panelScroller";
 import { toolLabel } from "./assistantTools";
 import {
   ASSISTANT_CONVERSE,
@@ -186,14 +187,39 @@ export function AssistantChat({
   const floorRef = useRef<HTMLDivElement>(null);
   // A request arriving below the view's edge is brought on screen: whole when it fits, so nothing of it sits under
   // its Approve and Reject; from its start (its title) when it is taller than the view, as on the phone.
+  // The box that scrolls is the tab's view, or the panel itself when the view is at its floor (large text in a short
+  // window, oaf-ui#405: the view then lays out at full height and does not scroll). The head can still grow after
+  // the request lands (its Needs you badge), which moves the view between the two: until the person scrolls, touches
+  // or types in the panel, the request is brought on screen again when the view or its content changes size.
   useLayoutEffect(() => {
     const floor = floorRef.current;
     const view = floor?.closest<HTMLElement>(".oaf-panel-view");
     if (!wideRequest || !floor || !view) return;
-    const at = floor.getBoundingClientRect();
-    const within = view.getBoundingClientRect();
-    if (at.bottom <= within.bottom) return;
-    view.scrollTop += at.height + 16 <= within.height ? at.bottom - within.bottom + 8 : at.top - within.top - 8;
+    const bring = () => {
+      const scroller = scrollerOf(view);
+      const at = floor.getBoundingClientRect();
+      const within = scroller.getBoundingClientRect();
+      if (at.bottom <= within.bottom) return;
+      scroller.scrollTop += at.height + 16 <= within.height ? at.bottom - within.bottom + 8 : at.top - within.top - 8;
+    };
+    bring();
+    if (typeof ResizeObserver === "undefined") return;
+    const host = view.closest<HTMLElement>(".oaf-rpanel") ?? view;
+    let personActed = false;
+    const stop = () => {
+      personActed = true;
+    };
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const type of events) host.addEventListener(type, stop, { passive: true });
+    const watch = new ResizeObserver(() => {
+      if (!personActed) bring();
+    });
+    watch.observe(view);
+    if (view.parentElement) watch.observe(view.parentElement);
+    return () => {
+      watch.disconnect();
+      for (const type of events) host.removeEventListener(type, stop);
+    };
   }, [wideRequest, pinnedKey]);
   const [conversationShown, setConversationShown] = useState(false);
   // Shown for this wait only: once it ends, the next request comes first again (adjusted while rendering).

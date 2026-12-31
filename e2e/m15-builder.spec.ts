@@ -724,31 +724,57 @@ test("on a laptop with text at 200 % the request keeps its floor and its Approve
 
 // ---- oaf-ui#405: text at 200 % in a short wide window (WCAG 1.4.10 Reflow): the request can be reached ----
 
-for (const [lang, words] of [
+const WORDS200 = [
   ["en", { panel: "Builder panel", name: /^Name/, description: /^Short description/, start: "Start with the assistant", approve: "Approve", reject: "Reject" }],
   ["es", { panel: "Panel del constructor", name: /^Nombre/, description: /^Descripción corta/, start: "Empezar con el asistente", approve: "Aprobar", reject: "Rechazar" }],
-] as const) {
+] as const;
+
+/** The builder at 200 % text in a window of this size, with the assistant's first request waiting in the panel. */
+async function buildAt200(page: Page, lang: "en" | "es", words: (typeof WORDS200)[number][1], width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&agent_builder&theme=light&lang=${lang}&at=${encodeURIComponent("/agents/build")}`);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const modal = page.getByRole("dialog");
+  await expect(modal).toBeVisible({ timeout: 15_000 });
+  await modal.getByRole("textbox", { name: words.name }).fill("Refund answers");
+  await modal.getByRole("textbox", { name: words.description }).fill(PLAIN);
+  await modal.getByRole("button", { name: words.start }).click();
+  await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
+  const region = page.getByRole("region", { name: words.panel });
+  const request = region.getByTestId("approval-card");
+  await expect(request).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  return { region, request, approve: request.getByRole("button", { name: words.approve }), reject: request.getByRole("button", { name: words.reject }) };
+}
+
+/** Whole where a person sees it, cut by no scroll around it, and a press on it lands on it. */
+async function isWhole(target: Locator) {
+  const seen = await seenOf(target);
+  return seen.hit && seen.visibleHeight >= Math.min(seen.height, seen.roomHeight) - 0.5 && seen.visibleWidth >= Math.min(seen.width, seen.roomWidth) - 0.5;
+}
+
+// Windows a little taller than 844 x 390 at 200 % (up to about 720 px): the panel's content is at its floor there too, and
+// the request must be on screen when it arrives, as it was on main (review of #414: it was left 2000 px down the panel).
+for (const [lang, words] of WORDS200) {
+  for (const [width, height] of [
+    [844, 600],
+    [844, 700],
+    [1280, 600],
+  ] as const) {
+    test(`at ${width} x ${height} with text at 200 % (${lang}) the request and Approve are on screen when it arrives`, async ({ page }) => {
+      const { request, approve, reject } = await buildAt200(page, lang, words, width, height);
+      expect(await isWhole(approve), "Approve is whole with no scrolling").toBe(true);
+      expect(await isWhole(reject), "Reject is whole with no scrolling").toBe(true);
+      expect((await seenOf(request.getByRole("heading").first())).hit, "the request's title can be seen").toBe(true);
+    });
+  }
+}
+
+for (const [lang, words] of WORDS200) {
   test(`at 844 x 390 with text at 200 % (${lang}) the request, Approve and Reject can be reached by scrolling and by keyboard`, async ({ page }) => {
     // Before: the panel's head filled the window, the view under it had 0 px, and the page clipped its overflow.
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&agent_builder&theme=light&lang=${lang}&at=${encodeURIComponent("/agents/build")}`);
-    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    const modal = page.getByRole("dialog");
-    await expect(modal).toBeVisible({ timeout: 15_000 });
-    await modal.getByRole("textbox", { name: words.name }).fill("Refund answers");
-    await modal.getByRole("textbox", { name: words.description }).fill(PLAIN);
-    await modal.getByRole("button", { name: words.start }).click();
-    await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
-    const region = page.getByRole("region", { name: words.panel });
-    const request = region.getByTestId("approval-card");
-    await expect(request).toBeVisible({ timeout: 15_000 });
-    await settled(page);
-    const approve = request.getByRole("button", { name: words.approve });
-    const reject = request.getByRole("button", { name: words.reject });
-    const whole = async (target: Locator) => {
-      const seen = await seenOf(target);
-      return seen.hit && seen.visibleHeight >= Math.min(seen.height, seen.roomHeight) - 0.5 && seen.visibleWidth >= Math.min(seen.width, seen.roomWidth) - 0.5;
-    };
+    const { region, request, approve, reject } = await buildAt200(page, lang, words, 844, 390);
+    const whole = isWhole;
     const view = region.getByRole("tabpanel");
     const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     const state = () =>
