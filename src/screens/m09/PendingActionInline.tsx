@@ -40,7 +40,6 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Markdown } from "../../ds/patterns/Markdown";
 import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
@@ -48,6 +47,8 @@ import { LoadingLabel } from "../../ds/patterns/Loading";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
+import { ChangeDiff as ChangeDiffInWords } from "../m15/ChangeDiff";
+import { RequestDescription } from "../m15/requestWords";
 import { useMemberNames } from "../m06/catalogue";
 import { isUnavailable } from "../shared/DefinitionUnavailable";
 import { useSiteAsk, useSubject, type SiteAsk } from "./approvalSubject";
@@ -245,7 +246,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
           {subject}
         </h3>
       </div>
-      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <Markdown source={action.description} compact headingFrom={4} testId="pending-description" />}
+      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <RequestDescription text={action.description} headingFrom={4} testId="pending-description" />}
       <ProposedCall action={action} />
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
       {open && action.deadline && <InlineDeadline action={action} />}
@@ -262,9 +263,10 @@ export function ChangeDiff({ diff, level }: { diff: string; level: 2 | 3 | 4 }) 
   return (
     <div className="grid gap-stack-sm">
       <Heading className={level === 4 ? "text-xs font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.pending.change")}</Heading>
-      <pre data-testid="pending-diff" className="max-h-64 overflow-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs whitespace-pre text-fg">
-        {diff}
-      </pre>
+      {/* Fields by name, as they were and as they will be (oaf-ui#169), never the service's lines cut off sideways. */}
+      <div data-testid="pending-diff">
+        <ChangeDiffInWords diff={diff} label={t("runs.pending.change")} />
+      </div>
     </div>
   );
 }

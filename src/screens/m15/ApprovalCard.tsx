@@ -50,12 +50,10 @@ import { useTranslation } from "react-i18next";
 import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { isPlatformToolText, toolAskOf, useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
+import { LatestTest, readLatestTest, withoutTestLine } from "./requestWords";
 import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { usePendingAction } from "../m09/PendingActionInline";
 import { ProposedCall } from "../m09/ProposedCall";
-import { RunStatusBadge } from "../m09/runStatus";
-import { relativeTime } from "../m09/runTitle";
-import type { RunStatus } from "../../api/runs";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
 
@@ -307,55 +305,6 @@ function useAnswer(action: PendingAction, onAnswered: (decision: "approve" | "re
     }
   };
   return { comment, setComment, busy, error, send };
-}
-
-interface LatestTestLine {
-  runId: string;
-  status: RunStatus;
-  endedAt: string;
-}
-
-const RUN_STATUSES: readonly RunStatus[] = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed_out"];
-const TEST_LINE = /^Latest test run: (run_[0-9A-Za-z]+), ([a-z_]+), ended (\S+?)\.?$/m;
-
-/** The assistant's "Latest test run: <run id>, <status>, ended <ISO time>." line, if `text` has one in that form. */
-export function readLatestTest(text: string): LatestTestLine | null {
-  const match = TEST_LINE.exec(text);
-  if (!match) return null;
-  const [, runId, status, endedAt] = match;
-  if (!RUN_STATUSES.includes(status as RunStatus) || Number.isNaN(Date.parse(endedAt))) return null;
-  return { runId, status: status as RunStatus, endedAt };
-}
-
-/** "Latest test run, ended 5 min ago: Done · Open the test run", the full date in the time's title. */
-function LatestTest({ test }: { test: LatestTestLine }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  const when = relativeTime(test.endedAt, i18n.language);
-  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(test.endedAt));
-  return (
-    <p data-testid="approval-latest-test" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg">
-      <span>
-        <time dateTime={test.endedAt} title={full}>
-          {t("builder_words.latest_test", { when })}
-        </time>
-      </span>
-      <RunStatusBadge status={test.status} />
-      <Link href={`/runs/${encodeURIComponent(test.runId)}`} className="font-medium text-accent underline underline-offset-4">
-        {t("builder_words.latest_test_open")}
-      </Link>
-    </p>
-  );
-}
-
-/** `text` without the assistant's "Latest test run:" lines (#779), its blank lines closed up. */
-function withoutTestLine(text: string): string {
-  return text
-    .split("\n")
-    .filter((line) => !line.startsWith("Latest test run:"))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 /** "Change <name> (published)" and its fields in words, with the platform's own text behind details. */
