@@ -509,9 +509,11 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
   close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
-- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you (n)"
-  above the list, with the count in the info tone next to the word (and a hidden "pending"). The
-  `.oaf-nav__count` style stays for any drawer entry that needs a count.
+- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
+  above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
+  attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting
+  for you" for a screen reader; `RunsList.tsx` `NeedsYouCount`). The `.oaf-nav__count` style stays for any drawer
+  entry that needs a count.
 - **Account menu** (`.oaf-menu--up`, opens upward; to the right in the rail): "Dark theme" and "Technical
   details" are `menuitemcheckbox` (`aria-checked`, visible Yes/No), then Profile, Sign out.
 - **`--oaf-shell-offset`**: zero while the drawer is docked; in overlay and immersive modes, the inline room the
