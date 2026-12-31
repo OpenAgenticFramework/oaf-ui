@@ -24,9 +24,9 @@
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { failingOf, missingOf, testsStartedOf, type MigrateOutcome, type MissingPiece } from "./migrationOutcome";
+import { alreadyCurrentOf, failingOf, missingOf, testsStartedOf, type MigrateOutcome, type MissingPiece } from "./migrationOutcome";
 
-export type MigrationPhase = "checking" | "testing" | "failed" | "overriding" | "made" | "missing" | "error";
+export type MigrationPhase = "checking" | "testing" | "failed" | "overriding" | "made" | "missing" | "current" | "error";
 
 /** Where one move stands. `failing` names the tests with no passing outcome on the candidate yet. */
 export interface MigrationState {
@@ -131,6 +131,8 @@ async function call(key: string, entry: Entry, reason: string | null) {
   const refused = outcome.refused;
   const gaps = missingOf(refused);
   if (gaps !== null) return set(key, entry, { phase: "missing", missing: gaps, reads });
+  // Nothing to move, said as it is (oaf-ui#358), not as the generic refusal.
+  if (alreadyCurrentOf(refused)) return set(key, entry, { phase: "current", failing: [], error: null, reads });
   if (testsStartedOf(refused)) {
     set(key, entry, { phase: "testing", failing: failingOf(refused) ?? [], snapshotId: snapshotOf(refused) ?? entry.state.snapshotId, error: null, reads });
     return schedule(key, entry);

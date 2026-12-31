@@ -13,7 +13,8 @@
  * (`MigrationProgress.tsx`): the tests' progress, one line per test with its run, the missing pieces
  * when the service refuses, and the override reason when tests fail. Nothing that runs waits here.
  *
- * The target is always the current release: the request names no `target_generation`.
+ * The target is always the current release: the request names no `target_generation`. A version that is
+ * already on it is refused for that field, and Versions says so (oaf-ui#358, `migrationOutcome.ts`).
  *
  * Loaded on demand from `MigrateVersionAction`, with its own words.
  */
@@ -27,7 +28,7 @@ import words from "../../i18n/lazy/migrateGeneration.json";
 
 addCatalogue(words);
 
-export { failingOf, missingOf, testsStartedOf, type MigrateOutcome, type MissingPiece } from "./migrationOutcome";
+export { alreadyCurrentOf, failingOf, missingOf, testsStartedOf, type MigrateOutcome, type MissingPiece } from "./migrationOutcome";
 
 export const OVERRIDE_REASON_MAX = 500;
 

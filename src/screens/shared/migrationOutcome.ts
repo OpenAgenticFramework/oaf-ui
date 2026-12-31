@@ -9,6 +9,9 @@
  * - **Made**: the new version's number.
  * - **Refused for missing pieces** (`*.migration_refused`): the service ran every check before it
  *   answered, so `details.missing` lists every gap. Nothing was made.
+ * - **Already current** (`request.validation` with `details.field = "target_generation"`): the version is
+ *   already on the current release, or newer than the target, so the service has nothing to move
+ *   (oaf-ui#358). Not a failure: said plainly, nothing was made.
  * - **Tests running** (`*.tests_failed` with `details.tests_started` or `details.tests_pending`): the
  *   first call on a target with tests starts them on a candidate of the new version, later calls say
  *   they are still pending. Not a failure.
@@ -58,4 +61,14 @@ export function testsStartedOf(error: ApiErrorBody | null): boolean {
   if (!error || !TESTS_FAILED.has(error.error.code)) return false;
   const details = error.error.details as Record<string, unknown> | undefined;
   return details?.tests_started === true || details?.tests_pending === true;
+}
+
+/**
+ * Whether a refusal says the version is already on the current release: the move route answers a target
+ * that is the same as, or older than, the version's own with `request.validation` and
+ * `details.field = "target_generation"`.
+ */
+export function alreadyCurrentOf(error: ApiErrorBody | null): boolean {
+  if (!error || error.error.code !== "request.validation") return false;
+  return (error.error.details as Record<string, unknown> | undefined)?.field === "target_generation";
 }
