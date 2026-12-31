@@ -95,6 +95,7 @@ and requires `aria-label`. `--block` gives full width. Keyboard hint: `<span cla
 | busy | `aria-busy="true"`. The leading icon becomes a spinner, the label switches to an "-ing" verb ("Sending…", "Creating…") and clicks are ignored. A busy button **must** have a leading icon. |
 | disabled | `aria-disabled="true"` (not `disabled`, so it stays focusable and reads its reason) + `aria-describedby` → a **DisabledReason**. Native `disabled` is acceptable only when the reason is obvious and visible next to it. |
 | error | — (errors belong to the field or region, not the button) |
+| held (section save) | A section that saves each field as it is left (Settings, Models) holds its controls while the save runs: `aria-disabled="true"`, never native `disabled`, so the focused control keeps focus. Looks are kept (only `cursor: progress`); the reason is the section's status line ("Saving…", `role="status"`), linked with `aria-describedby`. A held control opens, presses and chooses nothing. |
 
 **a11y:** a `<button>` for actions and an `<a>` for navigation, never the other way round. The label is a
 verb plus an object ("Create and try", "Try again with the same input"), never "OK" or "Accept". The
