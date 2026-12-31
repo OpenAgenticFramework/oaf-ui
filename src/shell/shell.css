@@ -32,6 +32,15 @@
     margin-inline-start: calc(-1 * var(--oaf-shell-offset));
   }
 }
+/* A phone's action that sits under a header wrapped with its meta line (`data-phone-edge`, Runs) gives back
+   the room the wrapper keeps for the menu button and takes the page's width, so at a large text size (where that room
+   grows with the text) the button is not squeezed into what is left and pushed past the screen (oaf-ui#402). */
+@media (max-width: 599px) {
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > :first-child > [data-phone-edge] {
+    width: calc(100% + var(--oaf-shell-offset));
+    margin-inline-start: calc(-1 * var(--oaf-shell-offset));
+  }
+}
 .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main:not(:has(> [data-page]:first-child, > [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page])) {
   padding-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md));
 }

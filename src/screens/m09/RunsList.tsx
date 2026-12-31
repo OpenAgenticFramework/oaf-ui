@@ -546,7 +546,7 @@ function PhoneFilters({ what, onWhat, status, onStatus, time, sinceLabel, onTime
  * "Needs you (2)" with how many requests wait on somebody: one page of open ones counted, "25+" past
  * it. Just the words while the count is not known (or cannot be read).
  */
-function NeedsYouLink({ className }: { className?: string }) {
+function NeedsYouLink({ className, phoneEdge }: { className?: string; phoneEdge?: boolean }) {
   const t = useT();
   const client = useApi();
   const open = useQuery({
@@ -561,7 +561,7 @@ function NeedsYouLink({ className }: { className?: string }) {
   const more = Boolean(open.data?.next_cursor);
   return (
     <Button asChild variant="secondary" className={className}>
-      <Link href="/runs/pending" data-testid="needs-you-link" data-count={count}>
+      <Link href="/runs/pending" data-testid="needs-you-link" data-count={count} data-phone-edge={phoneEdge ? "" : undefined}>
         <Hand aria-hidden />
         {t("ds.needs_you")}
         {/* A space for the name a screen reader hears: "Needs you 2 waiting for you". */}
@@ -616,12 +616,12 @@ export default function RunsList() {
       <div className="grid gap-1">
         {/* The header's action from 600 px; on a phone it goes under the meta line, full width (mockup V1). */}
         <PageHeader title={t("runs.list.title")} action={<NeedsYouLink className="max-tablet:hidden" />} />
-        <p className="oaf-plate flex w-fit flex-wrap gap-x-inline-sm text-sm text-fg-muted">
+        <p className="oaf-plate flex w-fit flex-wrap gap-x-inline-sm text-sm wrap-anywhere text-fg-muted">
           <span>{workspace ? t("runs.list_v1.meta_all_in", { name: workspace }) : t("runs.list_v1.meta_all")}</span>
           <span aria-hidden="true" className="max-tablet:hidden">·</span>
           <span>{t("runs.list_v1.meta_newest")}</span>
         </p>
-        <NeedsYouLink className="mt-stack-sm w-full tablet:hidden" />
+        <NeedsYouLink className="mt-stack-sm h-auto min-h-control-md w-full min-w-0 flex-wrap gap-y-1 py-1 tablet:hidden" phoneEdge />
       </div>
       {/* No runs at all is a workspace that has not run anything: the area's teaching empty state,
           with the one thing that fills it. A filter that matches nothing says so instead. */}

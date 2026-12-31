@@ -70,7 +70,7 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
             // The whole row (a card on a phone) opens the run: `rowLink`, the title's link stretched over it (runs-1).
             <TableRow rowLink key={run.id} data-run-id={run.id} data-fresh={fresh.has(run.id) || undefined} className={fresh.has(run.id) ? "fb-enter" : undefined}>
               {/* A column of its own; on a card the run and its status lead and the type is the first line under them. */}
-              <TableCell label={t("runs.list_v1.type_col")} className="whitespace-nowrap">
+              <TableCell label={t("runs.list_v1.type_col")} className="@min-[600px]:whitespace-nowrap">
                 <RunTypeLabel type={type} />
               </TableCell>
               {/* From 600 px of the table's own box the title takes what the other columns leave, as the
@@ -91,8 +91,9 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
               <TableCell label={t("runs.list_v1.started_by_col")}>
                 <StartedBy starter={starterOf(run)} names={names} />
               </TableCell>
-              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status. */}
-              <TableCell slot="when" className="whitespace-nowrap">
+              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status.
+                  It wraps on a card (text at 200 % on a 320 px phone, oaf-ui#402); a table row keeps it on one line. */}
+              <TableCell slot="when" className="@min-[600px]:whitespace-nowrap">
                 {run.started_at ? (
                   <time dateTime={run.started_at} className="text-fg-muted">
                     {startedWords(run.started_at, language, t, now)}
@@ -119,7 +120,7 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
               </TableCell>
               {/* The way back to what ran: the agent's page, the workflow's canvas. Assistant and system runs
                   are of neither, so their cell is empty. */}
-              <TableCell slot="actions" className="whitespace-nowrap text-end">
+              <TableCell slot="actions" className="text-end @min-[600px]:whitespace-nowrap">
                 {href && (
                   <Link
                     href={href}

@@ -3,6 +3,7 @@
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
@@ -213,6 +214,26 @@ test("the_header_links_to_needs_you_with_how_many_wait", async () => {
     expect(link).toHaveAttribute("href", "/runs/pending");
     expect(within(link).getByTestId("needs-you-count")).toHaveClass("bg-needs-you", "fb-ring-attention");
   }
+});
+
+test("at 200% text on a phone the Needs you under the meta line takes the page's edge and a card's date and type may wrap (oaf-ui#402)", async () => {
+  const fake = new FakeApi();
+  fake.plantRun({ agentId: fake.publishAgent({ name: "Triage bot" }).id });
+  await renderSignedIn(fake, () => <RunsList />);
+  const links = await screen.findAllByRole("link", { name: "Needs you" });
+  // Only the one under the meta line (a phone's) asks the shell for the room the menu button keeps; the header's does not.
+  expect(links.filter((link) => link.hasAttribute("data-phone-edge"))).toHaveLength(1);
+  expect(links.find((link) => link.hasAttribute("data-phone-edge"))).toHaveClass("tablet:hidden", "flex-wrap", "min-w-0");
+  const css = readFileSync("src/shell/shell.css", "utf8");
+  expect(css).toMatch(/> :first-child > \[data-phone-edge\] \{\s*width: calc\(100% \+ var\(--oaf-shell-offset\)\);\s*margin-inline-start: calc\(-1 \* var\(--oaf-shell-offset\)\);/);
+  // A card's date, type and way back wrap when the card is narrow; a table row keeps each on one line (from 600 px).
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  for (const cell of [screen.getByTestId("run-type").closest("td")!, rows()[0].querySelector("td[data-slot=when]")!, screen.getByTestId("run-definition-link").closest("td")!]) {
+    expect(cell).toHaveClass("@min-[600px]:whitespace-nowrap");
+    expect(cell).not.toHaveClass("whitespace-nowrap");
+  }
+  expect(screen.getByTestId("run-type")).toHaveClass("@min-[600px]:whitespace-nowrap");
+  expect(screen.getByTestId("run-type")).not.toHaveClass("whitespace-nowrap");
 });
 
 test("needs_you_has_no_count_when_nothing_waits", async () => {
