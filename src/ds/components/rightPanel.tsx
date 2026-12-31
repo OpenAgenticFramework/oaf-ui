@@ -8,7 +8,7 @@ import { cn } from "../cn";
 import { Button } from "./button";
 import { escapeShouldClose, focusInto, isTypingTarget, modalIsOpen, MOBILE_QUERY, useControllable, useMediaQuery } from "./layoutShared";
 import { Ribbon, type RibbonFlag } from "./ribbon";
-import { BottomSheet } from "./sheet";
+import { SheetGrabber, SheetToggle, useSheet } from "./sheet";
 import "./layout.css";
 
 export interface PanelTab {
@@ -87,9 +87,12 @@ const PanelContext = createContext<PanelContextValue | null>(null);
 /**
  * The ONE right panel (agent page, builder): docked to the right edge over the host, full height,
  * non-modal, with tabs. Narrow 440 / wide 640 (toggle) / 336 between 960 and 1279 px; below 600 px it
- * becomes a `BottomSheet` whose peek is the header. Closed (× or Esc), it slides out to the right and its
- * `Ribbon` reopens it; the h1 stays in the accessibility tree. Place it in a `relative` host that fills
- * the view (the canvas page). Contract and examples: ../LAYOUT.md.
+ * becomes a bottom sheet (`BottomSheet`'s look and behaviour, through `useSheet`) whose peek is the header.
+ * Closed (× or Esc), it slides out to the right and its `Ribbon` reopens it; the h1 stays in the accessibility
+ * tree. Place it in a `relative` host that fills the view (the canvas page). Contract and examples: ../LAYOUT.md.
+ *
+ * Both presentations are one element tree: crossing 600 px switches classes and the sheet's own controls, and
+ * mounts nothing again (oaf-ui#151).
  */
 export function RightPanel(props: RightPanelProps) {
   const { label, header, tabs, labels, ribbon, returnFocus, initialFocus, peekOnEntry = true, onPeekHeightChange, className } = props;
@@ -155,6 +158,9 @@ export function RightPanel(props: RightPanelProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, [tabs, setValue, setOpen]);
 
+  const bodyId = `${id}-body`;
+  const { peekRef, bodyRef, expandRef, change, grab, onKeyDown: sheetKeyDown, style: sheetStyle } = useSheet({ expanded: open, setExpanded: setOpen, active: isSheet, onPeekHeightChange });
+
   const ctx: PanelContextValue = { mode: isSheet ? "sheet" : "dock", open, wide, setWide, close: () => setOpen(false), labels };
 
   const tabList = (
@@ -185,34 +191,16 @@ export function RightPanel(props: RightPanelProps) {
     </div>
   );
 
-  if (isSheet) {
-    return (
-      <PanelContext.Provider value={ctx}>
-        <BottomSheet
-          id={id}
-          label={label}
-          peek={header}
-          expanded={open}
-          onExpandedChange={setOpen}
-          labels={{ expand: labels.expand, collapse: labels.close }}
-          onPeekHeightChange={onPeekHeightChange}
-          className={className}
-        >
-          <TabsPrimitive.Root value={selected} onValueChange={setValue} className="flex min-h-0 flex-1 flex-col">
-            {tabList}
-            {content}
-          </TabsPrimitive.Root>
-        </BottomSheet>
-      </PanelContext.Provider>
-    );
-  }
-
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (isSheet) return sheetKeyDown(e);
     if (!open || !escapeShouldClose(e)) return;
     e.preventDefault();
     setOpen(false);
   };
 
+  // One tree for both presentations (oaf-ui#151): a view that crosses 600 px (a phone turned) only changes classes,
+  // so nothing inside is mounted again (the Chat being written, an open dialog). Docked, the sheet's wrappers take
+  // no box (`contents`) and its grabber and toggle are left out in their places.
   return (
     <PanelContext.Provider value={ctx}>
       <TabsPrimitive.Root value={selected} onValueChange={setValue} asChild>
@@ -220,27 +208,40 @@ export function RightPanel(props: RightPanelProps) {
           ref={panelRef}
           id={id}
           aria-label={label}
-          className={cn("oaf-rpanel", className)}
-          data-state={open ? "open" : "closed"}
-          data-wide={wide || undefined}
+          className={cn(isSheet ? "oaf-bsheet" : "oaf-rpanel", className)}
+          data-state={isSheet ? (open ? "expanded" : "peek") : open ? "open" : "closed"}
+          data-wide={(!isSheet && wide) || undefined}
+          style={isSheet ? sheetStyle : undefined}
           onKeyDown={onKeyDown}
         >
-          {header}
-          {tabList}
-          {content}
+          <div ref={peekRef} className={isSheet ? "oaf-bsheet__peek" : "contents"}>
+            {isSheet && <SheetGrabber grab={grab} />}
+            <div className={isSheet ? "oaf-bsheet__peek-row" : "contents"}>
+              <div className={isSheet ? "min-w-0 flex-1" : "contents"}>{header}</div>
+              {isSheet && (
+                <SheetToggle expanded={open} change={change} expandRef={expandRef} labels={{ expand: labels.expand, collapse: labels.close }} bodyId={bodyId} />
+              )}
+            </div>
+          </div>
+          <div ref={bodyRef} id={bodyId} className={isSheet ? "oaf-bsheet__body" : "contents"} inert={isSheet && !open}>
+            {tabList}
+            {content}
+          </div>
         </section>
       </TabsPrimitive.Root>
-      <Ribbon
-        ref={ribbonRef}
-        side="right"
-        label={ribbon?.label ?? selectedTab?.label ?? label}
-        icon={ribbon?.icon ?? selectedTab?.icon}
-        flags={ribbon?.flags}
-        expanded={open}
-        controls={id}
-        keyshortcuts={selectedTab?.shortcut ? `Alt+Shift+${selectedTab.shortcut.toUpperCase()}` : undefined}
-        onClick={() => setOpen(true)}
-      />
+      {!isSheet && (
+        <Ribbon
+          ref={ribbonRef}
+          side="right"
+          label={ribbon?.label ?? selectedTab?.label ?? label}
+          icon={ribbon?.icon ?? selectedTab?.icon}
+          flags={ribbon?.flags}
+          expanded={open}
+          controls={id}
+          keyshortcuts={selectedTab?.shortcut ? `Alt+Shift+${selectedTab.shortcut.toUpperCase()}` : undefined}
+          onClick={() => setOpen(true)}
+        />
+      )}
     </PanelContext.Provider>
   );
 }
