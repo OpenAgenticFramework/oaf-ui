@@ -83,6 +83,7 @@ import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 import { useParentStep, type ParentStep } from "./parentStep";
 import { runsListHref } from "./runsFilters";
+import "./runHeader.css";
 
 addCatalogue(runPageWords);
 
@@ -720,7 +721,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                   <HeaderActions run={run} tryAgain={tryAgain} />
                 </div>
                 {/* A moving workflow run's "Step n of m", under the actions (ph3b), filled by its view. */}
-                <div ref={setProgressSlot} data-testid="run-progress-slot" className="w-full min-w-[min(16rem,calc(100vw-2rem))] empty:hidden" />
+                <div ref={setProgressSlot} data-testid="run-progress-slot" className="oaf-run-progress-slot w-full empty:hidden" />
               </div>
             )}
           </div>
