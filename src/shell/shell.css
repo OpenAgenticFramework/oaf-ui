@@ -32,7 +32,7 @@
     margin-inline-start: calc(-1 * var(--oaf-shell-offset));
   }
 }
-/* A phone's action that sits under a header wrapped with its meta line (`data-phone-edge`, Runs): the same, it gives back
+/* A phone's action that sits under a header wrapped with its meta line (`data-phone-edge`, Runs) gives back
    the room the wrapper keeps for the menu button and takes the page's width, so at a large text size (where that room
    grows with the text) the button is not squeezed into what is left and pushed past the screen (oaf-ui#402). */
 @media (max-width: 599px) {

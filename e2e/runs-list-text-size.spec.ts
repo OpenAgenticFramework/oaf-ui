@@ -39,7 +39,7 @@ for (const lang of ["en", "es"] as const) {
             return box.width > 0 && (box.right > view + 0.5 || box.left < -0.5);
           })
           .map((e) => `${e.tagName.toLowerCase()}${e.dataset.testid ? `[${e.dataset.testid}]` : ""} "${(e.textContent ?? "").trim().slice(0, 30)}"`);
-        // Text that its own box cuts: wider than the box it is in (ellipsis or clip) or taller than it.
+        // Text that its own box cuts: wider than the box it is in (ellipsis or clip).
         const cut = rows.flatMap((row) =>
           [...row.querySelectorAll<HTMLElement>("*")]
             .filter((e) => e.children.length === 0 && (e.textContent ?? "").trim() !== "" && e.getClientRects().length > 0)
