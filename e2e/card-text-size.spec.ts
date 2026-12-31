@@ -38,10 +38,16 @@ for (const { name, at, seed } of LISTS) {
           // A card's own content wider than the card: a child that runs past its edge.
           spill: cards.filter((c) => c.scrollWidth > c.clientWidth + 1).length,
           cut: cards.flatMap((c) => [...c.querySelectorAll<HTMLElement>(".oaf-link-card__title > a")].filter((a) => a.scrollHeight > a.clientHeight + 1).map((a) => a.textContent)),
-          // A value or a name set a letter per line: its box holds fewer than 4 em of width.
+          // A name or a value broken inside a word: its box is narrower than its longest word, at its own font. (A
+          // short name is naturally narrow, so the box is compared with the word, not with a fixed size.)
           thin: cards.flatMap((c) =>
             [...c.querySelectorAll<HTMLElement>(".oaf-link-card__title > a, dd")]
-              .filter((e) => e.getBoundingClientRect().width < 4 * parseFloat(getComputedStyle(e).fontSize))
+              .filter((e) => {
+                const ctx = document.createElement("canvas").getContext("2d")!;
+                ctx.font = getComputedStyle(e).font;
+                const longest = Math.max(...(e.textContent ?? "").split(/\s+/).map((word) => ctx.measureText(word).width));
+                return e.getBoundingClientRect().width < longest - 1;
+              })
               .map((e) => e.textContent),
           ),
         };
@@ -51,7 +57,7 @@ for (const { name, at, seed } of LISTS) {
       expect(report.outside, "cards inside the viewport").toBe(0);
       expect(report.spill, "content inside its card").toBe(0);
       expect(report.cut, "names cut by the clamp").toEqual([]);
-      expect(report.thin, "text a letter wide").toEqual([]);
+      expect(report.thin, "words broken across lines").toEqual([]);
     });
   }
 }
