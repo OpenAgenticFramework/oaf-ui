@@ -326,7 +326,7 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
   const continueButton = conversation && (
     <Button key="continue" asChild variant={done ? "primary" : "secondary"}>
       <Link href={askAgainPath(run)} data-testid="run-continue">
-        <MessageSquare aria-hidden />
+        <MessageSquare aria-hidden data-drop-icon="" />
         {t("run_page.actions.continue")}
       </Link>
     </Button>
@@ -645,8 +645,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
     <Page width="wide" rhythm="workbench" className="oaf-explain-beside">
       <RunHeaderSlotsContext.Provider value={slots}>
         {/* `data-offset-first-row`: on a phone only the way-back row sits beside the Menu button (shell.css); the
-            title and its facts start at the page's edge, as in the wave 2 mockup. */}
-        <header ref={page} data-offset-first-row="" className="oaf-plate grid gap-2">
+            title and its facts start at the page's edge, as in the wave 2 mockup. `data-menu-drop`: at a large text
+            size, when too little is left beside the button for that row, the header drops under it (oaf-ui#420). */}
+        <header ref={page} data-offset-first-row="" data-menu-drop="" className="oaf-plate grid gap-2">
           {/* Each way back is a control with the 44 px region (ActionLink); the row's gap lets the regions meet
               without overlapping (`gap-hit-sm`, TOKENS.md "Sizes"). */}
           <div className="flex flex-wrap items-center gap-hit-sm text-sm">

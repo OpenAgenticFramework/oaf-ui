@@ -46,7 +46,7 @@
    the page is the container (its width in rem follows the text size): under 12 rem (about 9 rem left beside the
    button) the block drops under the button and uses the page's width, and the action's decorative icon
    (`data-drop-icon`) goes so its words and count share a line. At the default text size no phone is that narrow
-   (320 px is 18 rem): nothing moves (oaf-ui#402). */
+   (320 px is 18 rem): nothing moves (oaf-ui#402). The run page's header marks itself too (oaf-ui#420). */
 @media (max-width: 599px) {
   .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]):has(> [data-menu-drop]:first-child) {
     container: menu-drop / inline-size;
@@ -57,11 +57,18 @@
     padding-inline-start: 0;
     padding-block-start: calc(var(--oaf-size-control-md) + var(--oaf-space-stack-sm));
   }
+  /* The run page's head also marks `data-offset-first-row` (its first row, the way back, kept the button's room): that
+     row starts at the page's edge too (oaf-ui#420). */
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-offset-first-row][data-menu-drop]:first-child > :first-child {
+    padding-inline-start: 0;
+    min-height: 0;
+  }
   .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-menu-drop]:first-child > [data-phone-edge] {
     width: 100%;
     margin-inline-start: 0;
   }
-  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-menu-drop]:first-child > [data-phone-edge] > [data-drop-icon] {
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-menu-drop]:first-child > [data-phone-edge] > [data-drop-icon],
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-offset-first-row][data-menu-drop]:first-child [data-drop-icon] {
     display: none;
   }
 }

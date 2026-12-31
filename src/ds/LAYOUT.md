@@ -147,7 +147,10 @@ once the page is under 12 rem wide (the page is a container named `menu-drop`, s
 size; 12 rem leaves about 9 rem beside the button), and the action's icon marked `data-drop-icon` is hidden then so its
 words and count share a line. A 320 px phone is 18 rem wide at the default text size, so nothing moves there; text
 at 150 % drops it on a 320 px phone, 175 % on 390 px and 200 % up to about 430 px. Mark only a header whose words can be long (a Spanish title);
-`e2e/runs-header-large-text.spec.ts` is the check.
+`e2e/runs-header-large-text.spec.ts` is the check. The run page's header (`data-offset-first-row`, below) marks itself too: its first
+row, the way back and the path to what ran, starts at the page's edge under the button instead of beside it, and the
+icons marked `data-drop-icon` in it (Continue, the Result row's wait) go, so a word never needs more than the page's
+width; `e2e/run-back-link-large-text.spec.ts` is the check (320 px, 200 %).
 
 ## A collection as cards: CardGrid
 

@@ -25,7 +25,7 @@
    attribute, not of `style`: WebKit does not look at `:has()` again when an inline style changes. */
 .oaf-shell-main:has(.oaf-bench[data-sized]) { padding-block-end: var(--oaf-space-stack-lg); }
 /* An agent run's trace (run-9): the main pane is as tall as what it holds, never taller than the workbench. */
-.oaf-bench[data-fit] > [data-pane="main"] { align-self: start; max-height: 100%; }
+.oaf-bench[data-fit] > [data-pane="main"] { align-self: start; max-height: 100%; max-width: 100%; }
 
 .oaf-bench-pane {
   position: relative;
