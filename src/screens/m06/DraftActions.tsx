@@ -59,8 +59,8 @@ export default function DraftActions({
   holding: boolean;
   /** Unsaved changes on screen: save before publishing. */
   dirty: boolean;
-  /** After a publish: read the agent again, and give back a lock this person was holding. */
-  onPublished(): Promise<void>;
+  /** After a publish: read the agent again, give back a lock this person was holding, and say the version it made. */
+  onPublished(version: number): Promise<void>;
   /** A publish refused while this person held the lock (`agent.lock_not_held`, `agent.locked`). */
   onLockRefused(body: ApiErrorBody): void;
   /** Publish as the page's one primary whoever holds the lock (the agent page's panel head, slice C3a). */
@@ -126,7 +126,7 @@ export default function DraftActions({
       setAsking(false);
       // Publishing may take Publish away: the focus then goes to the page's heading, not the body (review P2-1).
       keeper.keep();
-      await onPublished();
+      await onPublished(data.version);
       return null;
     } catch (thrown) {
       const body = asErrorBody(thrown);
