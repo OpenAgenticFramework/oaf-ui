@@ -180,9 +180,22 @@ test("from 960 px the sections are a list beside the section; a form keeps to 76
     return section;
   };
   expect(Math.round((await beside()).width)).toBeLessThanOrEqual(760);
-  // The open one has the accent bar on the list's rule: as tall as the link, less its inset.
-  const bar = await sectionLink(page, "Runs").evaluate((a) => parseFloat(getComputedStyle(a, "::after").height));
-  expect(bar).toBeGreaterThan(16);
+  // The open one is marked by its selected background and weight, with no coloured bar on the list's rule (#337).
+  const look = (name: string) =>
+    sectionLink(page, name).evaluate((a) => ({
+      current: a.getAttribute("aria-current"),
+      background: getComputedStyle(a).backgroundColor,
+      weight: Number(getComputedStyle(a).fontWeight),
+      bar: getComputedStyle(a, "::after").backgroundColor,
+    }));
+  const open = await look("Runs");
+  const other = await look("Usage");
+  expect(open.current).toBe("page");
+  expect(other.current).toBeNull();
+  expect(open.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(open.background).not.toBe(other.background);
+  expect(open.weight).toBeGreaterThan(other.weight);
+  expect(open.bar).toBe("rgba(0, 0, 0, 0)");
   // Between 960 and 1023 the drawer is not docked; the list is beside the section all the same.
   await page.setViewportSize({ width: 960, height: 800 });
   await beside();

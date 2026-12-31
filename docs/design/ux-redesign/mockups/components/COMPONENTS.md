@@ -176,8 +176,8 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
 - Use `--static` for in-flow mockups.
 
 ## Toast · `.oaf-toast` in `.oaf-toast-region`
-Confirms something that already happened and is no longer visible ("Version 3 published", "Agent
-copied as a draft").
+Confirms something that already happened and is no longer visible ("Agent copied as a draft").
+A publish is not a toast: its page stays in view, so it is said in that page's InlineStatus (below).
 - One region per page, `role="status" aria-live="polite"`, **mounted empty**; toasts are inserted into it.
 - `data-tone="success|info|warning|danger"` colours the icon only. A toast may carry **one** action
   (Open, Undo, Try again) and has a close button (`data-dismiss`).
@@ -191,6 +191,11 @@ A live region for one surface: the autosave indicator, or "Run started".
 - Autosave copy: "Saving…" → "Saved · 5 s ago" → "Not saved · Retrying…" → "Couldn’t save"
   → "Needs you · 1 change to confirm" (a field that waits for an explicit confirmation).
 - Do not announce every tick of a counter; announce state changes only.
+- **After a publish** (agent page oaf-ui#364, workflow tests panel): "Published as version 3." with the
+  success icon, in the head's second row next to the badge. No timer (HIG `accessibility.md`, "Minimize use
+  of time-boxed interface elements"): it stays until the next action (Edit, Run, a change, another publish,
+  leaving the page), then the row's usual line comes back. Mounted empty before the publish, so the
+  version is announced once; the focus stays where the publish left it.
 
 ## Skeleton · `.oaf-skeleton`
 Use it only for the **first** load of content with a known shape (lists, run page). Variants: default
@@ -509,9 +514,11 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
   close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
-- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you (n)"
-  above the list, with the count in the info tone next to the word (and a hidden "pending"). The
-  `.oaf-nav__count` style stays for any drawer entry that needs a count.
+- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
+  above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
+  attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting
+  for you" for a screen reader; `RunsList.tsx` `NeedsYouCount`). The `.oaf-nav__count` style stays for any drawer
+  entry that needs a count.
 - **Account menu** (`.oaf-menu--up`, opens upward; to the right in the rail): "Dark theme" and "Technical
   details" are `menuitemcheckbox` (`aria-checked`, visible Yes/No), then Profile, Sign out.
 - **`--oaf-shell-offset`**: zero while the drawer is docked; in overlay and immersive modes, the inline room the

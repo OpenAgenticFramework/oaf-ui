@@ -30,11 +30,14 @@ test("without an API it draws the agent's robot from the id, at the size asked, 
 test("with an API it finds the agent's uploaded picture in the agent directory", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
+  // A stored seed other than the id: the robot under the picture is the seed's (#339).
+  agent.avatar_seed = "robot-seed-b";
+  expect(robotFeatures(agent.avatar_seed).hue).not.toBe(robotFeatures(agent.id).hue);
   fake.plantAgentPicture(agent.id);
   await renderSignedIn(fake, () => <AgentAvatarById agentId={agent.id} />);
   const picture = await screen.findByTestId("agent-avatar-picture", undefined, { timeout: 8_000 });
   expect(picture).toHaveAttribute("src", "blob:picture");
-  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
+  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("robot-seed-b").hue));
   expect(screen.getByTestId("agent-avatar")).toHaveClass("size-5");
 }, 20_000);
 

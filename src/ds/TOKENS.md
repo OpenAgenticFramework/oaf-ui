@@ -501,7 +501,9 @@ Our own line drawings, LED style (decision 7 of the visual set, "Drawings, full 
   grid, no glow, no wash. Forced colours: solid 2 px lines in `CanvasText` on `Canvas`, no dots, grid, glow or wash.
   Reduced transparency: no glow, no wash (the dots stay).
 - **Motion.** One draw-in, left to right, over `duration-illustrate` (640 ms, `ease-out`): a mask that opens by
-  `transform`. Never loops; nothing moves under reduced motion. `draw={false}` skips it where it would repeat often
+  `transform`. The draw-in never loops. The one loop is a card's flow drawing (`flow`): a light runs through it from
+  input to output only while its card is hovered or holds the focus ("Motion" above). Nothing moves under reduced
+  motion. `draw={false}` skips it where it would repeat often
   (`motion.md` › Providing feedback): `NoMatch`, which comes and goes while a person types, Home's example cards, and
   the empty states seen most often, the Needs you inbox and Runs (`EmptyState draw={false}`; `motion.md` › Best
   practices: "In apps, generally avoid adding motion to UI interactions that occur frequently").
@@ -548,7 +550,7 @@ HIG (apple-design skill, `references/hig/`):
 | Reduced transparency | `dark-mode.md` › Best practices: test "with Increase Contrast and Reduce Transparency turned on (both separately and together)" | No glow, no wash |
 | Frequent screens | `motion.md` › Providing feedback: "In apps, generally avoid adding motion to UI interactions that occur frequently" | No draw-in on Home, `NoMatch`, the Needs you inbox and Runs |
 | Larger text | `typography.md` › Supporting Dynamic Type: "consider using a stacked layout where text appears above secondary items" | Panels in pixels; Home's phone cards stack the kind, then the thumbnail, as text grows |
-| Motion | `motion.md` › Providing feedback: "Don't add motion for the sake of adding motion" | One 640 ms draw-in, no loop, none under reduced motion |
+| Motion | `motion.md` › Providing feedback: "Don't add motion for the sake of adding motion" | One 640 ms draw-in, no loop; a flow drawing's light only while its card is hovered or focused; none under reduced motion |
 | Colour meaning | `color.md` › Best practices: "Avoid using the same color to mean different things" | Teal only on the Needs you screen; a status never by a drawing's colour |
 | Forced colours | No HIG page: a web-only mode (our judgment) | `CanvasText` solid lines |
 

@@ -12,7 +12,13 @@ import { FakeApi } from "../../api/fake";
 import { plantLeadRouting } from "../../api/fake.workflowSamples";
 import { renderSignedIn } from "../harness";
 import { CopyWorkflow } from "./WorkflowActions";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/workflowCanvas.json";
+import { WorkflowMenu } from "./WorkflowMenu";
 import type { Workflow } from "./workflows";
+
+// The ⋯ menu's words load with the workflow page, not the first page.
+addCatalogue(words);
 
 test("Copy with no name says why it waits; while the copy is made it is busy with Creating and Cancel says it waits", async () => {
   const user = userEvent.setup();
@@ -43,4 +49,19 @@ test("Copy with no name says why it waits; while the copy is made it is busy wit
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription("Wait until the current action finishes.");
   release();
   await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${ids.leads}/copy`, "POST")).toHaveLength(1));
+});
+
+test("Copy chosen from the ⋯ menu opens with the default name filled and the button enabled", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const ids = plantLeadRouting(fake);
+  const workflow = { ...fake.workflows.row(ids.leads)!, lock: null, problems: [] } as unknown as Workflow;
+  const allows = { share: false, assistant: false, export: false, copy: true, triggers: null, unpublish: false, delete: false } as const;
+  await renderSignedIn(fake, () => <WorkflowMenu workflow={workflow} allows={allows} onStopped={async () => {}} onError={() => {}} />);
+  await user.click(await screen.findByTestId("workflow-menu"));
+  await user.click(await screen.findByRole("menuitem", { name: "Copy" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByLabelText("Name of the copy")).toHaveValue(`${workflow.name} (copy)`);
+  const confirm = within(dialog).getByRole("button", { name: "Copy" });
+  expect(confirm).not.toHaveAttribute("aria-disabled", "true");
 });

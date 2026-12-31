@@ -53,9 +53,12 @@ function Field({ agentId, seed, file = "", onSeed }: { agentId: string; seed: st
 test("with no picture the preview is the agent's robot at 48 px, with Another robot and Use a picture…", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Email replies");
+  // A stored seed other than the id: the preview is the seed's robot (#339), not one drawn from the id.
+  agent.avatar_seed = "robot-seed-b";
+  expect(robotFeatures(agent.avatar_seed).hue).not.toBe(robotFeatures(agent.id).hue);
   await renderSignedIn(fake, () => <Field agentId={agent.id} seed={agent.avatar_seed} />);
   const avatar = screen.getByTestId("agent-picture-field").querySelector("[data-testid=agent-avatar]")!;
-  expect(avatar).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
+  expect(avatar).toHaveAttribute("data-hue", String(robotFeatures("robot-seed-b").hue));
   expect(avatar).toHaveClass("size-12");
   expect(avatar).toHaveAttribute("aria-hidden", "true");
   expect(screen.getByRole("group", { name: "Picture" })).toBeInTheDocument();

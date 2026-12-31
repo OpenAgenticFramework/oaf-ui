@@ -175,7 +175,9 @@ export default function WorkflowPublishDialog({
               </Banner>
             )}
             <Field
-              label={gate || gated ? t("workflows.tests.override_reason_gate") : t("workflows.tests.override_reason")}
+              // A test known to have failed asks the failing-tests question, as the agent does; only no passing test at all
+              // (none recorded, or the service's `workflow.test_not_passed`) asks its own.
+              label={gate?.reason === "no_passing_test" || (gated && gate?.reason !== "last_test_failed") ? t("workflows.tests.override_reason_gate") : t("workflows.tests.override_reason")}
               description={t("workflows.tests.override_hint")}
               error={tried && reason.trim() === "" ? t("workflows.tests.override_required") : undefined}
               announceError

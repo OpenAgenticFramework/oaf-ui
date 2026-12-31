@@ -10,7 +10,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { Button } from "./components/button";
+import { I18nextProvider } from "react-i18next";
+import { createI18n } from "../i18n";
+import { CanvasOutline } from "./canvas/CanvasOutline";
+import { CATALOGUE_V1, sampleDraft } from "./canvas/fixtures";
 import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./components/menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/select";
 import { Tabs, TabsList, TabsTrigger } from "./components/tabs";
 import { ACTION_LINK, ActionLink } from "./patterns/ActionLink";
 import { SectionLinks } from "./patterns/SectionLinks";
@@ -78,6 +83,37 @@ describe("rows that stack are drawn 44 tall", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Actions" }));
     expect(await screen.findByRole("menuitem", { name: "Copy" })).toHaveClass("min-h-target");
     expect(screen.getByRole("menuitemradio", { name: "First" })).toHaveClass("min-h-target");
+  });
+
+  test("select items", async () => {
+    render(
+      <Select defaultValue="a">
+        <SelectTrigger aria-label="Pick">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">First</SelectItem>
+          <SelectItem value="b">Second</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    await userEvent.setup().click(screen.getByRole("combobox", { name: "Pick" }));
+    for (const name of ["First", "Second"]) expect(await screen.findByRole("option", { name })).toHaveClass("min-h-target");
+  });
+
+  test("the canvas outline's native selects are drawn 44 tall and its connection rows 44 tall", () => {
+    render(
+      <I18nextProvider i18n={createI18n("en")}>
+        <CanvasOutline graph={sampleDraft()} kinds={CATALOGUE_V1} mode="edit" label="Flow" onChange={() => {}} onOpen={() => {}} />
+      </I18nextProvider>,
+    );
+    // A native select cannot carry the ::after region: the select itself is the control-lg (44 px) height.
+    const selects = document.querySelectorAll("select");
+    expect(selects.length).toBeGreaterThan(2);
+    for (const select of selects) expect(select).toHaveClass("h-control-lg");
+    const rows = screen.getAllByRole("button", { name: /^Open connection / }).map((b) => b.closest("li")!);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toHaveClass("min-h-target");
   });
 
   test("tabs", () => {

@@ -42,7 +42,7 @@ navigation is a drawer, never a bar above the page.
 | One component is the whole view (agent or workflow diagram, canvas) | `data-shell="immersive"`: no drawer, only the **Menu ribbon** on the left edge (v1.13; was the floating menu button), level with the drawer's ×; the view's own toolbar starts after `--oaf-shell-offset` and carries the way back | a docked drawer next to a full-viewport canvas; a floating icon button on the canvas |
 | Below 1024 px | overlay drawer from the one floating menu button; the page header starts beside it | a top bar with brand and search |
 | Reaching search, help, account, theme | inside the drawer: search under the brand, help/settings/account at the bottom | icons in a page header |
-| Reaching Needs you (what waits for a person) | in Runs: the link "Needs you (n)" above the list (decision 28, oaf-ui#95), plus the flag on the ribbon and the peek | a drawer entry of its own |
+| Reaching Needs you (what waits for a person) | in Runs: the link "Needs you" above the list with the count in a solid pill (decision 28, oaf-ui#95), plus the flag on the ribbon and the peek | a drawer entry of its own |
 | Collection page | `oaf-page--list`: the list fills the column, one line per item (name, author, activity, status) | a narrow column with wrapping meta |
 | Secondary info and actions (any view) | the main component plus only the controls that operate it; the rest goes into a menu (⋯, a filter menu), the right container (agent page) or a disclosure | toolbars of selects and captions, meta that repeats what the drawer or the row already says |
 | Creating an agent | "New agent" in the drawer (every screen) and in the agents list header; both open the create modal | a full page for the first step |

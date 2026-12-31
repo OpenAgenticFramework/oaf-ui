@@ -210,7 +210,8 @@ export function ApprovalCard({
               }}
             >
               <Field
-                label={t("workflows.tests.override_reason_gate")}
+                // A test known to have failed asks the failing-tests question, as the publish step does.
+                label={gate?.reason === "last_test_failed" ? t("workflows.tests.override_reason") : t("workflows.tests.override_reason_gate")}
                 description={t("workflows.tests.override_hint")}
                 error={tried && reason.trim() === "" ? t("workflows.tests.override_required") : undefined}
               >

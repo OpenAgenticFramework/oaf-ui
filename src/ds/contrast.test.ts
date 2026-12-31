@@ -10,6 +10,7 @@ import {
   contrastRatio,
   DISTINCT_FROM_ACCENT,
   hueDistance,
+  MATERIAL_WORDS,
   mixSrgb,
   NEUTRAL_MAX_CHROMA,
   NEUTRAL_TINT_CHROMA,
@@ -344,6 +345,16 @@ test("text and icons on the material hold 4.5:1 and 3:1 over a pure white and a 
   expect(TEXT_PAIRS).toContainEqual(["color-fg-muted", "material-over-black"]);
   expect(NON_TEXT_PAIRS).toContainEqual(["color-focus", "material-hover-over-white"]);
   expect(results.filter((r) => r.bg.startsWith("material-") && !r.ok)).toEqual([]);
+});
+
+test("the status and accent words drawn on the material are held to 4.5:1 over its worst grounds at rest, in both themes", () => {
+  // The words a view draws straight on the material (TOKENS.md "Material"): what set its opacity to 92 %.
+  expect([...MATERIAL_WORDS]).toEqual(["success", "warning", "danger", "activity", "offline", "blocked", "accent"]);
+  for (const word of MATERIAL_WORDS)
+    for (const ground of ["material-over-white", "material-over-black"]) {
+      expect(TEXT_PAIRS, `${word} on ${ground} is checked`).toContainEqual([`color-${word}`, ground]);
+      for (const theme of ["light", "dark"] as const) expect(contrast(theme, `color-${word}`, ground), `${theme} ${word} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
 });
 
 test("the material falls back to the solid surface without a backdrop filter, in WebKit, with more contrast and with less transparency", () => {

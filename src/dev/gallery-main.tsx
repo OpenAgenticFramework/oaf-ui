@@ -162,6 +162,10 @@ if (params.has("chat_agent")) {
   // `?agent_picture`: the agent has an uploaded picture (a real 8 x 8 PNG), so the places that show
   // avatars can be seen with the picture in place of the robot.
   if (params.has("agent_picture")) fake.plantAgentPicture(agent.id, { contentType: "image/png", bytes: Uint8Array.from(atob(AGENT_PICTURE_PNG), (c) => c.charCodeAt(0)) });
+  // `?robot_seed=<seed>`: the agent's stored robot seed is not its id (planted agents' seed is their id), so a check
+  // can tell a robot drawn from the seed from one drawn from the id.
+  const robotSeed = params.get("robot_seed");
+  if (robotSeed) agent.avatar_seed = robotSeed;
 }
 // `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
 // does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
@@ -339,7 +343,8 @@ if (params.has("workflow_trios")) {
 // `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
 // workflow ("Order sync"), and a draft that member is editing ("Invoice review").
 // `window.__oafWorkflowSaveAsHolder()` adds a step to the locked draft as its holder would, behind
-// the screen; `window.__oafWorkflows()` names the three ids and lists every graph a save accepted.
+// the screen; `window.__oafWorkflowHolderEdit(edit)` saves any edit of it as the holder; `window.__oafWorkflows()`
+// names the three ids and lists every graph a save accepted.
 if (params.has("workflows")) {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
   const open = fake.workflows.draft("Support intake");
@@ -354,18 +359,24 @@ if (params.has("workflows")) {
   fake.workflows.publishAsSomebody(published.id);
   const locked = fake.workflows.draft("Invoice review", sample);
   fake.workflows.plantLock(locked.id, "usr_2");
-  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflows(): unknown };
+  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflowHolderEdit(edit: (graph: WorkflowGraph) => void): void; __oafWorkflows(): unknown };
+  w.__oafWorkflowHolderEdit = (edit) => {
+    const graph = JSON.parse(JSON.stringify(fake.workflows.row(locked.id)!.graph)) as WorkflowGraph;
+    edit(graph);
+    fake.workflows.saveAsHolder(locked.id, graph);
+  };
   w.__oafWorkflowSaveAsHolder = () => {
     const row = fake.workflows.row(locked.id)!;
     const graph = JSON.parse(JSON.stringify(row.graph)) as WorkflowGraph;
     graph.nodes.push({ id: "archive", kind: { slug: "output.write_file", version: 1 }, settings: {}, position: { x: 560, y: 0 }, mode: "per_item" });
     fake.workflows.saveAsHolder(locked.id, graph);
   };
-  // `?workflow_agents` (workflow-2): agents an agent step can pick from: two published and a draft.
+  // `?workflow_agents` (workflow-2): agents an agent step can pick from: two published and a draft, their ids by name.
+  const agentIds: Record<string, string> = {};
   if (params.has("workflow_agents")) {
-    fake.publishAgent({ name: "Lead triage" });
-    fake.publishAgent({ name: "Support replies" });
-    fake.draftAgent("Weekly report");
+    agentIds["Lead triage"] = fake.publishAgent({ name: "Lead triage" }).id;
+    agentIds["Support replies"] = fake.publishAgent({ name: "Support replies" }).id;
+    agentIds["Weekly report"] = fake.draftAgent("Weekly report").id;
   }
   // `?step_connection` (OpenAgenticFramework#671) adds "Fetch items", a draft whose tool step calls
   // `http.get` and names a connection nobody shared with this person, three tools and four connections.
@@ -443,7 +454,7 @@ if (params.has("workflows")) {
       },
     };
   }
-  w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
+  w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, agents: agentIds, saves: Object.fromEntries(fake.workflows.saves) });
 }
 // ---- the run page's first screen (wave 2 run-1, C4b) ----------------------------------------------
 // `?failed_run` publishes "Lead triage flow", four steps in a row (a manual start, an agent step, two more), and plants

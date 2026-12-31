@@ -196,13 +196,37 @@ test("the workspace state badge is as wide as its label, not the card", async ({
   expect(b.width).toBeLessThan(c.width / 4);
 });
 
+test("at 200 % text the panel's tabs outgrow their row at 768, and the keyboard scrolls the last one into view", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent`);
+  const row = page.locator(".oaf-panel-tabs").first();
+  await expect(row.locator(".oaf-panel-tab").first()).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  // The precondition: at this size the tabs do not fit, so the last one starts out of view.
+  await expect.poll(() => row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  const tabs = row.locator(".oaf-panel-tab");
+  const last = tabs.last();
+  await tabs.first().focus();
+  for (let i = 1; i < (await tabs.count()); i++) await page.keyboard.press("ArrowRight");
+  await expect(last).toBeFocused();
+  // Scrolled sideways to it: the whole tab is inside the row's visible box.
+  await expect.poll(() => last.evaluate((tab) => {
+    const r = tab.closest(".oaf-panel-tabs")!.getBoundingClientRect();
+    const b = tab.getBoundingClientRect();
+    return b.left >= r.left - 1 && b.right <= r.right + 1;
+  }), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test("a panel tab's focus ring is whole inside the scrolling tab row at 1440", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent`);
   const tab = page.locator('.oaf-panel-tab[data-state="active"]').first();
   await expect(tab).toBeVisible();
   // The row scrolls sideways at this width, so it clips anything drawn outside a tab.
-  expect(await page.locator(".oaf-panel-tabs").first().evaluate((el) => getComputedStyle(el).overflowY)).toBe("hidden");
+  // Sideways only: tabs that outgrow the panel (large text) scroll instead of running into each other.
+  const scroll = await page.locator(".oaf-panel-tabs").first().evaluate((el) => [getComputedStyle(el).overflowX, getComputedStyle(el).overflowY]);
+  expect(scroll).toEqual(["auto", "hidden"]);
   // Focus with no pointer used yet: the browser marks it as keyboard focus (`:focus-visible`).
   await tab.focus();
   await expect(tab).toBeFocused();

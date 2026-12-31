@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import jsQR from "jsqr";
 import { beforeEach, expect, test } from "vitest";
 import { Routes } from "../../App";
-import { FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
+import { errorResponse, FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
 import { createQueryClient } from "../../api/react";
@@ -1081,4 +1081,46 @@ test("the link as oaf-admin prints it, a bare fragment, is read and leaves the a
   renderScreen(fake, () => <SetupWizard />);
   expect(await screen.findByRole("heading", { name: "Create the first account" })).toBeInTheDocument();
   expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+});
+
+/** A refusal this build has no words for: the unknown error, with its reference. */
+const unknownRefusal = () => errorResponse(500, "made.up_failure");
+const SETUP_NEXT_STEP = "Look for this reference in the OAF service's logs, then try again.";
+
+test("an unknown error creating the first account points at the service's logs, not at an admin who does not exist yet", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  fake.on("POST", "/v1/setup/admin", unknownRefusal);
+  atSetupLink();
+  renderScreen(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Create the first account" });
+  await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await user.type(screen.getByLabelText("Your email"), "ada@example.test");
+  await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+  expect(await screen.findByText(SETUP_NEXT_STEP)).toBeVisible();
+  expect(screen.queryByText(/tell whoever runs OAF/)).toBeNull();
+});
+
+test("an unknown error creating the master key points at the service's logs", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 2 });
+  fake.on("POST", "/v1/setup/master-key", unknownRefusal);
+  await renderSignedIn(fake, () => <SetupWizard />);
+  expect(await screen.findByText(SETUP_NEXT_STEP)).toBeVisible();
+  expect(screen.queryByText(/tell whoever runs OAF/)).toBeNull();
+});
+
+test("an unknown error finishing setup points at the service's logs", async () => {
+  const fake = atRunnerCheck();
+  fake.setupSteps[6] = "done";
+  fake.on("POST", "/v1/setup/finish", unknownRefusal);
+  await renderSignedIn(fake, () => <SetupWizard />);
+  await screen.findByRole("button", { name: "Finish and go to Home" });
+  await userEvent.setup().click(screen.getByRole("button", { name: "Finish and go to Home" }));
+  expect(await screen.findByText(SETUP_NEXT_STEP)).toBeVisible();
+  expect(screen.queryByText(/tell whoever runs OAF/)).toBeNull();
 });

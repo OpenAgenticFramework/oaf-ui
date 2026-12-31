@@ -43,13 +43,15 @@ function referrersOf(error: ApiErrorBody | null): Referrer[] {
 
 /**
  * Runs `start` once each time a controlled dialog opens, while rendering (the component's own state only), so the
- * ⋯ menu's dialogs start as their own buttons start them.
+ * ⋯ menu's dialogs start as their own buttons start them. The menu mounts a dialog already open, so the first
+ * render counts as an opening too.
  */
 function useOnOpening(open: boolean | undefined, start: () => void) {
-  const [was, setWas] = useState(open);
-  if (open !== was) {
-    setWas(open);
-    if (open) start();
+  const [was, setWas] = useState(false);
+  const now = open === true;
+  if (now !== was) {
+    setWas(now);
+    if (now) start();
   }
 }
 
