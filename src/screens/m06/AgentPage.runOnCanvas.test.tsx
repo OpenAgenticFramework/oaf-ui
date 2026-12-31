@@ -72,6 +72,12 @@ test("the picker lists the agent's runs and switches between them; No run clears
   await waitFor(() => expect(lines("run").length).toBeGreaterThanOrEqual(1), SLOW);
   expect(new URLSearchParams(window.location.search).get("run")).toBe(done);
 
+  // Back to the first run picked: its marks are drawn again (oaf-ui#150 review: a run picked before was left blank).
+  await user.click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
+  await user.click(await screen.findByRole("option", { name: /Timed out/ }, SLOW));
+  await waitFor(() => expect(lines("failed").length).toBeGreaterThanOrEqual(1), SLOW);
+  expect(screen.getByRole("combobox", { name: /^Run on the diagram/ })).toHaveAttribute("data-run", timedOut);
+
   await user.click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
   await user.click(await screen.findByRole("option", { name: "No run (design)" }, SLOW));
   await waitFor(() => expect(document.querySelectorAll(".oaf-ad__line[data-run]")).toHaveLength(0), SLOW);

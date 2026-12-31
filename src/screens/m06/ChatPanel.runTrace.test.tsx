@@ -76,6 +76,72 @@ test("a form run and a chat run both over stay over on the diagram through re-re
   await staysFinished();
 });
 
+/**
+ * Holds every read of the runs first read while `holding` is on, until `release`: the input form's run is slow to
+ * answer while a Chat run started after it is read freely.
+ */
+function holdFirstRuns(fake: FakeApi) {
+  const real = fake.fetch;
+  const held = new Set<string>();
+  let holding = true;
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  Object.defineProperty(fake, "fetch", {
+    value: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const id = /^\/v1\/runs\/([^/]+)/.exec(url.pathname)?.[1];
+      if (id !== undefined && holding) held.add(id);
+      if (id !== undefined && held.has(id)) await gate;
+      return real(input, init);
+    },
+  });
+  return {
+    held: () => held.size,
+    stopHolding: () => (holding = false),
+    release: () => open(),
+  };
+}
+
+test("a form run whose first read arrives after a newer Chat run ended never takes the diagram back", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED, memory: false });
+  const hold = holdFirstRuns(fake);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+
+  // The input form's run starts first, and its reads are held.
+  const run = await screen.findByRole("button", { name: /^Run (?!with)/ }, SLOW);
+  await waitFor(() => expect(run).toBeEnabled(), SLOW);
+  await user.click(run);
+  const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
+  await user.type(within(dialog).getByLabelText("Topic"), "Licensing");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  await screen.findByTestId("form-run-turn", {}, SLOW);
+  await waitFor(() => expect(hold.held()).toBeGreaterThan(0), SLOW);
+  hold.stopHolding();
+
+  // A message in Chat after it: read freely, to its end and past its moment live.
+  const published = screen.getByTestId("chat-published");
+  const box = within(published).getByLabelText("Your message");
+  await waitFor(() => expect(box).toBeEnabled(), SLOW);
+  await fillIn(user, box, "And the next one?");
+  await user.click(within(published).getByRole("button", { name: "Send" }));
+  const chatCard = within(await screen.findByTestId("chat-turn", {}, SLOW)).getByTestId("live-run");
+  await waitFor(() => expect(chatCard).toHaveAttribute("data-look", "done"), SLOW);
+  const chatRun = chatCard.getAttribute("data-run-id");
+  await pause(MIN_LIVE_MS + 200);
+  const picker = screen.getByRole("combobox", { name: /^Run on the diagram/ });
+  await waitFor(() => expect(picker).toHaveAttribute("data-run", chatRun!), SLOW);
+  expect(lines("live")).toHaveLength(0);
+
+  // Now the older form run's reads arrive: the diagram stays on the Chat run, finished.
+  hold.release();
+  const formCard = within(screen.getByTestId("form-run-turn")).getByTestId("live-run");
+  await waitFor(() => expect(formCard).toHaveAttribute("data-look", "done"), SLOW);
+  await staysFinished();
+  expect(picker).toHaveAttribute("data-run", chatRun!);
+});
+
 test("a turn's run card hears its run once per read, however often the panel renders", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
@@ -95,7 +161,7 @@ test("a turn's run card hears its run once per read, however often the panel ren
   await pause(100);
   const heard = progress.mock.calls.length;
   expect(heard).toBeGreaterThanOrEqual(1);
-  expect(progress).toHaveBeenLastCalledWith("turn_a", expect.objectContaining({ id: runId, status: "succeeded" }), expect.any(Array));
+  expect(progress).toHaveBeenLastCalledWith("turn_a", expect.objectContaining({ id: runId, status: "succeeded" }), expect.any(Array), expect.any(Number));
   for (let i = 0; i < 3; i++) await user.click(screen.getByRole("button", { name: /^Render again/ }));
   await pause(50);
   expect(progress).toHaveBeenCalledTimes(heard);
