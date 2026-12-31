@@ -7,7 +7,7 @@
  * every step of the diagram; the right panel holds Summary, Timeline and Logs as tabs, with no bottom panel; F6 goes
  * header, Steps, right panel; on a phone the panes stack and the first step is in the first screen.
  */
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
@@ -19,6 +19,24 @@ async function failedRun(page: Page, theme: "light" | "dark" = "light", query = 
   await page.goto(`${HARNESS}?screens&failed_run&theme=${theme}&at=${encodeURIComponent(`/runs/${id}${query}`)}`);
   await expect(page.getByTestId("run-failure")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.react-flow__node[data-id="write_file"]')).toBeVisible({ timeout: 15_000 });
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * The box of a node or pane once it is laid out. WebKit can show a canvas node before it has a box, so boundingBox()
+ * returns null (issue #407): wait until the locator is visible, then poll until boundingBox() returns a box.
+ */
+async function laidOutBox(locator: Locator): Promise<Box> {
+  await expect(locator).toBeVisible();
+  let box = await locator.boundingBox();
+  await expect
+    .poll(async () => {
+      box = await locator.boundingBox();
+      return box;
+    })
+    .not.toBeNull();
+  return box!;
 }
 
 test("at 1440 x 900 the failure is one line, the workbench starts high and every step is in view", async ({ page }) => {
@@ -186,33 +204,33 @@ test("on a phone the panes stack, the drawing opens stacked and the first step i
   await page.setViewportSize({ width: 390, height: 844 });
   await failedRun(page);
   await expect(page.getByRole("button", { name: "Drawing", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const first = (await page.locator('.react-flow__node[data-id="manual"]').boundingBox())!;
+  const first = await laidOutBox(page.locator('.react-flow__node[data-id="manual"]'));
   expect(first.y + first.height).toBeLessThanOrEqual(844);
   // The failed step too, as the approved mockup draws it (intent: "all in the first screen").
-  const failed = (await page.locator('.react-flow__node[data-id="published"]').boundingBox())!;
+  const failed = await laidOutBox(page.locator('.react-flow__node[data-id="published"]'));
   expect(failed.y + failed.height, "the failed step in the first screen").toBeLessThanOrEqual(844);
   // The header starts at the page's edge under the Menu button's row, and the Legend sits in the pane's head, over no step.
-  const title = (await page.getByTestId("run-heading").boundingBox())!;
+  const title = await laidOutBox(page.getByTestId("run-heading"));
   expect(title.x).toBeLessThanOrEqual(24);
-  const legend = (await page.getByTestId("run-legend-slot").locator("..").getByRole("button", { name: "Legend" }).boundingBox())!;
+  const legend = await laidOutBox(page.getByTestId("run-legend-slot").locator("..").getByRole("button", { name: "Legend" }));
   for (const node of NODES) {
-    const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
+    const box = await laidOutBox(page.locator(`.react-flow__node[data-id="${node}"]`));
     const over = legend.x < box.x + box.width && box.x < legend.x + legend.width && legend.y < box.y + box.height && box.y < legend.y + legend.height;
     expect(over, `Legend over ${node}`).toBe(false);
   }
   // The zoom tools (the single-pointer way to zoom, WCAG 2.5.1) sit beside the steps, over none of them.
-  const zoom = (await page.locator(".react-flow__controls").boundingBox())!;
+  const zoom = await laidOutBox(page.locator(".react-flow__controls"));
   for (const node of NODES) {
-    const box = (await page.locator(`.react-flow__node[data-id="${node}"]`).boundingBox())!;
+    const box = await laidOutBox(page.locator(`.react-flow__node[data-id="${node}"]`));
     const over = zoom.x < box.x + box.width && box.x < zoom.x + zoom.width && zoom.y < box.y + box.height && box.y < zoom.y + zoom.height;
     expect(over, `zoom tools over ${node}`).toBe(false);
   }
   // Stacked: each step below the one before.
-  const second = (await page.locator('.react-flow__node[data-id="published"]').boundingBox())!;
+  const second = await laidOutBox(page.locator('.react-flow__node[data-id="published"]'));
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
   // The right panel under the diagram, with the same tabs.
-  const main = (await page.getByTestId("run-workbench").locator('[data-pane="main"]').boundingBox())!;
-  const side = (await page.getByTestId("run-side").boundingBox())!;
+  const main = await laidOutBox(page.getByTestId("run-workbench").locator('[data-pane="main"]'));
+  const side = await laidOutBox(page.getByTestId("run-side"));
   expect(side.y).toBeGreaterThanOrEqual(main.y + main.height - 1);
   await expect(page.getByRole("tablist", { name: "This run" }).getByRole("tab")).toHaveCount(3);
   // Open on the canvas is in More (...).
