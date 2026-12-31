@@ -44,7 +44,7 @@ import type { SessionHolder } from "../../api/session";
 import { Button } from "../../ds/components/button";
 import { cn } from "../../ds/cn";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Markdown } from "../../ds/patterns/Markdown";
+import { RequestDescription } from "../m15/requestWords";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { Loading } from "../../ds/patterns/Loading";
@@ -218,7 +218,7 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
         <h2 id="approval-about" className="text-lg font-semibold text-fg">
           {t("runs.pending.description")}
         </h2>
-        {action.description && <Markdown source={action.description} compact testId="pending-description" />}
+        {action.description && <RequestDescription text={action.description} testId="pending-description" />}
         {/* A link never reads what a run would send (the service leaves it out, #27): this says so and where to read it. */}
         {action.kind === "tool_approval" && action.status === "open" && (
           <p className="text-sm text-fg" data-testid="approval-call-note">
