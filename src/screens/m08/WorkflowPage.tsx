@@ -523,6 +523,12 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       changeTab("edit");
     }
   };
+  // Dropped as soon as it cannot be added any more (#153): the take was refused, the lock went to somebody
+  // else, or the person left Edit. A draft that arrives later (Take over, a new Edit) then adds nothing.
+  const addCancelled = tab !== "edit" || (lock.state.kind === "read_only" && !lock.state.free);
+  useEffect(() => {
+    if (addCancelled) pendingAdd.current = null;
+  }, [addCancelled]);
   const draftHere = live !== null;
   useEffect(() => {
     const kind = pendingAdd.current;
