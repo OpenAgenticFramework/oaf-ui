@@ -224,6 +224,17 @@ test("a step whose agent was given no message says which field to map, in both l
   // Still by the code, never by the message the event carried beside it (rule 10).
   expect(banner).not.toHaveTextContent("item.question");
   expect(within(banner).getByTestId("banner-technical")).toHaveTextContent("step.agent_message_missing");
+
+  // The page itself in Spanish, not only the catalogue. Every assertion above passes on a
+  // page that renders English whatever the language is, which is what the title claims it
+  // does not do.
+  try {
+    await i18n.changeLanguage("es");
+    const es_banner = await screen.findByTestId("run-failure", {}, { timeout: 8000 });
+    await waitFor(() => expect(within(es_banner).getByText(said.es)).toBeVisible(), { timeout: 8000 });
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("the same failure carried as the run's own reason titles the banner with the fix (oaf-ui#376)", { timeout: 30_000 }, async () => {
