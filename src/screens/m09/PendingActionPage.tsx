@@ -186,7 +186,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
           {open && action.kind === "form" && !connection && <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />}
           {open && connection && (
             <Suspense>
-              <InlineConnectionSetup action={action} />
+              <InlineConnectionSetup action={action} level={3} />
             </Suspense>
           )}
         </section>

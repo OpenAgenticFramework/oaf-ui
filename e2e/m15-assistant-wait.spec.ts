@@ -69,7 +69,7 @@ test("a tool approval reads as the step in words on the card and on the line tha
   );
   const card = builderPanel(page).getByTestId("approval-card").filter({ hasText: "Create the agent" });
   await expect(card).toBeVisible({ timeout: 10_000 });
-  await expect(card.getByRole("heading", { level: 3 })).toHaveText("Create the agent");
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Create the agent");
   await expect(card.getByTestId("approval-description")).toHaveText(/The assistant asks before it takes this step/);
   await expect(builderPanel(page).getByTestId("waiting-for-you").getByRole("button", { name: "Create the agent" })).toBeVisible();
   // The tool id is shown only in the platform's text, behind details.

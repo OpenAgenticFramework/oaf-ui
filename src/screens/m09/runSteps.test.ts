@@ -67,7 +67,7 @@ test("a failed run stops on its last step; a cancelled one ends with Cancelled",
   const events = [ev("run.run.queued", {}, 0), ev("run.llm_call.completed", {}, 2), ev("run.run.failed", { reason: "provider.unreachable" }, 3)];
   expect(shape(run("failed"), events)).toEqual(["preparing/done", "thinking/failed"]);
   expect(shape(run("failed"), events.slice(0, 1))).toEqual(["preparing/failed"]);
-  expect(shape(run("cancelled"), events)).toEqual(["preparing/done", "thinking/done", "cancelled/failed"]);
+  expect(shape(run("cancelled"), events)).toEqual(["preparing/done", "thinking/done", "cancelled/stopped"]);
 });
 
 test("a waiting run: the open approval is current, else it Needs you", () => {
@@ -135,6 +135,6 @@ test("a cancelled run is on no step: the one it was on stops turning and has its
   seq = 0;
   const events = [ev("run.run.queued", {}, 0), ev("run.run.started", {}, 1), ev("run.llm_call.started", {}, 3), ev("run.run.cancel_requested", {}, 10), ev("run.run.cancelled", {}, 10)];
   const r = run("cancelled", "2026-12-12T10:00:10.000Z");
-  expect(shape(r, events)).toEqual(["preparing/done", "thinking/done", "cancelled/failed"]);
+  expect(shape(r, events)).toEqual(["preparing/done", "thinking/done", "cancelled/stopped"]);
   expect(milestonesOf(r, events).map(milestoneDuration)).toEqual([3000, 7000, 0]);
 });

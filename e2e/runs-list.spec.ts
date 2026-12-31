@@ -136,3 +136,18 @@ test("runs_list_leaves_out_runs_the_person_cannot_open", async ({ page }) => {
   await expect(table.getByTestId("run-agent")).toHaveText(["Support bot"]);
   await expect(table.getByText("Agent run")).toHaveCount(0);
 });
+
+test("runs_list_keeps_the_status_filter_in_the_address", async ({ page }) => {
+  // oaf-ui#171: Failed goes into the address in place, and the same address opens the list on it again
+  // (a reload or a shared link; the harness cannot reload, so the address is opened anew).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page, "light");
+  const m = main(page);
+  await m.getByRole("button", { name: "Status: Any status" }).click();
+  await page.getByRole("menuitemradio", { name: "Failed" }).click();
+  await expect(m.getByRole("button", { name: "Status: Failed" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).search).toBe("?status=failed");
+  const address = `${new URL(page.url()).pathname}${new URL(page.url()).search}`;
+  await page.goto(`${HARNESS}?screens&providers&chat_agent&theme=light&at=${encodeURIComponent(address)}`);
+  await expect(main(page).getByRole("button", { name: "Status: Failed" })).toBeVisible();
+});

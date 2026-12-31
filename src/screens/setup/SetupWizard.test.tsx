@@ -816,9 +816,9 @@ test("a code check that never answers ends after the deadline, and the step can 
   await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
   await within(dialog).findByRole("button", { name: /Checking/ });
 
-  // No answer: the prompt lets go, the step stays open with the refusal said, and nothing is stuck.
+  // No answer: the prompt lets go, the step stays open saying no answer came and what to do, and nothing is stuck.
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull(), { timeout: 3000 });
-  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm it's you to continue.");
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.ui.step_up_unanswered);
   expect(fake.setupSteps[5]).toBe("pending");
 
   stall = false;
@@ -856,6 +856,102 @@ test("a finish screen that loads slowly still takes the focus on its heading", a
 
   const heading = await screen.findByRole("heading", { level: 2, name: "You are ready" });
   await waitFor(() => expect(heading).toHaveFocus());
+});
+
+/** Lets a check that passed settle (the status re-read included), then makes the next Finish refused back to step 6. */
+async function refuseNextFinish(fake: FakeApi) {
+  await waitFor(() => expect(fake.requestsTo("/v1/setup", "GET").length).toBeGreaterThanOrEqual(2));
+  await act(async () => {});
+  fake.runnerProblems = ["docker_unreachable"];
+  fake.setupSteps[6] = "pending";
+}
+
+test("a Finish refused back to the step the wizard opened on gives the focus to that step's heading", async () => {
+  const fake = atRunnerCheck();
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+  const finish = await screen.findByRole("button", { name: "Finish and go to Home" });
+  await refuseNextFinish(fake);
+  await user.click(finish);
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check"));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: en.setup.runner.title })).toHaveFocus());
+});
+
+test("back on the finish screen it opened on, after a refused Finish and a passing check, the heading has the focus", async () => {
+  const fake = atRunnerCheck();
+  fake.setupSteps[6] = "done";
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Finish and go to Home");
+  await refuseNextFinish(fake);
+  await user.click(screen.getByRole("button", { name: "Finish and go to Home" }));
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check"));
+  fake.runnerProblems = [];
+  await user.click(await screen.findByRole("button", { name: /Run the check/ }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Finish and go to Home"));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "You are ready" })).toHaveFocus());
+});
+
+/** At step 4 with the second factor expired: saves OpenAI "OpenAI prod" with `key`, cancels the code, opens the form again. */
+async function keyedProviderKeptAfterCancel(user: ReturnType<typeof userEvent.setup>) {
+  const connect = async (key: string) => {
+    await user.click(await screen.findByRole("combobox", { name: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: "OpenAI" }));
+    await user.type(screen.getByLabelText("Name"), "OpenAI prod");
+    await user.type(screen.getByLabelText("API key"), key);
+    await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  };
+  await connect("sk-first-key-that-works");
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(await screen.findByRole("button", { name: "Connect a different provider" }));
+  return connect;
+}
+
+test("a new key typed for the saved keyed provider replaces its key, and the step is recorded with the same provider", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.stepUpDone = false;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const connect = await keyedProviderKeptAfterCancel(user);
+  await connect("sk-second-key-the-person-wants");
+  const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(again).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(again).getByRole("button", { name: "Confirm" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.providers).toHaveLength(1);
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  const puts = fake.requestsTo(`/v1/providers/${fake.providers[0].id}/key`, "PUT");
+  expect(puts.map((r) => r.body)).toEqual([{ key: "sk-second-key-the-person-wants" }]);
+});
+
+test("a new key the provider refuses is said, the old one stays, and the step is not recorded", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.stepUpDone = false;
+  fake.rejectedKeys.add("sk-mistyped");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const connect = await keyedProviderKeptAfterCancel(user);
+  await connect("sk-mistyped");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.errors.provider.key_rejected);
+  expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull();
+  expect(fake.setupSteps[4]).toBe("pending");
+  expect(fake.providers).toHaveLength(1);
+  expect(fake.providers[0].status).toBe("ok");
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  // What was typed stays for the correction.
+  expect(screen.getByLabelText("API key")).toHaveValue("sk-mistyped");
 });
 
 test("Escape on the code prompt gives the focus back to the button that asked", async () => {

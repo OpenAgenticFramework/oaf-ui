@@ -1389,6 +1389,14 @@ if (params.has("migration_tests")) {
   };
 }
 
+// `?already_current` (oaf-ui#358): every move to the current release is refused the way the service
+// refuses a version that is already on it (`request.validation`, `details.field = "target_generation"`).
+if (params.has("already_current")) {
+  const refusal = { status: 422, code: "request.validation", details: { field: "target_generation" } };
+  fake.agentMigrationRefusal = refusal;
+  fake.workflows.migrationRefusal = refusal;
+}
+
 // `?hold_version_read` (oaf-ui#340): every read of a published version waits for
 // `window.__oafReleaseVersionRead()`, so a spec can type and press Send before the agent page knows
 // whether that version remembers the conversation.
@@ -1416,6 +1424,25 @@ if (params.has("hold_run_start")) {
     return inner(input, init);
   };
   (window as unknown as { __oafReleaseRunStart(): void }).__oafReleaseRunStart = () => release();
+}
+// `?run_card_files` (oaf-ui#174): every run started from the page keeps a CSV, so a run's live card (Run tab,
+// agent Chat, Run agent) has a file to list once it ends; `?run_card_files=5` keeps five, more than the card lists.
+if (params.has("run_card_files")) {
+  const count = Math.max(1, Number(params.get("run_card_files")) || 1);
+  const inner = fake.fetch;
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const response = await inner(input, init);
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+    // A run, a workflow's draft test run, or a trigger's test: each answers the new run's id.
+    if (method.toUpperCase() === "POST" && /\/v1\/(runs|workflows\/[^/]+\/test-runs|triggers\/[^/]+\/test)$/.test(url.pathname) && response.ok) {
+      const body = (await response.clone().json()) as { id?: string; run_id?: string };
+      const id = body.run_id ?? body.id!;
+      const names = ["tickets-week-52.csv", "overdue.csv", "summary.md", "chart.png", "raw-export.json"];
+      for (let n = 0; n < count; n++) fake.plantRunFile(id, { name: names[n % names.length], size: [18_400, 2_100, 3_700, 64_000, 212_000][n % 5] });
+    }
+    return response;
+  };
 }
 // The screens route on the address, so the harness puts the address where the test asks. The
 // document itself stays the one Vite served; only the path and fragment the app reads change.

@@ -499,7 +499,7 @@ function BuilderCanvas({
       : undefined;
 
   const cards = connection ? (
-    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
   ) : (
     requests.map((action) => (
       <ApprovalCard

@@ -104,7 +104,7 @@ export function MilestoneLabel({ step, toolName, conversationIdle }: { step: Mil
       ),
     );
   }
-  if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
+  if (step.state === "failed") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
   if (step.state === "timed_out") parts.push(<span key="stopped">{t("run_page.steps.limit_stopped_here")}</span>);
   return (
     <>

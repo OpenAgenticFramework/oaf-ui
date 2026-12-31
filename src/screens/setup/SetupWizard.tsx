@@ -91,10 +91,14 @@ function Wizard({ token }: { token: string | null }) {
   // The finish's refusal outlives the finish screen: when it sends the person back to step 6, the
   // step is drawn with the words of the refusal that put it there (see `FinishStep`).
   const [finishRefusal, setFinishRefusal] = useState<ApiErrorBody | null>(null);
-  // The step the wizard opened on keeps the focus where the page put it; every later one may take it.
+  // The step the wizard opened on keeps the focus where the page put it, but only until the wizard first moves:
+  // from then on every step drawn may take it, including a return to the first one (a refused Finish sending
+  // the person back to the step the page opened on).
   const [firstPlace] = useState<Place | null>(() => (status.open ? placeOf(status) : null));
+  const [moved, setMoved] = useState(false);
   if (!status.open) return <Finished token={token} />;
   const place = placeOf(status);
+  if (!moved && place !== firstPlace) setMoved(true);
   return (
     <SetupFrame place={place} states={stateByStep(status)}>
       {/* Its own boundary, so a step's read suspends the step and not the chrome: the list of where
@@ -103,7 +107,7 @@ function Wizard({ token }: { token: string | null }) {
         <StepBody place={place} token={token} finishRefusal={finishRefusal} onFinishRefused={setFinishRefusal} />
         {/* In the same boundary as the step, so it mounts when the step's content does, however long its
             reads take: a step that loads slowly still gets the focus once it is there. */}
-        <StepFocus key={String(place)} arrived={place !== firstPlace} />
+        <StepFocus key={String(place)} arrived={moved || place !== firstPlace} />
       </Suspense>
     </SetupFrame>
   );
@@ -158,54 +162,64 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
   const settled = stepNumbers.filter((step) => states[step] === "done" || states[step] === "skipped").length;
   return (
     // At 200 % text on a 320 px phone the line is narrower than some single words ("OpenAgenticFramework", a step's
-    // name, "conectado"), and an implicit grid column grows to its widest content: the page scrolled sideways.
-    // So the columns may shrink (`minmax(0, 1fr)`) and a word wider than its line breaks (`wrap-anywhere`).
-    <main className="oaf-plate mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6 p-6 wrap-anywhere md:p-8">
-      <header className="grid grid-cols-[minmax(0,1fr)] gap-1">
-        <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
-        <h1 className="text-2xl font-semibold text-fg">{t("setup.title")}</h1>
-        {/* The one line a test and a person both read for "where am I": the current step's name. */}
-        <p className="text-sm text-fg-muted">
-          <span data-testid="setup-step" className="font-medium text-fg">
-            {t(stepNameKey(place))}
-          </span>
-        </p>
-      </header>
-      {/* Progress A: the activity bar fills with the settled steps, "Step 3 of 7 · 29 %" under it, and a
-          polite status says each new step (never each percent). */}
-      <ProgressBar label={t("setup.steps_label")} value={settled / stepNumbers.length} step={currentNumber} total={stepNumbers.length} />
-      <ol className="grid gap-1" aria-label={t("setup.steps_label")}>
-        {stepNumbers.map((step) => {
-          const done = states[step] === "done" || states[step] === "skipped";
-          const current = step === currentNumber;
-          // State is never colour alone: each one carries its own icon beside its own words. The step under
-          // way turns in the activity tone (still under reduced motion: its word "now" says it); a
-          // done one is the success check.
-          const Icon = done ? Check : current ? LoaderCircle : CircleDashed;
-          return (
-            <li
-              key={step}
-              aria-current={current ? "step" : undefined}
-              data-step-state={done ? "done" : current ? "current" : "later"}
-              className={cn("flex items-center gap-2 text-sm", current ? "font-medium text-fg" : "text-fg-muted")}
-            >
-              <Icon
-                aria-hidden
-                data-icon
-                className={cn("size-4 shrink-0", current && !done && "fb-spin text-activity", done && states[step] === "done" && "text-success")}
-              />
-              <span>{t(`setup.step.${STEP_NAMES[step]}`)}</span>
-              <span className="text-xs">
-                {t(`setup.state.${states[step] === "skipped" ? "skipped" : done ? "done" : current ? "current" : "later"}`)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <section className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">
-        {children}
-      </section>
-    </main>
+    // name), and an implicit grid column grows to its widest content: the page scrolled sideways. So the columns
+    // may shrink (`minmax(0, 1fr)`) and only a word wider than its whole line breaks (`break-words`, which leaves
+    // min-content sizes alone; `wrap-anywhere` shrank them and split ordinary words letter by letter).
+    // And the nested padding left a few letters a line there: on a page narrower than 18 root ems (a phone at a
+    // large text size, never at the default one) the step drops its card frame, the page's side padding shrinks
+    // and the title steps down one size, so ordinary words fit their lines.
+    <div className="@container w-full">
+      <main className="oaf-plate mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6 p-6 break-words md:p-8 @max-[18rem]:px-4">
+        <header className="grid grid-cols-[minmax(0,1fr)] gap-1">
+          <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
+          <h1 className="text-2xl font-semibold text-fg @max-[18rem]:text-xl">{t("setup.title")}</h1>
+          {/* The one line a test and a person both read for "where am I": the current step's name. */}
+          <p className="text-sm text-fg-muted">
+            <span data-testid="setup-step" className="font-medium text-fg">
+              {t(stepNameKey(place))}
+            </span>
+          </p>
+        </header>
+        {/* Progress A: the activity bar fills with the settled steps, "Step 3 of 7 · 29 %" under it, and a
+            polite status says each new step (never each percent). */}
+        <ProgressBar label={t("setup.steps_label")} value={settled / stepNumbers.length} step={currentNumber} total={stepNumbers.length} />
+        <ol className="grid gap-1" aria-label={t("setup.steps_label")}>
+          {stepNumbers.map((step) => {
+            const done = states[step] === "done" || states[step] === "skipped";
+            const current = step === currentNumber;
+            // State is never colour alone: each one carries its own icon beside its own words. The step under
+            // way turns in the activity tone (still under reduced motion: its word "now" says it); a
+            // done one is the success check.
+            const Icon = done ? Check : current ? LoaderCircle : CircleDashed;
+            return (
+              <li
+                key={step}
+                aria-current={current ? "step" : undefined}
+                data-step-state={done ? "done" : current ? "current" : "later"}
+                className={cn("flex items-center gap-2 text-sm", current ? "font-medium text-fg" : "text-fg-muted")}
+              >
+                <Icon
+                  aria-hidden
+                  data-icon
+                  className={cn("size-4 shrink-0", current && !done && "fb-spin text-activity", done && states[step] === "done" && "text-success")}
+                />
+                {/* The state word follows the name in the same run of text, so both wrap between words in whatever
+                    room is left, and the state word itself never splits. */}
+                <span className="min-w-0">
+                  {t(`setup.step.${STEP_NAMES[step]}`)}{" "}
+                  <span className="ms-1 text-xs whitespace-nowrap">
+                    {t(`setup.state.${states[step] === "skipped" ? "skipped" : done ? "done" : current ? "current" : "later"}`)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border border-border bg-surface p-4 md:p-6 @max-[18rem]:border-0 @max-[18rem]:bg-transparent @max-[18rem]:px-0">
+          {children}
+        </section>
+      </main>
+    </div>
   );
 }
 
