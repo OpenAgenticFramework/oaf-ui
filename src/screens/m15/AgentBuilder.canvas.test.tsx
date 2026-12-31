@@ -163,6 +163,8 @@ test("Edit links to the agent page's Edit, and a node of the diagram opens Edit 
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
   const details = await screen.findByTestId("node-details");
   expect(within(details).getByRole("link", { name: "Change this by hand" })).toHaveAttribute("href", `/agents/${agentId}?tab=edit`);
+  // The hidden label of the details is a word, never i18next's "returned an object" text (oaf-ui#149).
+  expect(within(details).getByRole("term")).toHaveTextContent(/^Part$/);
 });
 
 test("History lists this agent's conversations with the assistant, read-only, and opens one", async () => {

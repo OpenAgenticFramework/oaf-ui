@@ -39,6 +39,7 @@
       "capabilities_empty": "No tools, knowledge or sub-agents yet.",
       "details_back": "Back to the conversation",
       "details_title": "About this part",
+      "node_label": "Part",
       "run": {
         "working": "Working",
         "needs_you": "Needs you",
@@ -238,6 +239,7 @@
       "capabilities_empty": "Aún sin herramientas, conocimiento ni subagentes.",
       "details_back": "Volver a la conversación",
       "details_title": "Sobre esta parte",
+      "node_label": "Parte",
       "run": {
         "working": "Trabajando",
         "needs_you": "Te necesita",
