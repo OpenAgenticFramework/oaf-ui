@@ -22,6 +22,11 @@
  *   It is not acquired on open: the live version keeps serving, and the person chooses **Edit next
  *   version** (`edit`) to change it. Somebody else's lock on it is named as on a draft.
  *
+ * - **A release goes before the next acquire** (oaf-ui#153). Leaving one editor for another (the builder's
+ *   "Edit by hand" opens the page's Edit tab) releases the lock in the first one's cleanup and takes it in the
+ *   second one's effect. Every take waits for a release of the same workflow that is still on its way, so the
+ *   release can never land after the take and leave the new editor without the lock it was given.
+ *
  * Whether to offer `takeOver` (`takeOverWorkflowLock`, a tenant admin, audited) is the caller's
  * decision from `listRoles`; the service decides the call either way.
  */
@@ -56,6 +61,41 @@ export interface WorkflowEditLock {
 }
 
 export const LOCK_CODES = new Set(["workflow.lock_not_held", "workflow.locked"]);
+
+type Client = ReturnType<typeof useApi>;
+
+/** Releases still on their way, by workflow: a take of the same workflow waits for them (oaf-ui#153). */
+const releasing = new Map<string, Promise<unknown>>();
+
+function releaseLock(client: Client, workflowId: string): void {
+  const before = releasing.get(workflowId) ?? Promise.resolve();
+  const done: Promise<unknown> = before.then(() =>
+    client.DELETE("/v1/workflows/{workflow_id}/lock", { params: { path: { workflow_id: workflowId } } }).catch(() => undefined),
+  );
+  releasing.set(workflowId, done);
+  void done.finally(() => {
+    if (releasing.get(workflowId) === done) releasing.delete(workflowId);
+  });
+}
+
+/** How long a take waits for a release that does not answer: past it, the take goes ahead as before. */
+const RELEASE_WAIT_MS = 5_000;
+
+/** Resolves once no release of `workflowId` is on its way, or after `RELEASE_WAIT_MS` at most. */
+async function released(workflowId: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, RELEASE_WAIT_MS)));
+  const settled = (async () => {
+    let pending = releasing.get(workflowId);
+    while (pending) {
+      await pending;
+      const next = releasing.get(workflowId);
+      pending = next === pending ? undefined : next;
+    }
+  })();
+  await Promise.race([settled, late]);
+  clearTimeout(timer);
+}
 
 const holderOf = (error: ApiErrorBody): string | null => {
   const holder = error.error.details?.holder;
@@ -129,9 +169,11 @@ export function useWorkflowEditLock(
     (aborted: () => boolean): Promise<void> => {
       const seq = ++acquireSeq.current;
       const at = { params: { path: { workflow_id: workflowId } } };
-      return client.POST("/v1/workflows/{workflow_id}/lock", at).then(({ data, error }) => {
+      return released(workflowId).then(async () => {
+        if (aborted()) return;
+        const { data, error } = await client.POST("/v1/workflows/{workflow_id}/lock", at);
         if (aborted()) {
-          if (data && seq === acquireSeq.current) void client.DELETE("/v1/workflows/{workflow_id}/lock", at).catch(() => undefined);
+          if (data && seq === acquireSeq.current) releaseLock(client, workflowId);
           return;
         }
         if (data) {
@@ -180,7 +222,7 @@ export function useWorkflowEditLock(
     return () => {
       live = false;
       clearInterval(timer);
-      void client.DELETE("/v1/workflows/{workflow_id}/lock", at).catch(() => undefined);
+      releaseLock(client, workflowId);
     };
   }, [isEditing, client, workflowId, renewMs]);
 
@@ -220,6 +262,7 @@ export function useWorkflowEditLock(
   }, []);
 
   const edit = useCallback(async () => {
+    await released(workflowId);
     const { data, error } = await client.POST("/v1/workflows/{workflow_id}/lock", path);
     if (!data) {
       const body = asErrorBody(error);
@@ -233,6 +276,7 @@ export function useWorkflowEditLock(
 
   const takeOver = useCallback(async () => {
     setTakeOverError(null);
+    await released(workflowId);
     const { data, error } = await client.POST("/v1/workflows/{workflow_id}/lock/takeover", path);
     if (!data) {
       setTakeOverError(asErrorBody(error));
