@@ -1077,6 +1077,12 @@ if (params.has("suspended")) {
 // has run. The failed one is a report that lacks the failing module, which oaf-api drops rather
 // than send empty, so the sentence has to close the hole it leaves.
 if (params.has("operator")) fake.me = { ...fake.me, is_operator: true };
+// `?egress`: two egress allowlist entries, one for this workspace's Ollama and one for every workspace (oaf-ui#377).
+if (params.has("egress"))
+  fake.egressAllowlist = [
+    { target: "10.0.0.20", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
+    { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
+  ];
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {
@@ -1330,6 +1336,10 @@ if (setupThrough !== null) {
     // `&second_factor_expired`: the operator's last code is older than the step-up window, so the
     // next step recorded is refused `auth.step_up_required` until a new code is given (oaf-ui#265).
     if (params.has("second_factor_expired")) fake.stepUpDone = false;
+    // `&unreachable=<url>`: an address the runner refuses until an egress allowlist entry names it; `&down=<url>`: one
+    // that stays unreachable whatever the list says, as a provider that is not running (oaf-ui#377).
+    for (const url of params.getAll("unreachable")) fake.unreachableBaseUrls.add(url);
+    for (const url of params.getAll("down")) fake.downBaseUrls.add(url);
     sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
   }
   // Every answered call may have changed the installation, so the snapshot is written after each

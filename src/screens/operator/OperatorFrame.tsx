@@ -5,7 +5,7 @@
  * **The operator's server pages in one frame** (oaf-ui#127; audit §1.11, W15). One page, `Server`,
  * with its sections as links like Settings' (`SettingsFrame`, decision 26) and Connections'
  * (`ConnectionsFrame`): Health · Maintenance · Run limits · Telemetry · Trust · Sign-up · Email ·
- * Workspaces · Users, each at the address it always had, so a link, a reload, a new tab and the
+ * Egress · Workspaces · Users, each at the address it always had, so a link, a reload, a new tab and the
  * browser's history all land on the same one, and `aria-current` says which is open.
  *
  * The navigation used to hold all nine as entries of their own, and on a 900-px screen the drawer
@@ -16,11 +16,11 @@
  *
  * **Widths follow the mockups' layouts** (decision 25, `src/ds/LAYOUT.md`): the frame is the list width
  * (centred in the work area, like every page), the three sections whose main component is a table
- * (Trust, Workspaces, Users) take all of it, and the forms and reading pages keep to the content width
+ * (Trust, Egress, Workspaces, Users) take all of it, and the forms and reading pages keep to the content width
  * (760 px) inside it, as Settings' sections do. So the title and the links stay put from one section
  * to the next.
  *
- * The links wrap rather than scroll on a phone, so at 390 px none of the nine is cut off.
+ * The links wrap rather than scroll on a phone, so at 390 px none of the ten is cut off.
  *
  * Loaded with the operator console's chunk, with its own words (`lazy/operatorFrame.json`).
  */
@@ -34,7 +34,7 @@ import frameWords from "../../i18n/lazy/operatorFrame.json";
 
 addCatalogue(frameWords);
 
-export type OperatorSection = "health" | "maintenance" | "run_limits" | "telemetry" | "trust" | "sign_up" | "email" | "workspaces" | "users";
+export type OperatorSection = "health" | "maintenance" | "run_limits" | "telemetry" | "trust" | "sign_up" | "email" | "egress" | "workspaces" | "users";
 
 /** Each section's address and width, in the order the links are offered. */
 export const OPERATOR_SECTIONS: { id: OperatorSection; path: string; width: PageWidth }[] = [
@@ -45,6 +45,7 @@ export const OPERATOR_SECTIONS: { id: OperatorSection; path: string; width: Page
   { id: "trust", path: "/operator/trust", width: "list" },
   { id: "sign_up", path: "/operator/sign-up", width: "content" },
   { id: "email", path: "/operator/email", width: "content" },
+  { id: "egress", path: "/operator/egress", width: "list" },
   { id: "workspaces", path: "/operator/workspaces", width: "list" },
   { id: "users", path: "/operator/users", width: "list" },
 ];

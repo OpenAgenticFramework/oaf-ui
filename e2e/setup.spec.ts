@@ -110,7 +110,7 @@ async function backUpMasterKey(page: Page) {
 async function connectProvider(page: Page) {
   await expect(page.getByRole("heading", { name: "Connect your AI" })).toBeVisible();
   await page.getByLabel("Name").fill("Local Ollama");
-  await page.getByLabel("Address").fill("http://localhost:11434");
+  await page.getByLabel("Address").fill("http://10.0.0.20:11434");
   await expect(page.getByText("This provider needs no key.")).toBeVisible();
   await page.getByRole("button", { name: "Connect and test" }).click();
 }
@@ -315,6 +315,68 @@ test("an expired second factor at step 4 asks for a code, and the provider is sa
   expect(await posts()).toHaveLength(0);
 });
 
+const UNREACHABLE = `&unreachable=${encodeURIComponent("http://10.0.0.20:11434")}`;
+
+test("a refused private address is allowed from step 4, and the test that follows passes (oaf-ui#377)", async ({ page }) => {
+  await visit(page, 3, UNREACHABLE);
+  await connectProvider(page);
+
+  // One message for the refusal and what it left behind; then the conditional offer, with the entry it adds.
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("egress allowlist");
+  await expect(alert.getByTestId("provider-refused")).toContainText("Local Ollama was saved, and its test did not pass.");
+  const offer = page.getByTestId("egress-offer");
+  await expect(offer).toContainText("Is 10.0.0.20 on your private network?");
+  const entry = offer.getByLabel("The entry that will be added");
+  await expect(entry).toContainText("10.0.0.20, port 11434");
+  await expect(entry).toContainText("Acme");
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+
+  await offer.getByRole("button", { name: "Allow this address and test again" }).click();
+  await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+});
+
+test("an allowed address that still fails says the list is no longer the cause (oaf-ui#377)", async ({ page }) => {
+  await visit(page, 3, `${UNREACHABLE}&down=${encodeURIComponent("http://10.0.0.20:11434")}`);
+  await connectProvider(page);
+  await page.getByRole("button", { name: "Allow this address and test again" }).click();
+  await expect(page.getByTestId("egress-offer")).toContainText("10.0.0.20:11434 is allowed, and the test still does not pass");
+  await expect(page.getByRole("button", { name: "Allow this address and test again" })).toHaveCount(0);
+  await expect(page.getByTestId("setup-step")).toHaveText("Your AI");
+});
+
+test("localhost gets no offer, only what to type instead (oaf-ui#377)", async ({ page }) => {
+  await visit(page, 3, `&unreachable=${encodeURIComponent("http://localhost:11434")}`);
+  await page.getByLabel("Name").fill("Local Ollama");
+  await page.getByLabel("Address").fill("http://localhost:11434");
+  await page.getByRole("button", { name: "Connect and test" }).click();
+  const offer = page.getByTestId("egress-offer");
+  await expect(offer).toContainText("localhost cannot be allowed");
+  await expect(offer.getByRole("button")).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+});
+
+test.describe("the step 4 offer in Spanish on a 390 px phone (oaf-ui#377)", () => {
+  test.use({ locale: "es-ES", viewport: { width: 390, height: 844 } });
+
+  test("fits the screen, and allowing the address finishes the step", async ({ page }) => {
+    await visit(page, 3, UNREACHABLE);
+    await page.getByLabel("Nombre").fill("Ollama local");
+    await page.getByLabel("Dirección").fill("http://10.0.0.20:11434");
+    await page.getByRole("button", { name: "Conectar y probar" }).click();
+    const offer = page.getByTestId("egress-offer");
+    await expect(offer).toContainText("¿10.0.0.20 está en tu red privada?");
+    await expect(page.getByRole("alert").getByTestId("provider-refused")).toContainText("Ollama local se guardó y su prueba no pasó.");
+    const allow = offer.getByRole("button", { name: "Permitir esta dirección y probar de nuevo" });
+    expect(Math.round((await allow.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await axe(page)).toEqual([]);
+    await allow.click();
+    await expect(page.getByTestId("setup-step")).toHaveText("Opciones de inicio de sesión");
+  });
+});
+
 test("the code prompt fits a 320 px phone at 200 % text, without sideways scrolling (oaf-ui#265)", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await visit(page, 4, "&second_factor_expired");
@@ -401,12 +463,12 @@ test.describe("in Spanish at 200 % text on a 320 px phone (oaf-ui#265)", () => {
   test("the code prompt and the saved-provider action stay inside the screen", async ({ page }) => {
     await visit(page, 3, "&second_factor_expired");
     await page.addStyleTag({ content: "html { font-size: 200% }" });
-    // The form as it first opens: its address hint ("http://localhost:11434") is wider than the line.
+    // The form as it first opens: its address hint ("http://10.0.0.20:11434") is wider than the line.
     await expect(page.getByLabel("Dirección")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     expect(await brokenWords(page)).toEqual([]);
     await page.getByLabel("Nombre").fill("Ollama de la oficina principal");
-    await page.getByLabel("Dirección").fill("http://localhost:11434");
+    await page.getByLabel("Dirección").fill("http://10.0.0.20:11434");
     await page.getByRole("button", { name: "Conectar y probar" }).click();
 
     const prompt = page.getByRole("dialog", { name: "Confirma que eres tú" });

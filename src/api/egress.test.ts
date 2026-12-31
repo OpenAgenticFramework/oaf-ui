@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { expect, test } from "vitest";
+import { addressOf, admits, neverAllowed, sameAddress } from "./egress";
+
+test("loopback, unspecified, link-local, multicast and metadata addresses are never allowed (M10)", () => {
+  for (const target of ["localhost", "LOCALHOST.", "ollama.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "169.254.169.254", "169.254.0.0/16", "100.100.100.200", "224.0.0.1", "::1", "[::1]", "::", "fe80::1", "fd00:ec2::254", "ff02::1"])
+    expect(neverAllowed(target), target).toBe(true);
+  for (const target of ["10.0.0.20", "192.168.0.0/16", "172.16.4.5", "100.64.0.1", "fd12:3456::1", "ollama.internal", "api.example.com"])
+    expect(neverAllowed(target), target).toBe(false);
+});
+
+test("a provider's base address gives the host and port its calls reach", () => {
+  expect(addressOf("http://10.0.0.20:11434")).toEqual({ host: "10.0.0.20", port: 11434 });
+  expect(addressOf(" https://Ollama.Internal/v1 ")).toEqual({ host: "ollama.internal", port: 443 });
+  expect(addressOf("http://ollama.internal")).toEqual({ host: "ollama.internal", port: 80 });
+  expect(addressOf("http://[fd12::1]:8080")).toEqual({ host: "fd12::1", port: 8080 });
+  expect(addressOf("ollama.internal:11434")).toBeNull();
+  expect(addressOf("not an address")).toBeNull();
+});
+
+test("an entry matches its address as the runner compares it, and admits a workspace for every kind asked", () => {
+  const entry = { target: "Ollama.Internal.", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"] as ("provider" | "key_test")[], reason: "Lab" };
+  expect(sameAddress(entry, "ollama.internal", 11434)).toBe(true);
+  expect(sameAddress(entry, "ollama.internal", 80)).toBe(false);
+  expect(admits(entry, "ten_1", ["provider", "key_test"])).toBe(true);
+  expect(admits(entry, "ten_2", ["provider"])).toBe(false);
+  expect(admits({ ...entry, tenants: "all" }, "ten_2", ["key_test"])).toBe(true);
+  expect(admits(entry, "ten_1", ["mcp"])).toBe(false);
+});

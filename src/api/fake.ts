@@ -25,6 +25,7 @@ import { sha256Hex } from "./sha256";
 import { RUN_STATUSES, isRunOver } from "./runs";
 import type { components } from "./schema";
 import type { LiveVersionFields } from "./liveVersion";
+import { addressOf, admits, neverAllowed, ROUTE_KINDS, sameAddress, type EgressEntry } from "./egress";
 
 type Schemas = components["schemas"];
 type PendingSchemas = Schemas;
@@ -930,6 +931,17 @@ export class FakeApi {
    * would send the operator to replace a key that nothing refused.
    */
   readonly unreachableBaseUrls = new Set<string>();
+  /**
+   * Addresses that stay unreachable whatever the egress allowlist says, as a provider that is down or listens on
+   * another address is: the same `provider.unreachable`, which is why the screens can never claim the list was the cause.
+   */
+  readonly downBaseUrls = new Set<string>();
+  /**
+   * The egress allowlist (oaf-ui#377), as `GET /v1/operator/egress-allowlist` answers it and `PUT` replaces it whole. An
+   * entry whose target and port are an address of `unreachableBaseUrls`, for route kind `key_test` and this workspace,
+   * makes that address reachable, as the runner's check does.
+   */
+  egressAllowlist: EgressEntry[] = [];
   /** Provider ids whose deletion is refused (`provider.in_use`). */
   readonly providersInUse = new Set<string>();
   // ---- M06 agents and M09 runs (the slice) ----------------------------------------------------
@@ -1964,6 +1976,10 @@ export class FakeApi {
       // check in the restored page finds what the one before it found.
       runnerProblems: this.runnerProblems,
       runnerUnavailable: this.runnerUnavailable,
+      // The network's shape and the allowlist the operator saved: rows and facts that outlive a restart.
+      unreachableBaseUrls: [...this.unreachableBaseUrls],
+      downBaseUrls: [...this.downBaseUrls],
+      egressAllowlist: this.egressAllowlist,
     });
   }
 
@@ -1998,6 +2014,9 @@ export class FakeApi {
     this.stepUpDone = s.stepUpDone;
     this.requireTwoFactor.clear();
     for (const id of (s.requireTwoFactor ?? []) as string[]) this.requireTwoFactor.add(id);
+    for (const url of (s.unreachableBaseUrls ?? []) as string[]) this.unreachableBaseUrls.add(url);
+    for (const url of (s.downBaseUrls ?? []) as string[]) this.downBaseUrls.add(url);
+    this.egressAllowlist = s.egressAllowlist ?? [];
     this.signInOptions = s.signInOptions;
     this.runnerProblems = s.runnerProblems ?? [];
     this.runnerUnavailable = s.runnerUnavailable ?? false;
@@ -2763,6 +2782,8 @@ export class FakeApi {
     if (call === "GET /v1/operator/version") return json(this.installationVersion);
     if (call === "GET /v1/operator/telemetry") return json(this.telemetry);
     if (call === "PUT /v1/operator/telemetry") return this.updateTelemetry(req);
+    if (call === "GET /v1/operator/egress-allowlist") return json({ entries: this.egressAllowlist });
+    if (call === "PUT /v1/operator/egress-allowlist") return this.updateEgressAllowlist(req);
     if (call === "GET /v1/operator/email-delivery") return json(this.emailDelivery);
     if (call === "PUT /v1/operator/email-delivery") return this.updateEmailDelivery(req);
     if (call === "POST /v1/operator/email-delivery/test") return this.testEmailDelivery(req);
@@ -2889,6 +2910,38 @@ export class FakeApi {
    * user, password, query or fragment is refused the same way; turning export on names both the
    * endpoint and the protocol.
    */
+  /**
+   * `updateEgressAllowlist`: the whole list, each entry as the kernel's `EgressAllowlistEntry` validates it (extra fields
+   * refused; target 1-253 characters, never a loopback, link-local or metadata address; one port 1-65535; workspace ids
+   * or `"all"`; at least one route kind and no repeats; a reason of 1-200 characters). Anything else is
+   * `egress.allowlist_entry_invalid` and nothing is stored, as the runner answers it.
+   */
+  private updateEgressAllowlist(req: RecordedRequest): Response {
+    const entries = (req.body as { entries?: unknown } | undefined)?.entries;
+    const invalid = () => errorResponse(400, "egress.allowlist_entry_invalid");
+    if (!Array.isArray(entries)) return invalid();
+    const keys = ["target", "port", "tenants", "route_kinds", "reason"];
+    for (const e of entries as Record<string, unknown>[]) {
+      if (typeof e !== "object" || e === null || Object.keys(e).some((k) => !keys.includes(k))) return invalid();
+      const { target, port, tenants, route_kinds: kinds, reason } = e;
+      if (typeof target !== "string" || target.length < 1 || target.length > 253 || target.includes("*") || neverAllowed(target)) return invalid();
+      if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) return invalid();
+      if (tenants !== "all" && (!Array.isArray(tenants) || tenants.length === 0 || tenants.some((x) => typeof x !== "string" || !x.startsWith("ten_")))) return invalid();
+      if (!Array.isArray(kinds) || kinds.length === 0 || new Set(kinds).size !== kinds.length || kinds.some((k) => !(ROUTE_KINDS as readonly unknown[]).includes(k))) return invalid();
+      if (typeof reason !== "string" || reason.length < 1 || reason.length > 200) return invalid();
+    }
+    this.egressAllowlist = (entries as EgressEntry[]).map((e) => ({ ...e, tenants: e.tenants === "all" ? "all" : [...e.tenants], route_kinds: [...e.route_kinds] }));
+    return json({ entries: this.egressAllowlist });
+  }
+
+  /** Whether an allowlist entry lets this workspace's key test reach `baseUrl`. */
+  private egressAdmits(baseUrl: string): boolean {
+    const address = addressOf(baseUrl);
+    const tenant = this.tenants[this.me.membership_id]?.id;
+    if (!address || !tenant) return false;
+    return this.egressAllowlist.some((e) => sameAddress(e, address.host, address.port) && admits(e, tenant, ["key_test"]));
+  }
+
   private updateEmailDelivery(req: RecordedRequest): Response {
     const body = (req.body ?? {}) as { host?: unknown; port?: unknown; tls?: unknown; from_address?: unknown; credential?: { username?: unknown; password?: unknown } };
     const invalid = (details: Record<string, unknown> = {}) => errorResponse(400, "notify.email_settings_invalid", {}, details);
@@ -3270,7 +3323,8 @@ export class FakeApi {
    * key second, in M04's order: a provider the service cannot reach never got as far as its key.
    */
   private testFailure(provider: FakeProvider, key: unknown): string | null {
-    if (provider.base_url !== null && this.unreachableBaseUrls.has(provider.base_url)) return "provider.unreachable";
+    if (provider.base_url !== null && this.downBaseUrls.has(provider.base_url)) return "provider.unreachable";
+    if (provider.base_url !== null && this.unreachableBaseUrls.has(provider.base_url) && !this.egressAdmits(provider.base_url)) return "provider.unreachable";
     return this.isRejected(key) ? "provider.key_rejected" : null;
   }
 
