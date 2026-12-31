@@ -213,6 +213,17 @@ test("test_cancel_a_run_that_has_not_ended", async () => {
   await waitFor(() => expect(within(timeline).getAllByText("Cancelled")[0]).toBeVisible());
   // And the Steps list ends on it.
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "cancelled");
+  // A cancel is what the person asked for: the step is Stopped, never the red Failed (oaf-ui#168).
+  const last = screen.getAllByTestId("run-step").at(-1)!.closest("li")!;
+  expect(last).toHaveAttribute("data-state", "stopped");
+  expect(last).toHaveTextContent("Stopped: Cancelled");
+  expect(last).not.toHaveTextContent("Failed");
+  // Chosen, the step's head badge says Cancelled in the skipped look, not the failure's words.
+  await user.click(within(last).getByRole("button", { name: "Cancelled" }));
+  const back = await screen.findByTestId("step-back");
+  const head = back.closest("div.grid")!;
+  expect(head).toHaveTextContent("Cancelled");
+  expect(head).not.toHaveTextContent("Failed");
   expect(screen.queryByRole("dialog")).toBeNull();
   // Ended, so there is nothing left to cancel, and the cancel was sent exactly once.
   expect(screen.queryByTestId("run-cancel")).toBeNull();

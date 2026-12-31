@@ -1026,7 +1026,8 @@
       "pending": "Todavía no",
       "failed": "Falló",
       "needs_you": "Te necesita",
-      "timed_out": "Tiempo agotado"
+      "timed_out": "Tiempo agotado",
+      "stopped": "Detenido"
     },
     "loading": {
       "label": "Cargando {thing}",
@@ -1510,6 +1511,7 @@
       "run_resumed": "Continuando",
       "run_succeeded": "Terminó",
       "run_failed": "Falló",
+      "run_cancel_requested": "Cancelación solicitada",
       "run_cancelled": "Cancelada",
       "run_timed_out": "Se agotó el tiempo",
       "engine_started": "Empezó a trabajar",
