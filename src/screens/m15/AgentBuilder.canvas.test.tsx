@@ -12,6 +12,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { robotFeatures } from "../../ds/avatar/robot";
 import { ShellRoutes } from "../../App";
 import { renderSignedIn } from "../harness";
 import AgentBuilder from "./AgentBuilder";
@@ -211,4 +212,33 @@ test("/agents/build opens the New agent modal, keeping what the address carried"
   window.history.pushState(null, "", "/agents/build?description=Refunds");
   await renderSignedIn(fake, () => <ShellRoutes path="/agents/build" />);
   await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe("/agents?new=1&description=Refunds"));
+});
+
+test("the built draft's sub-agents take name and robot from the agent directory; one the person cannot read is named in words, never by id", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const helper = fake.publishAgent({ name: "Refund helper" });
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  const hue = (seed: string) => String(robotFeatures(seed).hue);
+  // A stored seed whose robot is neither the helper id's nor the hidden child's, so a robot drawn from the id, or
+  // one robot for both children, would show.
+  const seed = ["robot-seed-b", "robot-seed-d", "robot-seed-e"].find((s) => hue(s) !== hue(helper.id) && hue(s) !== hue(hidden))!;
+  expect(seed).toBeDefined();
+  helper.avatar_seed = seed;
+  fake.agents.find((a) => a.id === agentId)!.child_agents = [helper.id, hidden];
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const diagram = await screen.findByRole("region", { name: "Agent diagram" }, { timeout: 5_000 });
+  const nodeOf = (id: string) => diagram.querySelector<HTMLElement>(`[data-node-id="cap-child-${id}"]`)!;
+
+  await within(diagram).findByRole("button", { name: /^Refund helper/ }, { timeout: 8_000 });
+  // The helper's own robot, drawn from its stored seed.
+  await waitFor(() => expect(within(nodeOf(helper.id)).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(seed)));
+  expect(within(nodeOf(helper.id)).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+
+  const unreadable = nodeOf(hidden);
+  expect(within(unreadable).getByRole("button", { name: /^An agent you can't see/ })).toBeVisible();
+  expect(unreadable).not.toHaveTextContent(hidden);
+  // A robot drawn from its id once its seed cannot be read, never the empty tile left pending.
+  await waitFor(() => expect(within(unreadable).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(hidden)));
+  expect(within(unreadable).getByTestId("agent-avatar")).not.toHaveAttribute("data-pending");
+  expect(within(unreadable).getByTestId("agent-avatar-robot")).toBeInTheDocument();
 });

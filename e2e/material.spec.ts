@@ -64,7 +64,7 @@ for (const theme of ["light", "dark"] as const)
     expect(await axe(page)).toEqual([]);
   });
 
-test("more contrast turns the material into the solid surface", async ({ page }) => {
+test("more contrast turns the material into the solid surface, on the ribbon and the workflow tools island", async ({ page }) => {
   await page.emulateMedia({ contrast: "more" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await agentPage(page, "light");
@@ -74,6 +74,11 @@ test("more contrast turns the material into the solid surface", async ({ page })
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
   }
+  // The workflow page's floating tools island wears the same material: solid here too.
+  await workflowPage(page, "light");
+  const island = await look(page, ".oaf-wf-page__tools");
+  expect(island.filter, "workflow tools").toBe("none");
+  expect(island.alpha, "workflow tools").toBe(1);
 });
 
 test("on a phone the Menu button and the sheet's peek wear the material; the raised sheet and the page stay flat", async ({ page, browserName }) => {
@@ -111,7 +116,7 @@ test("the workflow page's tools island wears the material while it floats, and i
   expect((await look(page, ".oaf-wf-page__tools")).alpha).toBe(1);
 });
 
-test("more contrast turns the material into the solid surface in dark too", async ({ page }) => {
+test("more contrast turns the material into the solid surface in dark too, the workflow tools island included", async ({ page }) => {
   await page.emulateMedia({ contrast: "more" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await agentPage(page, "dark");
@@ -121,9 +126,14 @@ test("more contrast turns the material into the solid surface in dark too", asyn
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
   }
+  // The workflow page's floating tools island wears the same material: solid here too.
+  await workflowPage(page, "dark");
+  const island = await look(page, ".oaf-wf-page__tools");
+  expect(island.filter, "workflow tools").toBe("none");
+  expect(island.alpha, "workflow tools").toBe(1);
 });
 
-test("reduced transparency turns the material into the solid surface", async ({ page, browserName }) => {
+test("reduced transparency turns the material into the solid surface, on the ribbon and the workflow tools island", async ({ page, browserName }) => {
   // Playwright has no option for this media feature; Chromium's DevTools protocol emulates it.
   test.skip(browserName !== "chromium", "emulated through the Chromium DevTools protocol");
   const cdp = await page.context().newCDPSession(page);
@@ -137,4 +147,9 @@ test("reduced transparency turns the material into the solid surface", async ({ 
     expect(l.filter, selector).toBe("none");
     expect(l.alpha, selector).toBe(1);
   }
+  // The workflow page's floating tools island wears the same material: solid here too.
+  await workflowPage(page, "light");
+  const island = await look(page, ".oaf-wf-page__tools");
+  expect(island.filter, "workflow tools").toBe("none");
+  expect(island.alpha, "workflow tools").toBe(1);
 });
