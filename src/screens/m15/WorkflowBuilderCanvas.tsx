@@ -596,8 +596,9 @@ function BuilderCanvas({
   const [discarding, setDiscarding] = useState(false);
   // "Edit by hand" (#153): the pending change is saved before the builder closes (closing drops a save
   // that has not left yet), and the page's Edit takes the lock once this builder's release has landed.
+  // A refused save keeps the person here, where the save status says why, rather than lose the edit.
   const editByHand = async (id: string) => {
-    await draft?.flush();
+    if (draft && (await draft.flush()) === null) return;
     navigate(workflowPagePath(id, "edit"));
   };
   // The ⋯ trigger: focus goes back to it when Discard's dialog closes (its menu item is gone by then).

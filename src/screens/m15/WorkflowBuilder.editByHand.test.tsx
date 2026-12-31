@@ -104,3 +104,65 @@ test("Edit by hand keeps the last edit and ends with the person holding the lock
   expect(answered[0]).toBe("release");
   expect(fake.requestsTo(lockPath, "DELETE")).toHaveLength(1);
 });
+
+test("Edit by hand stays in the builder when the save on the way out is refused, and the save status says so (#153)", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  const wf = () => fake.workflowAssistant.workflowOf(id)!;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Routes conversationId={id} workflowId={wf} />);
+  await user.click(within(await screen.findByTestId("approval-card")).getByRole("button", { name: "Reject" }));
+  await waitFor(() => expect(screen.getByTestId("builder-canvas")).toHaveAttribute("data-busy", "no"), { timeout: 5_000 });
+  await waitFor(() => expect(screen.getByTestId("add-step")).toBeEnabled(), { timeout: 5_000 });
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(await screen.findByRole("button", { name: "Add Wait" }));
+
+  // Somebody saved meanwhile: the builder's save is refused as stale.
+  fake.failNext("PATCH", `/v1/workflows/${wf()}`, 412, "workflow.stale_draft");
+  const builderPath = window.location.pathname;
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit by hand" }));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "error"), { timeout: 5_000 });
+  await wait(200);
+  expect(window.location.pathname).toBe(builderPath);
+  expect(screen.getByTestId("builder-canvas")).toBeVisible();
+  expect((fake.workflows.row(wf())!.graph.nodes ?? []).some((n) => n.id === "wait")).toBe(false);
+});
+
+test("Add step in the builder whose take is refused adds nothing when the lock comes later by Take over (#153)", async () => {
+  const fake = builderFake();
+  fake.me.role = "owner";
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+  const id = await startBuild(fake, "Answer open support tickets.");
+  const wf = () => fake.workflowAssistant.workflowOf(id)!;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Routes conversationId={id} workflowId={wf} />);
+  await user.click(within(await screen.findByTestId("approval-card")).getByRole("button", { name: "Reject" }));
+  await waitFor(() => expect(screen.getByTestId("builder-canvas")).toHaveAttribute("data-busy", "no"), { timeout: 5_000 });
+  await waitFor(() => expect(fake.workflows.locks.get(wf())?.holder).toBe(fake.me.user_id));
+  const nodes = () => fake.workflows.row(wf())!.graph.nodes ?? [];
+  const before = nodes().length;
+
+  // Somebody takes the draft, then lets it go: the builder is left viewing a free draft, Edit not open.
+  fake.workflows.plantLock(wf(), "usr_2");
+  expect(await screen.findByTestId("workflow-lock", undefined, { timeout: 5_000 })).toBeVisible();
+  fake.workflows.locks.delete(wf());
+  await waitFor(() => expect(screen.queryByTestId("workflow-lock")).toBeNull(), { timeout: 5_000 });
+  await waitFor(() => expect(screen.getByTestId("add-step")).toBeEnabled(), { timeout: 5_000 });
+
+  // Add step opens Edit, whose take is refused: Bruno opened it again first.
+  fake.on("POST", `/v1/workflows/${wf()}/lock`, (req) => {
+    fake.workflows.plantLock(wf(), "usr_2");
+    return fake.answerUnheld(req);
+  });
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(await screen.findByRole("button", { name: "Add Wait" }));
+  expect(await screen.findByTestId("workflow-lock", undefined, { timeout: 5_000 })).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Take over" }));
+  await waitFor(() => expect(fake.workflows.locks.get(wf())?.holder).toBe(fake.me.user_id));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  await wait(300);
+  expect(nodes()).toHaveLength(before);
+  expect(nodes().some((n) => n.id === "wait")).toBe(false);
+});
