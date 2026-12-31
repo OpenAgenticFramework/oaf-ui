@@ -96,6 +96,8 @@ test("sign_in_with_a_wrong_password_says_so_and_stays_on_the_form", async ({ pag
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveValue(EMAIL);
   await expect(page.getByLabel("Password")).toHaveValue("");
+  // The keyboard is where the retry starts (oaf-ui#166), not at the top of the page.
+  await expect(page.getByLabel("Password")).toBeFocused();
 });
 
 test("second_factor_account_answers_the_challenge_and_gets_in", async ({ page }) => {
