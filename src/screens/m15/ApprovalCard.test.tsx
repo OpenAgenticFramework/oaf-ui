@@ -38,7 +38,7 @@ test("the publish card of a draft whose latest test failed offers Publish anyway
   await user.click(within(card).getByRole("button", { name: "Publish anyway" }));
   expect(await within(card).findByText("Give a reason to publish anyway.")).toBeVisible();
   expect(publishAnyway).not.toHaveBeenCalled();
-  await user.type(within(card).getByLabelText("Why publish without a passing test?"), "Checked by hand");
+  await user.type(within(card).getByLabelText("Why publish with failing tests?"), "Checked by hand");
   await user.click(within(card).getByRole("button", { name: "Publish anyway" }));
   expect(publishAnyway).toHaveBeenCalledWith("Checked by hand");
   // Published once: the card says so and offers it no more.

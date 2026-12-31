@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -570,12 +570,40 @@ test("a since that does not parse, or is ahead of now, is ignored", async () => 
   }
 });
 
-test("a filter of since that matches nothing says No runs match, with Clear filters", async () => {
+test("a filter of since that matches nothing says No runs match, and Clear filters takes since out of the list and the address", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   fake.plantRun({ agentId: agent.id });
-  atAddress(`?since=${encodeURIComponent(new Date(Date.now() - 60_000).toISOString())}`);
+  atAddress(`?since=${encodeURIComponent(new Date(Date.now() - 60_000).toISOString())}&x=1`);
   await renderSignedIn(fake, () => <RunsList />);
-  expect(await screen.findByRole("heading", { name: "No runs match" })).toBeVisible();
+  const user = userEvent.setup();
+  const empty = await screen.findByRole("heading", { name: "No runs match" });
+  expect(empty).toBeVisible();
   expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBeNull();
+  expect(screen.getByRole("button", { name: "Started: Any time" })).toBeVisible();
+  // Out of the address, the rest of it kept: a reload does not bring since back.
+  expect(window.location.search).toBe("?x=1");
+});
+
+test("Back or Forward to an address with since makes it the filter", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  const recent = fake.plantRun({ agentId: agent.id, startedAt: new Date(Date.now() - 60_000).toISOString() });
+  atAddress("");
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(screen.getByRole("button", { name: "Started: Any time" })).toBeVisible();
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  act(() => {
+    window.history.pushState(null, "", `/runs?since=${encodeURIComponent(since)}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(runLinkIn(rows()[0], recent)).toBeVisible();
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBe(since);
+  expect(screen.getByRole("button", { name: /^Started: Since / })).toBeVisible();
 });

@@ -2,13 +2,14 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * Agent avatars (`src/ds/avatar`, TOKENS.md "Agent avatars"): every agent has its robot, drawn from its id,
- * beside its name. Decorative: hidden from assistive technology, the name always there. Checked on the
+ * Agent avatars (`src/ds/avatar`, TOKENS.md "Agent avatars"): every agent has its robot, drawn from its stored
+ * robot seed (#339), beside its name. Decorative: hidden from assistive technology, the name always there. Checked on the
  * places it ships in, against `FakeApi` through the gallery, with axe in both themes.
  *
  * The rule (TOKENS.md "Agent avatars"): wherever an agent is named, its avatar comes first, the same one on
  * every surface; never a generic glyph or a raw id. `expectNamedBy` checks it on each surface: an avatar with
- * the hue the agent's id gives, and no lucide `Bot` glyph. The surfaces the gallery cannot reach (a
+ * the hue the agent's robot seed gives, and no lucide `Bot` glyph. A planted agent's seed is its id, so the checks
+ * of "Support bot" plant it with a stored seed other than its id (`?robot_seed`): a robot drawn from the id fails them. The surfaces the gallery cannot reach (a
  * connection's users, an agent's sub-agents, the diagram's sub-agent node, the Run tab's steps list) are
  * covered by unit tests next to their code.
  */
@@ -21,11 +22,21 @@ const FIRST_PAINT_MS = 15_000;
 const gallery = (page: Page, seed: string, path: string, theme: "light" | "dark" = "light") =>
   page.goto(`/ds-gallery.html?screens&${seed}&theme=${theme}&at=${encodeURIComponent(path)}`);
 
-/** Where `scope` names the agent `agentId`: its avatar, with the hue its id gives, and no generic agent glyph. */
-async function expectNamedBy(scope: Locator, agentId: string) {
-  const hue = String(robotFeatures(agentId).hue);
+/** Where `scope` names an agent whose robot seed is `robotSeed`: its avatar, with the hue the seed gives, and no generic agent glyph. */
+async function expectNamedBy(scope: Locator, robotSeed: string) {
+  const hue = String(robotFeatures(robotSeed).hue);
   await expect(scope.locator(`[data-testid="agent-avatar"][data-hue="${hue}"]`).first()).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(scope.locator("svg.lucide-bot")).toHaveCount(0);
+}
+
+/** "Support bot"'s stored robot seed in the gallery's `?chat_agent`, other than its id, and the gallery flag that plants it. */
+const STORED_SEED = "robot-seed-b";
+const SUPPORT_BOT = `chat_agent&robot_seed=${STORED_SEED}`;
+
+/** The seed to expect of an agent planted with `STORED_SEED`: one whose robot is not the id's, so the check tells them apart. */
+function storedSeedOf(agentId: string): string {
+  expect(robotFeatures(STORED_SEED).hue, `${agentId}'s stored seed draws another robot than its id`).not.toBe(robotFeatures(agentId).hue);
+  return STORED_SEED;
 }
 
 /** An agent's id in a seed, read from its card's link on the agents list (the fake's ids are the same on every load of a seed). */
@@ -52,12 +63,12 @@ async function expectAvatars(scope: Locator, size: number, count?: number) {
 }
 
 test("agent cards start with the agent's avatar; the link's name is still only the agent's name", async ({ page }) => {
-  await gallery(page, "chat_agent", "/agents");
+  await gallery(page, SUPPORT_BOT, "/agents");
   const card = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Support bot", exact: true }) });
   await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expectAvatars(card, 32, 1);
   const id = decodeURIComponent((await card.getByRole("link", { name: "Support bot", exact: true }).getAttribute("href"))!.split("/").pop()!);
-  await expectNamedBy(card, id);
+  await expectNamedBy(card, storedSeedOf(id));
   // The avatar sits before the title, on its first line.
   const avatar = (await card.getByTestId("agent-avatar").boundingBox())!;
   const title = (await card.getByRole("link", { name: "Support bot", exact: true }).boundingBox())!;
@@ -100,7 +111,7 @@ test("a narrow panel head keeps its avatar, smaller, and the close button stays 
 });
 
 test("runs of an agent start with its avatar in the runs list and on the run's page", async ({ page }) => {
-  await gallery(page, "chat_agent", "/runs");
+  await gallery(page, SUPPORT_BOT, "/runs");
   const title = page.getByTestId("run-title").first();
   await expect(title).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expectAvatars(title, 20, 1);
@@ -109,7 +120,7 @@ test("runs of an agent start with its avatar in the runs list and on the run's p
   await expect(meta).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expectAvatars(meta, 20, 1);
   const id = decodeURIComponent((await page.getByTestId("run-agent-link").getAttribute("href"))!.split("/").pop()!);
-  await expectNamedBy(meta, id);
+  await expectNamedBy(meta, storedSeedOf(id));
   // The link to the agent is still named by the agent's name alone.
   await expect(page.getByTestId("run-agent-link")).toHaveAccessibleName("Support bot");
 });
@@ -231,16 +242,16 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("the runs' What ran filter names each agent by its avatar, on the option and on the button once chosen", async ({ page }) => {
-  const id = await agentIdOf(page, "chat_agent", "Support bot");
-  await gallery(page, "chat_agent", "/runs");
+  const seed = storedSeedOf(await agentIdOf(page, SUPPORT_BOT, "Support bot"));
+  await gallery(page, SUPPORT_BOT, "/runs");
   const button = page.getByTestId("what-ran");
   await expect(button).toBeVisible({ timeout: FIRST_PAINT_MS });
   await button.click();
   const option = page.getByRole("option", { name: "Support bot", exact: true });
-  await expectNamedBy(option, id);
+  await expectNamedBy(option, seed);
   await expectAvatars(option, 16, 1);
   await option.click();
-  await expectNamedBy(button, id);
+  await expectNamedBy(button, seed);
   await expect(button).toHaveAccessibleName(/Support bot/);
 });
 
@@ -296,15 +307,15 @@ test("a workflow's Run tab names its unpublished agent by its avatar", async ({ 
 });
 
 test("the chat's turn in flight starts with the agent's avatar, as its answer will", async ({ page }) => {
-  const id = await agentIdOf(page, "chat_agent&run_held", "Support bot");
-  await gallery(page, "chat_agent&run_held", `/agents/${encodeURIComponent(id)}?tab=chat`);
+  const id = await agentIdOf(page, `${SUPPORT_BOT}&run_held`, "Support bot");
+  await gallery(page, `${SUPPORT_BOT}&run_held`, `/agents/${encodeURIComponent(id)}?tab=chat`);
   const box = page.getByLabel("Your message");
   await expect(box).toBeEnabled({ timeout: FIRST_PAINT_MS });
   await box.fill("Where is my order?");
   await page.getByRole("button", { name: "Send" }).click();
   const card = page.getByTestId("chat-run-card");
   await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expectNamedBy(card, id);
+  await expectNamedBy(card, storedSeedOf(id));
   await expectAvatars(card, 20, 1);
 });
 

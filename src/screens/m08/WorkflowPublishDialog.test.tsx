@@ -127,7 +127,7 @@ test("a known failed test opens straight on the reason, with no refused publish 
   const step = await screen.findByRole("dialog", { name: "Publish Weekly report" });
   expect(within(step).getByTestId("publish-step-gate")).toHaveTextContent("Last test failed.");
   expect(within(step).getByRole("link", { name: "See the test run" })).toHaveAttribute("href", "/runs/run_failed1");
-  const reason = within(step).getByLabelText("Why publish without a passing test?");
+  const reason = within(step).getByLabelText("Why publish with failing tests?");
   await waitFor(() => expect(reason).toHaveFocus());
   expect(reason).toHaveAttribute("maxlength", "500");
   expect(within(step).queryByRole("button", { name: "Publish" })).toBeNull();

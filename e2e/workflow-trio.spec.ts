@@ -25,6 +25,31 @@ const drawing = (page: Page, name: string) => card(page, name).locator('[data-il
 const moving = (page: Page, name: string) =>
   card(page, name).evaluate((el) => [...el.querySelectorAll(".oaf-illustration")].flatMap((part) => part.getAnimations({ subtree: true })).filter((a) => a.playState === "running").length);
 
+/**
+ * Where the light's band is at a quarter, half and three quarters of its cycle, read with its animation paused there
+ * (Web Animations): sampling a running loop could straddle its restart and read backwards.
+ */
+const sweepXs = (page: Page, name: string) =>
+  drawing(page, name)
+    .locator(".oaf-illustration__sweep-band")
+    .evaluate((band) => {
+      const [sweep] = band.getAnimations();
+      sweep.pause();
+      const cycle = Number(sweep.effect!.getComputedTiming().duration);
+      const xs = [0.25, 0.5, 0.75].map((part) => {
+        sweep.currentTime = cycle * part;
+        return new DOMMatrix(getComputedStyle(band).transform).m41;
+      });
+      sweep.play();
+      return xs;
+    });
+
+/** Input to output: each later point of the cycle further right. */
+function expectLeftToRight(xs: number[]) {
+  expect(xs[0]).toBeLessThan(xs[1]);
+  expect(xs[1]).toBeLessThan(xs[2]);
+}
+
 test("a card with a trio starts with a still LED drawing of it, decorative; one with none or a null one has none", async ({ page }) => {
   await visit(page);
   const lead = drawing(page, "Lead finder");
@@ -77,14 +102,8 @@ test("the light runs while its card is hovered, from input to output, and stops 
   await card(page, "Lead finder").hover();
   await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
   expect(await moving(page, "Form intake")).toBe(0);
-  // Left to right: the band's transform grows along x.
-  const xs = await drawing(page, "Lead finder").locator(".oaf-illustration__sweep-band").evaluate(async (band) => {
-    const at = () => new DOMMatrix(getComputedStyle(band).transform).m41;
-    const first = at();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return [first, at()];
-  });
-  expect(xs[1]).not.toBe(xs[0]);
+  // Left to right: the band's x grows through the cycle.
+  expectLeftToRight(await sweepXs(page, "Lead finder"));
   await page.mouse.move(0, 0);
   await expect.poll(() => moving(page, "Lead finder")).toBe(0);
 });
@@ -141,6 +160,20 @@ test("a draft with an unclassified slot is drawn dim, under construction; a publ
   await expect(drawing(page, "Half built").locator('defs circle[stroke-dasharray="3 3"]')).toHaveCount(1);
   await expect(card(page, "Old import").getByText("API call, then Tool, then Not classified.")).toHaveCount(1);
   await expect(drawing(page, "Old import").locator('defs [opacity="0.4"]')).toHaveCount(0);
+});
+
+test("the incomplete draft's light runs on hover, input to output, stops when the pointer leaves, and not under reduced motion", async ({ page }) => {
+  await visit(page);
+  await card(page, "Half built").scrollIntoViewIfNeeded();
+  await card(page, "Half built").hover();
+  await expect.poll(() => moving(page, "Half built")).toBeGreaterThan(0);
+  expectLeftToRight(await sweepXs(page, "Half built"));
+  await page.mouse.move(0, 0);
+  await expect.poll(() => moving(page, "Half built")).toBe(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await card(page, "Half built").hover();
+  await page.waitForTimeout(300);
+  expect(await moving(page, "Half built")).toBe(0);
 });
 
 test("the incomplete draft is said in Spanish", async ({ page }) => {
