@@ -178,6 +178,84 @@ test("a run whose agent never read the page it was given says so, and what to ch
   expect(within(alert).getByTestId("banner-technical")).toHaveTextContent("engine.page_not_read");
 });
 
+/**
+ * The free `message` the reported event carried (oaf-ui#376): it names the fix, and it is still never
+ * what the page shows — the code's catalogued words are. A test that asserted the sentence on screen
+ * would pass just as well on a page that printed the service's text, which is the thing rule 10 forbids.
+ */
+const MAPPING_MESSAGE = "the mapping on its incoming connection has no task field. Map the message into `task`, for example `task = item.question`";
+
+/** A workflow run whose `triage` step failed with `code`, the run ending with `reason`. */
+function runFailedAtTriage(fake: FakeApi, workflowId: string, code: string, reason: string): string {
+  return fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1, input: [{ subject: "Refund now" }] } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", node_id: "intake", attempt: 1, output: [{ subject: "Refund now" }] } },
+          { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1, input: [{ subject: "Refund now" }] } },
+          { type: "run.step.failed", payload: { step_id: "s2", node_id: "triage", attempt: 1, will_retry: false, error: { code, message: MAPPING_MESSAGE } } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason, failed_step: "s2", failed_node: "triage" } }] },
+    ],
+  });
+}
+
+test("a step whose agent was given no message says which field to map, in both languages (oaf-ui#376)", { timeout: 30_000 }, async () => {
+  const said = { en: /no message to work on.*map a field named "task"/i, es: /ningún mensaje.*asigna un campo llamado "task"/i };
+  for (const lang of ["en", "es"] as const) expect(i18n.getFixedT(lang)("errors.step.agent_message_missing")).toMatch(said[lang]);
+
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const runId = runFailedAtTriage(fake, workflowId, "step.agent_message_missing", "step_failed");
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const banner = await screen.findByTestId("run-failure", {}, { timeout: 8000 });
+  const en = i18n.getFixedT("en");
+  // The step's error code leads the banner in its catalogued words, where "The run hit an error that has
+  // no description here yet" used to stand: the fix is on the page, not only in the events.
+  await waitFor(() => expect(within(banner).getByText(said.en)).toBeVisible(), { timeout: 8000 });
+  expect(banner).not.toHaveTextContent(en("runs.failure.cause_unknown"));
+  // A mistake in the workflow is not a fault to report: what to do is fix the step, not escalate it.
+  expect(banner).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(banner).getByTestId("run-failure-next")).toHaveTextContent(en("runs.failure.fix_then_again"));
+  // Still by the code, never by the message the event carried beside it (rule 10).
+  expect(banner).not.toHaveTextContent("item.question");
+  expect(within(banner).getByTestId("banner-technical")).toHaveTextContent("step.agent_message_missing");
+
+  // The page itself in Spanish, not only the catalogue. Every assertion above passes on a
+  // page that renders English whatever the language is, which is what the title claims it
+  // does not do.
+  try {
+    await i18n.changeLanguage("es");
+    const es_banner = await screen.findByTestId("run-failure", {}, { timeout: 8000 });
+    await waitFor(() => expect(within(es_banner).getByText(said.es)).toBeVisible(), { timeout: 8000 });
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("the same failure carried as the run's own reason titles the banner with the fix (oaf-ui#376)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  // The orchestrator can report the step's error code as the run's `status_reason`; then the code's words
+  // are the banner's title, in place of "This run failed at step triage." with nothing that helps under it.
+  const runId = runFailedAtTriage(fake, workflowId, "step.agent_message_missing", "step.agent_message_missing");
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const banner = await screen.findByTestId("run-failure", {}, { timeout: 8000 });
+  const en = i18n.getFixedT("en");
+  await waitFor(() => expect(banner.querySelector("p.font-semibold")?.textContent).toBe(en("errors.step.agent_message_missing")), { timeout: 8000 });
+  expect(banner).not.toHaveTextContent("This run failed at step");
+  expect(banner).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(banner).getByText(en("runs.failure.fix_then_again"))).toBeVisible();
+});
+
 test("a run that is not there says it can't be found, and nothing keeps polling", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <RunPage runId="run_missing" pollMs={POLL} />);

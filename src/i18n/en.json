@@ -881,7 +881,8 @@
       "code_error": "The code in this step raised an error.",
       "tool_error": "The tool returned an error.",
       "output_too_large": "The output is too large; return a file instead.",
-      "file_unreadable": "A file this step needs could not be read."
+      "file_unreadable": "A file this step needs could not be read.",
+      "agent_message_missing": "This step's agent was given no message to work on. On the connection into this step, map a field named \"task\"."
     },
     "notify": {
       "channel_kind_unavailable": "That kind of channel is not connected here yet. Ask an admin to set it up.",
