@@ -38,7 +38,7 @@ import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
-import { MigrateVersionAction } from "../shared/MigrateVersionAction";
+import { MigrateVersionAction, MoveToCurrentHint } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationProgress } from "../shared/MigrationProgress";
 import type { MigrationTestLine } from "../shared/migrationStore";
@@ -240,6 +240,7 @@ export function WorkflowVersions({
           </TableBody>
         </Table>
       )}
+      {items && items.length > 0 && mayPublish && <MoveToCurrentHint target={`workflow:${workflow.id}`} />}
       <PagerControls pager={pager} nextCursor={versions.data?.next_cursor} busy={versions.isFetching} />
     </section>
   );
