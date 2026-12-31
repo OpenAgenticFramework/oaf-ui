@@ -178,6 +178,39 @@ test("the add form is usable from the keyboard alone", async ({ page }) => {
   expect(await page.content()).not.toContain(KEY);
 });
 
+/**
+ * On a phone the section links are one row that scrolls sideways, like Settings' (oaf-ui#165): five links wrapped to
+ * a second row left "Extensions" alone. One row means every link on the first one's line, the open one in view, and
+ * the page itself not wider than the screen.
+ */
+test("on a phone the Connections sections are one row that scrolls sideways, and the page does not", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sections = [
+    { path: "/connections", name: "AI providers" },
+    { path: "/connections/services", name: "Services" },
+    { path: "/connections/mcp", name: "MCP servers" },
+    { path: "/connections/oauth-apps", name: "OAuth apps" },
+    { path: "/connections/extensions", name: "Extensions" },
+  ];
+  // APIs is not here: the harness's fake serves no OpenAPI lists, so that section only draws its read error. Its link
+  // is in the same row (six in all), and `pageTitle.test.tsx` opens the section with those lists answered.
+  const LINKS = sections.length + 1;
+  for (const section of sections) {
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent(section.path)}&theme=light`);
+    const nav = page.getByRole("navigation", { name: "Connections sections" });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("link", { name: section.name, exact: true })).toHaveAttribute("aria-current", "page");
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+    expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
+    const tops = await nav.getByRole("link").evaluateAll((links) => links.map((l) => Math.round(l.getBoundingClientRect().top)));
+    expect(tops.length, section.name).toBe(LINKS);
+    expect(new Set(tops).size, section.name).toBe(1);
+    const open = (await nav.getByRole("link", { name: section.name, exact: true }).boundingBox())!;
+    expect(open.x, section.name).toBeGreaterThanOrEqual(0);
+    expect(open.x + open.width, section.name).toBeLessThanOrEqual(390);
+  }
+});
+
 // One test per theme, not one test over both: the two halves share nothing, and as a single test
 // they shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 for (const theme of ["light", "dark"] as const) {

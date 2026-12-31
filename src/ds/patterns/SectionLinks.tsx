@@ -13,7 +13,7 @@
  * - **They wrap by default** (`overflow="wrap"`): at 390 px none is cut off or hidden off screen, whatever
  *   the language. Every row has its own rule: each item draws the rule under itself (its gap included)
  *   and the last one stretches to the end of its row, so a wrapped first row's bar sits on a line.
- * - **`overflow="scroll"` keeps them on one row that scrolls sideways** (oaf-ui#135, Settings below 960 px):
+ * - **`overflow="scroll"` keeps them on one row that scrolls sideways** (oaf-ui#135, Settings below 960 px; Connections on a phone, oaf-ui#165):
  *   the row is one rule long, the open link is scrolled into view when the section opens, and a link
  *   reached with Tab scrolls itself into view, so none is out of reach.
  * - **`layout="side"` is a list of sections beside the page from 960 px** (`desktop`, oaf-ui#135): one link

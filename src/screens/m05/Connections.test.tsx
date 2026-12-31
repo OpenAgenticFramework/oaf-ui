@@ -320,6 +320,18 @@ test("an MCP server's tools are write_act unless named as only reading", async (
   expect(fake.requests.find((r) => r.method === "POST" && r.path === "/v1/mcp-servers")!.body).toMatchObject({ read_tools: ["search_docs"] });
 });
 
+test("the section links are one row that scrolls sideways on a phone, as Settings' are (oaf-ui#165)", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Connections path="/connections/extensions" />);
+  const nav = await screen.findByRole("navigation", { name: "Connections sections" });
+  const list = nav.querySelector("ul")!;
+  expect(list).toHaveAttribute("data-overflow", "scroll");
+  expect(list).toHaveClass("overflow-x-auto");
+  expect(list).not.toHaveClass("flex-wrap");
+  for (const link of within(list).getAllByRole("link")) expect(link).toHaveClass("whitespace-nowrap");
+  expect(within(list).getByRole("link", { name: "Extensions" })).toHaveAttribute("aria-current", "page");
+});
+
 test("OAuth apps are offered to an admin only, and the client secret never comes back", async () => {
   const builder = new FakeApi();
   builder.me.role = "builder";

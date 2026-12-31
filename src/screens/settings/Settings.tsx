@@ -160,7 +160,7 @@ export function SettingsFrame({ current, offered, children }: { current: Setting
   const t = useT();
   return (
     <Page width="list">
-      <PageHeader title={t("settings.workspace.title")} />
+      <PageHeader title={t("settings.workspace.title")} section={t(`settings.section.${current}`)} />
       <div className={SECTION_LINKS_SIDE_FRAME}>
         <SectionLinks
           label={t("settings.sections")}
