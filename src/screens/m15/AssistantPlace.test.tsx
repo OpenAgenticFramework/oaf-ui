@@ -680,6 +680,18 @@ test("a conversation whose run fails while the assistant is working says it stop
   expect(asked).toBe(1);
 });
 
+test("an onboarding run that fails with an error this build cannot name says to choose Start again, not Try again", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake();
+  const stuck = fake.plantConversation({ mode: "onboarding" });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("The assistant is working")).toBeVisible();
+  fake.assistantRunFails(stuck.id, "made.up_failure");
+  expect(await screen.findByText("The assistant stopped before it could finish.")).toBeVisible();
+  expect(screen.getByTestId("unknown-error-next")).toHaveTextContent(/^Choose Start again\./);
+  expect(screen.getByRole("button", { name: "Start again" })).toBeVisible();
+});
+
 test("an onboarding run that fails before its first question offers to start again (oaf-api#599)", async () => {
   CONVERSATION_WAIT.pollMs = 50;
   const fake = readyFake();

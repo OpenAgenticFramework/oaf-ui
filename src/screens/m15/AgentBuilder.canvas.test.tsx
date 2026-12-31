@@ -212,3 +212,22 @@ test("/agents/build opens the New agent modal, keeping what the address carried"
   await renderSignedIn(fake, () => <ShellRoutes path="/agents/build" />);
   await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe("/agents?new=1&description=Refunds"));
 });
+
+test("the built draft's sub-agents take name and robot from the agent directory; one the person cannot read is named in words, never by id", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const helper = fake.publishAgent({ name: "Refund helper" });
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  fake.agents.find((a) => a.id === agentId)!.child_agents = [helper.id, hidden];
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const diagram = await screen.findByRole("region", { name: "Agent diagram" }, { timeout: 5_000 });
+  const nodeOf = (id: string) => diagram.querySelector<HTMLElement>(`[data-node-id="cap-child-${id}"]`)!;
+
+  await within(diagram).findByRole("button", { name: /^Refund helper/ }, { timeout: 8_000 });
+  expect(within(nodeOf(helper.id)).getByTestId("agent-avatar")).toBeInTheDocument();
+  expect(within(nodeOf(helper.id)).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+
+  const unreadable = nodeOf(hidden);
+  expect(within(unreadable).getByRole("button", { name: /^An agent you can't see/ })).toBeVisible();
+  expect(unreadable).not.toHaveTextContent(hidden);
+  expect(within(unreadable).getByTestId("agent-avatar")).toBeInTheDocument();
+});

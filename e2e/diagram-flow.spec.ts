@@ -283,6 +283,21 @@ test("agent_diagram_keyboard_focus_lights_a_node_and_keeps_it_when_the_pointer_l
   await expect(lit).toHaveCount(0);
 });
 
+test("agent_diagram_a_click_focus_lights_nothing_once_the_pointer_leaves", async ({ page }) => {
+  await openAgentDiagram(page);
+  const lit = page.locator(".oaf-ad__line[data-active]");
+  // The pointer presses the node's button (focus by pointer, no :focus-visible) and is let go away from it, so nothing
+  // opens and the focus stays: the light follows the pointer only, unlike keyboard focus.
+  await agentNode(page).locator("button").first().hover();
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  expect(await page.evaluate(() => document.activeElement?.closest('.oaf-ad__graph [data-node-id="agent"]') != null)).toBe(true);
+  await expect(page.locator('.oaf-ad__graph [data-node-id="agent"] :focus-visible')).toHaveCount(0);
+  await expect(lit).toHaveCount(0);
+  expectStill(await flows(page.locator(".oaf-ad__line")));
+});
+
 test("agent_diagram_live_edge_flows_while_live_then_the_diagram_is_still", async ({ page }) => {
   await openAgentDiagram(page);
   const form = page.getByRole("form", { name: "Message Triage bot" });

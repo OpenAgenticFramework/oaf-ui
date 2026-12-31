@@ -8,7 +8,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { errorResponse, FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import Home from "./Home";
@@ -320,4 +320,28 @@ test("Home in Spanish", async () => {
   expect(screen.getByRole("button", { name: "Nuevo agente" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Desde tu última visita" })).toBeVisible();
   expect(await screen.findByText("Todo tranquilo. Nada te espera.")).toBeVisible();
+});
+
+test("when every read of the panel fails it says so, not All quiet", async () => {
+  const fake = readyFake("viewer");
+  const refused = () => errorResponse(503, "service.unavailable");
+  fake.on("GET", "/v1/pending-actions", refused, Infinity);
+  fake.on("GET", "/v1/runs", refused, Infinity);
+  await renderSignedIn(fake, () => <Home />);
+  expect(await within(await screen.findByTestId("home-since")).findByText("Some of what happened since your last visit could not be read.")).toBeVisible();
+  expect(within(panel()).queryByTestId("home-calm")).toBeNull();
+});
+
+test("a Needs you item with a deadline says when it is due after its kind; one without says its kind alone", async () => {
+  const fake = readyFake();
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  const due = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  fake.plantPendingAction({ subject: "Send the summary", run_id: fake.plantRun({ agentId: agent.id }), deadline: due });
+  fake.plantPendingAction({ subject: "Publish the newsletter", run_id: fake.plantRun({ agentId: agent.id }) });
+  await renderSignedIn(fake, () => <Home />);
+  const group = await within(await screen.findByTestId("home-since")).findByRole("list", { name: /Needs you/ });
+  const row = (subject: string) => within(group).getAllByRole("listitem").find((li) => li.textContent?.includes(subject))!;
+  await waitFor(() => expect(row("Send the summary")).toHaveTextContent(/Agent · Due \w/));
+  expect(row("Publish the newsletter")).toHaveTextContent("Agent");
+  expect(row("Publish the newsletter")).not.toHaveTextContent("Due");
 });
