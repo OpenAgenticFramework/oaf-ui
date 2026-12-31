@@ -9,6 +9,7 @@ import { expect, test } from "vitest";
 import type { ApiErrorBody } from "../../api/errors";
 import { createI18n } from "../../i18n";
 import { LiveVersionAction } from "./LiveVersion";
+import { MoveToCurrentHint } from "./MigrateVersionAction";
 
 const i18n = createI18n("en");
 const wrap = (node: ReactNode) => <I18nextProvider i18n={i18n}>{node}</I18nextProvider>;
@@ -53,4 +54,16 @@ test("the agent's Reconnect line is in Spanish too", async () => {
     </I18nextProvider>,
   );
   expect(await screen.findByText(/^Vuelve a apuntar sus webhooks, programaciones y demás disparadores a la versión 3, la activa\./)).toBeVisible();
+});
+
+test("the Move to the current release line is in Spanish too, with the platform tools and the tests", async () => {
+  const es = createI18n("es");
+  render(
+    <I18nextProvider i18n={es}>
+      <MoveToCurrentHint target="agent:agt_1" />
+    </I18nextProvider>,
+  );
+  const line = await screen.findByText(/^Pasar a la versión actual crea una versión nueva a partir de la que elijas/);
+  expect(line).toHaveTextContent("con el motor y las herramientas de la plataforma que este servidor usa ahora, y la activa cuando pasan sus pruebas.");
+  expect(line).toHaveTextContent("Úsalo después de actualizar el servidor; la versión elegida no cambia.");
 });

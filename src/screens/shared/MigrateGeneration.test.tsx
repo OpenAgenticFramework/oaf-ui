@@ -316,8 +316,10 @@ test("move_to_the_current_release_says_what_it_does_before_it_is_pressed_once_pe
   const fake = new FakeApi();
   const { agent, panel } = publishedAgent(fake);
   await renderSignedIn(fake, panel);
-  const hint = await screen.findByText(/^Move to the current release makes a new live version from the one you choose/);
+  const hint = await screen.findByText(/^Move to the current release makes a new version from the one you choose/);
   expect(hint).toBeVisible();
+  // What is true of the move: platform tools only, and live once the tests pass (not unconditionally).
+  expect(hint).toHaveTextContent("with the engine and platform tools this server runs now, and makes it live once its tests pass.");
   expect(hint).toHaveTextContent("Use it after the server is updated; the version you choose is not changed.");
   expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
   // Nothing was sent to say it.
@@ -330,7 +332,7 @@ test("a_workflows_move_to_the_current_release_says_what_it_does_too", async () =
   const wf = fake.workflows.draft("Order sync", sample);
   fake.workflows.publishAsSomebody(wf.id);
   await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
-  const hint = await screen.findByText(/^Move to the current release makes a new live version/);
+  const hint = await screen.findByText(/^Move to the current release makes a new version/);
   expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
 });
 

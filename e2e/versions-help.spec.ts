@@ -37,10 +37,10 @@ for (const c of cases) {
       await expect(reconnect).toBeVisible();
       await expect(reconnect).toHaveAccessibleDescription(c.hint);
       const move = page.getByRole("button", { name: MOVE });
-      const line = page.getByText(/^Move to the current release makes a new live version/);
+      const line = page.getByText(/^Move to the current release makes a new version/);
       await expect(line).toHaveCount(1);
       await expect(line).toBeVisible();
-      await expect(move).toHaveAccessibleDescription(/^Move to the current release makes a new live version/);
+      await expect(move).toHaveAccessibleDescription(/^Move to the current release makes a new version/);
       await settled(page);
       expect(await axe(page), `${c.name} versions, ${theme}`).toEqual([]);
       await page.screenshot({ path: test.info().outputPath(`versions-help-${c.what.replace(" ", "-")}-${theme}.png`) });
