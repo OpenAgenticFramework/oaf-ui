@@ -423,7 +423,7 @@
       "name": "Name",
       "name_hint": "What your team will call it.",
       "base_url": "Address",
-      "base_url_hint": "Where this provider answers, for example http://localhost:11434.",
+      "base_url_hint": "Where this provider answers, such as http://10.0.0.20:11434. Never localhost: this server does not connect to itself.",
       "region": "Region",
       "key": "API key",
       "key_hint": "Pasted once and kept in the vault. Nobody can read it back, not even you.",
@@ -697,7 +697,7 @@
       "key_required": "This provider needs a key.",
       "kind_unsupported": "This kind of provider is not supported yet.",
       "not_found": "The provider was not found.",
-      "unreachable": "The provider could not be reached. Check its address, and check the egress allowlist: a provider on a private address, or one whose name resolves to an IPv6 address — most hosted providers do — needs an entry for route kinds key_test and provider."
+      "unreachable": "The provider could not be reached. Check its address, and check the egress allowlist: a provider on a private address, or one whose name resolves to an IPv6 address, as most hosted providers do, needs an entry for route kinds key_test and provider."
     },
     "request": {
       "bad_cursor": "The pagination cursor is not valid.",
@@ -948,6 +948,10 @@
     "engine": {
       "llm_error": "The model provider returned an error. Try again, or check the model's connection.",
       "page_not_read": "The agent did not read the page it was given. In its instructions, tell it to read the address."
+    },
+    "egress": {
+      "unreachable": "The outside address could not be reached or is not allowed.",
+      "allowlist_entry_invalid": "This allowlist entry is not a valid host, address range or port."
     }
   },
   "ds": {
@@ -1188,12 +1192,33 @@
     "provider": {
       "title": "Connect your AI",
       "body": "Pick a provider and paste a key, or point this server at an Ollama you run yourself. The key is tested straight away, and this step is done only once that test passes.",
-      "base_url_hint": "The address this server reaches it at, such as http://localhost:11434. The server operator decides which addresses it may reach.",
-      "refused": "{name} was saved, and its test did not pass. Fix what the message above names and try again: {name} is removed and the corrected one is saved in its place.",
+      "base_url_hint": "The address this server reaches it at, such as http://10.0.0.20:11434. Never localhost: this server does not connect to itself. The server operator decides which addresses it may reach.",
+      "refused": "{name} was saved, and its test did not pass. Fix the cause and try again: {name} is removed and the corrected one is saved in its place.",
       "submit": "Connect and test",
       "already_passing": "{name} is already connected and passed its test.",
       "use_existing": "Use {name} and continue",
-      "other": "Connect a different provider"
+      "other": "Connect a different provider",
+      "egress": {
+        "private_title": "Is {host} on your private network?",
+        "private_body": "Then this server needs permission to connect to it. If the provider is down or the address is wrong, allowing it does not fix that.",
+        "entry_label": "The entry that will be added",
+        "entry_address": "Address",
+        "entry_address_value": "{host}, port {port}",
+        "entry_for": "Used for",
+        "entry_for_value": "using the provider and testing its key",
+        "entry_from": "From",
+        "entry_reason": "Reason",
+        "reason": "Provider from first-run setup",
+        "allow": "Allow this address and test again",
+        "allowing": "Allowing and testing",
+        "note": "Saving asks for a code from your authenticator app if you have not used one recently. You can change it later in Server, Egress.",
+        "still_title": "{address} is allowed, and the test still does not pass",
+        "still_body": "The allowlist is no longer the cause. Check that the provider is running on that machine and listens on the network, not only on localhost, then test again.",
+        "public_title": "{host} is a public address, so the allowlist is not the cause",
+        "public_body": "Public addresses need no entry. Check that the provider is running and that the address is right, then test again.",
+        "never_title": "{host} cannot be allowed",
+        "never_body": "This server never connects to localhost, 127.0.0.1 or other loopback and link-local addresses, for safety, and no allowlist entry changes that. Type the network address of the machine the provider runs on, such as http://10.0.0.20:11434, and test again."
+      }
     },
     "sign_in": {
       "title": "Sign-in options",

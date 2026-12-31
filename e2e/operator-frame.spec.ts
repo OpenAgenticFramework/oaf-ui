@@ -18,6 +18,7 @@ const SECTIONS = [
   ["Trust", "/operator/trust"],
   ["Sign-up", "/operator/sign-up"],
   ["Email", "/operator/email"],
+  ["Egress", "/operator/egress"],
   ["Workspaces", "/operator/workspaces"],
   ["Users", "/operator/users"],
 ] as const;
@@ -65,7 +66,7 @@ test("each section link opens its section at its own address, under the one Serv
   expect([...tops]).toHaveLength(1);
 });
 
-test("at 390 every section shows all nine links and nothing wider than the screen", async ({ page }) => {
+test("at 390 every section shows all ten links and nothing wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visitOperator(page, "/operator/health");
   for (const [name, path] of SECTIONS) {

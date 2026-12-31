@@ -15,9 +15,9 @@ function operatorFake(): FakeApi {
   return fake;
 }
 
-const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-up", "Email", "Workspaces", "Users"];
+const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-up", "Email", "Egress", "Workspaces", "Users"];
 
-test("every server section is one page, Server, with the nine sections as links in order", async () => {
+test("every server section is one page, Server, with the ten sections as links in order", async () => {
   const fake = operatorFake();
   await renderSignedIn(fake, () => <OperatorConsole path="/operator/maintenance" />);
 
@@ -47,7 +47,7 @@ test("each address opens its own section, at the width its main component asks f
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     unmount();
   }
-  // Decision 25: forms and reading pages at the content width, the three table pages at the list width.
+  // Decision 25: forms and reading pages at the content width, the four table pages at the list width.
   expect(widths).toEqual({
     health: "content",
     maintenance: "content",
@@ -56,6 +56,7 @@ test("each address opens its own section, at the width its main component asks f
     trust: "list",
     sign_up: "content",
     email: "content",
+    egress: "list",
     workspaces: "list",
     users: "list",
   });

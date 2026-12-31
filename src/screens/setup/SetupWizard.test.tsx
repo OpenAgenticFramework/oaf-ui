@@ -502,9 +502,10 @@ test("test_provider_step_done_only_after_live_test_ok", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("The provider did not accept this key.");
   expect(fake.setupSteps[4]).toBe("pending");
   expect(fake.requestsTo("/v1/setup/steps/4", "POST")).toHaveLength(0);
-  // What to do next is a warning, not a second failure (feedback states).
-  expect(screen.getByTestId("provider-refused")).toHaveAttribute("data-tone", "warning");
-  expect(screen.getByTestId("provider-refused")).toHaveTextContent("Anthropic prod was saved, and its test did not pass.");
+  // What the refusal left behind is said inside the same message, not in a second banner (oaf-ui#377).
+  expect(within(screen.getByRole("alert")).getByTestId("provider-refused")).toHaveTextContent("Anthropic prod was saved, and its test did not pass.");
+  // A refused key is not an address problem: nothing offers an allowlist entry.
+  expect(screen.queryByTestId("egress-offer")).toBeNull();
 });
 
 test("a provider the server cannot reach is pointed at the egress allowlist", async () => {
@@ -529,6 +530,108 @@ test("a provider the server cannot reach is pointed at the egress allowlist", as
   // records what the test reported, and a key nothing asked for was not blamed for it.
   expect(fake.providers[0].last_test_error).toBe("provider.unreachable");
   expect(fake.setupSteps[4]).toBe("pending");
+});
+
+/** Step 4 with an Ollama at `address`, sent once and refused as unreachable. */
+async function refusedAt(fake: FakeApi, address: string) {
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your AI");
+  await user.type(screen.getByLabelText("Name"), "Local Ollama");
+  await user.type(screen.getByLabelText("Address"), address);
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  await screen.findByRole("alert");
+  return user;
+}
+
+test("a refused private address is offered as an allowlist entry, and allowing it tests again (oaf-ui#377)", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://10.0.0.20:11434");
+  fake.egressAllowlist = [{ target: "wiki.internal", port: 443, tenants: "all", route_kinds: ["connection"], reason: "Office wiki" }];
+  const user = await refusedAt(fake, "http://10.0.0.20:11434");
+  const workspace = fake.tenants[fake.me.membership_id];
+
+  // One message for the refusal and what it left behind, then the offer: conditional, with the exact entry.
+  expect(within(screen.getByRole("alert")).getByTestId("provider-refused")).toHaveTextContent("Local Ollama was saved, and its test did not pass.");
+  const offer = await screen.findByTestId("egress-offer");
+  expect(offer).toHaveAttribute("data-offer", "allow");
+  expect(offer).toHaveTextContent("Is 10.0.0.20 on your private network?");
+  expect(offer).toHaveTextContent("If the provider is down or the address is wrong, allowing it does not fix that.");
+  const entry = within(offer).getByLabelText("The entry that will be added");
+  expect(entry).toHaveTextContent("10.0.0.20, port 11434");
+  expect(entry).toHaveTextContent("using the provider and testing its key");
+  await waitFor(() => expect(entry).toHaveTextContent(workspace.name));
+  // One primary action: while the offer leads, the form's own submit steps back.
+  expect(screen.getByRole("button", { name: "Connect and test" })).not.toHaveClass("bg-accent");
+  expect(within(offer).getByRole("button", { name: "Allow this address and test again" })).toHaveClass("bg-accent");
+
+  await user.click(within(offer).getByRole("button", { name: "Allow this address and test again" }));
+
+  // Written whole, the other entry kept, the new one for this workspace and the provider's two route kinds only.
+  await waitFor(() => expect(fake.requestsTo("/v1/operator/egress-allowlist", "PUT")).toHaveLength(1));
+  expect(fake.egressAllowlist).toEqual([
+    { target: "wiki.internal", port: 443, tenants: "all", route_kinds: ["connection"], reason: "Office wiki" },
+    { target: "10.0.0.20", port: 11434, tenants: [workspace.id], route_kinds: ["provider", "key_test"], reason: "Provider from first-run setup" },
+  ]);
+  // Tested again: the refused provider was replaced, and the step is done.
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.setupSteps[4]).toBe("done");
+  expect(fake.providers.filter((p) => p.name === "Local Ollama")).toHaveLength(1);
+});
+
+test("an allowed address that still fails says the allowlist is no longer the cause (oaf-ui#377)", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://10.0.0.20:11434");
+  fake.downBaseUrls.add("http://10.0.0.20:11434");
+  const user = await refusedAt(fake, "http://10.0.0.20:11434");
+
+  await user.click(await screen.findByRole("button", { name: "Allow this address and test again" }));
+
+  const offer = await screen.findByText("10.0.0.20:11434 is allowed, and the test still does not pass");
+  expect(offer.closest("[data-testid=egress-offer]")).toHaveAttribute("data-offer", "still");
+  expect(screen.queryByRole("button", { name: "Allow this address and test again" })).toBeNull();
+  expect(fake.egressAllowlist).toHaveLength(1);
+  expect(fake.setupSteps[4]).toBe("pending");
+});
+
+test("localhost is never offered as an entry: the step says what to type instead (oaf-ui#377)", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://localhost:11434");
+  await refusedAt(fake, "http://localhost:11434");
+
+  const offer = await screen.findByTestId("egress-offer");
+  expect(offer).toHaveAttribute("data-offer", "never");
+  expect(offer).toHaveTextContent("localhost cannot be allowed");
+  expect(offer).toHaveTextContent("Type the network address of the machine the provider runs on");
+  expect(within(offer).queryByRole("button")).toBeNull();
+  expect(fake.requestsTo("/v1/operator/egress-allowlist")).toHaveLength(0);
+});
+
+test("a public IP gets no offer: the step says the allowlist is not the cause (review of #425)", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://8.8.8.8:11434");
+  await refusedAt(fake, "http://8.8.8.8:11434");
+
+  const offer = await screen.findByTestId("egress-offer");
+  expect(offer).toHaveAttribute("data-offer", "public");
+  expect(offer).toHaveTextContent("8.8.8.8 is a public address, so the allowlist is not the cause");
+  expect(offer).toHaveTextContent("Check that the provider is running and that the address is right");
+  expect(screen.queryByRole("button", { name: "Allow this address and test again" })).toBeNull();
+  // With no offer leading, the form's own submit is the way on again.
+  expect(screen.getByRole("button", { name: "Connect and test" })).toHaveClass("bg-accent");
+});
+
+test("the Ollama address hint gives a private address and says never localhost, in both languages (oaf-ui#377)", () => {
+  for (const words of [en.setup.provider.base_url_hint, es.setup.provider.base_url_hint]) {
+    expect(words).toContain("http://10.0.0.20:11434");
+    expect(words).not.toContain("http://localhost");
+  }
+  expect(en.setup.provider.base_url_hint).toContain("Never localhost");
+  expect(es.setup.provider.base_url_hint).toContain("Nunca localhost");
 });
 
 test("a backup the server already confirmed records step 3 instead of claiming it is done", async () => {

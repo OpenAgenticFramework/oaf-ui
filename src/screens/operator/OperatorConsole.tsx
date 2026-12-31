@@ -13,6 +13,7 @@
  * through to Home and no operator read ever starts.
  */
 import Directory from "./Directory";
+import EgressAllowlist from "./EgressAllowlist";
 import EmailDelivery from "./EmailDelivery";
 import { operatorSection } from "./OperatorFrame";
 import PlatformHealth from "./PlatformHealth";
@@ -38,6 +39,8 @@ export default function OperatorConsole({ path }: { path: string }) {
       return <SignUpPolicy />;
     case "email":
       return <EmailDelivery />;
+    case "egress":
+      return <EgressAllowlist />;
     case "workspaces":
       return <Directory key="workspaces" view="workspaces" />;
     case "users":

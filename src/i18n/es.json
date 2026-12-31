@@ -423,7 +423,7 @@
       "name": "Nombre",
       "name_hint": "Cómo lo llamará tu equipo.",
       "base_url": "Dirección",
-      "base_url_hint": "Donde responde este proveedor, por ejemplo http://localhost:11434.",
+      "base_url_hint": "Dónde responde este proveedor, por ejemplo http://10.0.0.20:11434. Nunca localhost: este servidor no se conecta a sí mismo.",
       "region": "Región",
       "key": "Clave de API",
       "key_hint": "Se pega una vez y se guarda en la bóveda. Nadie puede volver a leerla, ni siquiera tú.",
@@ -697,7 +697,7 @@
       "key_required": "Este proveedor necesita una clave.",
       "kind_unsupported": "Este tipo de proveedor todavía no es compatible.",
       "not_found": "No se encontró el proveedor.",
-      "unreachable": "No se pudo contactar al proveedor. Revisa su dirección y revisa la lista permitida de salida: un proveedor en una dirección privada, o cuyo nombre resuelve a una dirección IPv6 — como ocurre con la mayoría de los proveedores alojados — necesita una entrada para los tipos de ruta key_test y provider."
+      "unreachable": "No se pudo contactar al proveedor. Revisa su dirección y revisa la lista permitida de salida: un proveedor en una dirección privada, o cuyo nombre resuelve a una dirección IPv6, como ocurre con la mayoría de los proveedores alojados, necesita una entrada para los tipos de ruta key_test y provider."
     },
     "request": {
       "bad_cursor": "El cursor de paginación no es válido.",
@@ -948,6 +948,10 @@
     "engine": {
       "llm_error": "El proveedor del modelo devolvió un error. Vuelve a intentarlo o revisa la conexión del modelo.",
       "page_not_read": "El agente no leyó la página que recibió. En sus instrucciones, dile que lea la dirección."
+    },
+    "egress": {
+      "unreachable": "No se pudo contactar la dirección externa o no está permitida.",
+      "allowlist_entry_invalid": "Esta entrada de la lista permitida no es un host, rango de direcciones o puerto válido."
     }
   },
   "ds": {
@@ -1188,12 +1192,33 @@
     "provider": {
       "title": "Conecta tu IA",
       "body": "Elige un proveedor y pega una clave, o apunta este servidor a un Ollama que ejecutes tú. La clave se prueba de inmediato, y este paso termina solo cuando esa prueba pasa.",
-      "base_url_hint": "La dirección a la que se conecta este servidor, por ejemplo http://localhost:11434. Quien opera el servidor decide a qué direcciones puede conectarse.",
-      "refused": "{name} se guardó y su prueba no pasó. Corrige lo que indica el mensaje anterior e inténtalo de nuevo: {name} se elimina y el corregido se guarda en su lugar.",
+      "base_url_hint": "La dirección a la que se conecta este servidor, por ejemplo http://10.0.0.20:11434. Nunca localhost: este servidor no se conecta a sí mismo. Quien opera el servidor decide a qué direcciones puede conectarse.",
+      "refused": "{name} se guardó y su prueba no pasó. Corrige la causa e inténtalo de nuevo: {name} se elimina y el corregido se guarda en su lugar.",
       "submit": "Conectar y probar",
       "already_passing": "{name} ya está conectado y pasó su prueba.",
       "use_existing": "Usar {name} y continuar",
-      "other": "Conectar otro proveedor"
+      "other": "Conectar otro proveedor",
+      "egress": {
+        "private_title": "¿{host} está en tu red privada?",
+        "private_body": "Entonces este servidor necesita permiso para conectarse a esa dirección. Si el proveedor está apagado o la dirección es otra, permitirla no lo arregla.",
+        "entry_label": "La entrada que se agregará",
+        "entry_address": "Dirección",
+        "entry_address_value": "{host}, puerto {port}",
+        "entry_for": "Para",
+        "entry_for_value": "usar el proveedor y probar su clave",
+        "entry_from": "Desde",
+        "entry_reason": "Motivo",
+        "reason": "Proveedor de la configuración inicial",
+        "allow": "Permitir esta dirección y probar de nuevo",
+        "allowing": "Permitiendo y probando",
+        "note": "Guardar pide un código de tu app de autenticación si no lo usaste hace poco. Puedes cambiarla después en Servidor, Salida.",
+        "still_title": "{address} ya está permitida y la prueba sigue sin pasar",
+        "still_body": "La lista ya no es la causa. Revisa que el proveedor esté en marcha en esa máquina y que escuche en la red, no solo en localhost, y vuelve a probar.",
+        "public_title": "{host} es una dirección pública, así que la lista no es la causa",
+        "public_body": "Las direcciones públicas no necesitan entrada. Revisa que el proveedor esté en marcha y que la dirección sea la correcta, y vuelve a probar.",
+        "never_title": "{host} no se puede permitir",
+        "never_body": "Este servidor nunca se conecta a localhost, 127.0.0.1 ni a otras direcciones loopback o link-local, por seguridad, y ninguna entrada de la lista lo cambia. Escribe la dirección de red de la máquina donde corre el proveedor, como http://10.0.0.20:11434, y vuelve a probar."
+      }
     },
     "sign_in": {
       "title": "Opciones de inicio de sesión",

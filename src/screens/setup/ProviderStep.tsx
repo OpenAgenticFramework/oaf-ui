@@ -23,6 +23,19 @@
  * route kinds `key_test` and `provider`, and the message is the only place the person hitting the
  * error can be told so.
  *
+ * **And why, when the address typed is the one refused, the step offers to allow it** (oaf-ui#377). The refusal carries
+ * no details on purpose (oaf-api `m04_providers/egress.py`: a missing entry and a provider that is down answer the same
+ * `provider.unreachable`, or the call would become an oracle), so the offer is conditional ("is {host} on your private
+ * network?") and names the exact entry before it is added: that address and port, for this workspace only, for route
+ * kinds `provider` and `key_test`. It is added here rather than linked to: the operator console is not open during
+ * setup. Allowing it then tests again; a test that still fails says the list is no longer the cause. A loopback or
+ * link-local address gets no offer, because the runner refuses those before it reads the list (M10) and an entry would
+ * change nothing; it is told to use the provider's network address instead. Nor does a public IP address: it needs no
+ * entry and the kernel takes none for it, so the step says the list is not the cause.
+ *
+ * **One message for one refusal.** That the provider was saved and a retry replaces it is said inside the error, not in a
+ * second banner below it, so the refusal, what it left behind and the offer read as two blocks and not three.
+ *
  * **A retry replaces, it does not add.** A refused test leaves a stored `failing` provider. Trying
  * again deletes that one before creating the corrected one, so a run of wrong keys leaves one
  * provider behind and not one per attempt, and a name the service holds unique is free again for
@@ -39,11 +52,12 @@
  * (it cannot be compared, being never read back) replaces the stored one first. A refused step reads the
  * list again, so a provider removed elsewhere stops being offered.
  */
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, ShieldBan } from "lucide-react";
+import { addressOf, admits, changeAllowlist, neverAllowed, PROVIDER_ROUTE_KINDS, publicAddress, sameAddress } from "../../api/egress";
 import { walkPages } from "../../api/paging";
-import { useApi } from "../../api/react";
+import { TENANT_KEY, useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
@@ -81,12 +95,16 @@ export default function ProviderStep() {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   /** Which action `busy` belongs to: its own button says so, the other waits. */
-  const [acting, setActing] = useState<"adopt" | "submit" | null>(null);
+  const [acting, setActing] = useState<"adopt" | "submit" | "allow" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** A provider this screen stored whose test was refused: it exists, the step is not done, and a retry replaces it. */
   const [refused, setRefused] = useState<{ id: string; name: string } | null>(null);
   /** Counts the refusals that left a provider this screen saved as the way on: each moves the focus to it. */
   const [kept, setKept] = useState(0);
+  /** The address the last refused test could not reach (`provider.unreachable`), as it was sent; `null` otherwise. */
+  const [unreachable, setUnreachable] = useState<string | null>(null);
+  /** The address ("host:port") this screen allowed, so a test that still fails says the list is not the cause. */
+  const [allowed, setAllowed] = useState<string | null>(null);
   /** The person chose to connect a different provider than the passing one offered. */
   const [other, setOther] = useState(false);
   /** Providers already stored when the step was opened, for one that already passed its test. */
@@ -146,10 +164,11 @@ export default function ProviderStep() {
   const wantsBaseUrl = needsBaseUrl(kind);
   const ready = name.trim() !== "" && (!wantsBaseUrl || baseUrl.trim() !== "") && (!wantsKey || key.trim() !== "");
 
-  const submit = async () => {
+  const submit = async (as: "submit" | "allow" = "submit") => {
     setBusy(true);
-    setActing("submit");
+    setActing(as);
     setError(null);
+    setUnreachable(null);
     try {
       if (refused !== null) {
         // The failing one this screen stored goes first. Already gone (somebody removed it) is the
@@ -192,6 +211,7 @@ export default function ProviderStep() {
         // Stored, and not working. Say which provider it was and why, and leave the step open.
         setRefused({ id: data.id, name: data.name });
         setError(testRefusal(data.test.error_code));
+        if ((data.test.error_code ?? "provider.unreachable") === "provider.unreachable" && wantsBaseUrl) setUnreachable(baseUrl.trim());
         return;
       }
       try {
@@ -212,13 +232,59 @@ export default function ProviderStep() {
     }
   };
 
+  /**
+   * Adds the entry the offer names (unless one already lets this workspace's provider reach the address) and tests
+   * again. `PUT` replaces the whole list, so `changeAllowlist` reads it first and keeps every other entry.
+   */
+  const allow = async (host: string, port: number) => {
+    setBusy(true);
+    setActing("allow");
+    try {
+      const { data: tenant, error: notRead } = await client.GET("/v1/tenant");
+      if (!tenant) throw notRead;
+      await changeAllowlist(client, (list) =>
+        list.some((e) => sameAddress(e, host, port) && admits(e, tenant.id, PROVIDER_ROUTE_KINDS))
+          ? list
+          : [...list, { target: host, port, tenants: [tenant.id], route_kinds: [...PROVIDER_ROUTE_KINDS], reason: t("setup.provider.egress.reason") }],
+      );
+      setAllowed(`${host}:${port}`);
+    } catch (thrown) {
+      // The refusal stays on screen beside the offer, which is still the way on once the cause is fixed.
+      setError(asErrorBody(thrown));
+      setBusy(false);
+      return;
+    }
+    await submit("allow");
+  };
+
+  const address = unreachable === null ? null : addressOf(unreachable);
+  /** The offer's button is the way on while it is shown, so the form's own submit steps back to secondary: one primary. */
+  const offerLeads = address !== null && !neverAllowed(address.host) && !publicAddress(address.host) && allowed !== `${address.host}:${address.port}`;
+
   return (
     <>
       <h2 className="text-lg font-semibold">{t("setup.provider.title")}</h2>
       <p className="text-sm text-fg-muted">{t("setup.provider.body")}</p>
-      {error && <ApiErrorMessage error={error} />}
-      {/* Saved, but its test did not pass: what to do next, in the warning tone (F-059's shape). */}
-      {refused !== null && <Banner tone="warning" title={t("setup.provider.refused", { name: refused.name })} data-testid="provider-refused" />}
+      {error && (
+        <ApiErrorMessage error={error}>
+          {/* Saved, but its test did not pass: what that left behind and what a retry does, inside the same message. */}
+          {refused !== null && (
+            <p className="text-fg-muted" data-testid="provider-refused">
+              {t("setup.provider.refused", { name: refused.name })}
+            </p>
+          )}
+        </ApiErrorMessage>
+      )}
+      {address && (
+        <EgressOffer
+          host={address.host}
+          port={address.port}
+          still={allowed === `${address.host}:${address.port}`}
+          busy={busy && acting === "allow"}
+          blocked={busy && acting !== "allow"}
+          onAllow={() => void allow(address.host, address.port)}
+        />
+      )}
       {passing && (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border border-border px-3 py-2">
           <p className="flex items-start gap-inline-xs text-sm text-fg">
@@ -259,7 +325,7 @@ export default function ProviderStep() {
       )}
       {formOpen && (
         // The form's column and each field's may shrink: at 200 % text on a phone the address hint
-        // ("http://localhost:11434") is wider than the line, and the page breaks it instead of scrolling sideways.
+        // ("http://10.0.0.20:11434") is wider than the line, and the page breaks it instead of scrolling sideways.
         <Form
           className="grid-cols-[minmax(0,1fr)]"
           onSubmit={(e) => {
@@ -300,11 +366,70 @@ export default function ProviderStep() {
           ) : (
             <p className="text-sm text-fg-muted">{t("connections.provider_form.key_not_needed")}</p>
           )}
-          <Button type="submit" busy={busy && acting === "submit"} busyLabel={t("ds.busy.testing")} disabled={(busy && acting !== "submit") || !ready}>
+          <Button
+            type="submit"
+            variant={offerLeads ? "secondary" : "primary"}
+            busy={busy && acting === "submit"}
+            busyLabel={t("ds.busy.testing")}
+            disabled={(busy && acting !== "submit") || !ready}
+          >
             {t("setup.provider.submit")}
           </Button>
         </Form>
       )}
     </>
+  );
+}
+
+/**
+ * What a refused test on a typed address offers (oaf-ui#377): the conditional entry and its button, the same address
+ * still refused once allowed, for a public IP that the list is not the cause, or, for an address no entry can lift, what
+ * to type instead.
+ */
+function EgressOffer({ host, port, still, busy, blocked, onAllow }: { host: string; port: number; still: boolean; busy: boolean; blocked: boolean; onAllow(): void }) {
+  const t = useT();
+  const client = useApi();
+  // The workspace the entry is for, by name; the id it is written with is read again when the button is pressed.
+  const tenant = useQuery({ queryKey: TENANT_KEY, queryFn: async () => (await client.GET("/v1/tenant")).data ?? null }).data;
+  if (neverAllowed(host))
+    return (
+      <Banner tone="warning" icon={ShieldBan} title={t("setup.provider.egress.never_title", { host })} data-testid="egress-offer" data-offer="never">
+        <p>{t("setup.provider.egress.never_body")}</p>
+      </Banner>
+    );
+  if (publicAddress(host))
+    return (
+      <Banner tone="warning" title={t("setup.provider.egress.public_title", { host })} data-testid="egress-offer" data-offer="public">
+        <p>{t("setup.provider.egress.public_body")}</p>
+      </Banner>
+    );
+  if (still)
+    return (
+      <Banner tone="warning" title={t("setup.provider.egress.still_title", { address: `${host}:${port}` })} data-testid="egress-offer" data-offer="still">
+        <p>{t("setup.provider.egress.still_body")}</p>
+      </Banner>
+    );
+  const rows: [string, string][] = [
+    [t("setup.provider.egress.entry_address"), t("setup.provider.egress.entry_address_value", { host, port })],
+    [t("setup.provider.egress.entry_for"), t("setup.provider.egress.entry_for_value")],
+    ...(tenant ? ([[t("setup.provider.egress.entry_from"), tenant.name]] as [string, string][]) : []),
+    [t("setup.provider.egress.entry_reason"), t("setup.provider.egress.reason")],
+  ];
+  return (
+    <Banner tone="info" title={t("setup.provider.egress.private_title", { host })} data-testid="egress-offer" data-offer="allow">
+      <p className="text-fg-muted">{t("setup.provider.egress.private_body")}</p>
+      <dl aria-label={t("setup.provider.egress.entry_label")} className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-inline-md gap-y-stack-xs rounded-md bg-inset px-inset-md py-inset-sm text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-fg-muted">{label}</dt>
+            <dd className="m-0 min-w-0 wrap-anywhere text-fg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Button className="h-auto min-h-control-md w-fit max-w-full py-2 text-left" busy={busy} busyLabel={t("setup.provider.egress.allowing")} disabled={blocked} onClick={onAllow}>
+        {t("setup.provider.egress.allow")}
+      </Button>
+      <p className="text-xs text-fg-muted">{t("setup.provider.egress.note")}</p>
+    </Banner>
   );
 }

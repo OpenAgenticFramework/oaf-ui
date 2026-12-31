@@ -12,6 +12,7 @@
           "trust": "Trust",
           "sign_up": "Sign-up",
           "email": "Email",
+          "egress": "Egress",
           "workspaces": "Workspaces",
           "users": "Users"
         }
@@ -31,6 +32,7 @@
           "trust": "Confianza",
           "sign_up": "Registro",
           "email": "Correo",
+          "egress": "Salida",
           "workspaces": "Espacios de trabajo",
           "users": "Usuarios"
         }
