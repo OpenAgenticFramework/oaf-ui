@@ -19,13 +19,15 @@
  * question. Filters that leave nothing say so, with Clear filters. **`/runs?since=<ISO time>`** (Home's
  * "See runs since 11:29 AM", `runsSince.ts`) opens it on the runs started since that moment: Started then reads
  * "Since 9:41 AM", with its own Clear beside it, and any other choice or Clear takes `since` out of the address.
+ * The other filters are **kept in the address** too (`/runs?status=failed`, `runsFilters.ts`, oaf-ui#171), so a
+ * reload, Back from a run or a shared link keeps them; an agent's Runs tab does not touch the address.
  *
  * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
  * one page of open ones is counted, and a fuller page reads "25+".
  */
 import { keepPreviousData, type QueryFunctionContext, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, Hand, ListFilter, X } from "lucide-react";
-import { Suspense, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
@@ -47,11 +49,26 @@ import runsListWords from "../../i18n/lazy/runsList.json";
 import { lazyRoute } from "../../lazyRoute";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { dropSinceParam, sinceWords, useSinceParam } from "./runsSince";
+import { dropSinceParam, sinceOf, sinceWords, useSinceParam } from "./runsSince";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
-import { mayOpen, readableName, useReadable } from "./readable";
+import { mayOpen, readableName, readablePicture, readableSeed, useReadable } from "./readable";
+import {
+  ALL,
+  filtersOf,
+  KIND_CHOICES,
+  NO_FILTERS,
+  RUNS_PATH,
+  STATUS_CHOICES,
+  TIME_WINDOWS,
+  WHO_CHOICES,
+  writeFilters,
+  type AddressFilters,
+  type KindFilter,
+  type TimeWindow,
+  type WhoFilter,
+} from "./runsFilters";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
 
 /**
@@ -72,31 +89,17 @@ export const RUNS_PAGE = 25;
  */
 export const RUNS_REFRESH_MS = 5000;
 
-/** The Kind filter's choices (oaf-ui#224): `definition_kind` on `listRuns`; `any` sends none. */
-type KindFilter = "any" | "agent" | "workflow";
-const KIND_CHOICES: readonly KindFilter[] = ["any", "agent", "workflow"];
-/** The Started by filter's choices: `me` sends the person's own id as `started_by`. */
-type WhoFilter = "anyone" | "me";
-const WHO_CHOICES: readonly WhoFilter[] = ["anyone", "me"];
-
-/** The status filter's "any status" choice. */
-const ALL = "all";
-
-/**
- * The status filter's choices, in the mockup's order: what needs someone first, then what is going,
- * then how runs ended. `starting` is left out: it lasts a moment and reads as Queued (the badge's
- * own rule, `runStatus.tsx`).
- */
-export const STATUS_CHOICES: readonly RunStatus[] = ["waiting", "running", "queued", "succeeded", "failed", "timed_out", "cancelled"];
-
-/** The time filter's choices, and how far back each reaches. `any` sends no bound. */
-export const TIME_WINDOWS = { any: 0, hour: 3600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
-export type TimeWindow = keyof typeof TIME_WINDOWS;
+export { STATUS_CHOICES, TIME_WINDOWS, type TimeWindow } from "./runsFilters";
 
 /** `since` is a moment set by the address (`runsSince.ts`), not a window back from now. */
 type TimeChoice = TimeWindow | "since";
 type TimeFilter = { window: TimeChoice; since: string | undefined };
 const ANY_TIME: TimeFilter = { window: "any", since: undefined };
+
+/** A window back from now, fixed at this moment so a page and the next ask the same question. */
+function windowFilter(window: TimeWindow): TimeFilter {
+  return window === "any" ? ANY_TIME : { window, since: new Date(Date.now() - TIME_WINDOWS[window]).toISOString() };
+}
 
 /**
  * The agent a run ran, by name from the agents the person may read (`readable.ts`): never a read of the agent by id,
@@ -111,26 +114,75 @@ export function AgentName({ agentId }: { agentId: string }) {
 }
 
 /**
+ * What ran as the address named it, by id alone: named, and drawn, from the agents and workflows the person may
+ * read; "An agent you can't see" or "A workflow you can't see" when it is not among them; no name while they load.
+ */
+function namedFromReadable(what: WhatRan, readable: ReturnType<typeof useReadable>, t: ReturnType<typeof useT>): WhatRan {
+  const unseen = what.kind === "agent" ? t("runs.trace.agent_unnamed") : t("runs.list_v1.what_ran_unseen_workflow");
+  const name = readableName(readable, what) ?? (readable === undefined ? "" : unseen);
+  if (what.kind === "workflow") return { ...what, name };
+  return { ...what, name, robotSeed: readableSeed(readable, what.id) ?? null, pictureFileId: readablePicture(readable, what.id) ?? null };
+}
+
+/**
  * A page of runs, with its filters and the pager. `agentId` narrows it to one agent's runs (the agent
  * page's tab), where What ran is left out: the tab is one agent already. `emptyState` is shown when
  * there is no run at all, filters aside. `since` starts the list on the runs started since that moment (the
- * address's `?since=`, from Home), shown as the Started filter and removed like any other.
+ * address's `?since=`, from Home), shown as the Started filter and removed like any other. `keepInAddress` (the
+ * Runs screen) reads the other filters from the address and writes each choice back to it (`runsFilters.ts`).
  */
-export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, since }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number; since?: string }) {
+export function RunsTable({
+  agentId,
+  emptyState,
+  refreshMs = RUNS_REFRESH_MS,
+  since,
+  keepInAddress = false,
+}: {
+  agentId?: string;
+  emptyState?: ReactNode;
+  refreshMs?: number;
+  since?: string;
+  keepInAddress?: boolean;
+}) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
-  const [status, setStatus] = useState<RunStatus | typeof ALL>(ALL);
-  const [what, setWhat] = useState<WhatRan | null>(null);
-  const [time, setTime] = useState<TimeFilter>(() => (since ? { window: "since", since } : ANY_TIME));
+  // Read once, when the list opens; afterwards the list writes the address, not the other way round.
+  const [start] = useState<AddressFilters>(() => (keepInAddress && window.location.pathname === RUNS_PATH ? filtersOf(window.location.search) : NO_FILTERS));
+  const [status, setStatus] = useState<RunStatus | typeof ALL>(start.status);
+  // Opened from the address, What ran has only an id: its name comes from what the person may read, below.
+  const [what, setWhat] = useState<WhatRan | null>(start.what && { ...start.what, name: "" });
+  const [time, setTime] = useState<TimeFilter>(() => (since ? { window: "since", since } : windowFilter(start.started)));
   // The address changed under the list (Back, Forward, or Home's link again): its `since` is the filter now.
   const [fromAddress, setFromAddress] = useState(since);
   if (since !== fromAddress) {
     setFromAddress(since);
     if (since) setTime({ window: "since", since });
   }
-  const [kind, setKind] = useState<KindFilter>("any");
-  const [who, setWho] = useState<WhoFilter>("anyone");
+  const [kind, setKind] = useState<KindFilter>(start.kind);
+  const [who, setWho] = useState<WhoFilter>(start.who);
+  // Each choice goes into the address in place, so a reload, Back from a run or a shared link keeps it (oaf-ui#171).
+  const whatKind = what?.kind;
+  const whatId = what?.id;
+  const started = time.window === "since" ? "any" : time.window;
+  useEffect(() => {
+    if (keepInAddress) writeFilters({ status, kind, who, what: whatKind && whatId ? { kind: whatKind, id: whatId } : null, started });
+  }, [keepInAddress, status, kind, who, whatKind, whatId, started]);
+  // Back or Forward to another address of this screen: its filters are the list's now (`since` is followed above).
+  useEffect(() => {
+    if (!keepInAddress) return;
+    const follow = () => {
+      if (window.location.pathname !== RUNS_PATH) return;
+      const next = filtersOf(window.location.search);
+      setStatus(next.status);
+      setKind(next.kind);
+      setWho(next.who);
+      setWhat((current) => (next.what && current?.kind === next.what.kind && current.id === next.what.id ? current : next.what && { ...next.what, name: "" }));
+      if (!sinceOf(window.location.search)) setTime((current) => (current.window === next.started ? current : windowFilter(next.started)));
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, [keepInAddress]);
   const me = useMe();
   // On one agent's tab the kind is already known: the filter is left out and sends nothing.
   const definitionKind = agentId === undefined && kind !== "any" ? kind : undefined;
@@ -168,7 +220,8 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
   const readable = useReadable();
   const known = readable !== undefined;
   const items = known ? runs.data?.items.filter((run) => mayOpen(readable, run.definition)) : undefined;
-  const filters = { what: agentId === undefined ? what : null, status, time };
+  const whatShown = what && !what.name ? namedFromReadable(what, readable, t) : what;
+  const filters = { what: agentId === undefined ? whatShown : null, status, time };
   const active =
     (filters.what ? 1 : 0) + (status !== ALL ? 1 : 0) + (time.window !== "any" ? 1 : 0) + (definitionKind ? 1 : 0) + (startedBy ? 1 : 0);
   const clear = () => {
@@ -181,7 +234,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
   };
   const pickTime = (window: TimeChoice) => {
     if (window === "since") return;
-    setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
+    setTime(windowFilter(window));
     dropSinceParam();
   };
   const sinceLabel = time.window === "since" && time.since ? t("runs.list_v1.since_value", { when: sinceWords(time.since, i18n.language) }) : undefined;
@@ -192,7 +245,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS, si
   if (emptyState && items && items.length === 0 && active === 0 && !pager.hasPrevious && !pageHidden) return <>{emptyState}</>;
 
   const controls = {
-    what: agentId === undefined ? what : undefined,
+    what: agentId === undefined ? whatShown : undefined,
     onWhat: setWhat,
     status,
     onStatus: setStatus,
@@ -562,6 +615,7 @@ export default function RunsList() {
           with the one thing that fills it. A filter that matches nothing says so instead. */}
       <RunsTable
         since={since}
+        keepInAddress
         emptyState={
           <CardGridEmpty>
             <EmptyState
