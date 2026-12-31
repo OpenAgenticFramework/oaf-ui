@@ -95,6 +95,7 @@ and requires `aria-label`. `--block` gives full width. Keyboard hint: `<span cla
 | busy | `aria-busy="true"`. The leading icon becomes a spinner, the label switches to an "-ing" verb ("Sending…", "Creating…") and clicks are ignored. A busy button **must** have a leading icon. |
 | disabled | `aria-disabled="true"` (not `disabled`, so it stays focusable and reads its reason) + `aria-describedby` → a **DisabledReason**. Native `disabled` is acceptable only when the reason is obvious and visible next to it. |
 | error | — (errors belong to the field or region, not the button) |
+| held (section save) | A section that saves each field as it is left (Settings, Models) holds its controls while the save runs: `aria-disabled="true"`, never native `disabled`, so the focused control keeps focus. Looks are kept (only `cursor: progress`); the reason is the section's status line ("Saving…", `role="status"`), linked with `aria-describedby`. A held control opens, presses and chooses nothing. |
 
 **a11y:** a `<button>` for actions and an `<a>` for navigation, never the other way round. The label is a
 verb plus an object ("Create and try", "Try again with the same input"), never "OK" or "Accept". The
@@ -166,6 +167,26 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet whose body
   scrolls under a footer that stays at the bottom (Publish above Cancel, a neutral divider, clear of the
   home indicator), so the action is always in reach however long the step is.
+- **Code check** (step-up, "Confirm it's you", oaf-ui#265): the one dialog that is not a confirmation.
+  A call refused `auth.step_up_required` asks for a code in a short `role="dialog"` over whatever screen
+  made the call (the app shell, and the setup wizard, which is drawn outside it) and the call is retried
+  after the code is accepted, so the person never leaves what they were doing (HIG `modality.md`:
+  a modal for a short, self-contained task). Focus starts on Code, a 44 px field. Cancel, Esc and ×
+  end the ask and leave the screen as it was. While the code is being checked it cannot be dismissed
+  (Cancel stays focusable with its reason, "Wait while the code is checked.", and × is hidden), since an
+  accepted code replays the call; a check with no answer within 20 s ends the ask, the prompt lets go and
+  the call says the code was not checked in time and to try again with a new code (not an outage: the
+  service answered, it asked for the code). On close the focus goes back to the button that asked; when the
+  refusal took that button away, the screen that replaced it places the focus, else the page's heading.
+  The dialog's one column may shrink and a word longer than its line breaks, so at 200 % text on a
+  320 px phone nothing scrolls sideways, in English or Spanish.
+  The setup wizard behind it follows the same rule without splitting ordinary words: only a word wider
+  than the whole line breaks (`overflow-wrap: break-word`, never `anywhere`; every grid column on the
+  way, the form's and each field's included, may shrink, or a long hint holds it wide), and on a page narrower than
+  18 root ems (a phone at a large text size, never at the default one) the step drops its card frame and
+  side padding and the title steps down one size, so lines keep room for whole words (HIG `typography.md`,
+  "Consider adjusting your layout at large font sizes"). This overrides the setup card's frame at that
+  size only.
 - After a dialog's action the focus goes back to the opener; when the action took the opener away
   (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
   never to the body, and a focus the person moved meanwhile is left where it is.
@@ -176,8 +197,8 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
 - Use `--static` for in-flow mockups.
 
 ## Toast · `.oaf-toast` in `.oaf-toast-region`
-Confirms something that already happened and is no longer visible ("Version 3 published", "Agent
-copied as a draft").
+Confirms something that already happened and is no longer visible ("Agent copied as a draft").
+A publish is not a toast: its page stays in view, so it is said in that page's InlineStatus (below).
 - One region per page, `role="status" aria-live="polite"`, **mounted empty**; toasts are inserted into it.
 - `data-tone="success|info|warning|danger"` colours the icon only. A toast may carry **one** action
   (Open, Undo, Try again) and has a close button (`data-dismiss`).
@@ -191,6 +212,11 @@ A live region for one surface: the autosave indicator, or "Run started".
 - Autosave copy: "Saving…" → "Saved · 5 s ago" → "Not saved · Retrying…" → "Couldn’t save"
   → "Needs you · 1 change to confirm" (a field that waits for an explicit confirmation).
 - Do not announce every tick of a counter; announce state changes only.
+- **After a publish** (agent page oaf-ui#364, workflow tests panel): "Published as version 3." with the
+  success icon, in the head's second row next to the badge. No timer (HIG `accessibility.md`, "Minimize use
+  of time-boxed interface elements"): it stays until the next action (Edit, Run, a change, another publish,
+  leaving the page), then the row's usual line comes back. Mounted empty before the publish, so the
+  version is announced once; the focus stays where the publish left it.
 
 ## Skeleton · `.oaf-skeleton`
 Use it only for the **first** load of content with a known shape (lists, run page). Variants: default
@@ -509,9 +535,11 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
   close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
-- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you (n)"
-  above the list, with the count in the info tone next to the word (and a hidden "pending"). The
-  `.oaf-nav__count` style stays for any drawer entry that needs a count.
+- **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
+  above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
+  attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting
+  for you" for a screen reader; `RunsList.tsx` `NeedsYouCount`). The `.oaf-nav__count` style stays for any drawer
+  entry that needs a count.
 - **Account menu** (`.oaf-menu--up`, opens upward; to the right in the rail): "Dark theme" and "Technical
   details" are `menuitemcheckbox` (`aria-checked`, visible Yes/No), then Profile, Sign out.
 - **`--oaf-shell-offset`**: zero while the drawer is docked; in overlay and immersive modes, the inline room the

@@ -119,7 +119,7 @@ test("publish_blocked_then_override_with_reason", async ({ page }) => {
   await expect(dialog.getByRole("list", { name: "Failing tests" })).toContainText("Friendly tone");
   await dialog.getByRole("button", { name: "Publish anyway" }).click();
   await expect(dialog.getByText("Give a reason to publish anyway.")).toBeVisible();
-  await dialog.getByLabel("Why publish anyway?").fill("Greeting copy changes next week.");
+  await dialog.getByLabel("Why publish with failing tests?").fill("Greeting copy changes next week.");
   await dialog.getByRole("button", { name: "Publish anyway" }).click();
   await expect(dialog).toBeHidden();
   // Published: the panel is back on Chat, now with the published version to talk to.

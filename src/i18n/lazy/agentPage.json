@@ -39,6 +39,7 @@
       "capabilities_empty": "No tools, knowledge or sub-agents yet.",
       "details_back": "Back to the conversation",
       "details_title": "About this part",
+      "node_label": "Part",
       "run": {
         "working": "Working",
         "needs_you": "Needs you",
@@ -186,6 +187,7 @@
         "open_run": "Open the run page"
       },
       "run_line": "Runs Published v{version}",
+      "published_notice": "Published as version {version}.",
       "run_form": "Run…",
       "try": "Try",
       "try_name": "Try the {name} draft",
@@ -237,6 +239,7 @@
       "capabilities_empty": "Aún sin herramientas, conocimiento ni subagentes.",
       "details_back": "Volver a la conversación",
       "details_title": "Sobre esta parte",
+      "node_label": "Parte",
       "run": {
         "working": "Trabajando",
         "needs_you": "Te necesita",
@@ -384,6 +387,7 @@
         "open_run": "Abrir la página de la ejecución"
       },
       "run_line": "Ejecuta Publicado v{version}",
+      "published_notice": "Publicado como versión {version}.",
       "run_form": "Ejecutar…",
       "try": "Probar",
       "try_name": "Probar el borrador de {name}",

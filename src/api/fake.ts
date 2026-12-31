@@ -2779,6 +2779,9 @@ export class FakeApi {
    * check that makes the wizard's buttons honest rather than decorative.
    */
   private completeSetupStep(step: number, req: RecordedRequest): Response {
+    // `require_operator(recent_second_factor=True)` comes first: a second factor older than the window
+    // (15 minutes by default) is refused before anything about the step is looked at (oaf-ui#265).
+    if (!this.stepUpDone) return errorResponse(401, "auth.step_up_required");
     if (this.setupCompletedAt !== null) return errorResponse(409, "setup.already_completed");
     if (!SETUP_STEPS.includes(step as SetupStepNumber)) return errorResponse(422, "request.validation");
     const wanted = (req.body as { state?: string }).state;

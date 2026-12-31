@@ -44,7 +44,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FilePen, MessageSquarePlus, PencilLine, Save } from "lucide-react";
-import { memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { fileNames, withFiles, type FileRef } from "../../api/attachments";
 import { newId } from "../../api/ids";
@@ -75,7 +75,7 @@ import { useFollowLatest } from "./followLatest";
 import { DraftRunSteps } from "./DraftRunSteps";
 import { RUN_INPUT_FIELD } from "./runInput";
 import type { StartedRun } from "./RunAgent";
-import type { RunTraceStore } from "./runTrace";
+import { useRunOrder, type RunTraceStore } from "./runTrace";
 import { AgentRobotAvatar } from "../../ds/avatar";
 
 addCatalogue(liveRunWords);
@@ -553,8 +553,8 @@ export function RunChat({
   // The latest turn is the one the diagram follows.
   const latest = useRef<string | null>(null);
   const progress = useCallback(
-    (key: string, run: Run, events: readonly RunEvent[]) => {
-      if (latest.current === key) trace?.set({ run, events });
+    (key: string, run: Run, events: readonly RunEvent[], order: number) => {
+      if (latest.current === key) trace?.set({ run, events, order });
       setTurns((all) => (all.some((turn) => turn.key === key && turn.status !== run.status) ? all.map((turn) => (turn.key === key ? { ...turn, status: run.status } : turn)) : all));
     },
     [trace],
@@ -716,7 +716,9 @@ export function RunChat({
                   <SentFiles files={turn.files} />
                 </div>
                 {turn.runId ? (
-                  <LiveRunCard
+                  <TurnRunCard
+                    turn={turn.key}
+                    progress={progress}
                     runId={turn.runId}
                     pollMs={pollMs}
                     onSettled={(run) => {
@@ -724,7 +726,6 @@ export function RunChat({
                       // The cancel came too late and the run answered: its words go, as in Chat.
                       if (turn.cancelRequested && run?.status === "succeeded") setQuestion((now) => (now === turn.question ? "" : now));
                     }}
-                    onProgress={(run, events) => progress(turn.key, run, events)}
                     // A run a limit stopped offers to send the same message again (approved 7c, F-055).
                     onTryAgain={() => send(turn.question, turn.files)}
                     // The steps under the running turn, to the draft and to a published version alike (F-006).
@@ -816,6 +817,22 @@ function SaveRunAsTest({ agentId, runId, ensureLock }: { agentId: string; runId:
 }
 
 /**
+ * **A turn's run card, with one progress listener for all its renders** (oaf-ui#150): a card hears its run
+ * again whenever its listener changes, so an inline listener made each render of the panel write every
+ * turn's run to the diagram again. Here the listener is kept per turn, until `progress` changes. It also
+ * tells `progress` its run's `order` (`useRunOrder`), so a late read of an older run is left out.
+ */
+export function TurnRunCard<K>({
+  turn,
+  progress,
+  ...card
+}: Omit<ComponentProps<typeof LiveRunCard>, "onProgress"> & { turn: K; progress: (turn: K, run: Run, events: readonly RunEvent[], order: number) => void }) {
+  const order = useRunOrder();
+  const onProgress = useCallback((run: Run, events: readonly RunEvent[]) => progress(turn, run, events, order), [progress, turn, order]);
+  return <LiveRunCard {...card} onProgress={onProgress} />;
+}
+
+/**
  * The runs started with the input form, each a turn: what was sent (by field) as the person's words, and
  * the run live with its compact steps and the way to its page. The latest one is the diagram's.
  */
@@ -823,8 +840,8 @@ function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number
   const t = useT();
   const latest = runs.at(-1)?.at;
   const progress = useCallback(
-    (at: number, run: Run, events: readonly RunEvent[]) => {
-      if (at === latest) trace?.set({ run, events });
+    (at: number, run: Run, events: readonly RunEvent[], order: number) => {
+      if (at === latest) trace?.set({ run, events, order });
     },
     [latest, trace],
   );
@@ -836,10 +853,11 @@ function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number
             <span className="text-xs font-medium text-fg-muted">{t("agent_page.chat.form_run_you")}</span>
             <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{r.summary || t("agent_page.chat.form_run_no_input")}</p>
           </div>
-          <LiveRunCard
+          <TurnRunCard
+            turn={r.at}
+            progress={progress}
             runId={r.runId}
             pollMs={pollMs}
-            onProgress={(run, events) => progress(r.at, run, events)}
             steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
             cancelRequested={r.cancelRequested}
             cancelFailed={r.cancelFailed}

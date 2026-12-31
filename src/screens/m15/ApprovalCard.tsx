@@ -127,9 +127,9 @@ export function ApprovalCard({
       {risk ? (
         <RiskWords risk={risk} titleId={titleId} platformText={`${action.subject}\n${action.description}`} />
       ) : (
-        <h3 id={titleId} className="text-sm font-semibold text-fg">
+        <h2 id={titleId} className="text-sm font-semibold text-fg">
           {title}
-        </h3>
+        </h2>
       )}
       {/* The wait in the Needs you look (feedback states, waiting on a person B): the solid pill whose slow ring
           stops once it was seen, then the words. */}
@@ -210,7 +210,8 @@ export function ApprovalCard({
               }}
             >
               <Field
-                label={t("workflows.tests.override_reason_gate")}
+                // A test known to have failed asks the failing-tests question, as the publish step does.
+                label={gate?.reason === "last_test_failed" ? t("workflows.tests.override_reason") : t("workflows.tests.override_reason_gate")}
                 description={t("workflows.tests.override_hint")}
                 error={tried && reason.trim() === "" ? t("workflows.tests.override_required") : undefined}
               >
@@ -371,9 +372,9 @@ function RiskWords({ risk, titleId, platformText }: { risk: ChangeRisk; titleId:
     .join(", ");
   return (
     <>
-      <h3 id={titleId} data-testid="approval-risk-title" className="text-sm font-semibold text-fg">
+      <h2 id={titleId} data-testid="approval-risk-title" className="text-sm font-semibold text-fg">
         {t("builder_words.change_title", { name })}
-      </h3>
+      </h2>
       <p className="text-sm text-fg">{t("builder_words.change_body", { fields })}</p>
       <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
         <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap">{platformText}</pre>

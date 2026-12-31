@@ -21,6 +21,8 @@ interface Planted {
   open: string;
   published: string;
   locked: string;
+  /** With `?workflow_agents`: each planted agent's id, by name. */
+  agents: Record<string, string>;
   saves: Record<string, Graph[]>;
 }
 
@@ -102,7 +104,7 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
   // No problem is left for publish to refuse.
   await expect(page.locator("#main").getByText(/problem/i)).toHaveCount(0);
-  const { open, saves } = await planted(page);
+  const { open, agents, saves } = await planted(page);
   const last = saves[open][saves[open].length - 1];
   expect(last.nodes.map((n) => `${n.id}:${n.kind.slug}`)).toEqual([
     "webhook:trigger.webhook",
@@ -113,7 +115,9 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   ]);
   expect(edges(last)).toEqual(["webhook.main->published.main", "published.main->if.main", "if.true->approval.main", "approval.approved->respond_webhook.main"]);
   expect(last.nodes[0].settings).toEqual({ response_mode: "with_result" });
-  expect(last.nodes[1].settings).toEqual({ agent_id: expect.stringMatching(/^agt_/) });
+  // The agent chosen by name, saved by its id: Support replies', not another planted agent's.
+  expect(agents["Support replies"]).toMatch(/^agt_/);
+  expect(last.nodes[1].settings).toEqual({ agent_id: agents["Support replies"] });
   expect(last.nodes[3].settings).toEqual({ subject: "Send the reply", deadline_outcome: "fail_run" });
   expect((last.nodes[3] as unknown as { retry: { count: number } }).retry.count).toBe(2);
 });

@@ -50,6 +50,9 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   const fake = new FakeApi();
   fake.liveRunStreams = "full";
   const agent = fake.publishAgent({ name: "Website to CSV" });
+  // A stored seed other than the id: the robot is the seed's (#339), so a robot drawn from the id would show.
+  agent.avatar_seed = "robot-seed-b";
+  expect(robotFeatures(agent.avatar_seed).hue).not.toBe(robotFeatures(agent.id).hue);
   await renderRun(fake, agent.id);
   const user = userEvent.setup();
   await user.click(await runButton());
@@ -64,7 +67,7 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   expect(within(live).getByText("Done")).toBeVisible();
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
   // Who answered: the agent's own avatar before the answer, as in Chat (TOKENS.md "Agent avatars").
-  expect(within(live).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures(agent.id).hue));
+  expect(within(live).getByTestId("agent-avatar")).toHaveAttribute("data-hue", String(robotFeatures("robot-seed-b").hue));
   expect(live.querySelector("svg.lucide-bot")).toBeNull();
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toEqual({
@@ -133,7 +136,7 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton(/^Run (?!with)/));
+  await user.click(await runButton("Run Feed reader"));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
 
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -173,7 +176,7 @@ test("a_form_run_shows_its_steps_compact_in_its_chat_turn", async () => {
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton(/^Run (?!with)/));
+  await user.click(await runButton("Run Feed reader"));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
   await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -190,7 +193,7 @@ test("the_services_refusal_of_an_input_is_shown_in_the_form_by_its_message_key",
   const agent = fake.publishAgent({ name: "Strict", inputSchema: lax });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton(/^Run (?!with)/));
+  await user.click(await runButton("Run Strict"));
   const dialog = await screen.findByRole("dialog");
   await user.type(within(dialog).getByLabelText("Message (required)"), "3");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
@@ -213,7 +216,7 @@ test("a_role_without_run_permission_sees_no_run_button_and_an_operator_does", as
   // A fresh cache, as a new sign-in would have: the role's actions are read once per client.
   provideQueryClient(fake, createQueryClient());
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  expect(await screen.findByRole("button", { name: /^Run (?!with)/ })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Run Feed reader" })).toBeVisible();
 });
 
 test("a_draft_agent_has_no_run_button", async () => {
@@ -262,7 +265,7 @@ test("a_form_sent_with_two_problems_shows_the_summary_and_one_problem_takes_focu
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: both });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton(/^Run (?!with)/));
+  await user.click(await runButton("Run Feed reader"));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
 
   // Two problems: the summary (validation B) says them once and takes focus; each links to its field.
@@ -292,7 +295,7 @@ test("a_marked_field_loses_its_message_as_soon_as_it_is_fixed_so_nothing_moves_w
   const agent = fake.publishAgent({ name: "Feed reader", inputSchema: schema });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await runButton(/^Run (?!with)/));
+  await user.click(await runButton("Run Feed reader"));
   const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
   const count = within(dialog).getByLabelText("How many");
   await user.type(count, "2.5");

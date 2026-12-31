@@ -8,7 +8,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { queryClientOf, renderSignedIn } from "../harness";
 import { MODEL_DEFAULTS_KEY } from "../m04/modelOptions";
@@ -166,6 +166,209 @@ test("a refused save is said under its field, which shows the saved value again"
   const next = within(section()).getByRole("combobox", { name: "New agents use" });
   expect(field.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(alert.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+/** Holds the next save in flight; `finish` answers it as the service would. */
+function holdNextSave(fake: FakeApi) {
+  let answer: (r: Response) => void = () => {};
+  let held: Parameters<FakeApi["answerUnheld"]>[0] | undefined;
+  fake.on("PUT", "/v1/model-defaults", (req) => {
+    held = req;
+    return new Promise<Response>((resolve) => (answer = resolve));
+  });
+  return { finish: async () => answer(await fake.answerUnheld(held!)) };
+}
+
+test("the section is held, not disabled, while a save runs: the control keeps its focus (oaf-ui#158)", async () => {
+  const { fake, ref, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await screen.findByRole("region", { name: "Models" });
+  const save = holdNextSave(fake);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  // Radix hands focus back to the trigger when its list closes; it is still there, and still enabled.
+  const assistant = within(section()).getByRole("combobox", { name: "The assistant's model" });
+  await waitFor(() => expect(assistant).toHaveFocus());
+  expect(assistant).toHaveAttribute("aria-disabled", "true");
+  expect(assistant).not.toBeDisabled();
+  // Every other control is held the same way, and is still in the keyboard path.
+  const newAgent = within(section()).getByRole("combobox", { name: "New agents use" });
+  expect(newAgent).toHaveAttribute("aria-disabled", "true");
+  expect(newAgent).not.toBeDisabled();
+  for (const button of within(section()).getAllByRole("button", { name: /^(Remove|Add a fallback)/ })) {
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled();
+  }
+  // Tab moves on to the next field while the save runs, and the focus is where the person put it.
+  await user.tab();
+  expect(newAgent).toHaveFocus();
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  expect(newAgent).toHaveFocus();
+  expect(assistant).not.toHaveAttribute("aria-disabled");
+  expect(newAgent).not.toHaveAttribute("aria-disabled");
+  expect(fake.modelDefaults.assistant_model).toEqual(ref("model-2"));
+});
+
+test("a held field opens no list and takes no choice, so nothing is dropped without a word (oaf-ui#158)", async () => {
+  const { fake, ref, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await screen.findByRole("region", { name: "Models" });
+  const save = holdNextSave(fake);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  const newAgent = within(section()).getByRole("combobox", { name: "New agents use" });
+  await user.click(newAgent);
+  expect(screen.queryByRole("option")).toBeNull();
+  newAgent.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(newAgent).toHaveFocus();
+  // The icon buttons press nothing either, and Add a fallback opens no list.
+  await user.click(within(section()).getByRole("button", { name: `Remove model-2 (${name}) from the fallbacks` }));
+  await user.click(within(section()).getByRole("button", { name: "Add a fallback" }));
+  expect(screen.queryByRole("option")).toBeNull();
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  // One save went out: the assistant's. The fallback is as it was.
+  expect(fake.requestsTo("/v1/model-defaults", "PUT")).toHaveLength(1);
+  expect(fake.modelDefaults.fallback_order).toEqual([ref("model-2")]);
+});
+
+/** The fallback list set to `names` before the page opens; the buttons by their accessible names. */
+async function openWithFallback(...names: string[]) {
+  const { fake, ref, name } = fakeWithModels();
+  fake.modelDefaults = { ...fake.modelDefaults, fallback_order: names.map(ref) };
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await within(await screen.findByRole("region", { name: "Models" })).findByRole("combobox", { name: "The assistant's model" });
+  const button = (label: string) => within(section()).getByRole("button", { name: label });
+  const remove = (model: string) => button(`Remove ${model} (${name}) from the fallbacks`);
+  const up = (model: string) => button(`Move ${model} (${name}) up`);
+  const saved = () => waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  return { fake, ref, name, user, button, remove, up, saved };
+}
+
+// A fallback change can remove the control that had the focus: the list that was open, the row, or the
+// Move up button of the row that reached first place. The focus goes to a neighbour, not to the page.
+describe("focus after a fallback change takes away the focused control", () => {
+  test("adding a fallback: the focus is on Add a fallback", async () => {
+    const { user, name, button, saved } = await openWithFallback("model-2");
+    await user.click(button("Add a fallback"));
+    await user.click(await screen.findByRole("option", { name: `model-1 (${name})` }));
+    await waitFor(() => expect(button("Add a fallback")).toHaveFocus());
+    await saved();
+    expect(button("Add a fallback")).toHaveFocus();
+  });
+
+  test("leaving the add row with Cancel: the focus is on Add a fallback", async () => {
+    const { user, button } = await openWithFallback("model-2");
+    await user.click(button("Add a fallback"));
+    // The open list is closed first (Escape), then the row is left.
+    await user.keyboard("{Escape}");
+    await user.click(await within(section()).findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(button("Add a fallback")).toHaveFocus());
+  });
+
+  test("adding the last model that can be added: the focus is on the new row's Remove", async () => {
+    // Three models can be a fallback (the fourth is an embedding model), so the third is the one left to add.
+    const { user, name, button, remove, saved } = await openWithFallback("model-1", "model-2");
+    await user.click(button("Add a fallback"));
+    await user.click(await screen.findByRole("option", { name: `model-3 (${name})` }));
+    await waitFor(() => expect(remove("model-3")).toHaveFocus());
+    await saved();
+    expect(within(section()).queryByRole("button", { name: "Add a fallback" })).toBeNull();
+  });
+
+  test("removing a row: the focus is on the next row's Remove", async () => {
+    const { user, remove, saved } = await openWithFallback("model-1", "model-2", "model-3");
+    await user.click(remove("model-2"));
+    await waitFor(() => expect(remove("model-3")).toHaveFocus());
+    await saved();
+    expect(remove("model-3")).toHaveFocus();
+  });
+
+  test("removing the last row: the focus is on the previous row's Remove", async () => {
+    const { user, remove, saved } = await openWithFallback("model-1", "model-2");
+    await user.click(remove("model-2"));
+    await waitFor(() => expect(remove("model-1")).toHaveFocus());
+    await saved();
+  });
+
+  test("removing the only row: the focus is on Add a fallback", async () => {
+    const { user, button, remove, saved } = await openWithFallback("model-2");
+    await user.click(remove("model-2"));
+    await waitFor(() => expect(button("Add a fallback")).toHaveFocus());
+    await saved();
+  });
+
+  test("moving a row up into first place: the focus is on that row's Remove", async () => {
+    const { user, remove, up, saved } = await openWithFallback("model-1", "model-2");
+    await user.click(up("model-2"));
+    await waitFor(() => expect(remove("model-2")).toHaveFocus());
+    await saved();
+    expect(remove("model-2")).toHaveFocus();
+  });
+
+  test("moving a row up and staying below first place: the focus stays on its Move up", async () => {
+    const { user, up, saved } = await openWithFallback("model-1", "model-2", "model-3");
+    await user.click(up("model-3"));
+    await waitFor(() => expect(up("model-3")).toHaveFocus());
+    await saved();
+    expect(up("model-3")).toHaveFocus();
+  });
+});
+
+test("a held control says why: the section's status, which reads Saving… (oaf-ui#158)", async () => {
+  const { fake, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await within(await screen.findByRole("region", { name: "Models" })).findByRole("combobox", { name: "The assistant's model" });
+  const save = holdNextSave(fake);
+  const assistant = within(section()).getByRole("combobox", { name: "The assistant's model" });
+  expect(assistant.getAttribute("aria-describedby")).not.toContain(status().id);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  const held = [assistant, within(section()).getByRole("combobox", { name: "New agents use" }), ...within(section()).getAllByRole("button", { name: /^(Remove|Add a fallback)/ })];
+  for (const control of held) expect(control.getAttribute("aria-describedby")?.split(" ")).toContain(status().id);
+  expect(status()).toHaveTextContent("Saving");
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  for (const control of held) expect(control.getAttribute("aria-describedby") ?? "").not.toContain(status().id);
+});
+
+test("a held select ignores Space, the arrows and a letter too, and none of them is saved (oaf-ui#158)", async () => {
+  const { fake, ref, name } = fakeWithModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+  await screen.findByRole("region", { name: "Models" });
+  const save = holdNextSave(fake);
+
+  await choose(user, "The assistant's model", `model-2 (${name})`);
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saving"));
+  const newAgent = within(section()).getByRole("combobox", { name: "New agents use" });
+  newAgent.focus();
+  const before = newAgent.textContent;
+  await user.keyboard(" ");
+  await user.keyboard("{ArrowDown}");
+  await user.keyboard("{ArrowUp}");
+  await user.keyboard("m");
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(newAgent.textContent).toBe(before);
+  expect(newAgent).toHaveFocus();
+
+  await save.finish();
+  await waitFor(() => expect(status()).toHaveAttribute("data-state", "saved"));
+  expect(fake.requestsTo("/v1/model-defaults", "PUT")).toHaveLength(1);
+  expect(fake.modelDefaults.new_agent_model).toEqual(ref("model-1"));
 });
 
 for (const role of ["builder", "viewer"] as const) {

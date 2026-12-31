@@ -12,9 +12,11 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { robotFeatures } from "../../ds/avatar/robot";
 import { ShellRoutes } from "../../App";
 import { renderSignedIn } from "../harness";
 import AgentBuilder from "./AgentBuilder";
+import { headingOrderProblems } from "./headingOrder";
 import { forgetUnstored } from "./assistant";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -105,6 +107,43 @@ test("when the assistant is done: Try it opens the agent's chat on the draft, Pu
   expect(screen.queryByTestId("builder-next-steps")).toBeNull();
 });
 
+test("the Assistant tab skips no heading level under the panel's h1: the done card is an h2 (oaf-ui#167)", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const next = await screen.findByTestId("builder-next-steps", {}, { timeout: 5_000 });
+  expect(within(next).getByRole("heading", { level: 2, name: "The draft is ready" })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
+});
+
+test("the Assistant tab skips no heading level while an approval card waits (oaf-ui#167)", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: "Answer questions about our refund policy." });
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const card = await screen.findByTestId("approval-card", {}, { timeout: 5_000 });
+  expect(within(card).getByRole("heading", { level: 2 })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
+});
+
+test("the Assistant tab skips no heading level while the builder waits for a connection (oaf-ui#167)", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  fake.plantPendingAction({
+    kind: "form",
+    run_id: conversation.run_id,
+    created_by_run: conversation.run_id,
+    subject: "Connect an account: gmail",
+    form_schema: { type: "object", properties: {}, additionalProperties: false, "x-oaf-connection-kind": "gmail" },
+  });
+  const setup = await screen.findByTestId("inline-connection-setup", {}, { timeout: 5_000 });
+  expect(within(setup).getByRole("heading", { level: 2, name: "Connect an account" })).toBeVisible();
+  // The form's own title (Connect Gmail) sits one level under the card's.
+  expect(await within(setup).findByRole("heading", { level: 3, name: "Connect Gmail" })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
+});
+
 test("the last step opens the Steps tab, not a modal: every step and the changes, beside the diagram", async () => {
   const { fake, conversation } = await builtAndQuiet();
   const user = userEvent.setup();
@@ -162,6 +201,8 @@ test("Edit links to the agent page's Edit, and a node of the diagram opens Edit 
   expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
   const details = await screen.findByTestId("node-details");
   expect(within(details).getByRole("link", { name: "Change this by hand" })).toHaveAttribute("href", `/agents/${agentId}?tab=edit`);
+  // The hidden label of the details is a word, never i18next's "returned an object" text (oaf-ui#149).
+  expect(within(details).getByRole("term")).toHaveTextContent(/^Part$/);
 });
 
 test("History lists this agent's conversations with the assistant, read-only, and opens one", async () => {
@@ -211,4 +252,33 @@ test("/agents/build opens the New agent modal, keeping what the address carried"
   window.history.pushState(null, "", "/agents/build?description=Refunds");
   await renderSignedIn(fake, () => <ShellRoutes path="/agents/build" />);
   await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe("/agents?new=1&description=Refunds"));
+});
+
+test("the built draft's sub-agents take name and robot from the agent directory; one the person cannot read is named in words, never by id", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const helper = fake.publishAgent({ name: "Refund helper" });
+  const hidden = "agt_0123456789abcdef0123456789abcdef";
+  const hue = (seed: string) => String(robotFeatures(seed).hue);
+  // A stored seed whose robot is neither the helper id's nor the hidden child's, so a robot drawn from the id, or
+  // one robot for both children, would show.
+  const seed = ["robot-seed-b", "robot-seed-d", "robot-seed-e"].find((s) => hue(s) !== hue(helper.id) && hue(s) !== hue(hidden))!;
+  expect(seed).toBeDefined();
+  helper.avatar_seed = seed;
+  fake.agents.find((a) => a.id === agentId)!.child_agents = [helper.id, hidden];
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const diagram = await screen.findByRole("region", { name: "Agent diagram" }, { timeout: 5_000 });
+  const nodeOf = (id: string) => diagram.querySelector<HTMLElement>(`[data-node-id="cap-child-${id}"]`)!;
+
+  await within(diagram).findByRole("button", { name: /^Refund helper/ }, { timeout: 8_000 });
+  // The helper's own robot, drawn from its stored seed.
+  await waitFor(() => expect(within(nodeOf(helper.id)).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(seed)));
+  expect(within(nodeOf(helper.id)).getByTestId("agent-avatar-robot")).toBeInTheDocument();
+
+  const unreadable = nodeOf(hidden);
+  expect(within(unreadable).getByRole("button", { name: /^An agent you can't see/ })).toBeVisible();
+  expect(unreadable).not.toHaveTextContent(hidden);
+  // A robot drawn from its id once its seed cannot be read, never the empty tile left pending.
+  await waitFor(() => expect(within(unreadable).getByTestId("agent-avatar")).toHaveAttribute("data-hue", hue(hidden)));
+  expect(within(unreadable).getByTestId("agent-avatar")).not.toHaveAttribute("data-pending");
+  expect(within(unreadable).getByTestId("agent-avatar-robot")).toBeInTheDocument();
 });

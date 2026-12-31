@@ -50,7 +50,10 @@ const OWN_COPY = ['python3 -I scripts/', 'scripts/ci_docs_only.py "$BASE"'];
 // `test` 6m27-7m17 and `image` 1m09-1m11 of a 7m43-8m31 head. `ci.yml`'s `Validate Repository
 // Files` is 5 s and is deliberately NOT gated -- it is also what runs markdownlint over a changed
 // document. `nightly.yml` never fires on a pull request, so gating it would save nothing.
-const GATED: Record<string, string> = { "test.yml": "test", "image.yml": "image" };
+// `test.yml` has two: the browser half (`e2e`) stayed on the runner host and the rest moved to a
+// hosted runner, because ~6 of that job's 17 minutes needed no browser and were queuing for the one
+// machine that carries `ui-test`. Both must stay gated, so this is a list per workflow.
+const GATED: Record<string, string[]> = { "test.yml": ["test", "e2e"], "image.yml": ["image"] };
 
 // The inventory half, and the UNGATED job that must run it. `Validate Repository Files` carries no
 // documentation-only gate and no `needs:`, so a documentation-only change cannot switch it off.
@@ -415,7 +418,7 @@ function gateProblems(file: string, text: string): string[] {
   const problems: string[] = [];
   const blocks = jobBlocks(text);
   const gated = GATED[file];
-  if (!(gated in blocks)) return [`${file}: no \`${gated}\` job`];
+  for (const name of gated) if (!(name in blocks)) return [`${file}: no \`${name}\` job`];
   if (!("changes" in blocks)) return [`${file}: no \`changes\` job`];
 
   const changes = blocks["changes"];
@@ -436,25 +439,27 @@ function gateProblems(file: string, text: string): string[] {
     problems.push(`${file}: \`changes\` checkout is not full-depth, so the base may be unreachable`);
   }
 
-  const block = blocks[gated];
-  const needs = (key4(block, "needs") ?? "")
-    .replace(/[[\],]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!needs.includes("changes")) problems.push(`${file}: ${gated} does not need \`changes\``);
-  const cond = key4(block, "if") ?? "";
-  if (!cond.startsWith(IF_PREFIX)) {
-    problems.push(
-      `${file}: ${gated}: \`if:\` does not start with !cancelled(), so a failed \`changes\` ` +
-        `skips a required check and a skipped required check counts as passing`,
-    );
-  }
-  if (!cond.includes(GATE)) {
-    problems.push(`${file}: ${gated}: \`if:\` does not carry the documentation-only gate`);
+  for (const name of gated) {
+    const block = blocks[name];
+    const needs = (key4(block, "needs") ?? "")
+      .replace(/[[\],]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!needs.includes("changes")) problems.push(`${file}: ${name} does not need \`changes\``);
+    const cond = key4(block, "if") ?? "";
+    if (!cond.startsWith(IF_PREFIX)) {
+      problems.push(
+        `${file}: ${name}: \`if:\` does not start with !cancelled(), so a failed \`changes\` ` +
+          `skips a required check and a skipped required check counts as passing`,
+      );
+    }
+    if (!cond.includes(GATE)) {
+      problems.push(`${file}: ${name}: \`if:\` does not carry the documentation-only gate`);
+    }
   }
 
   for (const [name, other] of Object.entries(blocks)) {
-    if (name === gated || name === "changes") continue;
+    if (gated.includes(name) || name === "changes") continue;
     if (other.join("\n").includes("needs.changes")) {
       problems.push(`${file}: light job ${name} reads the decision`);
     } else {
@@ -473,9 +478,12 @@ function workflow(file: string): string {
 
 test("the parser sees the workflows", () => {
   // The positive control. Every assertion below is worthless if these files read as empty.
-  expect(Object.keys(jobBlocks(workflow("test.yml"))).sort()).toEqual(["changes", "test"]);
+  expect(Object.keys(jobBlocks(workflow("test.yml"))).sort()).toEqual(["changes", "e2e", "test"]);
   expect(Object.keys(jobBlocks(workflow("image.yml"))).sort()).toEqual(["changes", "image"]);
-  expect(key4(jobBlocks(workflow("test.yml"))["test"], "runs-on")).toBe("[self-hosted, ui-test]");
+  // The browser half is the only one on the runner host; the rest must stay hosted, or the split
+  // has been undone and the queue is back.
+  expect(key4(jobBlocks(workflow("test.yml"))["e2e"], "runs-on")).toBe("[self-hosted, ui-test]");
+  expect(key4(jobBlocks(workflow("test.yml"))["test"], "runs-on")).toBe("ubuntu-latest");
 });
 
 test("both expensive workflows read the decision, and read it safely", () => {

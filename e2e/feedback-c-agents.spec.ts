@@ -116,7 +116,7 @@ for (const theme of ["light", "dark"] as const) {
     await inTheme(page, theme);
     await ask(page, "Where is my order?");
     await expect(card(page)).toHaveClass(/fb-sweep-ring/);
-    // The static twin of the sweeping ring: a dashed 2 px border in the activity tone.
+    // The static twin of the sweeping ring: a dashed 2 px neutral border (no ring takes a tone, "No coloured borders").
     await expect(card(page)).toHaveCSS("border-top-style", "dashed");
     await expect(card(page)).toHaveCSS("border-top-width", "2px");
     await expect(state(page).locator("[data-hourglass]")).toHaveCSS("animation-name", "none");

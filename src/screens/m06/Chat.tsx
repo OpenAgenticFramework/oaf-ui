@@ -88,7 +88,7 @@ import { answerOf } from "../m09/answer";
 import { useWaitOn } from "../m09/conversationRun";
 import { ICON_OF, RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
-import type { RunTraceStore } from "./runTrace";
+import { useRunOrder, type RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
 import { DraftRunSteps } from "./DraftRunSteps";
 import { RunCardState } from "./ActivityLine";
@@ -180,9 +180,11 @@ function InFlightTurn({
   const t = useT();
   const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
+  // Its order among the page's runs, so a late read of it never takes the diagram from a newer run (oaf-ui#150).
+  const order = useRunOrder();
   useEffect(() => {
-    if (run) trace?.set({ run, events });
-  }, [trace, run, events]);
+    if (run) trace?.set({ run, events, order });
+  }, [trace, run, events, order]);
   useEffect(() => {
     if (!stopped || settled.current) return;
     settled.current = true;

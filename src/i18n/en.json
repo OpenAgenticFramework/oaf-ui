@@ -612,7 +612,8 @@
     "unknown_error_next_setup": "Look for this reference in the OAF service's logs, then try again.",
     "unknown_error_next_setup_no_reference": "Look in the OAF service's logs for what failed, then try again.",
     "download_link_refused": "This file's download link points somewhere other than OAF, so it was not opened. Trying again will not help: whoever runs OAF can get the file from this run for you.",
-    "cookie_unavailable": "You will need to sign in again after reloading this page."
+    "cookie_unavailable": "You will need to sign in again after reloading this page.",
+    "step_up_unanswered": "The code was not checked in time. Try again with a new code."
   },
   "errors": {
     "agent": {
@@ -872,7 +873,7 @@
     },
     "agent_test": {
       "not_found": "Test not found.",
-      "invalid_assertion": "This test check is not valid."
+      "invalid_assertion": "This test assertion is not valid."
     },
     "step": {
       "timeout": "The step took longer than its time limit.",
@@ -973,7 +974,8 @@
       "title": "Confirm it's you",
       "body": "Enter the code from your authenticator app.",
       "code": "Code",
-      "submit": "Confirm"
+      "submit": "Confirm",
+      "wait": "Wait while the code is checked."
     },
     "select": {
       "placeholder": "Choose…"
@@ -1026,7 +1028,8 @@
       "pending": "Not yet",
       "failed": "Failed",
       "needs_you": "Needs you",
-      "timed_out": "Timed out"
+      "timed_out": "Timed out",
+      "stopped": "Stopped"
     },
     "loading": {
       "label": "Loading {thing}",
@@ -1187,7 +1190,8 @@
       "refused": "{name} was saved, and its test did not pass. Fix what the message above names and try again: {name} is removed and the corrected one is saved in its place.",
       "submit": "Connect and test",
       "already_passing": "{name} is already connected and passed its test.",
-      "use_existing": "Use {name} and continue"
+      "use_existing": "Use {name} and continue",
+      "other": "Connect a different provider"
     },
     "sign_in": {
       "title": "Sign-in options",
@@ -1509,6 +1513,7 @@
       "run_resumed": "Carrying on",
       "run_succeeded": "Finished",
       "run_failed": "Failed",
+      "run_cancel_requested": "Cancel requested",
       "run_cancelled": "Cancelled",
       "run_timed_out": "Ran out of time",
       "engine_started": "Started working",
@@ -2771,10 +2776,15 @@
       "checks": "What it checks",
       "checks_output": "The workflow's output",
       "checks_step": "The output of {step}",
-      "assertions_of": "Checks of {name}",
+      "assertions_of": "Assertions of {name}",
       "why_failed": "Why {name} failed",
+      "failure_of": "{kind}: {reason}",
+      "run_did_not_finish": "The test run failed before anything could be checked.",
+      "result_at": "Ran {when}",
+      "check_failed": "{kind}, failed",
+      "check_passed": "{kind}, passed",
       "add_title": "Add a test",
-      "add_body": "The input starts a test run; the checks say what it must produce.",
+      "add_body": "The input starts a test run; the assertions say what it must produce.",
       "name": "Name",
       "name_required": "Give the test a name.",
       "input": "Input",

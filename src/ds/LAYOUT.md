@@ -9,10 +9,10 @@ Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesig
 
 | Component | Use it for | Not for |
 |---|---|---|
-| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Also beside an ordinary page for what must be read with the page in view (the run page's Explain: a fixed full-height host, `PanelHeader level={2}`). Below 600 px it becomes a `BottomSheet` by itself | A second panel; a settings drawer on an ordinary page; a modal |
+| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Also beside an ordinary page for what must be read with the page in view (the run page's Explain: a fixed full-height host, `PanelHeader level={2}`). Below 600 px it becomes a bottom sheet by itself, without mounting its contents again | A second panel; a settings drawer on an ordinary page; a modal |
 | `Ribbon` | The tab on a screen edge that reopens a container. `RightPanel` and `NavDrawer` render theirs; use it directly only for a new edge container | A floating icon button; a toolbar button |
 | `NavDrawer` | The main navigation: docked from 1024 px on ordinary pages, overlay (modal) below that and in every immersive view, opened by the Menu ribbon | Page actions; anything but navigation |
-| `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` already uses it | Desktop layouts; a modal task (use `Dialog`) |
+| `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` shares its behaviour (`useSheet`) | Desktop layouts; a modal task (use `Dialog`) |
 
 ## Page widths (ordinary pages)
 
@@ -377,8 +377,10 @@ end, never past the panel's edge; the agent's avatar shrinks to 20 px before it 
 - **Larger text:** the three widths are those px at the default text size and grow with the text (rem) up to half the
   window (60 % wide, 40 % between 960 and 1279 px), never narrower than the px; a row of tabs that still does not fit
   scrolls sideways. Read the width from its token, never as a number.
-- **Phone (< 600 px):** a `BottomSheet` with the header as its peek and the tabs and content when expanded; no ribbon,
-  no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded. There the tabs are drawn
+- **Phone (< 600 px):** a bottom sheet with the header as its peek and the tabs and content when expanded; no ribbon,
+  no wide toggle. It is the same element tree as the docked panel (`useSheet` gives it `BottomSheet`'s peek, grabber,
+  toggle and Esc): a view that crosses 600 px, a phone turned, only switches classes and the sheet's own controls, so
+  nothing in the head or the tabs is mounted again (the Chat being written, an open dialog; oaf-ui#151). Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded. There the tabs are drawn
   as a segmented control (words only, equal segments on an inset track, the chosen one raised with a strong edge and
   semibold), still a tablist: HIG `segmented-controls.md › Best practices`, "no more than about five segments on
   iPhone".
@@ -578,7 +580,7 @@ state.
 ```
 
 Props: `label` · `value` (the agent's id; `undefined` or `""` is none) · `agents` (`AgentChoice`: `id`, `name`,
-`pictureFileId?`, `published`, `version`; `undefined` while the list is read) · `onChange(id)` · `disabled?` ·
+`robotSeed?` (the stored robot seed the avatar is drawn from, #339), `pictureFileId?`, `published`, `version`; `undefined` while the list is read) · `onChange(id)` · `disabled?` ·
 `pageSize?` (8). The screen reads the list (the workflow step uses the shared agent directory,
 `ds/avatar/directory.ts`, the read that also names the step on the canvas) and decides what a failed read shows: the
 step falls back to the text box it had.
@@ -1041,7 +1043,8 @@ Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success
 spinner, `ActivitySpinner`: a still dashed circle under reduced motion; `aria-current="step"`) · `needs_you` (the hand
 in the Needs you tone, said "Needs you", `aria-current="step"`: the run waits for a person there) · `pending` (subtle
 circle) · `failed` (danger) · `timed_out` (a stopped timer in the warning tone, said "Timed out": a limit
-stopped the run there; approved 7c, never the failure red)) · `inline` (one
+stopped the run there; approved 7c, never the failure red) · `stopped` (a minus in a circle in the neutral tone, said
+"Stopped": the person cancelled the run there; what they asked for is never the failure red, oaf-ui#168)) · `inline` (one
 wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
 assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
 not a live region; the card or page holding it announces changes.

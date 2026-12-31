@@ -7,7 +7,8 @@
  * the dialog only asks, naming the tests that will check the new version; after confirming, the tests
  * are followed in Versions, one line per test with its state and, once finished, a link to its run;
  * the reason to go ahead over the failing one is asked there, in line. Axe in light and dark, and on a
- * phone nothing is cut off.
+ * phone nothing is cut off. A version already on the current release is told so (oaf-ui#358,
+ * `?already_current`), not met with the generic refusal.
  */
 import { expect, test, type Page } from "./fixtures";
 import { axe, settled } from "./helpers";
@@ -18,8 +19,8 @@ const MOVE = "Move to the current release";
 /** Versions asks the service again every 5 s while the tests run: one round, with room. */
 const NEXT_CALL_MS = 15_000;
 
-async function open(page: Page, gallery: string, list: string, name: string, theme: "light" | "dark") {
-  await page.goto(`${HARNESS}?screens&${gallery}&migration_tests&theme=${theme}&at=${encodeURIComponent(list)}`);
+async function open(page: Page, gallery: string, list: string, name: string, theme: "light" | "dark", extra = "migration_tests") {
+  await page.goto(`${HARNESS}?screens&${gallery}&${extra}&theme=${theme}&at=${encodeURIComponent(list)}`);
   await expect(page.locator("#main").getByRole("link", { name, exact: true })).toBeVisible({ timeout: FIRST_PAINT_MS });
   await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
@@ -75,6 +76,30 @@ for (const c of cases) {
   }
 }
 
+for (const c of cases) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`${c.what}: a version already on the current release says so (${theme})`, async ({ page }) => {
+      await open(page, c.gallery, c.list, c.name, theme, "already_current");
+      await page.getByRole("button", { name: MOVE }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Move version 1 to the current release?" });
+      await dialog.getByRole("button", { name: MOVE }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+
+      const progress = page.getByTestId("migration-progress");
+      await expect(progress.getByText("This version is already on the current release.")).toBeVisible();
+      await expect(progress.getByRole("heading", { name: "Nothing to move for version 1" })).toBeVisible();
+      await expect(progress.getByRole("alert")).toHaveCount(0);
+      await expect(progress).not.toContainText("The request is not valid");
+      await expect(page.getByTestId("migration-announce")).toHaveText("Version 1 is already on the current release; nothing was made.");
+      await settled(page);
+      expect(await axe(page), `${c.name} already current, ${theme}`).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`already-current-${c.what.replace(" ", "-")}-${theme}.png`) });
+      await progress.getByRole("button", { name: "Close" }).click();
+      await expect(progress).toHaveCount(0);
+    });
+  }
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   for (const c of cases)
@@ -90,4 +115,14 @@ test.describe("on a phone", () => {
         expect(box.x + box.width).toBeLessThanOrEqual(390);
       }
     });
+
+  test("a version already on the current release fits and is said in full", async ({ page }) => {
+    await open(page, cases[0].gallery, cases[0].list, cases[0].name, "light", "already_current");
+    await page.getByRole("button", { name: MOVE }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: MOVE }).click();
+    const progress = page.getByTestId("migration-progress");
+    await expect(progress.getByText("This version is already on the current release.")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath("already-current-phone.png") });
+  });
 });

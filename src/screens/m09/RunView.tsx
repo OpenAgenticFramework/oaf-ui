@@ -81,6 +81,7 @@ import { useStepReveal } from "./stepReveal";
 import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 import { useParentStep, type ParentStep } from "./parentStep";
+import { runsListHref } from "./runsFilters";
 
 addCatalogue(runPageWords);
 
@@ -608,7 +609,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             )}
             {/* One way back, then a path (run-8): "← Runs › Lead triage flow", never two Back arrows. */}
             <nav aria-label={t("run_page.crumbs")} data-testid="run-crumbs" className="flex min-w-0 flex-wrap items-center gap-x-inline-xs">
-              <ActionLink href="/runs" className="w-fit text-fg-muted hover:text-fg">
+              <ActionLink href={runsListHref()} className="w-fit text-fg-muted hover:text-fg">
                 <ArrowLeft aria-hidden />
                 {t("run_page.back")}
               </ActionLink>

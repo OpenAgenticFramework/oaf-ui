@@ -162,6 +162,10 @@ if (params.has("chat_agent")) {
   // `?agent_picture`: the agent has an uploaded picture (a real 8 x 8 PNG), so the places that show
   // avatars can be seen with the picture in place of the robot.
   if (params.has("agent_picture")) fake.plantAgentPicture(agent.id, { contentType: "image/png", bytes: Uint8Array.from(atob(AGENT_PICTURE_PNG), (c) => c.charCodeAt(0)) });
+  // `?robot_seed=<seed>`: the agent's stored robot seed is not its id (planted agents' seed is their id), so a check
+  // can tell a robot drawn from the seed from one drawn from the id.
+  const robotSeed = params.get("robot_seed");
+  if (robotSeed) agent.avatar_seed = robotSeed;
 }
 // `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
 // does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
@@ -339,7 +343,8 @@ if (params.has("workflow_trios")) {
 // `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
 // workflow ("Order sync"), and a draft that member is editing ("Invoice review").
 // `window.__oafWorkflowSaveAsHolder()` adds a step to the locked draft as its holder would, behind
-// the screen; `window.__oafWorkflows()` names the three ids and lists every graph a save accepted.
+// the screen; `window.__oafWorkflowHolderEdit(edit)` saves any edit of it as the holder; `window.__oafWorkflows()`
+// names the three ids and lists every graph a save accepted.
 if (params.has("workflows")) {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
   const open = fake.workflows.draft("Support intake");
@@ -354,18 +359,24 @@ if (params.has("workflows")) {
   fake.workflows.publishAsSomebody(published.id);
   const locked = fake.workflows.draft("Invoice review", sample);
   fake.workflows.plantLock(locked.id, "usr_2");
-  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflows(): unknown };
+  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflowHolderEdit(edit: (graph: WorkflowGraph) => void): void; __oafWorkflows(): unknown };
+  w.__oafWorkflowHolderEdit = (edit) => {
+    const graph = JSON.parse(JSON.stringify(fake.workflows.row(locked.id)!.graph)) as WorkflowGraph;
+    edit(graph);
+    fake.workflows.saveAsHolder(locked.id, graph);
+  };
   w.__oafWorkflowSaveAsHolder = () => {
     const row = fake.workflows.row(locked.id)!;
     const graph = JSON.parse(JSON.stringify(row.graph)) as WorkflowGraph;
     graph.nodes.push({ id: "archive", kind: { slug: "output.write_file", version: 1 }, settings: {}, position: { x: 560, y: 0 }, mode: "per_item" });
     fake.workflows.saveAsHolder(locked.id, graph);
   };
-  // `?workflow_agents` (workflow-2): agents an agent step can pick from: two published and a draft.
+  // `?workflow_agents` (workflow-2): agents an agent step can pick from: two published and a draft, their ids by name.
+  const agentIds: Record<string, string> = {};
   if (params.has("workflow_agents")) {
-    fake.publishAgent({ name: "Lead triage" });
-    fake.publishAgent({ name: "Support replies" });
-    fake.draftAgent("Weekly report");
+    agentIds["Lead triage"] = fake.publishAgent({ name: "Lead triage" }).id;
+    agentIds["Support replies"] = fake.publishAgent({ name: "Support replies" }).id;
+    agentIds["Weekly report"] = fake.draftAgent("Weekly report").id;
   }
   // `?step_connection` (OpenAgenticFramework#671) adds "Fetch items", a draft whose tool step calls
   // `http.get` and names a connection nobody shared with this person, three tools and four connections.
@@ -443,7 +454,7 @@ if (params.has("workflows")) {
       },
     };
   }
-  w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
+  w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, agents: agentIds, saves: Object.fromEntries(fake.workflows.saves) });
 }
 // ---- the run page's first screen (wave 2 run-1, C4b) ----------------------------------------------
 // `?failed_run` publishes "Lead triage flow", four steps in a row (a manual start, an agent step, two more), and plants
@@ -1305,6 +1316,9 @@ if (setupThrough !== null) {
     fake.restoreInstallation(saved);
   } else {
     fake.openFirstRun({ through: Number(setupThrough) as 1 | 2 | 3 | 4 | 5 | 6 | 7, token: params.get("setup_token") ?? FAKE_SETUP_TOKEN });
+    // `&second_factor_expired`: the operator's last code is older than the step-up window, so the
+    // next step recorded is refused `auth.step_up_required` until a new code is given (oaf-ui#265).
+    if (params.has("second_factor_expired")) fake.stepUpDone = false;
     sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
   }
   // Every answered call may have changed the installation, so the snapshot is written after each
@@ -1375,6 +1389,14 @@ if (params.has("migration_tests")) {
   };
 }
 
+// `?already_current` (oaf-ui#358): every move to the current release is refused the way the service
+// refuses a version that is already on it (`request.validation`, `details.field = "target_generation"`).
+if (params.has("already_current")) {
+  const refusal = { status: 422, code: "request.validation", details: { field: "target_generation" } };
+  fake.agentMigrationRefusal = refusal;
+  fake.workflows.migrationRefusal = refusal;
+}
+
 // `?hold_version_read` (oaf-ui#340): every read of a published version waits for
 // `window.__oafReleaseVersionRead()`, so a spec can type and press Send before the agent page knows
 // whether that version remembers the conversation.
@@ -1402,6 +1424,25 @@ if (params.has("hold_run_start")) {
     return inner(input, init);
   };
   (window as unknown as { __oafReleaseRunStart(): void }).__oafReleaseRunStart = () => release();
+}
+// `?run_card_files` (oaf-ui#174): every run started from the page keeps a CSV, so a run's live card (Run tab,
+// agent Chat, Run agent) has a file to list once it ends; `?run_card_files=5` keeps five, more than the card lists.
+if (params.has("run_card_files")) {
+  const count = Math.max(1, Number(params.get("run_card_files")) || 1);
+  const inner = fake.fetch;
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const response = await inner(input, init);
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+    // A run, a workflow's draft test run, or a trigger's test: each answers the new run's id.
+    if (method.toUpperCase() === "POST" && /\/v1\/(runs|workflows\/[^/]+\/test-runs|triggers\/[^/]+\/test)$/.test(url.pathname) && response.ok) {
+      const body = (await response.clone().json()) as { id?: string; run_id?: string };
+      const id = body.run_id ?? body.id!;
+      const names = ["tickets-week-52.csv", "overdue.csv", "summary.md", "chart.png", "raw-export.json"];
+      for (let n = 0; n < count; n++) fake.plantRunFile(id, { name: names[n % names.length], size: [18_400, 2_100, 3_700, 64_000, 212_000][n % 5] });
+    }
+    return response;
+  };
 }
 // The screens route on the address, so the harness puts the address where the test asks. The
 // document itself stays the one Vite served; only the path and fragment the app reads change.

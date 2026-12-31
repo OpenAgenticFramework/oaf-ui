@@ -12,22 +12,35 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-export function DialogContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
+export function DialogContent({
+  className,
+  children,
+  closable = true,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  /** Whether × is shown. Off only while something sent cannot be taken back (a code being checked). */
+  closable?: boolean;
+}) {
   const t = useT();
+  // One column that may shrink below its content's widest line (`minmax(0, 1fr)`): an implicit track is
+  // as wide as an input's intrinsic size, which at 200 % text on a phone pushed the form past the edge. A word
+  // longer than the line ("autenticación." at 200 %) breaks rather than scrolling the dialog sideways.
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-overlay bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-dialog grid max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-6 text-fg shadow-dialog data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "fixed top-1/2 left-1/2 z-dialog grid max-h-[90vh] grid-cols-[minmax(0,1fr)] break-words w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-6 text-fg shadow-dialog data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg" aria-label={t("ds.close")}>
-          <X aria-hidden className="size-4" />
-        </DialogPrimitive.Close>
+        {closable && (
+          <DialogPrimitive.Close className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg" aria-label={t("ds.close")}>
+            <X aria-hidden className="size-4" />
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

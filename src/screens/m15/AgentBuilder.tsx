@@ -340,7 +340,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
 
   const cards = connection ? (
-    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
   ) : (
     requests.map((action) => (
       <ApprovalCard
@@ -611,7 +611,7 @@ function NodeDetails({ node, agentTitle, agentId, mayEdit }: { node: OpenNode; a
         {t("agent_page.details_title")}
       </h3>
       <dl className="grid gap-1 text-sm">
-        <dt className="sr-only">{t("agent_page.node")}</dt>
+        <dt className="sr-only">{t("agent_page.node_label")}</dt>
         <dd className="font-medium text-fg">{title}</dd>
         <dd className="text-fg-muted">{kind}</dd>
         {node.node?.notes.map((note) => (
@@ -638,10 +638,10 @@ function NextSteps({ agentId, published, onPublish, onKeepBuilding }: { agentId:
   const t = useT();
   return (
     <section aria-labelledby="builder-next-steps" data-testid="builder-next-steps" className="grid gap-2 rounded-md border border-border bg-surface p-3">
-      <h3 id="builder-next-steps" className="inline-flex items-center gap-inline-sm text-sm font-semibold text-fg">
+      <h2 id="builder-next-steps" className="inline-flex items-center gap-inline-sm text-sm font-semibold text-fg">
         <CircleCheck aria-hidden className="size-4" />
         {t("builder_canvas.done_title")}
-      </h3>
+      </h2>
       <p className="text-sm text-fg-muted">{t(published || !onPublish ? "builder_canvas.done_body_published" : "builder_canvas.done_body")}</p>
       <nav aria-label={t("builder_canvas.next_steps")} className="flex flex-wrap gap-2">
         <Button asChild size="sm" variant="secondary">

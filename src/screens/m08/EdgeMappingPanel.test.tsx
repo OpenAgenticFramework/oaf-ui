@@ -168,6 +168,8 @@ test("tests run, report, and publish with failing tests asks for a reason and se
   await renderSignedIn(fake, () => <TestsPanel workflow={workflow} graph={LEAD_ROUTING} canRun canWrite canPublish pollMs={20} />);
   const saved = await screen.findByTestId("workflow-test");
   expect(within(saved).getByTestId("workflow-test-result")).toHaveTextContent("Failed");
+  // Inside a test, its assertions (the glossary's word, not "Checks").
+  expect(within(saved).getByRole("list", { name: /^Assertions of / })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Publish" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
   await screen.findByText("The workflow's tests did not pass, so it was not published.");
@@ -208,8 +210,8 @@ test("publish shows the latest test's state, and a draft with no passing test as
   expect(gate).toHaveTextContent("Last test failed.");
   expect(within(gate).getByRole("link", { name: "See the test run" })).toHaveAttribute("href", "/runs/run_failed1");
   await user.click(screen.getByRole("button", { name: "Publish" }));
-  // Refused: the reason form opens, worded for a missing passing test, and nothing is published.
-  const field = await screen.findByLabelText("Why publish without a passing test?");
+  // Refused: the reason form opens, worded for the failed test (as the agent's), and nothing is published.
+  const field = await screen.findByLabelText("Why publish with failing tests?");
   expect(field).toHaveAttribute("maxlength", "500");
   expect(fake.workflows.versions.get(ids.leads) ?? []).toHaveLength(0);
   await user.type(field, "The feed is down today");

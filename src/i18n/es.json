@@ -612,7 +612,8 @@
     "unknown_error_next_setup": "Busca esta referencia en los registros del servicio de OAF y vuelve a intentarlo.",
     "unknown_error_next_setup_no_reference": "Revisa en los registros del servicio de OAF qué falló y vuelve a intentarlo.",
     "download_link_refused": "El enlace de descarga de este archivo apunta a un lugar que no es OAF, así que no se abrió. Volver a intentarlo no servirá: quien administra OAF puede sacarte el archivo de esta ejecución.",
-    "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página."
+    "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página.",
+    "step_up_unanswered": "El código no se comprobó a tiempo. Inténtalo de nuevo con un código nuevo."
   },
   "errors": {
     "agent": {
@@ -973,7 +974,8 @@
       "title": "Confirma que eres tú",
       "body": "Escribe el código de tu aplicación de autenticación.",
       "code": "Código",
-      "submit": "Confirmar"
+      "submit": "Confirmar",
+      "wait": "Espera mientras se comprueba el código."
     },
     "select": {
       "placeholder": "Elige…"
@@ -1026,7 +1028,8 @@
       "pending": "Todavía no",
       "failed": "Falló",
       "needs_you": "Te necesita",
-      "timed_out": "Tiempo agotado"
+      "timed_out": "Tiempo agotado",
+      "stopped": "Detenido"
     },
     "loading": {
       "label": "Cargando {thing}",
@@ -1187,7 +1190,8 @@
       "refused": "{name} se guardó y su prueba no pasó. Corrige lo que indica el mensaje anterior e inténtalo de nuevo: {name} se elimina y el corregido se guarda en su lugar.",
       "submit": "Conectar y probar",
       "already_passing": "{name} ya está conectado y pasó su prueba.",
-      "use_existing": "Usar {name} y continuar"
+      "use_existing": "Usar {name} y continuar",
+      "other": "Conectar otro proveedor"
     },
     "sign_in": {
       "title": "Opciones de inicio de sesión",
@@ -1509,6 +1513,7 @@
       "run_resumed": "Continuando",
       "run_succeeded": "Terminó",
       "run_failed": "Falló",
+      "run_cancel_requested": "Cancelación solicitada",
       "run_cancelled": "Cancelada",
       "run_timed_out": "Se agotó el tiempo",
       "engine_started": "Empezó a trabajar",
@@ -2773,6 +2778,11 @@
       "checks_step": "La salida de {step}",
       "assertions_of": "Comprobaciones de {name}",
       "why_failed": "Por qué falló {name}",
+      "failure_of": "{kind}: {reason}",
+      "run_did_not_finish": "La ejecución de prueba falló antes de poder revisar nada.",
+      "result_at": "Ejecutada el {when}",
+      "check_failed": "{kind}, falló",
+      "check_passed": "{kind}, superada",
       "add_title": "Añadir una prueba",
       "add_body": "La entrada inicia una ejecución de prueba; las comprobaciones dicen lo que debe producir.",
       "name": "Nombre",
@@ -2783,7 +2793,7 @@
       "save": "Guardar la prueba",
       "publish": "Publicar",
       "published": "Publicado como versión {version}.",
-      "override_reason": "¿Por qué publicas con pruebas fallidas?",
+      "override_reason": "¿Por qué publicar con pruebas fallidas?",
       "override_hint": "Se guarda en el registro de auditoría con esta versión.",
       "override_required": "Indica un motivo para publicar de todos modos.",
       "publish_anyway": "Publicar de todos modos",

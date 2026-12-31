@@ -21,6 +21,17 @@
  *   when the body names it, so it is named only when that is the field being saved.
  * - **One save at a time.** The section is held while a save is in flight: the answer replaces what is
  *   shown, and a choice made meanwhile, absent from the body sent, would be dropped without a word.
+ *   Held is `aria-disabled`, never `disabled` (oaf-ui#158): a disabled control loses keyboard focus, and
+ *   a save runs every time a field is left, so a person moving through the form would be dropped out of
+ *   it after each one. The controls keep their place and their focus, and a press, a key that would open
+ *   a list, or a choice does nothing until the answer is in (`ModelSelect` and the icon buttons below).
+ *   A held control names the section's status as its reason (`aria-describedby`, COMPONENTS.md,
+ *   DisabledReason): "Saving…" is that line.
+ * - **A fallback change that removes the focused control puts the focus on a neighbour.** Adding closes
+ *   the list that had it, removing deletes its row, and moving a row up into first place drops its Move
+ *   up button; the focus goes to Add a fallback, the next row's Remove (or the previous), or the row's
+ *   own button, and to the form itself when nothing is left (`focus-and-selection.md`, a focused item
+ *   that disappears).
  * - **The knowledge model is shown only when one is set.** There is nothing to choose between when the
  *   workspace has none, and clearing one is not offered: knowledge embedded with it would need it.
  * - **An agent's own model is not touched.** The new-agent model is the one a *new* agent starts with.
@@ -31,7 +42,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, CircleAlert, CircleCheck, LoaderCircle, Plus, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useCurrentTenant } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -76,6 +87,8 @@ const decode = (v: string): ModelRef => {
   return { provider_id, model_name };
 };
 const NO_DEFAULT = "none";
+/** A control held while a save runs: it keeps its look and its focus, and the pointer says it is working. */
+const HELD = "aria-disabled:cursor-progress";
 
 export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
   const t = useT();
@@ -92,6 +105,7 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
   const any = useQuery(modelOptionsQuery(client, null));
   const failed = defaults.error ?? any.error;
   const [save, setSave] = useState<SaveState>({ state: "idle" });
+  const statusId = useId();
 
   return (
     <section className="grid gap-4" aria-labelledby="workspace-models">
@@ -99,14 +113,14 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
         <h2 id="workspace-models" className="mr-auto text-base font-semibold text-fg">
           {t("settings.models.title")}
         </h2>
-        {mayManage && <SaveStatus save={save} />}
+        {mayManage && <SaveStatus id={statusId} save={save} />}
       </div>
       {failed ? (
         <ApiErrorMessage error={asErrorBody(failed)} />
       ) : !defaults.data || !any.data ? (
         <Loading />
       ) : mayManage ? (
-        <ModelsForm defaults={defaults.data} any={any.data} save={save} onSave={setSave} />
+        <ModelsForm defaults={defaults.data} any={any.data} save={save} onSave={setSave} statusId={statusId} />
       ) : (
         <ModelsReadOnly defaults={defaults.data} names={any.data.names} />
       )}
@@ -125,10 +139,10 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
 const SAVE_TONE: Record<SaveState["state"], string> = { idle: "text-fg-muted", saving: "text-activity", saved: "text-success", failed: "text-danger" };
 
 /** The section's one status (COMPONENTS.md, Inline status): mounted always, only its words change. */
-function SaveStatus({ save }: { save: SaveState }) {
+function SaveStatus({ id, save }: { id: string; save: SaveState }) {
   const t = useT();
   return (
-    <p role="status" data-testid="models-save-status" data-state={save.state} className={cn("inline-flex items-center gap-inline-sm text-sm", SAVE_TONE[save.state])}>
+    <p id={id} role="status" data-testid="models-save-status" data-state={save.state} className={cn("inline-flex items-center gap-inline-sm text-sm", SAVE_TONE[save.state])}>
       {save.state === "saving" && (
         <>
           <LoaderCircle aria-hidden data-spinner="" className="size-4 fb-spin" />
@@ -198,7 +212,7 @@ function ModelsReadOnly({ defaults, names }: { defaults: Defaults; names: Map<st
   );
 }
 
-function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: ModelOptions; save: SaveState; onSave(s: SaveState): void }) {
+function ModelsForm({ defaults, any, save, onSave, statusId }: { defaults: Defaults; any: ModelOptions; save: SaveState; onSave(s: SaveState): void; statusId: string }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -207,7 +221,6 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
   const embeddings = useQuery({ ...modelOptionsQuery(client, "embeddings"), enabled: !!defaults.embedding_model });
   const label = useLabel(any.names);
   const providerName = (m: ModelRef) => any.names.get(m.provider_id) ?? m.provider_id;
-  const [adding, setAdding] = useState(false);
 
   // **What is shown is the latest read**, and a save is that read with one field changed. A form that
   // copied the defaults at mount would send them back over a change another admin made since; the one
@@ -221,6 +234,14 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
   const [pending, setPending] = useState<Partial<Values>>({});
   const values: Values = { ...saved, ...pending };
   const busy = save.state === "saving";
+  /** The reason a held control gives: the section's status, which says Saving…. */
+  const heldReason = busy ? statusId : undefined;
+
+  // **Where the focus goes when the control that had it is gone.** Set with the change that removes it, used
+  // once the list has been drawn again: the first of these that exists takes the focus.
+  const form = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<string[] | null>(null);
+  const [adding, setAdding] = useState(false);
   const errorFor = (field: ModelField) => (save.state === "failed" && save.field === field ? save.error : null);
 
   const commit = async <F extends ModelField>(field: F, value: Values[F]) => {
@@ -266,18 +287,49 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
   const withCurrent = (models: ModelRef[], current: ModelRef | null) => (current && !models.some((m) => sameModel(m, current)) ? [current, ...models] : models);
   const fallback = values.fallback;
   const addable = any.models.filter((m) => !fallback.some((f) => sameModel(f, m)));
+  /** A fallback change, with where the focus goes if the control that had it is removed by it. */
+  const changeFallback = (next: ModelRef[], focus: string[]) => {
+    if (busy) return;
+    focusNext.current = focus;
+    void commit("fallback", next);
+  };
   const moveUp = (from: number) => {
     const next = [...fallback];
     const [m] = next.splice(from, 1);
     next.splice(from - 1, 0, m);
-    void commit("fallback", next);
+    // Its own Move up goes when it reaches first place, and then its Remove is the neighbour.
+    changeFallback(next, [from - 1 > 0 ? `up:${encode(m)}` : `rm:${encode(m)}`, `rm:${encode(m)}`]);
   };
+  const remove = (at: number) => {
+    const next = fallback[at + 1] ?? fallback[at - 1];
+    changeFallback(
+      fallback.filter((_, j) => j !== at),
+      [...(next ? [`rm:${encode(next)}`] : []), "add"],
+    );
+  };
+  const add = (m: ModelRef) => changeFallback([...fallback, m], ["add", `rm:${encode(m)}`]);
+  const stopAdding = () => {
+    focusNext.current = ["add"];
+    setAdding(false);
+  };
+
+  // Once the list has been drawn again, the focus goes where the change said, or to the form when none of
+  // those is there. Only set by a change made here, so a refusal that brings a row back moves nothing more.
+  const shape = fallback.map(encode).join(" ");
+  useEffect(() => {
+    const wanted = focusNext.current;
+    if (!wanted || !form.current) return;
+    focusNext.current = null;
+    const there = [...form.current.querySelectorAll<HTMLElement>("[data-focus]")];
+    const target = wanted.map((key) => there.find((el) => el.dataset.focus === key)).find(Boolean) ?? form.current;
+    if (!form.current.contains(document.activeElement) || document.activeElement === document.body || document.activeElement === form.current || !document.activeElement?.isConnected || target.dataset.focus === wanted[0]) target.focus();
+  }, [shape, adding]);
 
   return (
     <div className="grid gap-stack-md">
       {/* A list that failed to load says so, rather than offering only what is set. */}
       {(tools.error ?? embeddings.error) && <ApiErrorMessage error={asErrorBody(tools.error ?? embeddings.error)} />}
-      <fieldset disabled={busy} className="grid min-w-0 gap-stack-md">
+      <div ref={form} tabIndex={-1} aria-busy={busy || undefined} className="grid min-w-0 gap-stack-md outline-none">
         <ModelField label={t("settings.models.assistant")} description={t("settings.models.assistant_help")} after={<BuilderModelWarning model={values.assistant?.model_name} />} refusal={refusal("assistant")}>
           {(p) => (
             <ModelSelect
@@ -288,6 +340,8 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
               provider={providerName}
               placeholder={t("settings.models.not_set")}
               builder
+              busy={busy}
+              reason={heldReason}
               onChange={(m) => void commit("assistant", m)}
             />
           )}
@@ -302,6 +356,8 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
               provider={providerName}
               placeholder={t("settings.models.not_set")}
               noDefault={t("settings.models.no_default")}
+              busy={busy}
+              reason={heldReason}
               onChange={(m) => void commit("newAgent", m)}
             />
           )}
@@ -319,14 +375,18 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                     {i + 1}. {label(m)}
                   </span>
                   {i > 0 && (
-                    <Button size="icon" variant="ghost" onClick={() => moveUp(i)} aria-label={t("settings.models.move_up", { model: label(m) })}>
+                    <Button size="icon" variant="ghost" data-focus={`up:${encode(m)}`} onClick={() => moveUp(i)} aria-disabled={busy || undefined} aria-describedby={heldReason} className={HELD} aria-label={t("settings.models.move_up", { model: label(m) })}>
                       <ArrowUp aria-hidden />
                     </Button>
                   )}
                   <Button
                     size="icon"
                     variant="ghost"
-                    onClick={() => void commit("fallback", fallback.filter((_, j) => j !== i))}
+                    data-focus={`rm:${encode(m)}`}
+                    onClick={() => remove(i)}
+                    aria-disabled={busy || undefined}
+                    aria-describedby={heldReason}
+                    className={HELD}
                     aria-label={t("settings.models.remove", { model: label(m) })}
                   >
                     <X aria-hidden />
@@ -347,21 +407,23 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                       label={label}
                       provider={providerName}
                       placeholder={t("settings.models.choose")}
+                      busy={busy}
+                      reason={heldReason}
                       defaultOpen
                       onChange={(m) => {
                         setAdding(false);
-                        if (m) void commit("fallback", [...fallback, m]);
+                        if (m) add(m);
                       }}
                     />
                   )}
                 </Field>
-                <Button variant="ghost" onClick={() => setAdding(false)}>
+                <Button variant="ghost" onClick={stopAdding}>
                   {t("ds.cancel")}
                 </Button>
               </div>
             ) : (
               <div>
-                <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
+                <Button size="sm" variant="ghost" data-focus="add" onClick={() => !busy && setAdding(true)} aria-disabled={busy || undefined} aria-describedby={heldReason} className={HELD}>
                   <Plus aria-hidden />
                   {t("settings.models.fallback_add")}
                 </Button>
@@ -380,12 +442,14 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
                 label={label}
                 provider={providerName}
                 placeholder={t("settings.models.not_set")}
+                busy={busy}
+                reason={heldReason}
                 onChange={(m) => void commit("embedding", m)}
               />
             )}
           </ModelField>
         )}
-      </fieldset>
+      </div>
     </div>
   );
 }
@@ -417,6 +481,10 @@ function ModelSelect(props: {
   builder?: boolean;
   /** Opened as it appears (Add a fallback: the list is what was asked for). */
   defaultOpen?: boolean;
+  /** A save is running: the trigger stays focusable (`aria-disabled`) but opens nothing and chooses nothing. */
+  busy: boolean;
+  /** While held, the id of the line that says why (the section's status). */
+  reason?: string;
   onChange(m: ModelRef | null): void;
 }) {
   const value = props.value ? encode(props.value) : props.noDefault ? NO_DEFAULT : "";
@@ -425,11 +493,20 @@ function ModelSelect(props: {
       value={value}
       defaultOpen={props.defaultOpen}
       onValueChange={(v) => {
-        // A choice of what is already set saves nothing.
-        if (v !== value) props.onChange(v === NO_DEFAULT ? null : decode(v));
+        // A choice of what is already set saves nothing, and none is taken while a save runs.
+        if (!props.busy && v !== value) props.onChange(v === NO_DEFAULT ? null : decode(v));
       }}
     >
-      <SelectTrigger id={props.control.id} aria-describedby={props.control["aria-describedby"]} className="w-full">
+      <SelectTrigger
+        id={props.control.id}
+        aria-describedby={[props.control["aria-describedby"], props.reason].filter(Boolean).join(" ") || undefined}
+        aria-disabled={props.busy || undefined}
+        className={cn("w-full", HELD)}
+        // Held, the list does not open: Radix skips its own handler when ours prevents the default. Tab goes on.
+        onPointerDown={(e) => props.busy && e.preventDefault()}
+        onClick={(e) => props.busy && e.preventDefault()}
+        onKeyDown={(e) => props.busy && e.key !== "Tab" && e.preventDefault()}
+      >
         <SelectValue placeholder={props.placeholder} />
       </SelectTrigger>
       <ModelListContent

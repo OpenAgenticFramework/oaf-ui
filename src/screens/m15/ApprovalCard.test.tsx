@@ -38,7 +38,7 @@ test("the publish card of a draft whose latest test failed offers Publish anyway
   await user.click(within(card).getByRole("button", { name: "Publish anyway" }));
   expect(await within(card).findByText("Give a reason to publish anyway.")).toBeVisible();
   expect(publishAnyway).not.toHaveBeenCalled();
-  await user.type(within(card).getByLabelText("Why publish without a passing test?"), "Checked by hand");
+  await user.type(within(card).getByLabelText("Why publish with failing tests?"), "Checked by hand");
   await user.click(within(card).getByRole("button", { name: "Publish anyway" }));
   expect(publishAnyway).toHaveBeenCalledWith("Checked by hand");
   // Published once: the card says so and offers it no more.
@@ -72,7 +72,8 @@ test("a change-risk card reads as the agent's name and its fields in words, the 
     description: `The assistant wants to call agents.update_draft on ${agent.id}, which has been published. It changes: examples, input_schema (widens what it can do or reach), output_schema, prompt. Approve to let this change be written to its next version; reject to refuse it.`,
   } as unknown as PendingAction;
   await renderSignedIn(fake, () => <ApprovalCard action={action} onAnswered={() => undefined} />);
-  expect(await screen.findByRole("heading", { name: "Change News Item Classifier (published)" })).toBeVisible();
+  // The card sits under the page's h1 with no h2 between: its title is an h2, so no level is skipped (oaf-ui#167).
+  expect(await screen.findByRole("heading", { level: 2, name: "Change News Item Classifier (published)" })).toBeVisible();
   const card = screen.getByTestId("approval-card");
   expect(card).toHaveTextContent("It changes: examples, input fields (widens what it can do or reach), answer format, instructions.");
   expect(within(card).getByText("Show details")).toBeVisible();
@@ -194,7 +195,7 @@ test("a tool approval worded by the platform reads as the step in words; the too
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <ApprovalCard action={ask} onAnswered={() => undefined} />);
   const card = await screen.findByTestId("approval-card");
-  expect(within(card).getByRole("heading", { level: 3 })).toHaveTextContent(/^Create the agent$/);
+  expect(within(card).getByRole("heading", { level: 2 })).toHaveTextContent(/^Create the agent$/);
   expect(within(card).getByTestId("approval-description")).toHaveTextContent("The assistant asks before it takes this step, because it writes or acts. Approve to let it happen; reject to refuse it.");
   // The id is read nowhere but in the platform's own text, folded under details.
   const details = within(card).getByText("Show details").closest("details")!;

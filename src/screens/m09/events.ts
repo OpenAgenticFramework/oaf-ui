@@ -99,6 +99,8 @@ type EventLabel = keyof (typeof en)["runs"]["event"];
  * table both ways. With the union fixed, a declared type with no entry here is a typecheck failure,
  * and an entry naming a label `en.json` does not have is one too; the test adds Spanish. Without
  * this, `run.pending_action.created` reached the timeline as its raw dotted name in both languages.
+ * `run.run.cancel_requested` is the one type the contract's table does not list: the orchestrator emits it
+ * when a run is asked to cancel (oaf-ui#168).
  */
 export type M09EventType =
   | "run.run.queued"
@@ -109,6 +111,7 @@ export type M09EventType =
   | "run.run.paused"
   | "run.run.succeeded"
   | "run.run.failed"
+  | "run.run.cancel_requested"
   | "run.run.cancelled"
   | "run.run.timed_out"
   | "run.step.started"
@@ -153,6 +156,7 @@ export const EVENT_LABEL: Record<M09EventType, EventLabel> = {
   "run.run.paused": "run_paused",
   "run.run.succeeded": "run_succeeded",
   "run.run.failed": "run_failed",
+  "run.run.cancel_requested": "run_cancel_requested",
   "run.run.cancelled": "run_cancelled",
   "run.run.timed_out": "run_timed_out",
   "run.step.started": "step_started",

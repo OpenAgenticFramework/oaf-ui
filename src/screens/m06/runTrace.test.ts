@@ -445,3 +445,67 @@ test("the_store_measures_the_clock_offset_from_events_that_arrive_new_never_from
     vi.useRealTimers();
   }
 });
+
+describe("the newest run keeps the diagram (oaf-ui#150)", () => {
+  const ended = (id: string, order?: number, status: Run["status"] = "succeeded") => ({ run: { ...run(status), id }, events: [] as RunEvent[], order });
+
+  test("two_ended_runs_heard_again_in_turn_never_show_working_again", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      // The input form's run, then a Chat run: both ended, each past its minimum live time.
+      store.set(ended("run_form", 1));
+      vi.advanceTimersByTime(2500);
+      const chat = ended("run_chat", 2, "failed");
+      store.set(chat);
+      vi.advanceTimersByTime(2500);
+      expect(store.get()?.run).toMatchObject({ id: "run_chat", status: "failed" });
+      const heard = vi.fn();
+      store.subscribe(heard);
+      // A re-render hears both cards again, in turn, with fresh reads: the older run is left out.
+      for (let i = 0; i < 3; i++) {
+        store.set(ended("run_form", 1));
+        store.set({ ...chat });
+        expect(store.get()?.run).toMatchObject({ id: "run_chat", status: "failed" });
+      }
+      expect(heard).toHaveBeenCalledTimes(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a_first_read_of_an_older_run_that_arrives_after_a_newer_run_ended_is_left_out", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      // The form run started first (order 1), but its first read is held; the Chat run (order 2) is read and ends.
+      store.set({ run: { ...run("running"), id: "run_chat" }, events: [], order: 2 });
+      vi.advanceTimersByTime(2500);
+      const end = ended("run_chat", 2);
+      store.set(end);
+      expect(store.get()).toMatchObject({ run: { id: "run_chat", status: "succeeded" } });
+      // Then the form run's first read arrives, ended: it never shows, as working or otherwise.
+      store.set(ended("run_form", 1));
+      expect(store.get()?.run).toMatchObject({ id: "run_chat", status: "succeeded" });
+      // Nor after a new message clears the trace.
+      store.set(null);
+      store.set(ended("run_form", 1));
+      expect(store.get()).toBeNull();
+      // A newer run shows, working for its moment.
+      store.set(ended("run_next", 3));
+      expect(store.get()?.run).toMatchObject({ id: "run_next", status: "running" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("writes_without_an_order_follow_each_pick_even_back_to_an_earlier_run", () => {
+    // The run picker: each pick clears the store and writes the picked run, with no order.
+    const store = createRunTraceStore(0);
+    for (const id of ["run_timed_out", "run_done", "run_timed_out"]) {
+      store.set(null);
+      store.set(ended(id));
+      expect(store.get()?.run.id).toBe(id);
+    }
+  });
+});

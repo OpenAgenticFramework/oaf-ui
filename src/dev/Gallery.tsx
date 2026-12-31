@@ -308,6 +308,15 @@ export function Gallery() {
             { id: "think", state: "timed_out", label: "Thinking · a limit stopped it here" },
           ]}
         />
+        <ActivityList
+          inline
+          aria-label="What the cancelled run did"
+          data-testid="activity-stopped"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "cancel", state: "stopped", label: "Cancelled" },
+          ]}
+        />
       </Section>
       <Section title="Segmented">
         <Segmented

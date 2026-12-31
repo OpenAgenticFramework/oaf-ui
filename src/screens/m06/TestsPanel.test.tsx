@@ -154,7 +154,7 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(within(dialog).getByText("Give a reason to publish anyway.")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
 
-  await fillIn(user, within(dialog).getByLabelText("Why publish anyway?"), "Greeting copy is changing next week.");
+  await fillIn(user, within(dialog).getByLabelText("Why publish with failing tests?"), "Greeting copy is changing next week.");
   await user.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const publishes = fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST");
@@ -207,7 +207,7 @@ test("run_tests_shows_pending_then_each_outcome_with_its_reason", async () => {
     expect(rows[0]).toHaveTextContent("Passed");
     expect(rows[1]).toHaveTextContent("Failed");
   });
-  expect(screen.getByRole("list", { name: "Why Says pong failed" })).toHaveTextContent("Check 1: The output does not contain the expected text.");
+  expect(screen.getByRole("list", { name: "Why Says pong failed" })).toHaveTextContent("Assertion 1: The output does not contain the expected text.");
   // Pending outcomes were read again until they settled.
   expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/results`, "GET").length).toBeGreaterThanOrEqual(3);
 });
@@ -274,8 +274,8 @@ test("reviewer_assertions_show_as_unavailable_and_cannot_be_added", async () => 
   const form = await screen.findByRole("region", { name: "Edit test" });
   expect(within(form).getByText("Unavailable for now")).toBeVisible();
   expect(within(form).getByText(/Criteria: Friendly/)).toBeVisible();
-  await user.click(within(form).getByRole("button", { name: "Add a check" }));
-  await user.click(within(form).getByRole("combobox", { name: "Check 2" }));
+  await user.click(within(form).getByRole("button", { name: "Add an assertion" }));
+  await user.click(within(form).getByRole("combobox", { name: "Assertion 2" }));
   expect(await screen.findByRole("option", { name: "A reviewer agent judges (not available yet)" })).toHaveAttribute("aria-disabled", "true");
 });
 
@@ -293,8 +293,8 @@ test("a_test_is_written_with_each_assertion_kind_and_the_draft_is_reread", async
   await fillIn(user, within(form).getByLabelText(/^Name/), "Order status");
   await fillIn(user, within(form).getByLabelText("Message"), "Where is order 42?");
   await fillIn(user, within(form).getByLabelText("Text it must contain"), "42");
-  await user.click(within(form).getByRole("button", { name: "Add a check" }));
-  await user.click(within(form).getByRole("combobox", { name: "Check 2" }));
+  await user.click(within(form).getByRole("button", { name: "Add an assertion" }));
+  await user.click(within(form).getByRole("combobox", { name: "Assertion 2" }));
   await user.click(await screen.findByRole("option", { name: "Exact fields" }));
   const fields = within(form).getByLabelText("Expected fields");
   await user.click(within(form).getByRole("button", { name: "Save test" }));

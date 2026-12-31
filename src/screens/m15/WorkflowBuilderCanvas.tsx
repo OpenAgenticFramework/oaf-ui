@@ -404,6 +404,12 @@ function BuilderCanvas({
       setPanelOpen(true);
     }
   };
+  // Dropped as soon as it cannot be added any more (#153): the take was refused, the lock went to somebody
+  // else, or the person left Edit. A draft that arrives later (Take over, a new Edit) then adds nothing.
+  const addCancelled = tab !== "edit" || (lock.state.kind === "read_only" && !lock.state.free);
+  useEffect(() => {
+    if (addCancelled) pendingAdd.current = null;
+  }, [addCancelled]);
   const draftHere = live !== null;
   useEffect(() => {
     const kind = pendingAdd.current;
@@ -493,7 +499,7 @@ function BuilderCanvas({
       : undefined;
 
   const cards = connection ? (
-    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
   ) : (
     requests.map((action) => (
       <ApprovalCard
@@ -588,6 +594,13 @@ function BuilderCanvas({
     ended,
   });
   const [discarding, setDiscarding] = useState(false);
+  // "Edit by hand" (#153): the pending change is saved before the builder closes (closing drops a save
+  // that has not left yet), and the page's Edit takes the lock once this builder's release has landed.
+  // A refused save keeps the person here, where the save status says why, rather than lose the edit.
+  const editByHand = async (id: string) => {
+    if (draft && (await draft.flush()) === null) return;
+    navigate(workflowPagePath(id, "edit"));
+  };
   // The ⋯ trigger: focus goes back to it when Discard's dialog closes (its menu item is gone by then).
   const moreRef = useRef<HTMLButtonElement>(null);
   const menu = (workflow || discardTarget) && (
@@ -599,7 +612,7 @@ function BuilderCanvas({
       </MenuTrigger>
       <MenuContent align="end">
         {workflow && (
-          <MenuItem onSelect={() => navigate(workflowPagePath(workflow.id, "edit"))}>
+          <MenuItem onSelect={() => void editByHand(workflow.id)}>
             <Pencil aria-hidden />
             {t("builder_canvas.edit_by_hand")}
           </MenuItem>
