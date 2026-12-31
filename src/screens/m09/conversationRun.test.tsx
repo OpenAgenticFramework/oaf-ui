@@ -203,3 +203,29 @@ test("a workflow run waiting on its agent step's approval answers it on the run 
   expect(within(notice).getByRole("heading", { name: "Send the weekly report" })).toBeVisible();
   expect(within(notice).getByRole("button", { name: "Approve" })).toBeEnabled();
 });
+
+test("the panel names the agent step that asks, its request is an h2 under the page's h1, and the diagram marks that step Needs you (oaf-ui#157 review)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const workflowRun = fake.plantWorkflowRun({ workflowId, version: 1, script: e1Script("pact_none").slice(0, 4), advance: true });
+  const { runId: stepRun } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  Object.assign(fake.runs.get(stepRun)!.run, { parent_run_id: workflowRun, root_run_id: workflowRun, awaited: true, started_by: { kind: "run", id: workflowRun } });
+  // The workflow's stream names the agent run its triage step started, as the service does (`run.child.started`).
+  const state = fake.runs.get(workflowRun)!;
+  for (const event of [...state.events, ...state.script.flatMap((entry) => entry.events)])
+    if (typeof event.payload.child_run_id === "string" && event.payload.child_run_id.startsWith("run_child_stp_triage")) event.payload.child_run_id = stepRun;
+  await renderSignedIn(fake, () => <RunPage runId={workflowRun} pollMs={POLL} />);
+
+  const notice = await screen.findByTestId("run-waiting-on");
+  const asks = await within(notice).findByTestId("run-step-asks");
+  expect(asks).toHaveTextContent("Asked by the step triage.");
+  const open = within(asks).getByRole("link", { name: "Open the step" });
+  expect(open).toHaveAttribute("href", "?step=triage");
+  expect(open).toHaveClass("hit-target");
+  expect(await within(notice).findByRole("heading", { level: 2, name: "Send the weekly report" })).toBeVisible();
+  // The diagram's triage step waits for a person, not "Working".
+  await waitFor(() => expect(document.querySelector('[data-node="triage"][data-state]:not([data-testid=node-run-panel] *)')).toHaveAttribute("data-state", "waiting_for_person"));
+  await user.click(open);
+  expect(new URLSearchParams(window.location.search).get("step")).toBe("triage");
+});

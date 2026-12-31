@@ -39,7 +39,10 @@ function expectInWords(place: HTMLElement) {
   const line = within(place).getByTestId("approval-latest-test");
   expect(line).toHaveTextContent("Latest test run, ended 5 min. ago:");
   expect(line).toHaveTextContent("Done");
-  expect(within(line).getByRole("link", { name: "Open the test run" })).toHaveAttribute("href", `/runs/${TEST_RUN}`);
+  const testRun = within(line).getByRole("link", { name: "Open the test run" });
+  expect(testRun).toHaveAttribute("href", `/runs/${TEST_RUN}`);
+  // It stands alone after the badge: the 44 px region of a control (TOKENS.md "Sizes").
+  expect(testRun).toHaveClass("hit-target");
   // The id and the ISO date are only in the platform's text, behind Details.
   expect(wordsOf(place)).not.toContain("run_01a27bde");
   expect(wordsOf(place)).not.toMatch(/\d{4}-\d{2}-\d{2}T/);

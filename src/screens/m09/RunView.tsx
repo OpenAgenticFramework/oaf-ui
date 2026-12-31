@@ -30,7 +30,7 @@
  * back to polling from the same position when the stream is refused or stays down.
  */
 import { ArrowLeft, ChevronRight, CircleSlash, Ellipsis, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -70,6 +70,7 @@ import { runOnDiagramPath } from "./PendingActionShared";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { useRunSelection } from "./runSelection";
+import { useStepAsk } from "./stepAsk";
 import { usePaneKeys } from "./RunWorkbench";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
@@ -341,14 +342,39 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
 }
 
 /**
+ * "Asked by the step triage. Open the step": which step of a workflow holds the request answered below, and a way
+ * to it in the diagram's panel, in place (the same selection as a click on the node).
+ */
+function StepAsks({ nodeId }: { nodeId: string }) {
+  const t = useT();
+  const selection = useRunSelection();
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    // A new tab or window keeps the address; only a plain click selects in place.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    selection.select(nodeId);
+  };
+  return (
+    <p data-testid="run-step-asks" data-step={nodeId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+      {t("run_page.step_asks.line", { step: nodeId })}
+      <a href={`?step=${encodeURIComponent(nodeId)}`} onClick={open} className={cn(ACTION_LINK, "font-medium")}>
+        {t("run_page.step_asks.open")}
+      </a>
+    </p>
+  );
+}
+
+/**
  * What a waiting run waits on (OpenAgenticFramework#594): an open pending action, **answered here**
  * (oaf-ui#108: Approve / Reject, the form, or the connection, as in Chat's run card); or, for an assistant
  * run with none, the conversation waiting for the person's next message, linked to where it is carried
  * on. Nothing for any other run, or before the pending-action answer is in. The answer given here stays
  * in view while the run goes on.
  */
-function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | null | undefined; seen: number }) {
+function WaitingOn({ run, events, openAction, seen }: { run: Run; events: readonly RunEvent[]; openAction: string | null | undefined; seen: number }) {
   const t = useT();
+  // A workflow's agent step asking on its own run: the panel names the step (oaf-ui#157 review), as the diagram marks it.
+  const stepAsk = useStepAsk(run, events);
   const idle = isConversationRun(run) && run.status === "waiting" && openAction === null;
   const conversation = useConversationOf(run, idle);
   const [asked, setAsked] = useState(false);
@@ -356,7 +382,9 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
   if (asked && !idle)
     return (
       <div data-testid="run-waiting-on" data-waiting-on="person" className="oaf-plate grid gap-2">
-        <RunNeedsYou runId={run.id} status={run.status} seen={seen} steps={!isConversationRun(run)} />
+        {stepAsk && <StepAsks nodeId={stepAsk.nodeId} />}
+        {/* An h2 right under the page's h1 (oaf-ui#157 review: never h1 to h3). */}
+        <RunNeedsYou runId={run.id} status={run.status} seen={seen} steps={!isConversationRun(run)} level={2} />
       </div>
     );
   if (!idle) return null;
@@ -716,7 +744,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             <ShowInTimeline runId={runId} cause={cause} onShow={showStep} />
           </ApiErrorBanner>
         )}
-        {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
+        {run && <WaitingOn run={run} events={events} openAction={openAction} seen={actionEvents} />}
 
         {run && <DataNotKept run={run} />}
         {/* An agent run says it under its answer, in the trace's pane; a workflow run, which has no answer, here. */}

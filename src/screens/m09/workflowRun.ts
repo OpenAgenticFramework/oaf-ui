@@ -73,6 +73,12 @@ export interface WorkflowRunModel {
   nodeOfStep: ReadonlyMap<string, string>;
   /** The pending action the run is waiting on, and what the event said owns it, while it waits. */
   waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
+  /**
+   * The node of each agent run a step started (`run.child.started`), by the child's run id: an approval an agent
+   * step asks for belongs to that run, not the workflow's (oaf-ui#157). The step is the event's own `step_id` when
+   * it names one, otherwise the step started last, as the service sends a child's start right after its step's.
+   */
+  nodeOfChild: ReadonlyMap<string, string>;
   /** The run ended without succeeding (failed, timed out or cancelled): nothing in it is working any more. */
   stopped: boolean;
   /** What an unfinished node becomes when the run stopped: skipped when it was cancelled, failed otherwise. */
@@ -131,6 +137,8 @@ function latest(row: NodeRun, stepId: string): StepAttempt | undefined {
 export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel {
   const nodes = new Map<string, NodeRun>();
   const nodeOfStep = new Map<string, string>();
+  const nodeOfChild = new Map<string, string>();
+  let lastStarted: string | null = null;
   let waiting: WorkflowRunModel["waiting"] = null;
   let stopped = false;
   let stoppedAs: WorkflowRunModel["stoppedAs"] = null;
@@ -142,6 +150,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
         const nodeId = str(p.node_id);
         if (!stepId || !nodeId) break;
         nodeOfStep.set(stepId, nodeId);
+        lastStarted = stepId;
         const row = nodeRun(nodes, nodeId);
         row.attempts.push({
           stepId,
@@ -189,6 +198,13 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
         row.skipReason = str(p.reason);
         break;
       }
+      case "run.child.started": {
+        const child = str(p.child_run_id);
+        const step = stepId ?? lastStarted;
+        const nodeId = str(p.node_id) ?? (step ? nodeOfStep.get(step) : undefined);
+        if (child && nodeId) nodeOfChild.set(child, nodeId);
+        break;
+      }
       case "run.run.waiting": {
         const actionId = str(p.pending_action_id);
         waiting = actionId ? { actionId, stepId: str(p.step_id), nodeId: str(p.node_id) } : null;
@@ -221,7 +237,7 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       }
     }
   }
-  return { nodes, nodeOfStep, waiting, stopped, stoppedAs };
+  return { nodes, nodeOfStep, nodeOfChild, waiting, stopped, stoppedAs };
 }
 
 /** What the view shows for one node: its state, the request it waits on, and its items so far. */
@@ -246,6 +262,11 @@ export interface ResolveInput {
   runSucceeded: boolean;
   /** The step that owns the pending action, read from the action when the event did not name it. */
   actionStepId: string | null;
+  /**
+   * A request one of the run's agent steps holds on its own run while the workflow waits on it (oaf-ui#157): that
+   * node waits for a person, not "Working". `null` when there is none, or while it is not known.
+   */
+  childAsk?: { nodeId: string; actionId: string } | null;
 }
 
 /** The node that owns the pending action the run waits on, or `null` while it is not known. */
@@ -296,8 +317,11 @@ export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Reco
         }
       }
     }
-    const waits = owner === id && state === "running" && row.attempts.some((a) => a.endedAt === null);
-    out[id] = { state: waits ? "waiting_for_person" : state, pendingActionId: waits ? model.waiting!.actionId : null, progress };
+    const open = state === "running" && row.attempts.some((a) => a.endedAt === null);
+    const waits = owner === id && open;
+    const stepAsks = !waits && open && input.childAsk?.nodeId === id;
+    const pendingActionId = waits ? model.waiting!.actionId : stepAsks ? input.childAsk!.actionId : null;
+    out[id] = { state: waits || stepAsks ? "waiting_for_person" : state, pendingActionId, progress };
   }
   return out;
 }

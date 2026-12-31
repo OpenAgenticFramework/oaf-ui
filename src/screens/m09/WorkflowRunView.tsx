@@ -60,6 +60,7 @@ import { listAllRunSteps } from "./parentStep";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
+import { useStepAsk } from "./stepAsk";
 import { callsModel, nodeStates, nodeTotals, resolveNodes, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
@@ -137,9 +138,21 @@ export default function WorkflowRunView({
   // The steps in the order the workflow runs (triggers first): the timeline's rows, Previous and Next.
   const nodeIds = useMemo(() => (graph ? readingOrder(graph).map((n) => n.id) : [...model.nodes.keys()]), [graph, model]);
   const actionStepId = action.data && action.data.id === wait?.actionId ? (action.data.step_id ?? null) : null;
+  // An agent step asking for approval on its own run reads Needs you, as the run's status does (oaf-ui#157).
+  const stepAsk = useStepAsk(run, events, model);
+  const askNode = stepAsk?.nodeId ?? null;
+  const askAction = stepAsk?.actionId ?? null;
   const views = useMemo(
-    () => resolveNodes(model, { nodeIds, edges: graph?.edges ?? [], steps: steps.data, runSucceeded: run.status === "succeeded", actionStepId }),
-    [model, nodeIds, graph, steps.data, run.status, actionStepId],
+    () =>
+      resolveNodes(model, {
+        nodeIds,
+        edges: graph?.edges ?? [],
+        steps: steps.data,
+        runSucceeded: run.status === "succeeded",
+        actionStepId,
+        childAsk: askNode !== null && askAction !== null ? { nodeId: askNode, actionId: askAction } : null,
+      }),
+    [model, nodeIds, graph, steps.data, run.status, actionStepId, askNode, askAction],
   );
   // A new object per poll, but each node's value only changes when its state does: the canvas redraws
   // only those nodes.

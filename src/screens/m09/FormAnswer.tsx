@@ -109,11 +109,25 @@ function helpOf(schema: Schema, name: string): string | undefined {
  * The form and its Submit. `framed` (the pending action's own page) draws it as a section of its own;
  * unframed, it sits inside a run's card (`PendingActionInline`), under the card's own heading.
  */
-export function FormAnswer({ action, disabled, onAnswered, framed = true }: { action: PendingAction; disabled: boolean; onAnswered(answered: PendingAction): void; framed?: boolean }) {
+export function FormAnswer({
+  action,
+  disabled,
+  onAnswered,
+  framed = true,
+  level = 4,
+}: {
+  action: PendingAction;
+  disabled: boolean;
+  onAnswered(answered: PendingAction): void;
+  framed?: boolean;
+  /** The unframed title's level: one below the card's own heading. */
+  level?: 3 | 4;
+}) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   const formId = useId();
+  const InnerTitle = level === 3 ? "h3" : "h4";
   const schema: Schema = action.form_schema ?? { type: "object" };
   const fields = fieldsOf(schema);
   const [draft, setDraft] = useState<Draft>({});
@@ -232,9 +246,9 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
           {t("runs.form.title")}
         </h2>
       ) : (
-        <h4 id={`${formId}-title`} className="text-xs font-semibold text-fg">
+        <InnerTitle id={`${formId}-title`} className="text-xs font-semibold text-fg">
           {t("runs.form.title")}
-        </h4>
+        </InnerTitle>
       )}
       <p className="text-sm text-fg-muted">{t("runs.form.intro")}</p>
       <Form ref={formRef} onSubmit={(e) => void submit(e)} aria-labelledby={`${formId}-title`}>

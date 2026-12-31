@@ -195,3 +195,26 @@ test("a step row is read by the real Step's fields; anything of another type is 
   // Fields the service never sends are not read (runs step 2e).
   expect(stepRowOf({ step_id: "s1", input: { x: 1 }, output: [{ x: 1 }], error: { code: "step.timeout" } })).toMatchObject({ stepId: null, hasOutput: false });
 });
+
+test("an agent run a step started belongs to that step's node, and a request it holds marks only that node Needs you (oaf-ui#157 review)", () => {
+  const model = workflowRunModel(
+    events([
+      { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", item_index: null, attempt: 1 } },
+      { type: "run.step.succeeded", payload: { step_id: "stp_intake" } },
+      { type: "run.step.started", payload: { step_id: "stp_triage", node_id: "triage", item_index: null, attempt: 1 } },
+      { type: "run.child.started", payload: { child_run_id: "run_agent", awaited: true } },
+      { type: "run.step.waiting", payload: { step_id: "stp_triage", node_id: "triage", kind: "children" } },
+      { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: "run_agent" } },
+      // A child that names its step is that step's, whichever started last.
+      { type: "run.child.started", payload: { child_run_id: "run_other", step_id: "stp_intake", awaited: false } },
+    ]),
+  );
+  expect(model.nodeOfChild.get("run_agent")).toBe("triage");
+  expect(model.nodeOfChild.get("run_other")).toBe("intake");
+  // Without a request it reads Working; with its agent run's request, Needs you, carrying that request.
+  expect(states(model).triage).toBe("running");
+  const asked = views(model, { childAsk: { nodeId: "triage", actionId: "pact_step" } });
+  expect(asked.triage).toMatchObject({ state: "waiting_for_person", pendingActionId: "pact_step" });
+  // A node that ended is not asked about, whatever the request says.
+  expect(views(model, { childAsk: { nodeId: "intake", actionId: "pact_step" } }).intake.state).toBe("done");
+});

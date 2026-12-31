@@ -182,6 +182,10 @@
       "crumb_kind": {
         "workflow": "Workflow:",
         "agent": "Agent:"
+      },
+      "step_asks": {
+        "line": "Asked by the step {step}.",
+        "open": "Open the step"
       }
     }
   },
@@ -368,6 +372,10 @@
       "crumb_kind": {
         "workflow": "Flujo de trabajo:",
         "agent": "Agente:"
+      },
+      "step_asks": {
+        "line": "Lo pide el paso {step}.",
+        "open": "Abrir el paso"
       }
     }
   }
