@@ -9,6 +9,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
+import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 import { RUN_STATUSES, type Run, type RunEvent, type RunStatus } from "../../api/runs";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
@@ -277,6 +278,21 @@ test("a_run_that_comes_to_need_a_person_says_so_in_words", async () => {
   await waitFor(() => expect(card).toHaveAttribute("data-look", "needs_you"));
   expect(card).toHaveClass("border-border");
   await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Needs you: this run is waiting for your answer."));
+});
+
+test("a_workflow_card_waiting_on_its_agent_steps_approval_answers_it_in_the_card", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const workflowRun = fake.plantWorkflowRun({ workflowId, version: 1, script: e1Script("pact_none").slice(0, 4), advance: true });
+  // The request belongs to the agent step's run (oaf-ui#157), not to the workflow's.
+  const { runId: stepRun, actionId } = fake.plantWaitingRun();
+  Object.assign(fake.runs.get(stepRun)!.run, { parent_run_id: workflowRun, root_run_id: workflowRun, awaited: true, started_by: { kind: "run", id: workflowRun } });
+  await renderSignedIn(fake, () => <LiveRunCard runId={workflowRun} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "needs_you"));
+  const asked = await within(card).findByTestId("run-needs-you");
+  expect(asked).toHaveAttribute("data-action", actionId);
+  expect(await within(asked).findByRole("button", { name: "Approve" })).toBeEnabled();
 });
 
 test("reconnecting_is_drawn_in_the_offline_look_and_a_dropped_stream_says_live_updates_paused", async () => {

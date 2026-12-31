@@ -186,3 +186,20 @@ test("the wait hint reads the run's own waiting event", () => {
   expect(waitHintOf([{ type: "run.run.waiting", payload: { pending_action_id: "pact_1" } }])).toBe("person");
   expect(waitHintOf([{ type: "run.run.started", payload: {} }])).toBeUndefined();
 });
+
+test("a workflow run waiting on its agent step's approval answers it on the run page (oaf-ui#157)", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const workflowRun = fake.plantWorkflowRun({ workflowId, version: 1, script: e1Script("pact_none").slice(0, 4), advance: true });
+  // The step's agent run waits on an approval: the request belongs to that run, not the workflow's.
+  const { runId: stepRun, actionId } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  Object.assign(fake.runs.get(stepRun)!.run, { parent_run_id: workflowRun, root_run_id: workflowRun, awaited: true, started_by: { kind: "run", id: workflowRun } });
+  await renderSignedIn(fake, () => <RunPage runId={workflowRun} pollMs={POLL} />);
+
+  await waitFor(() => expect(within(screen.getByTestId("run-status")).getByText("Needs you")).toBeVisible());
+  const notice = await screen.findByTestId("run-waiting-on");
+  expect(notice).toHaveAttribute("data-waiting-on", "person");
+  expect(await within(notice).findByTestId("pending-inline")).toHaveAttribute("data-action", actionId);
+  expect(within(notice).getByRole("heading", { name: "Send the weekly report" })).toBeVisible();
+  expect(within(notice).getByRole("button", { name: "Approve" })).toBeEnabled();
+});
