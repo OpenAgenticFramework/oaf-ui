@@ -872,7 +872,7 @@
     },
     "agent_test": {
       "not_found": "Test not found.",
-      "invalid_assertion": "This test check is not valid."
+      "invalid_assertion": "This test assertion is not valid."
     },
     "step": {
       "timeout": "The step took longer than its time limit.",
@@ -2770,10 +2770,10 @@
       "checks": "What it checks",
       "checks_output": "The workflow's output",
       "checks_step": "The output of {step}",
-      "assertions_of": "Checks of {name}",
+      "assertions_of": "Assertions of {name}",
       "why_failed": "Why {name} failed",
       "add_title": "Add a test",
-      "add_body": "The input starts a test run; the checks say what it must produce.",
+      "add_body": "The input starts a test run; the assertions say what it must produce.",
       "name": "Name",
       "name_required": "Give the test a name.",
       "input": "Input",
