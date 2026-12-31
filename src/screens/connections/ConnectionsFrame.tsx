@@ -47,7 +47,7 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
   return (
     <Page width="list">
       <div className="grid gap-1">
-        <PageHeader title={t("connections.title")} />
+        <PageHeader title={t("connections.title")} section={t(`connections.section.${current}`)} />
         {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
         <p className="oaf-plate flex w-fit flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
           <span>{t("connections.frame.meta_reach")}</span>
@@ -60,9 +60,16 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
       {/* The section links and the section they open are one block, stack-md apart, the page gap above it
           as on Settings. Not in the page's head: on a phone the head keeps room beside the menu button and
           the links would wrap in what is left. */}
-      <div className="grid gap-stack-md">
-        {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
-        <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
+      <div className="grid grid-cols-1 gap-stack-md">
+        {/* One row that scrolls sideways when it does not fit (a phone, 200 % text), as Settings' does (oaf-ui#165): five links wrapped to a second row left
+            "Extensions" alone. The open one is scrolled into view, and a link reached with Tab scrolls itself in. `grid-cols-1`: a column that may be narrower than its
+            content, or the row that does not wrap would widen the whole page. */}
+        <SectionLinks
+          label={t("connections.sections")}
+          current={current}
+          overflow="scroll"
+          links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))}
+        />
         {children}
       </div>
     </Page>

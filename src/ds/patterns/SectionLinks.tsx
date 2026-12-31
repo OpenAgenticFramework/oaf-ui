@@ -13,9 +13,13 @@
  * - **They wrap by default** (`overflow="wrap"`): at 390 px none is cut off or hidden off screen, whatever
  *   the language. Every row has its own rule: each item draws the rule under itself (its gap included)
  *   and the last one stretches to the end of its row, so a wrapped first row's bar sits on a line.
- * - **`overflow="scroll"` keeps them on one row that scrolls sideways** (oaf-ui#135, Settings below 960 px):
+ * - **`overflow="scroll"` keeps them on one row that scrolls sideways** (oaf-ui#135, Settings below 960 px; Connections at every width, oaf-ui#165):
  *   the row is one rule long, the open link is scrolled into view when the section opens, and a link
- *   reached with Tab scrolls itself into view, so none is out of reach.
+ *   reached with Tab scrolls itself into view, so none is out of reach. **The edge that has more links
+ *   fades out** (`data-fade` says which: `start`, `end`, `both`), so the row never reads as complete when it
+ *   is not: a cut edge is the only cue, as phones hide the scrollbar (HIG `scroll-views.md`, "Make it
+ *   apparent when content is scrollable"). A mask on the row, not a border or a translucent material, so
+ *   reduced transparency does not apply; with increased contrast the fade is shorter (1rem, not 2rem).
  * - **`layout="side"` is a list of sections beside the page from 960 px** (`desktop`, oaf-ui#135): one link
  *   per line on a rule at the start edge, the open one semibold in `fg` on the selected tint (no bar at its
  *   start edge: the weight, not the tint, is what tells it from a hovered link); it stays in view
@@ -27,7 +31,7 @@
  *
  * No text inside: `label` and every link's `label` come translated from the caller.
  */
-import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Link } from "../../shell/router";
 import { cn } from "../cn";
 
@@ -42,6 +46,8 @@ export interface SectionLink<Id extends string = string> {
  * the list in a 12rem column beside the section. Put the `SectionLinks` and the section in it.
  */
 export const SECTION_LINKS_SIDE_FRAME = "grid grid-cols-1 gap-6 desktop:grid-cols-[12rem_minmax(0,1fr)] desktop:gap-8";
+
+type Fade = "none" | "start" | "end" | "both";
 
 export function SectionLinks<Id extends string>({
   label,
@@ -64,15 +70,38 @@ export function SectionLinks<Id extends string>({
   const scroll = overflow === "scroll";
   const side = layout === "side";
 
+  // Which edges of a scrolling row hide links: the row fades there, so the cut is always a visible cue (below).
+  const [fade, setFade] = useState<Fade>("none");
+  const measure = useCallback(() => {
+    const row = list.current;
+    if (!row || !scroll) return setFade("none");
+    const moved = Math.abs(row.scrollLeft);
+    const before = moved > 1;
+    const after = moved + row.clientWidth < row.scrollWidth - 1;
+    setFade(before && after ? "both" : before ? "start" : after ? "end" : "none");
+  }, [scroll]);
+
   // A scrolling row opens with the open section in view: on a phone the last ones start off screen.
   useLayoutEffect(() => {
     const row = list.current;
     const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!scroll || !row || !open || row.scrollWidth <= row.clientWidth) return;
-    const start = open.offsetLeft - row.offsetLeft;
-    const end = start + open.offsetWidth;
-    if (start < row.scrollLeft || end > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, start - row.clientWidth / 2 + open.offsetWidth / 2);
-  }, [scroll, current]);
+    if (scroll && row && open && row.scrollWidth > row.clientWidth) {
+      const start = open.offsetLeft - row.offsetLeft;
+      const end = start + open.offsetWidth;
+      if (start < row.scrollLeft || end > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, start - row.clientWidth / 2 + open.offsetWidth / 2);
+    }
+    measure();
+  }, [scroll, current, measure]);
+
+  // The window's width, the text size and a language change move the row's ends: watch the row and its links.
+  useLayoutEffect(() => {
+    const row = list.current;
+    if (!scroll || !row || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(row);
+    for (const item of row.children) watch.observe(item);
+    return () => watch.disconnect();
+  }, [scroll, links.length, measure]);
 
   return (
     <nav aria-label={label} className={cn(side && "desktop:sticky desktop:top-stack-lg desktop:self-start", className)} {...props}>
@@ -80,10 +109,22 @@ export function SectionLinks<Id extends string>({
         ref={list}
         data-overflow={overflow}
         data-layout={layout}
+        data-fade={scroll && fade !== "none" ? fade : undefined}
+        onScroll={scroll ? measure : undefined}
         className={cn(
           // On a plate (TOKENS.md "Page ground"): section links sit on the page, never over a dot of its grid.
           "oaf-plate flex",
-          scroll ? "overflow-x-auto overscroll-x-contain [scrollbar-width:thin]" : "flex-wrap",
+          scroll
+            ? cn(
+                "overflow-x-auto overscroll-x-contain [scrollbar-width:thin]",
+                // The edge with more links fades out (never a coloured border), over `--fade`: shorter with increased contrast, so
+                // more of the label stays at full contrast. A link reached with Tab stops clear of the fade.
+                "[--fade:2rem] [scroll-padding-inline:var(--fade)] contrast-more:[--fade:1rem]",
+                "data-[fade=end]:[mask-image:linear-gradient(to_right,#000_calc(100%-var(--fade)),transparent)]",
+                "data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade))]",
+                "data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade),#000_calc(100%-var(--fade)),transparent)]",
+              )
+            : "flex-wrap",
           side && "desktop:flex-col desktop:flex-nowrap desktop:overflow-visible desktop:border-s desktop:border-border",
         )}
       >

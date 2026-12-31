@@ -159,6 +159,8 @@ test("on a phone the sections are one row that scrolls sideways, and the page do
     const nav = page.getByRole("navigation", { name: "Settings sections" });
     const tops = await nav.getByRole("link").evaluateAll((links) => links.map((l) => Math.round(l.getBoundingClientRect().top)));
     expect(new Set(tops).size, section.name).toBe(1);
+    // The row hides links at one end at least, and says so: it fades there (rev-396 P1-1).
+    await expect(nav.locator("ul"), section.name).toHaveAttribute("data-fade", /^(start|end|both)$/);
     const open = (await sectionLink(page, section.name).boundingBox())!;
     expect(open.x, section.name).toBeGreaterThanOrEqual(0);
     expect(open.x + open.width, section.name).toBeLessThanOrEqual(390);

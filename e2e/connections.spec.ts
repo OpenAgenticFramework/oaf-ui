@@ -178,6 +178,105 @@ test("the add form is usable from the keyboard alone", async ({ page }) => {
   expect(await page.content()).not.toContain(KEY);
 });
 
+/**
+ * On a phone the section links are one row that scrolls sideways, like Settings' (oaf-ui#165): five links wrapped to
+ * a second row left "Extensions" alone. One row means every link on the first one's line, the open one in view, and
+ * the page itself not wider than the screen.
+ */
+test("on a phone the Connections sections are one row that scrolls sideways, and the page does not", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sections = [
+    { path: "/connections", name: "AI providers" },
+    { path: "/connections/services", name: "Services" },
+    { path: "/connections/mcp", name: "MCP servers" },
+    { path: "/connections/oauth-apps", name: "OAuth apps" },
+    { path: "/connections/extensions", name: "Extensions" },
+  ];
+  // APIs is not here: the harness's fake serves no OpenAPI lists, so that section only draws its read error. Its link
+  // is in the same row (six in all), and `pageTitle.test.tsx` opens the section with those lists answered.
+  const LINKS = sections.length + 1;
+  for (const section of sections) {
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent(section.path)}&theme=light`);
+    const nav = page.getByRole("navigation", { name: "Connections sections" });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("link", { name: section.name, exact: true })).toHaveAttribute("aria-current", "page");
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+    expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
+    const tops = await nav.getByRole("link").evaluateAll((links) => links.map((l) => Math.round(l.getBoundingClientRect().top)));
+    expect(tops.length, section.name).toBe(LINKS);
+    expect(new Set(tops).size, section.name).toBe(1);
+    const open = (await nav.getByRole("link", { name: section.name, exact: true }).boundingBox())!;
+    expect(open.x, section.name).toBeGreaterThanOrEqual(0);
+    expect(open.x + open.width, section.name).toBeLessThanOrEqual(390);
+  }
+});
+
+/**
+ * At 390 px "APIs" ends 5 px short of the edge on the first three sections, so the row read as complete with
+ * "OAuth apps" and "Extensions" off screen (rev-396 P1-1). The edge that has more links must show it: the row fades there
+ * (a mask on the row, never a border), and the fade follows the scroll.
+ */
+test("on a phone the row fades at the edge that hides links, whatever the open section", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mask = (nav: ReturnType<Page["getByRole"]>) =>
+    nav.locator("ul").evaluate((ul) => {
+      const style = getComputedStyle(ul);
+      return style.maskImage || style.webkitMaskImage || "none";
+    });
+  for (const path of ["/connections", "/connections/services", "/connections/mcp", "/connections/extensions"]) {
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent(path)}&theme=light`);
+    const nav = page.getByRole("navigation", { name: "Connections sections" });
+    await expect(nav).toBeVisible();
+    const list = nav.locator("ul");
+    // The default sections start at the left: links are hidden at the end. The last one is open, so it is centred and both ends hide links.
+    await expect(list, path).toHaveAttribute("data-fade", path === "/connections/extensions" ? /^(both|start)$/ : /^(end|both)$/);
+    expect(await mask(nav), path).not.toBe("none");
+  }
+  // Scrolled to the end: the end no longer fades, the start does; scrolled back, the other way round.
+  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/connections")}&theme=light`);
+  const nav = page.getByRole("navigation", { name: "Connections sections" });
+  const list = nav.locator("ul");
+  await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
+  await expect(list).toHaveAttribute("data-fade", "start");
+  await expect(nav.getByRole("link", { name: "Extensions", exact: true })).toBeInViewport();
+  await list.evaluate((ul) => (ul.scrollLeft = 0));
+  await expect(list).toHaveAttribute("data-fade", "end");
+});
+
+/**
+ * The fade is a state, not a motion: it appears and moves with the scroll without a transition or an animation on
+ * the row, and the row never smooth-scrolls itself, so `prefers-reduced-motion` has nothing to turn off here
+ * (HIG `motion.md`, "Make motion optional"). The static fade stays in either preference.
+ */
+test("the fade of the row has no motion, with or without reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/connections")}&theme=light`);
+    const list = page.getByRole("navigation", { name: "Connections sections" }).locator("ul");
+    await expect(list, reducedMotion).toHaveAttribute("data-fade", "end");
+    await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
+    await expect(list, reducedMotion).toHaveAttribute("data-fade", "start");
+    const motion = await list.evaluate((ul) => {
+      const style = getComputedStyle(ul);
+      return {
+        transitions: style.transitionDuration.split(",").map((d) => d.trim()),
+        animation: style.animationName,
+        scrollBehavior: style.scrollBehavior,
+        running: ul.getAnimations().length,
+        mask: style.maskImage || style.webkitMaskImage,
+      };
+    });
+    // `0s`, or the 1e-05 s the global reduced-motion rule leaves: no transition anyone could see.
+    for (const duration of motion.transitions) expect(Number.parseFloat(duration), reducedMotion).toBeLessThanOrEqual(0.001);
+    expect(motion.animation, reducedMotion).toBe("none");
+    expect(motion.scrollBehavior, reducedMotion).toBe("auto");
+    expect(motion.running, reducedMotion).toBe(0);
+    // Still there: reduced motion keeps the fade, it only has no movement to remove.
+    expect(motion.mask, reducedMotion).not.toBe("none");
+  }
+});
+
 // One test per theme, not one test over both: the two halves share nothing, and as a single test
 // they shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 for (const theme of ["light", "dark"] as const) {

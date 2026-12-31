@@ -8,7 +8,7 @@
  *
  * Rendered through the real `Routes`, not screen by screen: the claim is about what a path reaches.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, expect, test } from "vitest";
@@ -51,13 +51,17 @@ async function visit(fake: FakeApi, path: string, lang: Language = "en") {
 }
 
 /** The page's own `h1`, once it is drawn and the title has followed it. */
-async function settledTitle(): Promise<{ title: string; heading: string }> {
+async function settledTitle(path: string): Promise<{ title: string; heading: string }> {
+  // Only a page with sections at their own addresses may lead with a section (`Models - Workspace settings - ...`); the table
+  // test below pins those exactly, so on every other screen a stray prefix fails here.
+  const sectioned = /^\/(settings|connections)(\/|$)/.test(path);
   let heading = "";
   await waitFor(() => {
     const h1 = document.querySelector("h1");
     expect(h1?.textContent).toBeTruthy();
     heading = h1!.textContent!;
-    expect(document.title).toBe(`${heading} - ${PRODUCT}`);
+    const plain = document.title === `${heading} - ${PRODUCT}`;
+    expect(plain || (sectioned && document.title.endsWith(` - ${heading} - ${PRODUCT}`))).toBe(true);
   });
   return { title: document.title, heading };
 }
@@ -79,6 +83,54 @@ test.each(["en", "es"] as const)("test_title_of_a_run_page_names_the_run_%s", as
   // What ran, not its id (oaf-ui#116): its name, as the runs list names the row and the h1 reads to a screen reader.
   const title = lang === "en" ? "Run: Report bot" : "Ejecución: Report bot";
   await waitFor(() => expect(document.title).toBe(`${title} - ${PRODUCT}`));
+});
+
+/**
+ * Every section of Settings and of Connections names itself in the document title, over the one h1 (oaf-ui#165):
+ * two tabs of the same page, the history and a screen reader's page announcement can be told apart.
+ */
+test.each([
+  ["en", "/settings", "General - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/models", "Models - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/runs", "Runs - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/web-access", "Web access - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/usage", "Usage - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/alerts", "Alerts - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/notifications", "Notifications - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/security", "Security - Workspace settings - OpenAgenticFramework"],
+  ["en", "/settings/danger", "Delete workspace - Workspace settings - OpenAgenticFramework"],
+  ["es", "/settings/models", "Modelos - Configuración del espacio de trabajo - OpenAgenticFramework"],
+  ["es", "/settings/danger", "Eliminar el espacio de trabajo - Configuración del espacio de trabajo - OpenAgenticFramework"],
+  ["en", "/connections", "AI providers - Connections - OpenAgenticFramework"],
+  ["en", "/connections/services", "Services - Connections - OpenAgenticFramework"],
+  ["en", "/connections/mcp", "MCP servers - Connections - OpenAgenticFramework"],
+  ["en", "/connections/apis", "APIs - Connections - OpenAgenticFramework"],
+  ["en", "/connections/oauth-apps", "OAuth apps - Connections - OpenAgenticFramework"],
+  ["en", "/connections/extensions", "Extensions - Connections - OpenAgenticFramework"],
+  ["es", "/connections", "Proveedores de IA - Conexiones - OpenAgenticFramework"],
+  ["es", "/connections/extensions", "Extensiones - Conexiones - OpenAgenticFramework"],
+] as const)("test_title_names_the_section_%s_%s", async (lang, path, expected) => {
+  const { fake } = seeded();
+  // The APIs section reads its two lists before it draws; the fake answers them empty only when told to.
+  const empty = () => new Response(JSON.stringify({ items: [], next_cursor: null }), { status: 200, headers: { "content-type": "application/json" } });
+  fake.on("GET", "/v1/openapi-imports", empty, 5);
+  fake.on("GET", "/v1/api-catalogue", empty, 5);
+  await visit(fake, path, lang);
+  await waitFor(() => expect(document.title).toBe(expected));
+  // The heading is still the page's one plain name: only the document title leads with the section.
+  const heading = document.querySelector("h1")!.textContent!;
+  expect(expected.endsWith(` - ${heading} - ${PRODUCT}`)).toBe(true);
+  expect(document.querySelectorAll("h1")).toHaveLength(1);
+});
+
+test("test_section_titles_follow_the_section_when_it_changes", async () => {
+  const { fake } = seeded();
+  await visit(fake, "/settings/models");
+  await waitFor(() => expect(document.title).toBe(`Models - Workspace settings - ${PRODUCT}`));
+  const user = userEvent.setup();
+  const sections = screen.getByRole("navigation", { name: "Settings sections" });
+  await user.click(within(sections).getByRole("link", { name: "Runs" }));
+  await waitFor(() => expect(document.title).toBe(`Runs - Workspace settings - ${PRODUCT}`));
 });
 
 test("test_title_follows_a_language_change_without_a_reload", async () => {
@@ -161,7 +213,7 @@ test("test_every_routed_screen_sets_its_own_title", async () => {
       const { fake } = seeded();
       // The ids a fresh fake hands out are the same, so the paths built from the first one still resolve.
       const view = await visit(fake, path, lang);
-      const { title } = await settledTitle().catch((e: unknown) => {
+      const { title } = await settledTitle(path).catch((e: unknown) => {
         throw new Error(`${lang} ${path}: ${String(e)}`);
       });
       expect(title, `${lang} ${path}`).not.toBe(PRODUCT);
@@ -170,7 +222,7 @@ test("test_every_routed_screen_sets_its_own_title", async () => {
     for (const path of SIGNED_OUT_PATHS) {
       const { fake } = seeded(false);
       const view = await visit(fake, path, lang);
-      const { title } = await settledTitle().catch((e: unknown) => {
+      const { title } = await settledTitle(path).catch((e: unknown) => {
         throw new Error(`${lang} ${path} (signed out): ${String(e)}`);
       });
       expect(title, `${lang} ${path}`).not.toBe(PRODUCT);

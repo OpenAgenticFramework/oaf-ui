@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { Page, PageHeader } from "./Page";
 import { SectionLinks } from "./SectionLinks";
@@ -26,6 +26,34 @@ describe("SectionLinks", () => {
     expect(nav.querySelector("ul")).not.toHaveClass("overflow-x-auto");
     // Each item draws the rule under itself, so every wrapped row has its own line.
     for (const item of nav.querySelectorAll("li")) expect(item).toHaveClass("border-b");
+  });
+
+  test("overflow=scroll: the edge that has more links fades, so the row never reads as complete (oaf-ui#165)", () => {
+    // jsdom has no layout: a row 300 px wide holding 500 px of links.
+    const sizes = { scrollWidth: 500, clientWidth: 300 };
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+    try {
+      render(<SectionLinks label="Settings sections" links={LINKS} current="general" overflow="scroll" />);
+      const list = screen.getByRole("navigation", { name: "Settings sections" }).querySelector("ul")!;
+      expect(list).toHaveAttribute("data-fade", "end");
+      list.scrollLeft = 100;
+      fireEvent.scroll(list);
+      expect(list).toHaveAttribute("data-fade", "both");
+      list.scrollLeft = 200;
+      fireEvent.scroll(list);
+      expect(list).toHaveAttribute("data-fade", "start");
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    }
+  });
+
+  test("overflow=scroll: a row that fits fades nowhere, and a wrapping row never does", () => {
+    const { rerender } = render(<SectionLinks label="Settings sections" links={LINKS} current="general" overflow="scroll" />);
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(nav.querySelector("ul")).not.toHaveAttribute("data-fade");
+    rerender(<SectionLinks label="Settings sections" links={LINKS} current="general" />);
+    expect(nav.querySelector("ul")).not.toHaveAttribute("data-fade");
   });
 
   test("overflow=scroll: one row that scrolls sideways, every item on the rule, none wraps", () => {

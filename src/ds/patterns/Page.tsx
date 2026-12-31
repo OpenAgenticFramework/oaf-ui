@@ -103,8 +103,25 @@ export function Page({ width = "content", rhythm = "sections", children, classNa
  * `.oaf-page-header__actions` does: beside the title it wrapped one button per row in what the menu button
  * leaves.
  */
-export function PageHeader({ title, leading, action, children }: { title: ReactNode; leading?: ReactNode; action?: ReactNode; children?: ReactNode }) {
-  usePageTitle(typeof title === "string" ? title : undefined);
+export function PageHeader({
+  title,
+  section,
+  leading,
+  action,
+  children,
+}: {
+  title: ReactNode;
+  /**
+   * The section of a page that has several at their own addresses (Settings, Connections): it leads the document
+   * title (`Models - Workspace settings - OpenAgenticFramework`, oaf-ui#165), so two tabs of the same page can be told
+   * apart. The h1 stays the page's plain name.
+   */
+  section?: string;
+  leading?: ReactNode;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  usePageTitle(typeof title === "string" ? title : undefined, section);
   return (
     <div data-page-header="" className="flex min-h-control-md flex-wrap items-center gap-3">
       {/* On a plate (TOKENS.md "Page ground"): the title and what sits beside it never draw over a dot of the page grid. */}
@@ -128,11 +145,14 @@ export function PageHeader({ title, leading, action, children }: { title: ReactN
  * frame and the health page), never by a screen for itself: the title is the heading the page already
  * shows, through the catalogue, so it follows the reader's language and cannot drift from the heading.
  * A heading that is not plain text leaves the bare product name, which the routing test refuses.
+ *
+ * A page with sections at their own addresses passes the open section's name too, and the title leads with it:
+ * `<section> - <page> - OpenAgenticFramework` (oaf-ui#165). The heading stays the page's name.
  */
-export function usePageTitle(title: string | undefined): void {
+export function usePageTitle(title: string | undefined, section?: string): void {
   const t = useT();
   const product = t("app.title");
   useEffect(() => {
-    document.title = title ? `${title} - ${product}` : product;
-  }, [title, product]);
+    document.title = title ? `${section ? `${section} - ` : ""}${title} - ${product}` : product;
+  }, [title, section, product]);
 }
