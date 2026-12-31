@@ -10,6 +10,8 @@ import { cn } from "../cn";
 /**
  * Disabled is a look of its own, not a faded copy: the disabled fill and text (`bg-disabled`,
  * `text-fg-disabled`), for the native `disabled` and for `aria-disabled` alike (feedback states, 7a).
+ * The one exception is a control held while its section saves (Settings, Models): `aria-disabled` with its
+ * look kept, so the focused control keeps focus and the form does not flash (COMPONENTS.md, Button states, "held").
  */
 const DISABLED_FILL = "disabled:border-border disabled:bg-disabled disabled:text-fg-disabled";
 const DISABLED_TEXT = "disabled:text-fg-disabled";
