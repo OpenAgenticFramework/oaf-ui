@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { FakeApi } from "./fake";
 import { createApiClient, NetworkUnreachableError, reportingReads } from "./client";
+import { StepUpUnansweredError } from "./errors";
 import { isOnline, resetNetworkStatus } from "./networkStatus";
 import { SessionHolder } from "./session";
 
@@ -109,6 +110,20 @@ describe("api client", () => {
       });
       await expect(cut(new Request("http://api.test/v1/me"))).rejects.toBeInstanceOf(NetworkUnreachableError);
       expect(isOnline()).toBe(false);
+    });
+
+    test("a read whose code check got no answer in time is not offline: the service did answer", async () => {
+      const stepUpRequired = { error: { code: "auth.step_up_required", message: "", message_key: "errors.auth.step_up_required", details: {}, request_id: "" } };
+      const fetch: typeof globalThis.fetch = async (input, init) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        if (request.url.endsWith("/v1/auth/step-up")) return new Promise<Response>(() => {});
+        return new Response(JSON.stringify(stepUpRequired), { status: 401, headers: { "content-type": "application/json" } });
+      };
+      const session = new SessionHolder({ baseUrl: "http://api.test", fetch, channel: null, stepUpTimeoutMs: 20 });
+      session.setStepUpPrompter(async () => "123456");
+      const client = createApiClient("http://api.test", session);
+      await expect(client.GET("/v1/me")).rejects.toBeInstanceOf(StepUpUnansweredError);
+      expect(isOnline()).toBe(true);
     });
 
     test("a write that reaches nobody leaves the status to the reads", async () => {
