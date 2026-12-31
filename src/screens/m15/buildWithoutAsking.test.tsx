@@ -118,7 +118,15 @@ async function rendered(fake: FakeApi, id: string): Promise<void> {
 }
 
 test("it is not shown to a role without the action, nor on somebody else's build", async () => {
+  // A role that may build agents (`agent.edit` and `assistant.converse`) but holds no `assistant.build_settings`:
+  // a role without the builder's own actions never reaches the screen (`AgentBuilder`'s route gate, oaf-ui#7).
   const operator = fakeAs("operator");
+  operator.on(
+    "GET",
+    "/v1/roles",
+    () => new Response(JSON.stringify([{ role: "operator", actions: ["provider.read", "assistant.read", "assistant.converse", "agent.read", "agent.edit"] }]), { status: 200, headers: { "content-type": "application/json" } }),
+    Infinity,
+  );
   const own = operator.plantConversation({ mode: "build_agent" });
   await renderSignedIn(operator, () => <AgentBuilder conversationId={own.id} />);
   await rendered(operator, own.id);

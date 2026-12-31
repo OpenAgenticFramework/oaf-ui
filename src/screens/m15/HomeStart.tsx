@@ -45,7 +45,7 @@ import type { NewWorkflowDialogProps } from "../m08/NewWorkflowDialog";
 import { WORKFLOW_EDIT } from "../m08/workflows";
 import { BuilderModelLine } from "./BuilderModelLine";
 import { shortName } from "./suggestionName";
-import { AGENT_EDIT, ASSISTANT_CONVERSE, ASSISTANT_READ, BUILD_WORKFLOW_PATH, PROFILE_KEY, rememberSuggestionPrefill, useOnboardingProfileQuery, type OnboardingSuggestion } from "./assistant";
+import { AGENT_EDIT, ASSISTANT_CONVERSE, ASSISTANT_READ, mayBuildAgent, BUILD_WORKFLOW_PATH, PROFILE_KEY, rememberSuggestionPrefill, useOnboardingProfileQuery, type OnboardingSuggestion } from "./assistant";
 
 // Home's words load with Home, not with the first page (`check:bundle-size`).
 addCatalogue(words);
@@ -68,8 +68,7 @@ export const HOME_EXAMPLES = [
 /** Who may start what from Home; the service decides each call either way. */
 export function useMayBuild(): { agent: boolean; workflow: boolean } {
   const actions = useMyActions();
-  const converse = actions.has(ASSISTANT_CONVERSE);
-  return { agent: converse && actions.has(AGENT_EDIT), workflow: converse && actions.has(WORKFLOW_EDIT) };
+  return { agent: mayBuildAgent(actions), workflow: actions.has(ASSISTANT_CONVERSE) && actions.has(WORKFLOW_EDIT) };
 }
 
 /** The lock line a role is shown, or `null` when it may build both kinds (answer 8 of the Home questions). */

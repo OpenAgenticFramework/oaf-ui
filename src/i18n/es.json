@@ -2455,6 +2455,7 @@
     },
     "agent_builder": {
       "title": "El creador de agentes",
+      "not_allowed": "Tu rol no puede crear agentes con el asistente.",
       "ask_again_message": "El agente cambió desde que preguntaste. Vuelve a preguntar por la versión que veo ahora."
     },
     "undo": {

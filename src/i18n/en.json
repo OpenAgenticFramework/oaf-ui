@@ -2455,6 +2455,7 @@
     },
     "agent_builder": {
       "title": "The agent builder",
+      "not_allowed": "Your role can't build agents with the assistant.",
       "ask_again_message": "The agent changed since you asked. Please ask again for the version I see now."
     },
     "undo": {

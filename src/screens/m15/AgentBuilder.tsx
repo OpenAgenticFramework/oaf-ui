@@ -89,7 +89,7 @@ import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./builderChanges";
 import { modelFailureOf } from "./modelFailure";
 import { useQueuedPublish, useRunPendingActions } from "./runPendingActions";
-import { ASSISTANT_CONVERSE, approvalRulesOf, turnsKey, type Conversation } from "./assistant";
+import { approvalRulesOf, mayBuildAgent, turnsKey, useMayBuildAgent, type Conversation } from "./assistant";
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { useBusyState } from "./BusyPanel";
@@ -112,12 +112,19 @@ type TabId = "assistant" | "edit" | "steps" | "history";
 /** The agent page, on one of its tabs: where Try it and Edit by hand go. */
 export const agentPagePath = (agentId: string, tab: "chat" | "edit") => `/agents/${encodeURIComponent(agentId)}?tab=${tab}`;
 
-/** `/agents/build/<conversation>`: the builder's canvas. */
+/**
+ * `/agents/build/<conversation>`: the builder's canvas. **The route's gate** (oaf-ui#7): a role that may
+ * not build agents with the assistant (`mayBuildAgent`, the one gate the start points share) gets the
+ * refusal in words, and the conversation is never read, instead of a canvas whose write controls the
+ * service would refuse one by one.
+ */
 export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: { conversationId: string; pollMs?: number; pendingPollMs?: number }) {
   const t = useT();
   const client = useApi();
+  const mayBuild = useMayBuildAgent();
   const conversation = useQuery({
     queryKey: conversationKey(conversationId),
+    enabled: mayBuild,
     retry: false,
     queryFn: async () => {
       const { data, error } = await client.GET("/v1/assistant/conversations/{conversation_id}", { params: { path: { conversation_id: conversationId } } });
@@ -125,7 +132,7 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
       return data;
     },
   });
-  if (conversation.isError)
+  if (!mayBuild || conversation.isError)
     return (
       <Page width="content">
         <div className="grid gap-stack-xs">
@@ -135,7 +142,13 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
           </Link>
           <PageHeader title={t("assistant.agent_builder.title")} />
         </div>
-        <ApiErrorMessage error={asErrorBody(conversation.error)} />
+        {mayBuild ? (
+          <ApiErrorMessage error={asErrorBody(conversation.error)} />
+        ) : (
+          <p className="text-sm text-fg-muted" data-testid="builder-not-allowed">
+            {t("assistant.agent_builder.not_allowed")}
+          </p>
+        )}
       </Page>
     );
   if (!conversation.data) return <Loading className="p-inset-md" />;
@@ -254,7 +267,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const ended = conversation.state === "closed";
   const published = built?.state === "published";
   const unpublished = built ? hasUnpublishedChanges(built) : false;
-  const maySend = conversation.user_id === me.user_id && actions.has(ASSISTANT_CONVERSE);
+  const maySend = conversation.user_id === me.user_id && mayBuildAgent(actions);
   if (publishing) {
     const live = built?.state === "published" ? (built.current_version ?? null) : null;
     const versionExists = live !== null && live !== publishing.version;
