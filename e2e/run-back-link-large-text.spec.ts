@@ -53,13 +53,18 @@ for (const { kind, which } of runs) {
         const cut = [...header.querySelectorAll<HTMLElement>("*")]
           .filter((e) => e.getClientRects().length > 0 && !e.classList.contains("sr-only") && (e.textContent ?? "").trim() !== "" && e.scrollWidth > e.clientWidth + 1 && ["hidden", "clip"].includes(getComputedStyle(e).overflowX) && getComputedStyle(e).textOverflow !== "ellipsis")
           .map((e) => `${e.dataset.testid ?? e.tagName.toLowerCase()}.${e.className} ${e.scrollWidth}>${e.clientWidth}`);
+        // Text that leaves its control from the bottom or the top (a fixed-height button whose label wraps to more lines than it holds).
+        const spill = [...header.querySelectorAll<HTMLElement>("a, button")]
+          .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).display !== "inline" && e.scrollHeight > e.clientHeight + 1)
+          .map((e) => `${e.dataset.testid ?? e.tagName.toLowerCase()} ${e.scrollHeight}>${e.clientHeight} "${(e.textContent ?? "").slice(0, 30)}"`);
         const crumbs = document.querySelector("[data-testid=run-crumbs]")!.getBoundingClientRect();
         const menu = [...document.querySelectorAll<HTMLElement>(".oaf-shell-float button")].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
-        return { scroll: [root.scrollWidth, root.clientWidth], past, cut, crumbsTop: crumbs.top, crumbsLeft: crumbs.left, menuBottom: menu?.bottom ?? null };
+        return { scroll: [root.scrollWidth, root.clientWidth], past, cut, spill, crumbsTop: crumbs.top, crumbsLeft: crumbs.left, menuBottom: menu?.bottom ?? null };
       });
       expect(report.scroll[0], "the page does not scroll sideways").toBeLessThanOrEqual(report.scroll[1]);
       expect(report.past, "nothing in the header reaches past the screen").toEqual([]);
       expect(report.cut, `nothing in the header is cut (${JSON.stringify(report.cut)})`).toEqual([]);
+      expect(report.spill, `no control's words leave it (${JSON.stringify(report.spill)})`).toEqual([]);
       expect(report.menuBottom, "the menu button is on the page").not.toBeNull();
       expect(report.crumbsTop, "the way back is under the menu button, not beside it").toBeGreaterThanOrEqual(report.menuBottom! - 1);
       expect(report.crumbsLeft, "the way back starts at the page's edge (the gutter is 32 px at this size)").toBeLessThanOrEqual(40);
@@ -103,6 +108,25 @@ for (const lang of ["es", "en"] as const) {
       const withRule = await boxes();
       await page.evaluate(() => document.querySelector("#main header")!.removeAttribute("data-menu-drop"));
       expect(await boxes(), `${width} px: no box moves`).toEqual(withRule);
+    }
+  });
+}
+
+for (const lang of ["es", "en"] as const) {
+  test(`run page Continue at the default text size, ${lang}: one line, the control height it had`, async ({ page }) => {
+    for (const width of [320, 390, 1440]) {
+      await open(page, width, lang, "agent", "parent", "");
+      const box = await page.getByTestId("run-continue").boundingBox();
+      // The control height of the size (44 px on a phone, 36 px with a pointer): the button was never taller than it.
+      const control = await page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.cssText = "position:absolute;visibility:hidden;height:var(--oaf-size-control-md)";
+        document.body.append(probe);
+        const height = probe.getBoundingClientRect().height;
+        probe.remove();
+        return height;
+      });
+      expect(box!.height, `${width} px: the button keeps the height it had`).toBe(control);
     }
   });
 }

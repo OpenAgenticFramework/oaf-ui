@@ -15,6 +15,9 @@ import { heldRunLink, runOnDiagramPath } from "./PendingActionShared";
 import { useReadable } from "./readable";
 import { openSteps, openTimeline } from "./runPage.testing";
 
+/** Continue grows with its label (min-height, not a fixed one: oaf-ui#420); the rest of its variant is the same. */
+const growsWithItsLabel = (cls: string) => cls !== "h-control-md";
+
 /** Fast enough for a test, and the same code path the screen runs at one second. */
 const POLL = 5;
 
@@ -539,7 +542,7 @@ test("an agent run links back to its agent and to its diagram, as a secondary ac
   expect(show).not.toHaveClass("bg-accent");
   expect(show.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   // The primary is still the run's own next step, and it stays last.
-  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" ").filter(growsWithItsLabel));
   const actions = within(screen.getByTestId("run-actions")).getAllByRole("link");
   expect(actions.at(-1)).toBe(screen.getByTestId("run-continue"));
 });
@@ -898,7 +901,7 @@ test("a done run: Continue in conversation is the primary, Try again beside it",
   const actions = screen.getByTestId("run-actions");
   const names = within(actions).getAllByRole("link").concat(within(actions).getAllByRole("button")).map((el) => el.textContent);
   expect(names.sort()).toEqual(["Continue in conversation", "Try again"]);
-  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" ").filter(growsWithItsLabel));
   expect(screen.getByTestId("run-try-again")).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
   expect(screen.queryByTestId("run-cancel")).toBeNull();
 });
@@ -913,7 +916,7 @@ test("a failed run: Try again with the same input is the primary, starts the sam
 
   const again = screen.getByRole("button", { name: "Try again with the same input" });
   expect(again).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
-  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" ").filter(growsWithItsLabel));
   // The step it stopped at says so; why is the alert's to say, once.
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveTextContent("stopped here");

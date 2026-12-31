@@ -323,8 +323,9 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
       {done || run.status === "timed_out" ? t("run_page.actions.try_again") : t("run_page.actions.try_again_same")}
     </Button>
   );
+  // Grows with its label when the words wrap (200 % text on a 320 px phone), never under its usual height at the default size (oaf-ui#420).
   const continueButton = conversation && (
-    <Button key="continue" asChild variant={done ? "primary" : "secondary"}>
+    <Button key="continue" asChild variant={done ? "primary" : "secondary"} className="h-auto min-h-control-md py-1.5 text-center">
       <Link href={askAgainPath(run)} data-testid="run-continue">
         <MessageSquare aria-hidden data-drop-icon="" />
         {t("run_page.actions.continue")}
