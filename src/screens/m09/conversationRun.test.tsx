@@ -9,6 +9,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
@@ -284,4 +285,45 @@ test("a request held by the second of two parallel agent steps names no step, an
   await waitFor(() => expect(document.querySelector('[data-node="urgent"][data-state]:not([data-testid=node-run-panel] *)')).toHaveAttribute("data-state", "running"));
   expect(within(notice).queryByTestId("run-step-asks")).toBeNull();
   for (const node of ["triage", "urgent"]) expect(document.querySelector(`[data-node="${node}"][data-state]:not([data-testid=node-run-panel] *)`)).not.toHaveAttribute("data-state", "waiting_for_person");
+});
+
+test("a press of Open the step is acted on once: going to the agent run and back does not open the step again (#416c P2-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const workflowRun = fake.plantWorkflowRun({ workflowId, version: 1, script: e1Script("pact_none").slice(0, 4), advance: true });
+  const { runId: stepRun } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  Object.assign(fake.runs.get(stepRun)!.run, { parent_run_id: workflowRun, root_run_id: workflowRun, awaited: true, started_by: { kind: "run", id: workflowRun } });
+  const state = fake.runs.get(workflowRun)!;
+  for (const event of [...state.events, ...state.script.flatMap((entry) => entry.events)])
+    if (typeof event.payload.child_run_id === "string" && event.payload.child_run_id.startsWith("run_child_stp_triage")) event.payload.child_run_id = stepRun;
+  // The app draws every run's page in the same place (`RunPage` is not keyed by run): the page moves between runs.
+  function Pages() {
+    const [runId, setRunId] = useState(workflowRun);
+    return (
+      <>
+        <button type="button" onClick={() => setRunId(runId === workflowRun ? stepRun : workflowRun)}>
+          Switch run
+        </button>
+        <RunPage runId={runId} pollMs={POLL} />
+      </>
+    );
+  }
+  await renderSignedIn(fake, () => <Pages />);
+
+  const asks = await screen.findByTestId("run-step-asks");
+  await user.click(within(asks).getByRole("link", { name: "Open the step triage" }));
+  await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/triage/));
+  // Back to the summary, then to the agent run and back to the workflow run.
+  await user.click(screen.getByRole("button", { name: "Back to the run summary" }));
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("step")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Switch run" }));
+  await waitFor(() => expect(screen.queryByTestId("run-step-asks")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Switch run" }));
+  await screen.findByTestId("run-step-asks");
+  await waitFor(() => expect(document.querySelector('[data-node="triage"][data-state]:not([data-testid=node-run-panel] *)')).toHaveAttribute("data-state", "waiting_for_person"));
+  // Nobody pressed it again: no step chosen, and focus is not taken to a step's heading.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(new URLSearchParams(window.location.search).get("step")).toBeNull();
+  expect(document.activeElement?.tagName ?? "").not.toMatch(/^H[1-6]$/);
 });

@@ -542,8 +542,20 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const cause = failure ? failureCause(events) : null;
   const [reveal, showStep] = useStepReveal(runId);
   // "Open the step" in the request (oaf-ui#157 review): each press, for the diagram to open as its node's click does.
-  const [openStep, setOpenStep] = useState<{ nodeId: string; n: number } | null>(null);
-  const openStepFromRequest = useCallback((nodeId: string) => setOpenStep((current) => ({ nodeId, n: (current?.n ?? 0) + 1 })), []);
+  // A press waits only until the diagram acts on it (`onStepOpened`), and only for this run: the page is drawn in the
+  // same place for every run, so a press kept longer was acted on again each time the diagram was drawn (#416c P2-1).
+  const [openStep, setOpenStep] = useState<{ runId: string; nodeId: string; n: number } | null>(null);
+  // Counted apart from the press itself, which is dropped once acted on: each press is a new number.
+  const presses = useRef(0);
+  const openStepFromRequest = useCallback(
+    (nodeId: string) => {
+      presses.current += 1;
+      setOpenStep({ runId, nodeId, n: presses.current });
+    },
+    [runId],
+  );
+  const stepOpened = useCallback((n: number) => setOpenStep((current) => (current?.n === n ? null : current)), []);
+  const pressHere = openStep?.runId === runId ? openStep : null;
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -782,7 +794,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
 
         {run && workflow && (
           <Suspense fallback={<RouteFallback />}>
-            <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} openStep={openStep} />
+            <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} openStep={pressHere} onStepOpened={stepOpened} />
           </Suspense>
         )}
 

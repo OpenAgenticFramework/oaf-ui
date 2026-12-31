@@ -77,6 +77,7 @@ export default function WorkflowRunView({
   summary,
   reveal,
   openStep,
+  onStepOpened,
 }: {
   run: Run;
   events: readonly RunEvent[];
@@ -90,6 +91,8 @@ export default function WorkflowRunView({
    * way a click on its node chooses it, so focus goes to its panel's heading. `n` counts the presses, so a second acts.
    */
   openStep?: { nodeId: string; n: number } | null;
+  /** Said once a press of `openStep` was acted on, so the page drops it and a later draw does not act on it again. */
+  onStepOpened?(n: number): void;
 }) {
   const t = useT();
   const client = useApi();
@@ -221,13 +224,15 @@ export default function WorkflowRunView({
     [selection, openFromOutside],
   );
   // "Open the step" in the run page's request: each press once, as the node's own click.
-  // A press made before this view's code had loaded is acted on once it is drawn (#416b P3-1): never a press lost.
+  // A press made before this view's code had loaded is acted on once it is drawn (#416b P3-1): never a press lost. Once
+  // acted on, the page drops it (`onStepOpened`), so drawing this view again never acts on it twice (#416c P2-1).
   const opened = useRef(0);
   useEffect(() => {
     if (!openStep || openStep.n === opened.current) return;
     opened.current = openStep.n;
     openFromOutside(openStep.nodeId);
-  }, [openStep, openFromOutside]);
+    onStepOpened?.(openStep.n);
+  }, [openStep, openFromOutside, onStepOpened]);
   const back = useCallback(() => {
     focusBack.current = true;
     selection.clear();
