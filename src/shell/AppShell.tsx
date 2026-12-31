@@ -245,10 +245,9 @@ function useFocusHeadingOnRoute(path: string): () => void {
     if (previous.current === path) return;
     previous.current = path;
     landed.current = null;
-    const { headings, trusted } = lastRouteChange();
+    const { headings, focused: start, trusted } = lastRouteChange();
     const main = document.getElementById("main");
     if (!main || !(trusted || used.current)) return;
-    const start = document.activeElement;
     // The overlay drawer and the account menu close moving the focus inside themselves: not a choice of the person's.
     const inDrawer = (node: EventTarget | null) => node instanceof Element && node.closest(`#${NAV_ID}, [role="menu"]`) !== null;
     const claimed = () => {
@@ -264,20 +263,37 @@ function useFocusHeadingOnRoute(path: string): () => void {
     const taken = (e: Event) => {
       if (!inDrawer(e.target)) stop();
     };
+    // The page being left keeps its heading and the focus was on something that is gone (a section's control, after
+    // Back or Forward between the sections of one page): a focus on the body would restart the person from the top
+    // of the document, so it goes to what names where they are, the section link that is current, else the heading.
+    const startedOnSomething = start !== null && start !== document.body && start !== main;
+    const lost = () => document.activeElement === null || document.activeElement === document.body || document.activeElement === main;
+    const keptHeading = () => ([...headings].find((h) => h.isConnected && (h.checkVisibility?.() ?? true)) as HTMLElement | undefined) ?? null;
+    const settleInPage = (): boolean => {
+      const heading = keptHeading();
+      if (!heading || !startedOnSomething || !lost()) return false;
+      const target = main.querySelector<HTMLElement>('[aria-current="page"]') ?? heading;
+      if (!target.hasAttribute("tabindex") && target === heading) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: trusted });
+      if (document.activeElement !== target) return false;
+      landed.current = target;
+      return true;
+    };
     const settle = () => {
       if (claimed()) return stop();
       const heading = focusPageHeading({ skip: headings, preventScroll: trusted });
-      if (!heading) return;
-      landed.current = heading;
-      stop();
+      if (heading) {
+        landed.current = heading;
+        return stop();
+      }
+      if (settleInPage()) stop();
     };
     const observer = new MutationObserver(settle);
     const timer = window.setTimeout(() => {
       stop();
       // A heading the page still shows, the same one as before: the route is one page (its sections), and the
       // person's focus is where they left it. No heading at all: the page area, so the focus is not lost.
-      const kept = [...headings].some((h) => h.isConnected && (h.checkVisibility?.() ?? true));
-      if (!kept) main.focus();
+      if (!keptHeading()) main.focus();
     }, HEADING_WAIT_MS);
     observer.observe(main, { childList: true, subtree: true });
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, stop, true);

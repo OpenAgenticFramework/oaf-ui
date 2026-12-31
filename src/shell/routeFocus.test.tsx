@@ -54,13 +54,19 @@ function Pages() {
   if (route === "/slow") return <SlowPage />;
   if (route === "/no-heading") return <p>No heading here</p>;
   if (route.startsWith("/section/")) {
+    const section = route.slice("/section/".length);
     return (
       <>
         <h1>Sections</h1>
         <nav aria-label="Sections">
-          <Link href="/section/a">Section A</Link>
-          <Link href="/section/b">Section B</Link>
+          <Link href="/section/a" aria-current={section === "a" ? "page" : undefined}>
+            Section A
+          </Link>
+          <Link href="/section/b" aria-current={section === "b" ? "page" : undefined}>
+            Section B
+          </Link>
         </nav>
+        <button key={section}>{`Inside ${section}`}</button>
       </>
     );
   }
@@ -164,6 +170,22 @@ test("the sections of one page keep the focus on the link the person used", asyn
   await new Promise((r) => setTimeout(r, 5_200));
   expect(document.activeElement).toBe(link);
 }, 10_000);
+
+test("Back and Forward between the sections of one page land on the link of the open section when the control that had the focus goes", async () => {
+  await shell("/section/a");
+  const user = userEvent.setup();
+  const nav = screen.getByRole("navigation", { name: "Sections" });
+  await user.click(within(nav).getByRole("link", { name: "Section B" }));
+  act(() => screen.getByRole("button", { name: "Inside b" }).focus());
+  act(() => window.history.back());
+  const a = within(nav).getByRole("link", { name: "Section A" });
+  await waitFor(() => expect(a).toHaveAttribute("aria-current", "page"));
+  await waitFor(() => expect(document.activeElement).toBe(a));
+  act(() => screen.getByRole("button", { name: "Inside a" }).focus());
+  act(() => window.history.forward());
+  const b = within(nav).getByRole("link", { name: "Section B" });
+  await waitFor(() => expect(document.activeElement).toBe(b));
+});
 
 test("a focus the person moves into the page while it loads is left where it is", async () => {
   await shell("/connections");

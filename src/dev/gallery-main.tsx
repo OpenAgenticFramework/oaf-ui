@@ -703,6 +703,12 @@ if (params.has("tool_moments")) {
     over: held([think, call("web.fetch"), back("web.fetch"), think], "succeeded"),
   };
 }
+// `?run_pair` plants two ended runs of one agent, for a check of a move from one run's page to another's (the
+// child-run and re-run links do it). Their ids are on `window.__oafRunPair`.
+if (params.has("run_pair")) {
+  const bot = fake.publishAgent({ name: "Pair agent" });
+  (window as unknown as { __oafRunPair: string[] }).__oafRunPair = [fake.plantRun({ agentId: bot.id, ended: true }), fake.plantRun({ agentId: bot.id, ended: true })];
+}
 // ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
 // `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
 // words for (so its banner falls back to "This run failed." with the run as the reference), and whose
