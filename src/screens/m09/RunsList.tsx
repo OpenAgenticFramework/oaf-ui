@@ -143,12 +143,15 @@ export function RunsTable({
   agentId,
   emptyState,
   refreshMs = RUNS_REFRESH_MS,
+  rowPollMs,
   since,
   keepInAddress = false,
 }: {
   agentId?: string;
   emptyState?: ReactNode;
   refreshMs?: number;
+  /** The first wait before a waiting row in view asks what it waits on again; it doubles from there (`SpacedReads`). */
+  rowPollMs?: number;
   since?: string;
   keepInAddress?: boolean;
 }) {
@@ -306,7 +309,7 @@ export function RunsTable({
       ) : (
         items && (
           <Suspense fallback={<RunsSkeleton onRetry={() => void runs.refetch()} />}>
-            <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />
+            <RunRows items={items} language={i18n.language} boxed={agentId === undefined} pollMs={rowPollMs} />
           </Suspense>
         )
       )}
