@@ -88,6 +88,8 @@ test("run page way back at 200% text, 320 px: a long name wraps inside the page"
 
 for (const lang of ["es", "en"] as const) {
   test(`run page header at the default text size, ${lang}: nothing moves, and the way back still sits beside the menu button`, async ({ page }) => {
+    // Seven widths, two page loads each: about 33 s on the shared runner, over the 30 s default. Only the budget changes.
+    test.setTimeout(90_000);
     for (const width of [320, 360, 390, 430, 599, 1024, 1440]) {
       await open(page, width, lang, "workflow", "past", "");
       const boxes = () =>
