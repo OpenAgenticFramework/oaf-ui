@@ -60,3 +60,28 @@ test("a last step that worked keeps its plain line", async () => {
   expect(within(last).queryByTestId("builder-last-step-reason")).toBeNull();
   expect(screen.queryByTestId("builder-log-refused")).toBeNull();
 });
+
+// ---- While a turn is out (oaf-ui#170 part 1) ----
+
+test("with no step yet, a turn out says the assistant is starting, never 'No steps yet'", async () => {
+  await renderSignedIn(new FakeApi(), () => <LastStep lines={[]} approvalRules={new Map()} working onShow={() => undefined} />);
+  const empty = await screen.findByTestId("builder-last-step-empty");
+  expect(empty).toHaveTextContent("The assistant is starting…");
+  expect(empty).not.toHaveTextContent(/No steps yet/);
+});
+
+test("with no step and no turn out, it still says the assistant starts with the first message", async () => {
+  await renderSignedIn(new FakeApi(), () => <LastStep lines={[]} approvalRules={new Map()} onShow={() => undefined} />);
+  expect(await screen.findByTestId("builder-last-step-empty")).toHaveTextContent("No steps yet: the assistant starts with your first message.");
+});
+
+test("a refusal the assistant is working past is softened: no warning tone, and it says the assistant goes on", async () => {
+  const lines = logLinesOf(round({ code: "auth.forbidden" }));
+  await renderSignedIn(new FakeApi(), () => <LastStep lines={lines} approvalRules={new Map()} working onShow={() => undefined} />);
+  const last = await screen.findByTestId("builder-last-step");
+  expect(last).toHaveTextContent("A step was refused, the assistant goes on: Read what happened in a run");
+  expect(within(last).getByTestId("builder-last-step-reason")).toHaveTextContent("You do not have permission to do this.");
+  const icon = last.querySelector("svg")!;
+  expect(icon).toHaveAttribute("data-tone", "muted");
+  expect(icon.getAttribute("class")).not.toMatch(/text-warning/);
+});

@@ -1,0 +1,18 @@
+/* A request docked above the box in a builder's wider panel (≥ 600 px; the phone's sheet has its own rule in
+   AssistantChat), oaf-ui#352. The conversation keeps its 8rem (oaf-ui#134) and the box gives the request two of
+   its rows while it waits. The request keeps its whole height, never less than a floor of 12rem (in rem, so it
+   grows with the text), and never scrolls on its own: when the three do not fit, the tab's view scrolls, the one
+   scroller (no scroller inside a scroller, HIG Scroll views), and Approve and Reject stay at the view's foot. A
+   dock squeezed by the panel's height showed a strip (0 px on a phone on its side), or half a line of the card
+   above its sticky actions. */
+.oaf-request-floor {
+  flex-shrink: 0;
+  min-height: 12rem;
+}
+.oaf-request-floor [data-testid="builder-requests"] {
+  max-height: none;
+  overflow: visible;
+}
+.oaf-request-floor [data-sticky-actions] {
+  bottom: 0;
+}

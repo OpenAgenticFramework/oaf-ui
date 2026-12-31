@@ -302,6 +302,8 @@ export class FakeAgentAssistant {
       return true;
     }
     const id = build.agentId;
+    // The confirmed call uses the approval (M09: an approved action with `used_at` null still gates its call).
+    if (then !== "connection") action.used_at = this.host.clock();
     if (then === "connection") {
       this.call(build, "connections.list", "listConnections", { kind: INBOX_KIND }, { count: this.host.connectionsOf(INBOX_KIND) });
       this.addInboxTool(build);

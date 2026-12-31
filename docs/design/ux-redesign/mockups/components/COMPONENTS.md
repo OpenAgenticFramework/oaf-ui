@@ -270,8 +270,13 @@ section.oaf-approval-dock[aria-labelledby]
 ```
 
 - Height: the title, the effect and the actions get their own room first; everything long is in the closed
-  `<details>`. The dock is capped at 45 % of the viewport at every size and scrolls inside, with Approve and
-  Reject sticky at its foot. On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes
+  `<details>`. Approve and Reject are sticky at the dock's foot. In a wider panel (≥ 600 px, oaf-ui#352) the
+  conversation keeps its 8rem, the composer keeps two rows instead of four while the request waits, and the
+  request keeps its whole height with a floor of 12rem: it never scrolls on its own, and when the three do not
+  fit (a phone on its side, a laptop) the tab's view scrolls, the one scroller (HIG Scroll views: no scroll view
+  inside another with the same orientation), with Approve and Reject held at the view's foot. A request arriving
+  below the view's edge is brought on screen, whole when it fits, else from its title. On the phone's sheet the
+  dock is capped at 45 % of the viewport and scrolls inside. On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes
   first (oaf-ui#326, HIG Layout: order content by relative importance): while it waits, the conversation
   steps away (hidden, out of the tab order and the accessibility tree) behind one line, "Conversation hidden
   until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps
@@ -280,7 +285,8 @@ section.oaf-approval-dock[aria-labelledby]
   makes the sheet scroll, and the request is never squeezed to a strip. At 390×844 with default text the
   builder's dock is 192 px, with the title, the first lines of the words and both buttons whole. Show
   conversation brings the conversation back above the dock (the sheet scrolls), and its "Waiting for you"
-  link scrolls the sheet to the card's start and focuses it (wider panels centre the card, as before). With text at 200 % the sheet's head leaves
+  link scrolls the sheet to the card's start and focuses it (wider panels centre the card, or bring it from its
+  start when it is as tall as their view). With text at 200 % the sheet's head leaves
   about 127 px below it in Chromium and 83.5 px in WebKit (#352): the dock keeps its 380 px floor, the title
   and the request's words are reached by scrolling the sheet, and so is each of Approve and Reject, whole in
   Chromium; in WebKit an 88 px button shows at most 83.5 px of itself and can still be pressed. Wider panels keep the conversation's own height (at least 128 px) and the composer's

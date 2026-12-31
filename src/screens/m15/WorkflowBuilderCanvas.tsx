@@ -638,7 +638,7 @@ function BuilderCanvas({
       {runError && <ApiErrorMessage error={runError} />}
       {changes.isError && <ApiErrorMessage error={asErrorBody(changes.error)} />}
       {pending.isError && <ApiErrorMessage error={asErrorBody(pending.error)} />}
-      <LastStep lines={lines} approvalRules={approvalRules} onShow={showSteps} />
+      <LastStep lines={lines} approvalRules={approvalRules} working={busy === "working"} onShow={showSteps} />
       <div className="flex min-h-0 flex-1 flex-col">
         <AssistantChat
           conversation={conversation}

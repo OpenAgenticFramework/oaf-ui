@@ -47,3 +47,33 @@ export function useRunPendingActions(runId: string, opts: { events: readonly Run
     },
   });
 }
+
+/**
+ * **A publish approved and not yet carried out** (oaf-ui#170): the run's approved request to publish `agentId`
+ * whose call has not been used yet (M09: approved with `used_at` null). It is data, so the builder says
+ * "Publishing…" however the publish was approved: from its own card, or from the Needs you page. Read again on
+ * every `run.pending_action.*` event of the run and whenever the log moves (the publish call shows there), and
+ * on the poll while one is found. Lists come newest first; a build run asks only a few times, so one page holds it.
+ */
+export function useQueuedPublish(runId: string, agentId: string | null, opts: { events: readonly RunEvent[]; moved: number; stopped: boolean; pollMs?: number }): boolean {
+  const client = useApi();
+  const asked = useMemo(() => opts.events.filter((e) => e.type.startsWith("run.pending_action.")).length, [opts.events]);
+  const read = useQuery<readonly Answered[]>({
+    queryKey: [...PENDING_KEY, "run", runId, "approved", opts.moved, asked],
+    enabled: agentId !== null && !opts.stopped,
+    placeholderData: (previous) => previous,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: runId, status: "approved", limit: 50 } }, signal });
+      if (!data) throw error;
+      return data.items;
+    },
+    refetchInterval: (query) => (queued(query.state.data, agentId) ? (opts.pollMs ?? PENDING_POLL_MS) : false),
+  });
+  return !opts.stopped && queued(read.data, agentId);
+}
+
+type Answered = { confirms?: { operation_id: string; target_id: string } | null; used_at?: string | null };
+
+function queued(items: readonly Answered[] | undefined, agentId: string | null): boolean {
+  return agentId !== null && !!items?.some((a) => a.confirms?.operation_id === "publishAgent" && a.confirms.target_id === agentId && !a.used_at);
+}

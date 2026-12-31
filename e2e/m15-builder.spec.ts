@@ -14,7 +14,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, openSection } from "./helpers";
-import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestReadable, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestInView, expectRequestReadable, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";
 const INBOX = "Sort the support inbox by urgency.";
@@ -456,7 +456,12 @@ test("after 50+ entries the page keeps its height, and the chat and the step his
   // The chat overflows inside itself and sits at its newest entry, the box still on screen.
   expect(await area(chat(page)).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await expect.poll(() => atEnd(area(chat(page)))).toBe(true);
+  // A request waits here (the test run), and at 1280 x 720 the conversation's 8rem, the request's 12rem floor and
+  // the box do not fit, so the panel's view scrolls (oaf-ui#352): the box is below the request, reached in the
+  // panel, never off the page (its height is checked above).
+  await chat(page).getByLabel("Message the assistant").scrollIntoViewIfNeeded();
   await expect(chat(page).getByLabel("Message the assistant")).toBeInViewport();
+  expect(await height()).toBe(before);
 
   // Scrolled up, a new entry does not pull the reader down: a pill says it arrived, and takes them there.
   await area(chat(page)).evaluate((el) => (el.scrollTop = 0));
@@ -653,9 +658,11 @@ test("on a phone with text at 200 % the request keeps its floor and the sheet sc
   await expectRequestReadable(page, { minHeight: 0.45 * 844 - 1, wholeTitle: false, together: false });
 });
 
-test("beside the diagram a waiting request leaves the conversation and the box as they were", async ({ page }) => {
-  // oaf-ui#326 changes the phone's sheet only: at 1280 x 720 the conversation keeps its own height and the
-  // box its four rows while a request waits.
+test("beside the diagram a waiting request keeps the conversation, and the box gives it two rows", async ({ page }) => {
+  // oaf-ui#326 sends the conversation away on the phone's sheet only: on a tall wide window the conversation
+  // keeps its own height. The box cannot send while the request waits, so it gives it two of its four rows, as
+  // on the phone (oaf-ui#352, the user's decision of 2026-12-30).
+  await page.setViewportSize({ width: 1440, height: 900 });
   await visit(page);
   await build(page, PLAIN);
   await expect(card(page)).toBeVisible({ timeout: 15_000 });
@@ -663,21 +670,53 @@ test("beside the diagram a waiting request leaves the conversation and the box a
   await expect(chat(page).getByTestId("conversation-away")).toHaveCount(0);
   await expect(chat(page).getByTestId("sticky-scroll")).toBeVisible();
   expect((await chat(page).getByTestId("sticky-scroll").boundingBox())!.height).toBeGreaterThanOrEqual(128);
-  await expect(chat(page).getByLabel("Message the assistant")).toHaveAttribute("rows", "4");
-  // Its "Waiting for you" link centres the card in the dock, as before oaf-ui#360 (only the phone's sheet
-  // brings it from its start).
-  const dock = panel(page).getByTestId("builder-requests");
+  await expect(chat(page).getByLabel("Message the assistant")).toHaveAttribute("rows", "2");
+  // Its "Waiting for you" link brings the card on screen and moves there: the dock keeps the card's whole height
+  // in a wider panel (oaf-ui#352), so the title, the words, Approve and Reject show together.
   await chat(page).getByTestId("waiting-for-you").getByRole("button", { name: /^Test / }).click();
   await expect(card(page)).toBeFocused();
   await settled(page);
-  const centred = await dock.evaluate((el) => {
-    const c = el.querySelector("[data-testid=approval-card]")!.getBoundingClientRect();
-    const d = el.getBoundingClientRect();
-    // The middle of what the dock shows past its scroll padding (above the sticky actions).
-    const style = getComputedStyle(el);
-    const [padTop, padBottom] = [parseFloat(style.scrollPaddingTop) || 0, parseFloat(style.scrollPaddingBottom) || 0];
-    return { scrolled: el.scrollTop, off: Math.abs(c.top + c.height / 2 - (d.top + padTop + (el.clientHeight - padTop - padBottom) / 2)) };
+  await expectRequestInView(page);
+  expect(await panel(page).getByTestId("builder-requests").evaluate((el) => el.scrollHeight > el.clientHeight + 1), "the dock scrolls on its own").toBe(false);
+});
+
+// ---- A short wide window (oaf-ui#352): the request keeps a floor and the panel's view scrolls ----
+
+for (const [width, height, what] of [
+  [844, 390, "a phone on its side"],
+  [1280, 680, "a laptop"],
+  [1024, 768, "a tablet on its side"],
+] as const) {
+  test(`on ${what} (${width} x ${height}) the request's title, words, Approve and Reject show without scrolling`, async ({ page }) => {
+    // Before: the dock took what the conversation (8rem) and the box (four rows) left: 0, 61 and 89 px.
+    await page.setViewportSize({ width, height });
+    await visit(page);
+    await build(page, PLAIN);
+    await expect(card(page)).toBeVisible({ timeout: 15_000 });
+    await settled(page);
+    const measured = await expectRequestInView(page);
+    test.info().annotations.push({ type: "dock", description: `${width}x${height}: dock ${measured.dock} px, card ${measured.card} px` });
+    await expect(chat(page).getByLabel("Message the assistant")).toHaveAttribute("rows", "2");
+    // One scroller holds the request: when the view scrolls, the dock does not scroll as well.
+    const scrollers = await panel(page).getByTestId("builder-requests").evaluate((el) => {
+      const view = el.closest(".oaf-panel-view")!;
+      return { view: view.scrollHeight > view.clientHeight + 1, dock: el.scrollHeight > el.clientHeight + 1 };
+    });
+    expect(scrollers.view && scrollers.dock, "the dock scrolls inside a scrolling view").toBe(false);
   });
-  expect(centred.scrolled, "the dock scrolled to the card's middle").toBeGreaterThan(0);
-  expect(centred.off, "the card's middle is the dock's").toBeLessThanOrEqual(2);
+}
+
+test("on a laptop with text at 200 % the request keeps its floor and its Approve and Reject show", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await visit(page);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await build(page, PLAIN);
+  await expect(card(page)).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  for (const name of ["Approve", "Reject"]) {
+    const button = card(page).getByRole("button", { name });
+    const box = (await button.boundingBox())!;
+    expect(box.y >= 0 && box.y + box.height <= 680, `${name} is on screen`).toBe(true);
+  }
+  expect((await card(page).getByRole("heading").first().boundingBox())!.y, "the title is on screen").toBeGreaterThanOrEqual(0);
 });

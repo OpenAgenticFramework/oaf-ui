@@ -22,14 +22,22 @@ addCatalogue(builderCanvasWords);
  * step and every change is listed. A last step the platform refused says so, with a warning icon and its
  * reason, never a check (oaf-ui#145, N1: a refused run read showed as "Last step: Read what happened in a run").
  */
-export function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[]; approvalRules: ReadonlyMap<string, string>; onShow(): void }) {
+export function LastStep({ lines, approvalRules, working = false, onShow }: { lines: readonly LogLine[]; approvalRules: ReadonlyMap<string, string>; working?: boolean; onShow(): void }) {
   const t = useT();
   const { i18n } = useTranslation();
   const groups = groupLines(withoutCardlessAsks(lines, approvalRules));
   const last = groups.at(-1);
-  if (!last) return <p className="text-xs text-fg-muted">{t("builder_canvas.no_steps")}</p>;
+  // While a turn is out the assistant is starting, never "no steps yet" (oaf-ui#170).
+  if (!last)
+    return (
+      <p data-testid="builder-last-step-empty" className="text-xs text-fg-muted">
+        {t(working ? "builder_canvas.steps_starting" : "builder_canvas.no_steps")}
+      </p>
+    );
   const count = lines.length;
   const refused = refusalOf(last.lines[last.lines.length - 1]);
+  // A refusal the assistant is already working past is not an alarm: no warning tone, and it says it goes on.
+  const goingOn = !!refused && working;
   const label = lineLabel(last.tool, t);
   return (
     <button
@@ -38,9 +46,13 @@ export function LastStep({ lines, approvalRules, onShow }: { lines: readonly Log
       onClick={onShow}
       className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
     >
-      {refused ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+      {refused ? (
+        <TriangleAlert aria-hidden data-tone={goingOn ? "muted" : "warning"} className={goingOn ? "size-4 shrink-0 text-fg-muted" : "size-4 shrink-0 text-warning"} />
+      ) : (
+        <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />
+      )}
       <span className="grid min-w-0 flex-1">
-        <span className="truncate">{t(refused ? "builder_canvas.last_step_refused" : "builder_canvas.last_step", { label })}</span>
+        <span className="truncate">{t(goingOn ? "builder_canvas.last_step_going_on" : refused ? "builder_canvas.last_step_refused" : "builder_canvas.last_step", { label })}</span>
         {refused && (
           <span className="truncate text-xs text-fg-muted" data-testid="builder-last-step-reason">
             {refusalText(refused, t, i18n)}
@@ -55,8 +67,9 @@ export function LastStep({ lines, approvalRules, onShow }: { lines: readonly Log
 }
 
 /**
- * The requests docked above the box (oaf-ui#134), capped at 45 % of the view and scrolling inside, each card's
- * Approve and Reject sticky at its foot. A new request starts at its top: the dock does not keep where the
+ * The requests docked above the box (oaf-ui#134), each card's Approve and Reject sticky at its foot. On a phone's
+ * sheet the dock is capped at 45 % of the view and scrolls inside; in a wider panel it keeps its whole height and
+ * the tab's view scrolls instead (oaf-ui#352, requestDock.css). A new request starts at its top: the dock does not keep where the
  * previous card was scrolled, which left a summary of the new card half under the sticky actions (oaf-ui#141).
  * The scroll padding keeps what takes focus clear of those actions and of the dock's top edge.
  */
