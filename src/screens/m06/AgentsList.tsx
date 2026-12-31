@@ -3,7 +3,7 @@
 
 /**
  * **The agents list** (`/agents`, S37, narrowing oaf-ui#14; redesign slice C2): every agent this person
- * can see, one card each (name, status, author, when it last changed) in a grid that grows with the
+ * can see, one card each (name, status, who made it, its last run, when it last changed) in a grid that grows with the
  * screen (`CardGrid`, `Page width="grid"`), a search on the name, an All · Mine filter and a page at a time.
  *
  * `listAgents` takes `q`, `state` and the kernel's page parameters (M06 section 3). The search is
@@ -14,6 +14,10 @@
  * oaf-api#125): the page is one request, with no read of each agent. The name is the workspace's member
  * list (`listMembers`); a role that may not list members reads "A member", and the signed-in person
  * always reads "You". A row without `created_by` (a service older than oaf-api#125) shows no author.
+ *
+ * **Created by, Last run, Last changed** (oaf-ui#104): the same facts in the same words as a workflow's card
+ * (`../shared/cardFacts`). The last run is each card's newest run, test runs included (`listRuns?agent_id=&limit=1`),
+ * read once and kept; its date is a pointer shortcut to that run, while the card stays one link to the agent.
  *
  * **Mine** is sent to the service as `created_by=me`, so it filters every page and not only the one on
  * screen, and the pager walks the caller's agents alone. An older service ignores the parameter and
@@ -29,7 +33,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { listIsEmpty, readPage } from "../../api/paging";
-import { useApi, useMe, useMyActions } from "../../api/react";
+import { useApi, useMyActions } from "../../api/react";
 import { Button, buttonVariants } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
@@ -42,10 +46,10 @@ import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
 import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
+import { LastRun, listedCreator, useCreatorName } from "../shared/cardFacts";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { useSettled } from "../shared/useSettled";
 import type { AgentSummary } from "./agents";
-import { useMemberNames } from "./catalogue";
 import { AGENT_RUN } from "./profile";
 import { AgentRobotAvatar } from "../../ds/avatar";
 
@@ -79,19 +83,12 @@ export function AgentStateBadge({ state, version, unpublished = false }: { state
   );
 }
 
-/** `created_by`, read loosely: a service older than oaf-api#125 lists rows without it. */
-function listedCreator(agent: AgentSummary): string | undefined {
-  const value: unknown = agent.created_by;
-  return typeof value === "string" ? value : undefined;
-}
-
 type Filter = "all" | "mine";
 
 export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
-  const me = useMe();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   // Read once typing stops, not on each key (`useSettled`).
@@ -115,7 +112,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   const items = agents.data?.items;
   // No rows but a cursor: more further on, so neither "no agents yet" nor "nothing matches".
   const empty = agents.data !== undefined && listIsEmpty(agents.data);
-  const names = useMemberNames((items?.length ?? 0) > 0);
+  const author = useCreatorName((items?.length ?? 0) > 0);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   // `createAgent` checks `agent.edit`; a role without it is not offered a button it can only be
   // refused on (the service still decides).
@@ -176,9 +173,6 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
     );
   }
 
-  const author = (creator: string | undefined) =>
-    creator === undefined ? undefined : creator === me.user_id ? t("agents.list.author_you") : (names.data?.get(creator) ?? t("agents.profile.a_member"));
-
   return (
     <Page width="grid">
       {header}
@@ -217,9 +211,10 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                 const by = author(listedCreator(agent));
                 const facts: CardFact[] = [
                   // A row without `created_by` (a service older than oaf-api#125) has no author line at all.
-                  ...(by === undefined ? [] : [{ label: t("agents.list.author"), value: by }]),
+                  ...(by === undefined ? [] : [{ label: t("card_facts.created_by"), value: by }]),
+                  { label: t("card_facts.last_run"), value: <LastRun of={{ agentId: agent.id }} date={date} /> },
                   {
-                    label: t("agents.list.updated"),
+                    label: t("card_facts.last_changed"),
                     value: <time dateTime={agent.updated_at}>{date.format(new Date(agent.updated_at))}</time>,
                   },
                 ];

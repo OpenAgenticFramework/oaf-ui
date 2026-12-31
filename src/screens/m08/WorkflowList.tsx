@@ -19,10 +19,10 @@
  * Each workflow is a card in a grid that grows with the screen (`CardGrid`, `Page width="grid"`), one
  * link to the workflow.
  *
- * **Last run** is each card's newest run (`listRuns?workflow_id=&limit=1`), its status in the run's own
- * words and when it started, as text (the card's one link is the workflow). `listWorkflows` does not
- * carry it, so each card reads it once and the read is kept (`LAST_RUN_STALE_MS`): one small cached read
- * a card, never more. A refused or failed read shows nothing rather than an error per card.
+ * **Created by, Last run, Last changed** (oaf-ui#104): the same facts in the same words as an agent's card
+ * (`../shared/cardFacts`). The author is the row's `created_by`, named from the member list; the last run is
+ * each card's newest run (`listRuns?workflow_id=&limit=1`), read once and kept, its date a pointer shortcut
+ * to that run while the card stays one link to the workflow.
  *
  * **What it takes, does and gives** (morph plan S4; LED drawing, user 2026-12-29): a card whose summary carries a
  * `trio` (oaf-api#164) starts with its flow drawing (`FlowStrip`, as Templates does), laid out from the trio, which is
@@ -40,7 +40,7 @@ import { CheckCircle2, FilePen, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { listIsEmpty, notFoundYet, readPage } from "../../api/paging";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
@@ -58,7 +58,7 @@ import words from "../../i18n/lazy/workflowList.json";
 import { helpUrl } from "../../shell/help";
 import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
-import { RunStatusCell } from "../m09/conversationRun";
+import { LastRun, listedCreator, useCreatorName } from "../shared/cardFacts";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { useSettled } from "../shared/useSettled";
 import type { WorkflowStartWay } from "./NewWorkflowDialog";
@@ -73,9 +73,6 @@ const NewWorkflowDialog = lazyRoute(() => import("./NewWorkflowDialog"));
 
 /** `/workflows?new=1` opens the New workflow modal (`/workflows/new` and `/workflows/build` come here). */
 export const NEW_WORKFLOW_PARAM = "new";
-/** How long a row's last run is kept before it is read again. */
-export const LAST_RUN_STALE_MS = 30_000;
-
 export const WORKFLOWS_PAGE = 25;
 
 /** The trio a card draws: the summary's, or null with none, a null one, or a slug this build lacks. */
@@ -149,6 +146,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   // No rows but a cursor: more further on, so neither "no workflows yet" nor "nothing matches".
   const empty = workflows.data !== undefined && listIsEmpty(workflows.data);
   const header = <PageHeader title={t("workflows.list.title")} action={newWorkflow} />;
+  const author = useCreatorName((items?.length ?? 0) > 0);
 
   if (empty && q === "" && !pager.hasPrevious) {
     return (
@@ -197,7 +195,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
             <>
               <CardGrid label={t("workflows.list.title")}>
                 {items.map((workflow) => (
-                  <WorkflowCard key={workflow.id} workflow={workflow} date={date} keepSpace={items.some((item) => trioOf(item))} />
+                  <WorkflowCard key={workflow.id} workflow={workflow} by={author(listedCreator(workflow))} date={date} keepSpace={items.some((item) => trioOf(item))} />
                 ))}
               </CardGrid>
             </>
@@ -226,8 +224,8 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   );
 }
 
-/** One workflow's card: its flow drawing when the summary has a trio, its name, state, last run and last change. */
-function WorkflowCard({ workflow, date, keepSpace }: { workflow: WorkflowSummary; date: Intl.DateTimeFormat; keepSpace: boolean }) {
+/** One workflow's card: its flow drawing when the summary has a trio, its name, state, author, last run and last change. */
+function WorkflowCard({ workflow, by, date, keepSpace }: { workflow: WorkflowSummary; by: string | undefined; date: Intl.DateTimeFormat; keepSpace: boolean }) {
   const t = useT();
   const trio = trioOf(workflow);
   const flow = trio && flowOfTrio(trio, isIncompleteDraft(workflow.state, trio));
@@ -240,63 +238,13 @@ function WorkflowCard({ workflow, date, keepSpace }: { workflow: WorkflowSummary
       description={flow && <FlowSentence flow={flow} />}
       status={<WorkflowStateBadge state={workflow.state} />}
       facts={[
-        { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
+        ...(by === undefined ? [] : [{ label: t("card_facts.created_by"), value: by }]),
+        { label: t("card_facts.last_run"), value: <LastRun of={{ workflowId: workflow.id }} date={date} /> },
         {
-          label: t("workflows.list.updated"),
+          label: t("card_facts.last_changed"),
           value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
         },
       ]}
     />
-  );
-}
-
-/** The newest run's key: under `["runs"]`, so whatever reads the runs again reads this again too. */
-export const lastRunKey = (workflowId: string) => ["runs", { workflowId, last: true }] as const;
-
-/**
- * One card's last run: its status and when it started. Plain text, not a link: the card is one link to
- * the workflow (`LinkCard`), and a second target inside it would sit under that link. The workflow's
- * page has its runs.
- */
-function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "name">; date: Intl.DateTimeFormat }) {
-  const t = useT();
-  const client = useApi();
-  const last = useQuery({
-    queryKey: lastRunKey(workflow.id),
-    staleTime: LAST_RUN_STALE_MS,
-    retry: false,
-    // An empty page with more after it is read on from (`readPage`); past the bound it is not "No runs"
-    // either: the runs may go on, and the card says so.
-    queryFn: async (query) => {
-      const page = await readPage(
-        async (cursor, signal) => {
-          const { data, error } = await client.GET("/v1/runs", { params: { query: { workflow_id: workflow.id, limit: 1, cursor } }, signal });
-          if (!data) throw error;
-          return data;
-        },
-        undefined,
-        { query },
-      );
-      return { run: page.items[0] ?? null, notFoundYet: notFoundYet(page) };
-    },
-  });
-  if (last.isError) return null;
-  // Still being read: a short placeholder for the eye, and the words for assistive technology.
-  if (last.isPending)
-    return (
-      <span className="inline-flex items-center" data-testid="last-run-loading">
-        <Skeleton className="h-4 w-24" />
-        <span className="sr-only">{t("ds.loading.generic")}</span>
-      </span>
-    );
-  const { run } = last.data;
-  if (!run) return <span className="text-fg-muted">{t(last.data.notFoundYet ? "workflows.list_more.not_found_yet" : "workflows.list_more.no_runs")}</span>;
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <RunStatusCell run={run} />
-      <span className="text-fg-muted">
-        {run.started_at ? <time dateTime={run.started_at}>{date.format(new Date(run.started_at))}</time> : t("runs.list.not_started")}
-      </span>
-    </span>
   );
 }

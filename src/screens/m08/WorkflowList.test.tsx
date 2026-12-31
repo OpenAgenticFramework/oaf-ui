@@ -103,9 +103,14 @@ test("each card is one link to its workflow and shows its last run, read once wi
   const sync = card("Order sync");
   expect(within(sync).getByText("Last run")).toBeVisible();
   expect(await within(sync).findByText("Failed")).toBeVisible();
-  // The workflow's link is the card's only target: the last run is text, not a second link.
+  // The workflow's link is the card's one control: the last run's date is a pointer shortcut to that run, out
+  // of the Tab order and the accessibility tree (oaf-ui#104).
   expect(within(sync).getAllByRole("link")).toHaveLength(1);
   expect(within(sync).getByRole("link")).toHaveAttribute("href", `/workflows/${ran.id}`);
+  const shortcut = within(sync).getByTestId("last-run-link");
+  expect(shortcut.getAttribute("href")).toMatch(/^\/runs\/.+/);
+  expect(shortcut).toHaveAttribute("tabindex", "-1");
+  expect(shortcut).toHaveAttribute("aria-hidden", "true");
   expect(within(sync).getByRole("heading", { level: 2, name: "Order sync" })).toBeVisible();
   expect(await within(card("Support intake")).findByText("No runs yet")).toBeVisible();
   // One read a card, a page of one, filtered by the workflow: never the whole run list.
@@ -113,6 +118,40 @@ test("each card is one link to its workflow and shows its last run, read once wi
   expect(reads).toHaveLength(2);
   expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
   expect(reads.map((r) => r.query.get("workflow_id")).sort()).toEqual([ran.id, intake.id].sort());
+});
+
+test("oaf-ui#104: each card says who made it: You, the member's name, or A member", async () => {
+  const fake = new FakeApi();
+  fake.members.push({ user_id: "usr_marta", membership_id: "mem_marta", name: "Marta Gil", email: "marta@example.com", role: "builder", language: "en" });
+  fake.workflows.draft("Order sync");
+  fake.workflows.row(fake.workflows.draft("Lead routing").id)!.created_by = "usr_marta";
+  fake.workflows.row(fake.workflows.draft("Invoice intake").id)!.created_by = "usr_gone";
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const card = (name: string) => within(list).getAllByRole("listitem").find((item) => within(item).queryByRole("link", { name }))!;
+  const authorOf = (name: string) => within(card(name)).getByText("Created by").nextElementSibling;
+  // The same three facts as an agent's card, in the same words and order.
+  expect([...card("Order sync").querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Created by", "Last run", "Last changed"]);
+  expect(authorOf("Order sync")).toHaveTextContent("You");
+  await waitFor(() => expect(authorOf("Lead routing")).toHaveTextContent("Marta Gil"));
+  expect(authorOf("Invoice intake")).toHaveTextContent("A member");
+  expect(card("Invoice intake")).not.toHaveTextContent("usr_gone");
+});
+
+test("oaf-ui#104: the facts read in Spanish", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    const fake = new FakeApi();
+    fake.workflows.draft("Alta de clientes");
+    await renderSignedIn(fake, () => <WorkflowList />);
+    const list = await screen.findByRole("list", { name: "Flujos de trabajo" }, { timeout: 5_000 });
+    const card = within(list).getAllByRole("listitem")[0];
+    expect([...card.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Creado por", "Última ejecución", "Último cambio"]);
+    expect(within(card).getByText("Creado por").nextElementSibling).toHaveTextContent("Tú");
+    expect(await within(card).findByText("Aún sin ejecuciones")).toBeVisible();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("a role without workflow.edit is not offered New workflow", async () => {

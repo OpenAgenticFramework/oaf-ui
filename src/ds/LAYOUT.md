@@ -170,7 +170,11 @@ Agents, workflows and templates use it.
           href={`/agents/${encodeURIComponent(agent.id)}`}
           title={agent.name}
           status={<AgentStateBadge state={agent.state} />}
-          facts={[{ label: t("agents.list.author"), value: author }, { label: t("agents.list.updated"), value: <time>…</time> }]}
+          facts={[
+            { label: t("card_facts.created_by"), value: author },
+            { label: t("card_facts.last_run"), value: <LastRun of={{ agentId: agent.id }} date={date} /> },
+            { label: t("card_facts.last_changed"), value: <time>…</time> },
+          ]}
         />
       ))}
     </CardGrid>
@@ -200,6 +204,11 @@ Agents, workflows and templates use it.
   classes). No picture beside a template's title: an agent template's robot is in its drawing (user, 2026-12-30).
 - **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
   to say, rather than an empty line.
+  An agent's and a workflow's card show the same three facts, in this order and these words: Created by, Last run,
+  Last changed (oaf-ui#104, `screens/shared/cardFacts.tsx`). The one interactive thing a fact may hold is a pointer
+  shortcut, as `action` is: Last run's date opens that run (user, 2026-12-31), above the stretched link, out of the Tab
+  order and `aria-hidden`, its words said once more as text for a screen reader; by keyboard the run is a step away on
+  the item's page.
 - **At a large text size a card reflows, it does not squeeze** (oaf-ui#361, `typography.md` › Supporting Dynamic
   Type: "Keep text truncation to a minimum as font size increases", "consider using a stacked layout"). `LinkCard` is
   its own container, measured in rem, so it narrows as the text grows: below 14rem inside (a 320 px phone at 200%;
