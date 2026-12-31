@@ -4,7 +4,9 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { availableParallelism } from "node:os";
 import { cspPreview } from "./e2e/csp/server.ts";
+import { testLimits } from "./scripts/test-limits.ts";
 
 // The browser suite's CSP run (oaf-ui#188, playwright.csp.config.ts): a production build that also
 // carries the development gallery the specs drive, into its own folder so the shipped `dist/` never
@@ -46,9 +48,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     exclude: [...configDefaults.exclude, "e2e/**", "measurements/**"],
-    // The CI runners share one host, several jobs at a time: a worker per core there starves every
-    // test of CPU and the 5 s default is spent waiting, not testing. Fewer workers and a wider budget
-    // in CI only; a developer machine keeps the defaults, so a slow test still shows up locally.
-    ...(process.env.CI ? { maxWorkers: 4, testTimeout: 15_000 } : {}),
+    // The 5 s default is spent waiting for a core, not testing, when the workers outnumber the free
+    // cores: a fixed cap and a wider budget in CI (shared host), the same kind of limits keyed on the
+    // core count of a developer machine. scripts/test-limits.ts has the rule (oaf-ui#12).
+    ...testLimits(Boolean(process.env.CI), availableParallelism()),
   },
 });
