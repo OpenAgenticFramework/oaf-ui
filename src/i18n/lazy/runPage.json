@@ -185,7 +185,8 @@
       },
       "step_asks": {
         "line": "Asked by the step {step}.",
-        "open": "Open the step"
+        "open": "Open the step",
+        "open_named": "Open the step {step}"
       }
     }
   },
@@ -375,7 +376,8 @@
       },
       "step_asks": {
         "line": "Lo pide el paso {step}.",
-        "open": "Abrir el paso"
+        "open": "Abrir el paso",
+        "open_named": "Abrir el paso {step}"
       }
     }
   }

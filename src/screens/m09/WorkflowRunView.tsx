@@ -76,6 +76,7 @@ export default function WorkflowRunView({
   pollMs,
   summary,
   reveal,
+  openStep,
 }: {
   run: Run;
   events: readonly RunEvent[];
@@ -84,6 +85,11 @@ export default function WorkflowRunView({
   summary?: ReactNode;
   /** A step to show in the log (a failure's "Show in timeline"): it is chosen, and its rows are marked. */
   reveal?: StepReveal | null;
+  /**
+   * A step to open from outside the diagram ("Open the step" in the run page's request, oaf-ui#157 review): chosen the
+   * way a click on its node chooses it, so focus goes to its panel's heading. `n` counts the presses, so a second acts.
+   */
+  openStep?: { nodeId: string; n: number } | null;
 }) {
   const t = useT();
   const client = useApi();
@@ -190,10 +196,10 @@ export default function WorkflowRunView({
     },
     [selection, panelTab],
   );
-  // A header link (ph3b): the step it names, on its Output tab.
-  const followFromHeader = useCallback(
+  // A step chosen from outside the diagram: as a click on it, and when it is already chosen, said again with its heading
+  // focused.
+  const openFromOutside = useCallback(
     (id: string) => {
-      selection.setIo("output");
       if (id === selected) {
         // The step already chosen: nothing changes, so the page says it again and its heading takes focus
         // (review #280 P3-2).
@@ -204,8 +210,24 @@ export default function WorkflowRunView({
       }
       choose(id);
     },
-    [selection, choose, selected, t, nodeIds],
+    [choose, selected, t, nodeIds],
   );
+  // A header link (ph3b): the step it names, on its Output tab.
+  const followFromHeader = useCallback(
+    (id: string) => {
+      selection.setIo("output");
+      openFromOutside(id);
+    },
+    [selection, openFromOutside],
+  );
+  // "Open the step" in the run page's request: each press once, as the node's own click.
+  // A press made before this view was drawn is not replayed when it is drawn.
+  const opened = useRef(openStep?.n ?? 0);
+  useEffect(() => {
+    if (!openStep || openStep.n === opened.current) return;
+    opened.current = openStep.n;
+    openFromOutside(openStep.nodeId);
+  }, [openStep, openFromOutside]);
   const back = useCallback(() => {
     focusBack.current = true;
     selection.clear();

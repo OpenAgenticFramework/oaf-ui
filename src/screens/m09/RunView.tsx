@@ -30,7 +30,7 @@
  * back to polling from the same position when the stream is refused or stays down.
  */
 import { ArrowLeft, ChevronRight, CircleSlash, Ellipsis, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -345,19 +345,20 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
  * "Asked by the step triage. Open the step": which step of a workflow holds the request answered below, and a way
  * to it in the diagram's panel, in place (the same selection as a click on the node).
  */
-function StepAsks({ nodeId }: { nodeId: string }) {
+function StepAsks({ nodeId, onOpen }: { nodeId: string; onOpen(nodeId: string): void }) {
   const t = useT();
-  const selection = useRunSelection();
   const open = (e: MouseEvent<HTMLAnchorElement>) => {
-    // A new tab or window keeps the address; only a plain click selects in place.
+    // A new tab or window keeps the address; only a plain click opens it in place, as a click on its node does
+    // (`WorkflowRunView`'s `openStep`: focus goes to the step's panel).
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    selection.select(nodeId);
+    onOpen(nodeId);
   };
   return (
     <p data-testid="run-step-asks" data-step={nodeId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
       {t("run_page.step_asks.line", { step: nodeId })}
-      <a href={`?step=${encodeURIComponent(nodeId)}`} onClick={open} className={cn(ACTION_LINK, "font-medium")}>
+      {/* Named for the step it opens, so a list of the page's links says which (CONTRIBUTING-SCREENS: unique names). */}
+      <a href={`?step=${encodeURIComponent(nodeId)}`} onClick={open} aria-label={t("run_page.step_asks.open_named", { step: nodeId })} className={cn(ACTION_LINK, "font-medium")}>
         {t("run_page.step_asks.open")}
       </a>
     </p>
@@ -371,7 +372,7 @@ function StepAsks({ nodeId }: { nodeId: string }) {
  * on. Nothing for any other run, or before the pending-action answer is in. The answer given here stays
  * in view while the run goes on.
  */
-function WaitingOn({ run, events, openAction, seen }: { run: Run; events: readonly RunEvent[]; openAction: string | null | undefined; seen: number }) {
+function WaitingOn({ run, events, openAction, seen, onOpenStep }: { run: Run; events: readonly RunEvent[]; openAction: string | null | undefined; seen: number; onOpenStep(nodeId: string): void }) {
   const t = useT();
   // A workflow's agent step asking on its own run: the panel names the step (oaf-ui#157 review), as the diagram marks it.
   const stepAsk = useStepAsk(run, events);
@@ -382,9 +383,16 @@ function WaitingOn({ run, events, openAction, seen }: { run: Run; events: readon
   if (asked && !idle)
     return (
       <div data-testid="run-waiting-on" data-waiting-on="person" className="oaf-plate grid gap-2">
-        {stepAsk && <StepAsks nodeId={stepAsk.nodeId} />}
-        {/* An h2 right under the page's h1 (oaf-ui#157 review: never h1 to h3). */}
-        <RunNeedsYou runId={run.id} status={run.status} seen={seen} steps={!isConversationRun(run)} level={2} />
+        {/* An h2 right under the page's h1 (oaf-ui#157 review: never h1 to h3). The step that asks is said right under
+            the request's subject, so a jump to that heading reads it next (#416 P3-2). */}
+        <RunNeedsYou
+          runId={run.id}
+          status={run.status}
+          seen={seen}
+          steps={!isConversationRun(run)}
+          level={2}
+          lead={stepAsk ? { actionId: stepAsk.actionId, node: <StepAsks nodeId={stepAsk.nodeId} onOpen={onOpenStep} /> } : undefined}
+        />
       </div>
     );
   if (!idle) return null;
@@ -533,6 +541,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // A code step's failure links to its rows in the timeline (below), where the full line stays.
   const cause = failure ? failureCause(events) : null;
   const [reveal, showStep] = useStepReveal(runId);
+  // "Open the step" in the request (oaf-ui#157 review): each press, for the diagram to open as its node's click does.
+  const [openStep, setOpenStep] = useState<{ nodeId: string; n: number } | null>(null);
+  const openStepFromRequest = useCallback((nodeId: string) => setOpenStep((current) => ({ nodeId, n: (current?.n ?? 0) + 1 })), []);
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -744,7 +755,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             <ShowInTimeline runId={runId} cause={cause} onShow={showStep} />
           </ApiErrorBanner>
         )}
-        {run && <WaitingOn run={run} events={events} openAction={openAction} seen={actionEvents} />}
+        {run && <WaitingOn run={run} events={events} openAction={openAction} seen={actionEvents} onOpenStep={openStepFromRequest} />}
 
         {run && <DataNotKept run={run} />}
         {/* An agent run says it under its answer, in the trace's pane; a workflow run, which has no answer, here. */}
@@ -771,7 +782,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
 
         {run && workflow && (
           <Suspense fallback={<RouteFallback />}>
-            <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} />
+            <WorkflowRunView run={run} events={events} pollMs={pollMs} summary={summary} reveal={reveal} openStep={openStep} />
           </Suspense>
         )}
 

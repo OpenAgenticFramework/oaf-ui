@@ -30,7 +30,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCheck, CircleCheck, CircleMinus, Hand, X } from "lucide-react";
-import { Suspense, useId, useState } from "react";
+import { Suspense, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, type Me } from "../../api/react";
@@ -154,7 +154,18 @@ export function CommentDisclosure({ value, onChange, disabled, bare }: { value: 
  * What is asked, in a run's card, and its answer. `onAnswered` hears the answer given here (the run card
  * keeps showing it while the run goes on).
  */
-export function PendingActionInline({ action, onAnswered, level = 3 }: { action: PendingAction; onAnswered?(answered: PendingAction): void; level?: 2 | 3 }) {
+export function PendingActionInline({
+  action,
+  onAnswered,
+  level = 3,
+  lead,
+}: {
+  action: PendingAction;
+  onAnswered?(answered: PendingAction): void;
+  level?: 2 | 3;
+  /** A line right under the subject (the run page's "Asked by the step triage."). */
+  lead?: ReactNode;
+}) {
   const t = useT();
   // The subject's level where the card sits (an h2 right under a page's h1, oaf-ui#157 review), its parts one below.
   const Subject = level === 2 ? "h2" : "h3";
@@ -249,6 +260,7 @@ export function PendingActionInline({ action, onAnswered, level = 3 }: { action:
           {subject}
         </Subject>
       </div>
+      {lead}
       {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <RequestDescription text={action.description} headingFrom={inner} testId="pending-description" />}
       <ProposedCall action={action} />
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={inner} small />}
@@ -393,7 +405,7 @@ function Answered({ action, done, nameOf }: { action: PendingAction; done: Done 
  * One action by id, in a card: read, then drawn. A request that is gone or not this person's says so in
  * the same words either way (as its own page does), never which; any other failed read says why.
  */
-export function PendingActionById({ actionId, onAnswered, level }: { actionId: string; onAnswered?(answered: PendingAction): void; level?: 2 | 3 }) {
+export function PendingActionById({ actionId, onAnswered, level, lead }: { actionId: string; onAnswered?(answered: PendingAction): void; level?: 2 | 3; lead?: ReactNode }) {
   const t = useT();
   const action = usePendingAction(actionId);
   if (action.isError && isUnavailable("pending_action", action.error)) {
@@ -405,7 +417,7 @@ export function PendingActionById({ actionId, onAnswered, level }: { actionId: s
   }
   if (action.isError) return <ApiErrorMessage error={asErrorBody(action.error)} />;
   if (!action.data) return <LoadingLabel />;
-  return <PendingActionInline action={action.data} onAnswered={onAnswered} level={level} />;
+  return <PendingActionInline action={action.data} onAnswered={onAnswered} level={level} lead={lead} />;
 }
 
 /**
@@ -416,7 +428,22 @@ export function PendingActionById({ actionId, onAnswered, level }: { actionId: s
  * one of its waiting steps' runs holds is answered here too (oaf-ui#157): a workflow waits while its agent
  * step asks for approval, and that request belongs to the step's run (`useOpenAction`'s `children`).
  */
-export function RunNeedsYou({ runId, status, seen, steps = false, level }: { runId: string; status: RunStatus; seen: number; steps?: boolean; level?: 2 | 3 }) {
+export function RunNeedsYou({
+  runId,
+  status,
+  seen,
+  steps = false,
+  level,
+  lead,
+}: {
+  runId: string;
+  status: RunStatus;
+  seen: number;
+  steps?: boolean;
+  level?: 2 | 3;
+  /** A line under the subject of request `actionId` only (the step that asks); not under another one. */
+  lead?: { actionId: string; node: ReactNode };
+}) {
   const asking = asksAPerson(status, seen);
   const open = useOpenAction(runId, status, asking, seen, { children: steps });
   const [answeredHere, setAnsweredHere] = useState<string | null>(null);
@@ -424,7 +451,7 @@ export function RunNeedsYou({ runId, status, seen, steps = false, level }: { run
   if (shown === null) return null;
   return (
     <div className="grid gap-stack-sm" data-testid="run-needs-you" data-action={shown}>
-      <PendingActionById key={shown} actionId={shown} level={level} onAnswered={(answered) => setAnsweredHere(answered.id)} />
+      <PendingActionById key={shown} actionId={shown} level={level} lead={lead?.actionId === shown ? lead.node : undefined} onAnswered={(answered) => setAnsweredHere(answered.id)} />
     </div>
   );
 }

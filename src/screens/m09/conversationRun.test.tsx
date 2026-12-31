@@ -202,6 +202,8 @@ test("a workflow run waiting on its agent step's approval answers it on the run 
   expect(await within(notice).findByTestId("pending-inline")).toHaveAttribute("data-action", actionId);
   expect(within(notice).getByRole("heading", { name: "Send the weekly report" })).toBeVisible();
   expect(within(notice).getByRole("button", { name: "Approve" })).toBeEnabled();
+  // The workflow's events never tie that agent run to a step: the request is answered, and no step is named.
+  expect(within(notice).queryByTestId("run-step-asks")).toBeNull();
 });
 
 test("the panel names the agent step that asks, its request is an h2 under the page's h1, and the diagram marks that step Needs you (oaf-ui#157 review)", async () => {
@@ -220,12 +222,26 @@ test("the panel names the agent step that asks, its request is an h2 under the p
   const notice = await screen.findByTestId("run-waiting-on");
   const asks = await within(notice).findByTestId("run-step-asks");
   expect(asks).toHaveTextContent("Asked by the step triage.");
-  const open = within(asks).getByRole("link", { name: "Open the step" });
+  // Named for its step, so the page's list of links says which (visible words "Open the step").
+  const open = within(asks).getByRole("link", { name: "Open the step triage" });
+  expect(open).toHaveTextContent("Open the step");
   expect(open).toHaveAttribute("href", "?step=triage");
   expect(open).toHaveClass("hit-target");
-  expect(await within(notice).findByRole("heading", { level: 2, name: "Send the weekly report" })).toBeVisible();
+  const subject = await within(notice).findByRole("heading", { level: 2, name: "Send the weekly report" });
+  expect(subject).toBeVisible();
+  // Read right after the request's heading (a jump to it hears which step asks next), inside its card.
+  expect(subject.compareDocumentPosition(asks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(asks.closest('[data-testid="pending-inline"]')).not.toBeNull();
   // The diagram's triage step waits for a person, not "Working".
   await waitFor(() => expect(document.querySelector('[data-node="triage"][data-state]:not([data-testid=node-run-panel] *)')).toHaveAttribute("data-state", "waiting_for_person"));
+  // As a click on its node: the step is chosen and its panel's heading takes focus.
   await user.click(open);
   expect(new URLSearchParams(window.location.search).get("step")).toBe("triage");
+  await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/triage/));
+  expect(document.activeElement?.tagName).toMatch(/^H[1-6]$/);
+  // Pressed again with the step already chosen: it still answers, focus back on the step's heading.
+  const heading = document.activeElement;
+  open.focus();
+  await user.click(open);
+  await waitFor(() => expect(document.activeElement).toBe(heading));
 });

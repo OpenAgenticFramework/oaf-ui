@@ -5,8 +5,9 @@
  * **Which step of a workflow asks** (oaf-ui#157 follow-up): a workflow waits while its agent step runs, and an
  * approval that step asks for belongs to the step's agent run. The open request is the one `useOpenAction` finds
  * with `children` (the same cached read as the run page's status and panel); its `run_id` is the agent run, and
- * the workflow's own events say which node started that run (`nodeOfChild`). The run page's panel names that
- * step and the diagram marks it Needs you, so the status, the panel and the diagram say the same thing.
+ * the workflow's own events say which node started that run (`nodeOfChild`) when that is certain. The run page's
+ * panel names that step and the diagram marks it Needs you, so the status, the panel and the diagram say the same
+ * thing. When the step is not certain (parallel branches), neither names one: the request is still answered.
  */
 import { useMemo } from "react";
 import type { Run, RunEvent } from "../../api/runs";
@@ -33,7 +34,14 @@ export function useStepAsk(run: Run | undefined, events: readonly RunEvent[], mo
   const action = usePendingAction(workflow && typeof open === "string" ? open : null);
   const childRun = action.data?.run_id ?? null;
   const own = childRun === null || childRun === run?.id;
-  const nodeId = useMemo(() => (own ? undefined : (model ?? workflowRunModel(events)).nodeOfChild.get(childRun)), [own, model, events, childRun]);
+  const nodeId = useMemo(() => {
+    if (own) return undefined;
+    const read = model ?? workflowRunModel(events);
+    const node = read.nodeOfChild.get(childRun);
+    // Only a step still working can be the one that asks: a name for a step that ended would be wrong.
+    const row = node === undefined ? undefined : read.nodes.get(node);
+    return row && row.state === "running" && row.attempts.some((a) => a.endedAt === null) ? node : undefined;
+  }, [own, model, events, childRun]);
   if (!workflow || typeof open !== "string" || action.data?.id !== open || nodeId === undefined) return null;
   return { nodeId, actionId: open };
 }

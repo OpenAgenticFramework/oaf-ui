@@ -74,9 +74,12 @@ export interface WorkflowRunModel {
   /** The pending action the run is waiting on, and what the event said owns it, while it waits. */
   waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
   /**
-   * The node of each agent run a step started (`run.child.started`), by the child's run id: an approval an agent
-   * step asks for belongs to that run, not the workflow's (oaf-ui#157). The step is the event's own `step_id` when
-   * it names one, otherwise the step started last, as the service sends a child's start right after its step's.
+   * The node of each agent run a step started (`run.child.started`), by the child's run id, **only when that is
+   * certain**: an approval an agent step asks for belongs to that run, not the workflow's (oaf-ui#157). The event's
+   * own `node_id` or `step_id` when it names one. Otherwise (the service names neither, and writes the child before
+   * its own step's `run.step.started`, review #416 P1-1) the children since the last attribution belong to the next
+   * `run.step.waiting` with `kind: "children"` only when every step started in between was of that one node. With
+   * parallel branches (two nodes started) no child is attributed: no name beats a wrong one.
    */
   nodeOfChild: ReadonlyMap<string, string>;
   /** The run ended without succeeding (failed, timed out or cancelled): nothing in it is working any more. */
@@ -138,7 +141,11 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
   const nodes = new Map<string, NodeRun>();
   const nodeOfStep = new Map<string, string>();
   const nodeOfChild = new Map<string, string>();
-  let lastStarted: string | null = null;
+  // Children that named only their step, until that step's start names its node.
+  const childrenOfStep = new Map<string, string[]>();
+  // Children that named nothing, and the nodes started since the first of them.
+  let unnamed: string[] = [];
+  const startedSince = new Set<string>();
   let waiting: WorkflowRunModel["waiting"] = null;
   let stopped = false;
   let stoppedAs: WorkflowRunModel["stoppedAs"] = null;
@@ -150,7 +157,9 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
         const nodeId = str(p.node_id);
         if (!stepId || !nodeId) break;
         nodeOfStep.set(stepId, nodeId);
-        lastStarted = stepId;
+        for (const child of childrenOfStep.get(stepId) ?? []) nodeOfChild.set(child, nodeId);
+        childrenOfStep.delete(stepId);
+        if (unnamed.length > 0) startedSince.add(nodeId);
         const row = nodeRun(nodes, nodeId);
         row.attempts.push({
           stepId,
@@ -200,9 +209,20 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       }
       case "run.child.started": {
         const child = str(p.child_run_id);
-        const step = stepId ?? lastStarted;
-        const nodeId = str(p.node_id) ?? (step ? nodeOfStep.get(step) : undefined);
-        if (child && nodeId) nodeOfChild.set(child, nodeId);
+        if (!child) break;
+        const nodeId = str(p.node_id) ?? (stepId ? nodeOfStep.get(stepId) : undefined);
+        if (nodeId) nodeOfChild.set(child, nodeId);
+        else if (stepId) childrenOfStep.set(stepId, [...(childrenOfStep.get(stepId) ?? []), child]);
+        else unnamed.push(child);
+        break;
+      }
+      case "run.step.waiting": {
+        if (p.kind !== "children" || unnamed.length === 0) break;
+        const nodeId = str(p.node_id) ?? (stepId ? nodeOfStep.get(stepId) : undefined);
+        // Certain only when the one node started since those children is the one that parks on them.
+        if (nodeId && startedSince.size === 1 && startedSince.has(nodeId)) for (const child of unnamed) nodeOfChild.set(child, nodeId);
+        unnamed = [];
+        startedSince.clear();
         break;
       }
       case "run.run.waiting": {
