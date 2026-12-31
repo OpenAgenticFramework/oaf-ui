@@ -127,6 +127,7 @@ test("settings has a section link per section, each at its own address, and no P
     ["Usage", "/settings/usage"],
     ["Alerts", "/settings/alerts"],
     ["Notifications", "/settings/notifications"],
+    ["API keys", "/settings/api-keys"],
     ["Security", "/settings/security"],
     ["Delete workspace", "/settings/danger"],
   ]);

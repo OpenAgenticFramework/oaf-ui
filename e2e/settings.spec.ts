@@ -120,12 +120,13 @@ const SECTIONS = [
   { name: "Usage", path: "/settings/usage", ready: "role=table[name='Usage by provider']" },
   { name: "Alerts", path: "/settings/alerts", ready: 'role=heading[name="Rules" s]' },
   { name: "Notifications", path: "/settings/notifications", ready: "role=heading[name='Mattermost']" },
+  { name: "API keys", path: "/settings/api-keys", ready: "role=table[name='API keys in this workspace']" },
   { name: "Security", path: "/settings/security", ready: "role=heading[name='Acting without asking']" },
   { name: "Delete workspace", path: DANGER, ready: "role=button[name='Delete workspace']" },
 ] as const;
 
 test("each section is a link at its own address, and the open one is marked", async ({ page }) => {
-  await visit(page, "&theme=light&usage&alert_rules&mattermost");
+  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys");
   const sections = page.getByRole("navigation", { name: "Settings sections" });
   await expect(sections.getByRole("link")).toHaveText(SECTIONS.map((s) => s.name));
   for (const section of SECTIONS) {
@@ -151,7 +152,7 @@ test("an address opens its own section", async ({ page }) => {
 test("on a phone the sections are one row that scrolls sideways, and the page does not", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const section of SECTIONS) {
-    await visit(page, "&theme=light&usage&alert_rules&mattermost", section.path);
+    await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys", section.path);
     await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
     expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
@@ -169,7 +170,7 @@ test("on a phone the sections are one row that scrolls sideways, and the page do
 
 test("from 960 px the sections are a list beside the section; a form keeps to 760", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await visit(page, "&theme=light&usage&alert_rules&mattermost", "/settings/runs");
+  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys", "/settings/runs");
   const nav = page.getByRole("navigation", { name: "Settings sections" });
   const beside = async () => {
     const links = await nav.getByRole("link").evaluateAll((all) => all.map((l) => l.getBoundingClientRect()).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y) })));
@@ -209,7 +210,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (workspace settings, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
     for (const section of SECTIONS) {
-      await visit(page, `&theme=${theme}&usage&alert_rules&mattermost`, section.path);
+      await visit(page, `&theme=${theme}&usage&alert_rules&mattermost&api_keys`, section.path);
       await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
       await inTheme(page, theme);
       await settled(page);

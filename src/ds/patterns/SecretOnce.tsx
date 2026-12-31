@@ -7,7 +7,7 @@
  * a one-time secret. Used by an agent's webhooks (m06) and a published workflow's webhook step (m08).
  */
 import { Check, Copy, KeyRound } from "lucide-react";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
@@ -89,29 +89,51 @@ export function useLatestRequest(): { pending: boolean; run<T>(request: () => Pr
  * (feedback states): losing it means making a new one, so it reads as a caution, not as news (info) nor as
  * a person waiting (Needs you's teal fill is for that). The key icon in the warning colour and the words
  * "shown only once" carry it, never the colour alone. It arrives once; Copied draws its check.
+ *
+ * The words default to a webhook secret's. A caller showing another kind of secret (an API key, Settings →
+ * API keys) passes its own `words`, a `note` under the title, and may replace the closing button with its own
+ * `actions` (a replaced key's "Revoke the old one").
  */
-export function SecretOnce({ secret, onClose }: { secret: string; onClose(): void }) {
+export function SecretOnce({
+  secret,
+  onClose,
+  words,
+  note,
+  actions,
+  testId = "webhook-secret",
+}: {
+  secret: string;
+  onClose(): void;
+  words?: { once: string; label: string; copy: string; saved: string };
+  note?: ReactNode;
+  actions?: ReactNode;
+  testId?: string;
+}) {
   const t = useT();
+  const w = words ?? { once: t("agents.entry.secret_once"), label: t("agents.entry.secret"), copy: t("agents.entry.copy_secret"), saved: t("agents.entry.secret_saved") };
   const id = useId();
   const [copied, copy] = useCopy();
   return (
     <div role="alert" data-tone="warning" className="fb-enter grid gap-2 rounded-md border border-transparent bg-warning-bg p-3 text-sm text-fg">
       <p className="flex items-center gap-2 font-medium">
         <KeyRound aria-hidden className="size-4 shrink-0 text-warning" />
-        {t("agents.entry.secret_once")}
+        {w.once}
       </p>
+      {note}
       <label htmlFor={id} className="sr-only">
-        {t("agents.entry.secret")}
+        {w.label}
       </label>
-      <Input id={id} readOnly value={secret} className="font-mono text-xs" data-testid="webhook-secret" onFocus={(e) => e.currentTarget.select()} />
+      <Input id={id} readOnly value={secret} className="font-mono text-xs" data-testid={testId} onFocus={(e) => e.currentTarget.select()} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" onClick={() => void copy(secret)}>
           {copied ? <Check aria-hidden ref={drawIconRef} data-copied className="fb-draw text-success" /> : <Copy aria-hidden />}
-          {copied ? t("agents.entry.copied") : t("agents.entry.copy_secret")}
+          {copied ? t("agents.entry.copied") : w.copy}
         </Button>
-        <Button size="sm" onClick={onClose}>
-          {t("agents.entry.secret_saved")}
-        </Button>
+        {actions ?? (
+          <Button size="sm" data-secret-close onClick={onClose}>
+            {w.saved}
+          </Button>
+        )}
       </div>
     </div>
   );

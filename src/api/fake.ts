@@ -11,6 +11,7 @@ import { FakeAgentAssistant } from "./fake.agentAssistant";
 import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
+import { FakeApiKeys } from "./fake.apiKeys";
 import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
@@ -832,6 +833,13 @@ export class FakeApi {
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
+  });
+  /** M01's API keys (Settings → API keys, oaf-ui#23): list, create, change role, revoke. */
+  readonly apiKeys: FakeApiKeys = new FakeApiKeys({
+    role: () => this.me.role,
+    now: () => Date.now(),
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
   });
   /** Who each agent and workflow is shared with, and the workspace's teams (oaf-api#154). */
   readonly access: FakeAccess = new FakeAccess({
@@ -2519,6 +2527,9 @@ export class FakeApi {
 
     const accessRoute = this.access.route(req, p);
     if (accessRoute) return accessRoute;
+
+    const apiKeyRoute = this.apiKeys.route(req, p);
+    if (apiKeyRoute) return apiKeyRoute;
 
     const notificationRoute = this.notifications.route(req, p);
     if (notificationRoute) return notificationRoute;
