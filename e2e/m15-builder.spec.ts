@@ -718,5 +718,6 @@ test("on a laptop with text at 200 % the request keeps its floor and its Approve
     const box = (await button.boundingBox())!;
     expect(box.y >= 0 && box.y + box.height <= 680, `${name} is on screen`).toBe(true);
   }
-  expect((await card(page).getByRole("heading").first().boundingBox())!.y, "the title is on screen").toBeGreaterThanOrEqual(0);
+  const title = (await card(page).getByRole("heading").first().boundingBox())!;
+  expect(title.y >= 0 && title.y + Math.min(title.height, 40) <= 680, "the title starts on screen").toBe(true);
 });
