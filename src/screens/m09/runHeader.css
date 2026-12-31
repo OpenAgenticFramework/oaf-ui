@@ -1,0 +1,11 @@
+/*
+ * The run page's header (RunView.tsx). Tokens only.
+ *
+ * The slot of "Step n of m" under the actions keeps 16 rem for its bar. That room grows with the text size (512 px at
+ * 200 %), so on a phone it is never more than what the page's gutters (1 rem each side) leave of the screen: a moving
+ * or waiting workflow run no longer widens the header past the screen (oaf-ui#412). At the default size nothing
+ * moves: no screen is under 18 rem wide.
+ */
+.oaf-run-progress-slot {
+  min-width: min(16rem, calc(100vw - 2rem));
+}
