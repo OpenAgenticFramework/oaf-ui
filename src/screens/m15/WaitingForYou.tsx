@@ -55,11 +55,14 @@ function CardLink({ action }: { action: PendingAction }) {
  * Brings the card of the request on screen, its pane first when the panes are tabs, and moves there. Centred,
  * except on a phone's sheet, where it is brought from its start: a card taller than the dock it sits in,
  * centred there, would open on its middle with its title out of sight (review of oaf-ui#349). Wider panels
- * keep the centring they had (review of #360).
+ * keep the centring they had (review of #360), unless the card is as tall as their view.
  */
 function showCard(actionId: string): void {
   showPane("main");
   const card = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(actionId)}"]`);
-  card?.scrollIntoView({ block: window.matchMedia(MOBILE_QUERY).matches ? "start" : "center" });
+  // A wider panel too, when the card is as tall as the view it scrolls in (a short window, oaf-ui#352).
+  const view = card?.closest<HTMLElement>(".oaf-panel-view");
+  const tall = !!card && !!view && card.offsetHeight >= view.clientHeight;
+  card?.scrollIntoView({ block: window.matchMedia(MOBILE_QUERY).matches || tall ? "start" : "center" });
   card?.focus({ preventScroll: true });
 }

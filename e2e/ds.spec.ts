@@ -166,6 +166,8 @@ test("test_animation_off_under_prefers_reduced_motion", async ({ page }) => {
 });
 
 test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
+  // Several viewports and pages in one test: about 30 s on a slower CI runner, so the default is too tight.
+  test.setTimeout(60_000);
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
   // From 1024 px the drawer is docked, with the workspace switcher in it.

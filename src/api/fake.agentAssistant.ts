@@ -105,6 +105,11 @@ export class FakeAgentAssistant {
   private readonly before = new Map<string, Partial<AgentDraftFields>>();
   private readonly builds = new Map<string, Build>();
   private seq = 0;
+  /**
+   * A refusal for the next confirmed publish (e.g. `agent.tests_failed`), as oaf-api's publish refuses one: the
+   * version is rolled back and the approval is not used, so a retry after a fix can use it (m06 service).
+   */
+  publishRefusal: string | null = null;
 
   constructor(private readonly host: AgentAssistantHost) {}
 
@@ -302,6 +307,18 @@ export class FakeAgentAssistant {
       return true;
     }
     const id = build.agentId;
+    if (then === "publish" && this.publishRefusal) {
+      const code = this.publishRefusal;
+      this.publishRefusal = null;
+      this.seq += 1;
+      const input = { agent_id: id, approved_action_id: action.id };
+      this.calls.push({ runId: build.runId, tool: "agents.request_publish.confirmed", operation: "publishAgent", path: assistantPath("publishAgent", input) });
+      this.host.logToolCall(build.runId, assistantCallEvents("agents.request_publish.confirmed", assistantRequest("publishAgent", input), null, { code }), "running");
+      this.text(build, "I couldn't publish it: its tests did not pass. Fix them and ask me again.");
+      return true;
+    }
+    // The confirmed call uses the approval (M09: an approved action with `used_at` null still gates its call).
+    if (then !== "connection") action.used_at = this.host.clock();
     if (then === "connection") {
       this.call(build, "connections.list", "listConnections", { kind: INBOX_KIND }, { count: this.host.connectionsOf(INBOX_KIND) });
       this.addInboxTool(build);

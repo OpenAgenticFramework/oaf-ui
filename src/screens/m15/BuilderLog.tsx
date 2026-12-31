@@ -155,6 +155,22 @@ export function refusalText(code: string, t: ReturnType<typeof useT>, i18n: { ex
   return i18n.exists(`errors.${code}`) ? t(`errors.${code}`) : code;
 }
 
+/**
+ * The approvals whose last confirmed call the platform refused (oaf-ui#170, review of #399). A refused publish rolls
+ * its version back and leaves the approval approved and unused, so a retry after a fix can use it (oaf-api m06):
+ * the log is what says that call is over. A later call naming the same approval takes it out again.
+ */
+export function refusedApprovals(lines: readonly LogLine[]): ReadonlySet<string> {
+  const refused = new Set<string>();
+  for (const line of lines) {
+    const id = recordOf(line.request?.body).approved_action_id;
+    if (typeof id !== "string" || id === "") continue;
+    if (refusalOf(line)) refused.add(id);
+    else refused.delete(id);
+  }
+  return refused;
+}
+
 /** `lines` with each run of consecutive calls to the same tool as one group, in order. */
 export function groupLines(lines: readonly LogLine[]): { tool: string; lines: LogLine[] }[] {
   const groups: { tool: string; lines: LogLine[] }[] = [];

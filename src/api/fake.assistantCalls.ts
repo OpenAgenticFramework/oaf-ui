@@ -67,10 +67,10 @@ export function assistantRequest(operation: string, input: Record<string, unknow
   return request;
 }
 
-/** One call's two events, as the box reports a call that worked. */
-export function assistantCallEvents(tool: string, request: Record<string, unknown>, output: unknown): { type: string; payload: Record<string, unknown> }[] {
+/** One call's two events, as the box reports a call that worked, or one the platform refused (`error`). */
+export function assistantCallEvents(tool: string, request: Record<string, unknown>, output: unknown, error: { code: string } | null = null): { type: string; payload: Record<string, unknown> }[] {
   return [
     { type: "run.tool_call.started", payload: { tool_id: tool, schema_version: 1, input: request, untrusted: false } },
-    { type: "run.tool_call.completed", payload: { tool_id: tool, schema_version: 1, output: output ?? null, untrusted: false, error: null } },
+    { type: "run.tool_call.completed", payload: { tool_id: tool, schema_version: 1, output: error ? null : (output ?? null), untrusted: false, error } },
   ];
 }

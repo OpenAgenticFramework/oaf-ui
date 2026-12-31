@@ -1008,6 +1008,11 @@ if (params.has("agent_builder")) {
   if (!params.has("connections")) fake.connections.plantOAuthApp("google");
 }
 (window as unknown as { __oafAgentAssistantCalls(): unknown[] }).__oafAgentAssistantCalls = () => fake.agentAssistant.calls;
+// `window.__oafRefusePublish(code)` (review of oaf-ui#399): the next confirmed publish is refused with `code`, as
+// oaf-api refuses one (its approval stays approved and unused).
+(window as unknown as { __oafRefusePublish(code: string): void }).__oafRefusePublish = (code) => {
+  fake.agentAssistant.publishRefusal = code;
+};
 // `window.__oafAssistantRunFails(code)` (OpenAgenticFramework#53): the newest conversation's run fails with
 // `code`, one the UI may not know, and the service closes the conversation, as its run-end job does.
 (window as unknown as { __oafAssistantRunFails(code: string): void }).__oafAssistantRunFails = (code) => {
