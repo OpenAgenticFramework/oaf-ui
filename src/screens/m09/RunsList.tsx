@@ -562,7 +562,7 @@ function NeedsYouLink({ className, phoneEdge }: { className?: string; phoneEdge?
   return (
     <Button asChild variant="secondary" className={className}>
       <Link href="/runs/pending" data-testid="needs-you-link" data-count={count} data-phone-edge={phoneEdge ? "" : undefined}>
-        <Hand aria-hidden />
+        <Hand aria-hidden data-drop-icon="" />
         {t("ds.needs_you")}
         {/* A space for the name a screen reader hears: "Needs you 2 waiting for you". */}
         {count > 0 && " "}
@@ -613,7 +613,7 @@ export default function RunsList() {
   return (
     // The runs pages' one width (LAYOUT.md "Page widths"): a run opens with the same column edges as its row.
     <Page width="wide">
-      <div className="grid gap-1">
+      <div className="grid gap-1" data-menu-drop="">
         {/* The header's action from 600 px; on a phone it goes under the meta line, full width (mockup V1). */}
         <PageHeader title={t("runs.list.title")} action={<NeedsYouLink className="max-tablet:hidden" />} />
         <p className="oaf-plate flex w-fit flex-wrap gap-x-inline-sm text-sm wrap-anywhere text-fg-muted">
