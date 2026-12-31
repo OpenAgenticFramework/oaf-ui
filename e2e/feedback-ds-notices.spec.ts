@@ -70,7 +70,8 @@ test("field error: a 2 px edge in the ink (never red) and a red icon beside the 
 test("edit lock in the blocked tone; a network failure reads as offline; the empty state's drawing", async ({ page }) => {
   await gallery(page);
   const patterns = section(page, "Patterns");
-  await expect(patterns.locator('[data-tone="blocked"]')).toContainText("Ana is editing");
+  // The gallery has two edit locks (a short name and a long unbroken one, oaf-ui#140): this check is the short one.
+  await expect(patterns.locator('[data-tone="blocked"]').filter({ hasText: "Ana is editing" })).toContainText("Ana is editing");
   await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("The service cannot be reached.");
   await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("What you entered is still here.");
   const drawing = patterns.locator("[data-illustration]");

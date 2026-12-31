@@ -564,6 +564,8 @@ export function Gallery() {
       </Section>
       <Section title="Patterns">
         <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />
+        {/* A long unbroken name wraps inside the banner, as Banner's text does (oaf-ui#140). */}
+        <EditLockBanner holder="Ximenabartolomeoconstantinopoulosmaximilianonaranjocastellanos" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />
         <DetailOnDemand summary={<span>Run run_1 finished.</span>} raw={{ id: "run_1", state: "done" }} />
         <ApiErrorMessage error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } }} />
         <ApiErrorMessage error={uiError("ui.network_unreachable")} />
