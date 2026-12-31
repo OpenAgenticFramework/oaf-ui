@@ -721,3 +721,56 @@ test("on a laptop with text at 200 % the request keeps its floor and its Approve
   const title = (await card(page).getByRole("heading").first().boundingBox())!;
   expect(title.y >= 0 && title.y + Math.min(title.height, 40) <= 680, "the title starts on screen").toBe(true);
 });
+
+// ---- Review of #399: focus is never hidden under the sticky actions, and a refused publish ends Publishing… ----
+
+for (const [width, height] of [
+  [844, 390],
+  [1280, 680],
+] as const) {
+  test(`at ${width} x ${height} the keyboard focus inside the request never hides under Approve and Reject`, async ({ page }) => {
+    // WCAG 2.4.11 Focus Not Obscured: with the dock at its whole height the panel's view scrolls, and focus moved
+    // there must land clear of the sticky actions (36 of 36 px were hidden before).
+    await page.setViewportSize({ width, height });
+    await visit(page);
+    await build(page, PLAIN);
+    await expect(card(page)).toBeVisible({ timeout: 15_000 });
+    await settled(page);
+    await card(page).focus();
+    let walked = 0;
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const where = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const card = el?.closest("[data-testid=approval-card]");
+        const actions = card?.querySelector("[data-sticky-actions]");
+        if (!el || !card || !actions) return null;
+        if (actions.contains(el)) return { inActions: true, hidden: 0 };
+        const [r, a] = [el.getBoundingClientRect(), actions.getBoundingClientRect()];
+        return { inActions: false, hidden: Math.max(0, Math.min(r.bottom, a.bottom) - Math.max(r.top, a.top)) };
+      });
+      if (!where || where.inActions) break;
+      walked += 1;
+      expect(where.hidden, `focus stop ${walked} hidden under the actions`).toBe(0);
+    }
+    expect(walked, "the walk reached controls inside the card").toBeGreaterThan(0);
+  });
+}
+
+test("a publish the platform refuses ends Publishing…, says why, and offers Publish again", async ({ page }) => {
+  // oaf-api rolls a refused publish back and leaves its approval approved and unused (a retry after a fix may use
+  // it): that unused approval must not hold Publishing… for ever.
+  await visit(page);
+  await build(page, PLAIN);
+  await expect(card(page)).toContainText("Test", { timeout: 15_000 });
+  await card(page).getByRole("button", { name: "Approve" }).click();
+  await expect(card(page)).toContainText("Publish", { timeout: 15_000 });
+  await page.evaluate(() => (window as unknown as { __oafRefusePublish(code: string): void }).__oafRefusePublish("agent.tests_failed"));
+  await card(page).getByRole("button", { name: "Approve" }).click();
+  const last = panel(page).getByTestId("builder-last-step");
+  await expect(last).toContainText("Last step was refused", { timeout: 10_000 });
+  await expect(last.getByTestId("builder-last-step-reason")).toHaveText("The agent's tests did not pass, so it was not published.");
+  await expect(panel(page).getByTestId("builder-publishing")).toHaveCount(0);
+  await expect(panel(page).getByTestId("save-state")).toHaveAttribute("data-state", "saved");
+  await expect(panel(page).getByTestId("builder-publish")).toBeVisible();
+});

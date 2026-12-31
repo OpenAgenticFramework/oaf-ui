@@ -51,11 +51,17 @@ export function useRunPendingActions(runId: string, opts: { events: readonly Run
 /**
  * **A publish approved and not yet carried out** (oaf-ui#170): the run's approved request to publish `agentId`
  * whose call has not been used yet (M09: approved with `used_at` null). It is data, so the builder says
- * "Publishing…" however the publish was approved: from its own card, or from the Needs you page. Read again on
- * every `run.pending_action.*` event of the run and whenever the log moves (the publish call shows there), and
- * on the poll while one is found. Lists come newest first; a build run asks only a few times, so one page holds it.
+ * "Publishing…" however the publish was approved: from its own card, or from the Needs you page. A publish the
+ * platform refused leaves its approval unused (a retry after a fix may use it); its refused call in the log ends
+ * it. Read again on every `run.pending_action.*` event of the run and whenever the log moves (the publish call
+ * shows there), and on the poll while one is found. Lists come newest first; a build run asks only a few times,
+ * so one page holds it.
  */
-export function useQueuedPublish(runId: string, agentId: string | null, opts: { events: readonly RunEvent[]; moved: number; stopped: boolean; pollMs?: number }): boolean {
+export function useQueuedPublish(
+  runId: string,
+  agentId: string | null,
+  opts: { events: readonly RunEvent[]; moved: number; stopped: boolean; refused: ReadonlySet<string>; pollMs?: number },
+): boolean {
   const client = useApi();
   const asked = useMemo(() => opts.events.filter((e) => e.type.startsWith("run.pending_action.")).length, [opts.events]);
   const read = useQuery<readonly Answered[]>({
@@ -67,13 +73,14 @@ export function useQueuedPublish(runId: string, agentId: string | null, opts: { 
       if (!data) throw error;
       return data.items;
     },
-    refetchInterval: (query) => (queued(query.state.data, agentId) ? (opts.pollMs ?? PENDING_POLL_MS) : false),
+    refetchInterval: (query) => (queued(query.state.data, agentId, opts.refused) ? (opts.pollMs ?? PENDING_POLL_MS) : false),
   });
-  return !opts.stopped && queued(read.data, agentId);
+  return !opts.stopped && queued(read.data, agentId, opts.refused);
 }
 
-type Answered = { confirms?: { operation_id: string; target_id: string } | null; used_at?: string | null };
+type Answered = { id: string; confirms?: { operation_id: string; target_id: string } | null; used_at?: string | null };
 
-function queued(items: readonly Answered[] | undefined, agentId: string | null): boolean {
-  return agentId !== null && !!items?.some((a) => a.confirms?.operation_id === "publishAgent" && a.confirms.target_id === agentId && !a.used_at);
+/** An approved, unused publish of `agentId` whose last call was not refused (a refused one is over: `refusedApprovals`). */
+function queued(items: readonly Answered[] | undefined, agentId: string | null, refused: ReadonlySet<string>): boolean {
+  return agentId !== null && !!items?.some((a) => a.confirms?.operation_id === "publishAgent" && a.confirms.target_id === agentId && !a.used_at && !refused.has(a.id));
 }

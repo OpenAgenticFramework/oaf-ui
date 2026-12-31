@@ -16,3 +16,10 @@
 .oaf-request-floor [data-sticky-actions] {
   bottom: 0;
 }
+
+/* Keyboard focus never hides under the sticky Approve and Reject (WCAG 2.4.11, review of #399): while a request
+   waits, the view keeps the actions' height (a control, its padding and a margin, in rem so it grows with the text)
+   out of what focus scrolls into, at its foot, and a little at its top. */
+.oaf-panel-view:has(.oaf-request-floor) {
+  scroll-padding-block: 0.5rem calc(var(--oaf-size-control-md) + 2.5rem);
+}

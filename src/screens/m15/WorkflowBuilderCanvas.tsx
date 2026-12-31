@@ -652,6 +652,7 @@ function BuilderCanvas({
           built={changes.data === undefined ? undefined : workflowId === null ? null : { kind: "workflow", id: workflowId }}
           waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
           pinned={pinned || undefined}
+          pinnedKey={connection ? connection.id : requests.map((a) => a.id).join(" ")}
         />
       </div>
     </div>

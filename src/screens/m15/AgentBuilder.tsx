@@ -81,7 +81,7 @@ import { AssistantChat } from "./AssistantChat";
 import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
-import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
+import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, refusedApprovals, type Change } from "./BuilderLog";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
 import { discardMenuKey, discardOffer, DiscardBuild } from "./DiscardBuild";
@@ -185,7 +185,8 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
    */
   const [publishing, setPublishing] = useState<{ version: number | null; moved: number } | null>(null);
   // An approved publish not yet carried out, however it was approved (its card here, or the Needs you page).
-  const queuedPublish = useQueuedPublish(conversation.run_id, agentId, { events, moved, stopped, pollMs });
+  const refused = useMemo(() => refusedApprovals(lines), [lines]);
+  const queuedPublish = useQueuedPublish(conversation.run_id, agentId, { events, moved, stopped, refused, pollMs });
   const agentRead = useQuery({
     queryKey: [...profileKey(agentId ?? ""), "builder", moved],
     enabled: agentId !== null,
@@ -415,6 +416,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           // A line in the conversation, and the cards docked above the box.
           waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
           pinned={pinned || undefined}
+          pinnedKey={connection ? connection.id : requests.map((a) => a.id).join(" ")}
           footer={
             isPublishing && built ? (
               <AssistantWorking gerund={false} data-testid="builder-publishing" className="rounded-md border border-transparent bg-activity-bg p-3">

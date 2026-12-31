@@ -136,3 +136,30 @@ test("the header's state and Needs you sit in one row under the name, never stac
   // The save state follows them on the same line.
   expect(row.nextElementSibling).toBe(within(panel).getByTestId("save-state"));
 });
+
+test("a publish the platform refuses ends Publishing…, shows why, and offers Publish again (review of #399)", async () => {
+  // oaf-api rolls a refused publish back and leaves its approval approved and unused, so a retry after a fix can
+  // use it: the unused approval alone must not hold "Publishing…" for ever.
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: "Answer questions about our refund policy." });
+  const testRequest = fake.pendingActions.find((a) => a.status === "open")!;
+  await post(fake, `/v1/pending-actions/${testRequest.id}/approve`, { comment: null });
+  fake.agentAssistant.publishRefusal = "agent.tests_failed";
+  const publishRequest = fake.pendingActions.find((a) => a.status === "open" && a.confirms?.operation_id === "publishAgent")!;
+  await post(fake, `/v1/pending-actions/${publishRequest.id}/approve`, { comment: null });
+  expect(fake.pendingActions.find((a) => a.id === publishRequest.id)).toMatchObject({ status: "approved", used_at: null });
+
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const panel = await screen.findByRole("region", { name: "Builder panel" }, { timeout: 5000 });
+  const last = await within(panel).findByTestId("builder-last-step", {}, { timeout: 5000 });
+  await waitFor(() => expect(last).toHaveTextContent(/^Last step was refused/), { timeout: 5000 });
+  expect(within(last).getByTestId("builder-last-step-reason")).toHaveTextContent("The agent's tests did not pass, so it was not published.");
+  // Read again a few times: the unused approval stays in the API, and Publishing… does not come back.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(within(panel).queryByTestId("builder-publishing")).toBeNull();
+  expect(within(panel).getByTestId("save-state")).toHaveAttribute("data-state", "saved");
+  expect(within(panel).getByTestId("builder-publish")).toBeVisible();
+});

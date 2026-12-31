@@ -358,8 +358,11 @@ Props: `label` (region name) · `header` (a `PanelHeader`) · `tabs` (`{ value, 
 default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` · `peekOnEntry` (true) ·
 `onPeekHeightChange?` · `id?`.
 
-`PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
+`PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` (beside the title, stacked when narrow) · `actions?` (⋯ menu; the panel appends wide and × itself) ·
 `below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
+A panel whose title must keep its width (the agent builder, oaf-ui#170: its long, assistant-made names) passes no
+`badges` and puts its state badges first in row 2, ahead of the save state, in one wrapping row; row 2 is then always
+there. Badges stacked beside the title cut a name to a word or two in the 336 and 440 px panels.
 On the agent page row 2 is always there for a published agent: "Runs Published vN" and **Run**, the page's one primary
 (Publish beside it, secondary, while there are changes to publish); a never-published draft has Try (secondary) beside
 Publish instead, and no Run. Whoever may edit has **Edit** (secondary, first in the row) while Edit is not the tab

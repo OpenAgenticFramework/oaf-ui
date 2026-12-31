@@ -273,15 +273,18 @@ section.oaf-approval-dock[aria-labelledby]
   `<details>`. Approve and Reject are sticky at the dock's foot. In a wider panel (≥ 600 px, oaf-ui#352) the
   conversation keeps its 8rem, the composer keeps two rows instead of four while the request waits, and the
   request keeps its whole height with a floor of 12rem: it never scrolls on its own, and when the three do not
-  fit (a phone on its side, a laptop) the tab's view scrolls, the one scroller (HIG Scroll views: no scroll view
-  inside another with the same orientation), with Approve and Reject held at the view's foot. A request arriving
-  below the view's edge is brought on screen, whole when it fits, else from its title. On the phone's sheet the
-  dock is capped at 45 % of the viewport and scrolls inside. On the phone's sheet (< 600 px, the panel's sheet breakpoint) the request comes
-  first (oaf-ui#326, HIG Layout: order content by relative importance): while it waits, the conversation
-  steps away (hidden, out of the tab order and the accessibility tree) behind one line, "Conversation hidden
-  until you answer. Show conversation", and the composer, which cannot send until the person answers, keeps
-  two rows instead of four. The dock has a floor of `min(12rem, 45dvh)` for as long as the request waits,
-  with the conversation away or shown: whatever does not fit then (large text, or the conversation shown)
+  fit (measured: 844×390, 1280×680, 1280×720, 1024×768, and by 2 px 1440×900; not 1920×1080) the view scrolls,
+  with Approve and Reject held at the view's foot and focus kept clear of them (the view's scroll padding). A
+  request arriving below the view's edge is brought on screen, whole when it fits, else from its title.
+  **HIG exception, named:** HIG Scroll views says "Avoid putting a scroll view inside another scroll view with the
+  same orientation". The request no longer nests; the conversation's 8rem still scrolls inside the view, because
+  the user chose to keep the conversation beside a waiting request in a wider panel (decision 2A, 2026-12-30) and
+  its history is longer than 8rem. On the phone's sheet the dock is capped at 45 % of the viewport and scrolls
+  inside, and the request comes first (oaf-ui#326, HIG Layout: order content by relative importance): while it
+  waits, the conversation steps away (hidden, out of the tab order and the accessibility tree) behind one line,
+  "Conversation hidden until you answer. Show conversation", and the composer, which cannot send until the
+  person answers, keeps two rows instead of four. The dock has a floor of `min(12rem, 45dvh)` for as long as
+  the request waits, with the conversation away or shown: whatever does not fit then (large text, or the conversation shown)
   makes the sheet scroll, and the request is never squeezed to a strip. At 390×844 with default text the
   builder's dock is 192 px, with the title, the first lines of the words and both buttons whole. Show
   conversation brings the conversation back above the dock (the sheet scrolls), and its "Waiting for you"

@@ -113,6 +113,7 @@ export function AssistantChat({
   outbox,
   footer,
   pinned,
+  pinnedKey,
 }: {
   conversation: Conversation;
   onNew?: () => void;
@@ -151,6 +152,8 @@ export function AssistantChat({
   footer?: ReactNode;
   /** Between the conversation and the box, out of its scroll (a request pinned above the box on a phone). */
   pinned?: ReactNode;
+  /** Which requests `pinned` holds (their ids): a new one is brought on screen, even while another still waited. */
+  pinnedKey?: string;
 }) {
   const t = useT();
   const client = useApi();
@@ -191,7 +194,7 @@ export function AssistantChat({
     const within = view.getBoundingClientRect();
     if (at.bottom <= within.bottom) return;
     view.scrollTop += at.height + 16 <= within.height ? at.bottom - within.bottom + 8 : at.top - within.top - 8;
-  }, [wideRequest]);
+  }, [wideRequest, pinnedKey]);
   const [conversationShown, setConversationShown] = useState(false);
   // Shown for this wait only: once it ends, the next request comes first again (adjusted while rendering).
   const [wasPhoneRequest, setWasPhoneRequest] = useState(phoneRequest);
