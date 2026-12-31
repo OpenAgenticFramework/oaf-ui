@@ -71,17 +71,17 @@ jobs:
   test:
     name: test
     needs: changes
-    # A pull request from a fork must not run on a self-hosted runner. The runner is a
-    # persistent machine shared with other work, so whatever executes on it can reach what
-    # is already there -- a fresh container would not. Same clause the glue repository's
-    # heavy jobs carry (OpenAgenticFramework#822).
+    # The fork clause is kept though this job no longer needs it: a fork's pull request has always
+    # skipped these checks, and a skipped required check counts as passing. Whether a fork should
+    # now run the hosted half is a real question and a separate one from where the job runs, so it
+    # is deliberately not answered here.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    # Stays on the runner host: the Playwright run takes ~13 min there for three browsers and ~40 min on a
-    # two-core hosted runner. The image build and the light checks run hosted. Pull requests and
-    # pushes run Chromium only; Firefox and WebKit run weekly (nightly.yml).
-    # One runner per host carries `ui-test`: two of these runs fill a 16-core host, and more at once
-    # time out. The rest wait their turn.
-    runs-on: [self-hosted, ui-test]
+    # Hosted. Nothing here needs a browser or the runner host, and measured on run #724 it is
+    # about 6 of the job's 17 minutes: vitest 311s, the rest under 90s together. Left on
+    # `ui-test` it waited behind the browser queue -- one runner carries that label, so a change
+    # to a unit test sat 90 minutes for a machine it never needed. The browser half is `e2e`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       # Required check: a skip would count as passing, so on a draft it fails here, before
       # any work. Marking the pull request ready starts the run that counts.
@@ -90,13 +90,6 @@ jobs:
         run: |
           echo "This pull request is a draft. test runs when it is marked ready for review."
           exit 1
-      # A cancelled job stops the docker client, not the end-to-end container. One left running kept
-      # writing into the next job's checkout on this runner (its dev server's dependency cache was then
-      # linted) and took that job's CPU. Remove any container an earlier job left in this workspace.
-      - name: Remove an end-to-end container left in this workspace
-        run: |
-          stale=$(docker ps -aq --filter "label=oaf-ui-e2e-workspace=${{ github.workspace }}")
-          if [ -n "$stale" ]; then docker rm -f $stale; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # setup-node runs FIRST, before pnpm is installed, and that order is load-bearing.
       # action-setup v6 probes `node --version` on PATH and silently forces its standalone
@@ -108,10 +101,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      # pnpm goes in this job's own temp folder, not the default ~/setup-pnpm: every runner on a host
-      # shares that home folder, and two jobs starting together cleared it under each other
-      # (ENOTEMPTY, then `pnpm: command not found`).
-      #
       # The store cache lives here rather than on setup-node, because setup-node's `cache: pnpm`
       # has to run `pnpm store path` and so cannot come before pnpm exists. The version still
       # comes from one place: `packageManager` in package.json, which this action reads.
@@ -155,6 +144,55 @@ jobs:
       # The built bundle against the CSP nginx serves (oaf-ui#188): an inline script fails here, not in a browser.
       - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         run: pnpm check:csp
+
+  e2e:
+    name: e2e
+    needs: changes
+    # A pull request from a fork must not run on a self-hosted runner. The runner is a
+    # persistent machine shared with other work, so whatever executes on it can reach what
+    # is already there -- a fresh container would not. Same clause the glue repository's
+    # heavy jobs carry (OpenAgenticFramework#822).
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # Stays on the runner host: the Playwright run takes ~13 min there for three browsers and ~40 min on a
+    # two-core hosted runner. Pull requests and pushes run Chromium only; Firefox and WebKit run
+    # weekly (nightly.yml).
+    # One runner per host carries `ui-test`: two of these runs fill a 16-core host, and more at once
+    # time out. The rest wait their turn. Keeping only the browser steps here is what shortens that
+    # wait for everybody else.
+    #
+    # It needs no `pnpm build`: Playwright serves the app with its own vite dev server
+    # (playwright.config.ts `webServer`), and check-nginx.sh makes its own fixture.
+    runs-on: [self-hosted, ui-test]
+    timeout-minutes: 60
+    steps:
+      # Required check: a skip would count as passing, so on a draft it fails here, before
+      # any work. Marking the pull request ready starts the run that counts.
+      - name: A draft runs this check when it is marked ready
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          echo "This pull request is a draft. e2e runs when it is marked ready for review."
+          exit 1
+      # A cancelled job stops the docker client, not the end-to-end container. One left running kept
+      # writing into the next job's checkout on this runner (its dev server's dependency cache was then
+      # linted) and took that job's CPU. Remove any container an earlier job left in this workspace.
+      - name: Remove an end-to-end container left in this workspace
+        run: |
+          stale=$(docker ps -aq --filter "label=oaf-ui-e2e-workspace=${{ github.workspace }}")
+          if [ -n "$stale" ]; then docker rm -f $stale; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # setup-node runs FIRST, before pnpm is installed, and that order is load-bearing. See the
+      # note on the same step in `test`.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # pnpm goes in this job's own temp folder, not the default ~/setup-pnpm: every runner on a host
+      # shares that home folder, and two jobs starting together cleared it under each other
+      # (ENOTEMPTY, then `pnpm: command not found`).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
       # nginx.conf in the runtime image: a missing chunk is a 404 and the page is never kept stale (oaf-ui#126).
       - name: Web server answers
         if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
