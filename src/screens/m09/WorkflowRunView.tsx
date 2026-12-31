@@ -60,6 +60,7 @@ import { listAllRunSteps } from "./parentStep";
 import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
+import { useStepAsk } from "./stepAsk";
 import { callsModel, nodeStates, nodeTotals, resolveNodes, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
@@ -75,6 +76,8 @@ export default function WorkflowRunView({
   pollMs,
   summary,
   reveal,
+  openStep,
+  onStepOpened,
 }: {
   run: Run;
   events: readonly RunEvent[];
@@ -83,6 +86,13 @@ export default function WorkflowRunView({
   summary?: ReactNode;
   /** A step to show in the log (a failure's "Show in timeline"): it is chosen, and its rows are marked. */
   reveal?: StepReveal | null;
+  /**
+   * A step to open from outside the diagram ("Open the step" in the run page's request, oaf-ui#157 review): chosen the
+   * way a click on its node chooses it, so focus goes to its panel's heading. `n` counts the presses, so a second acts.
+   */
+  openStep?: { nodeId: string; n: number } | null;
+  /** Said once a press of `openStep` was acted on, so the page drops it and a later draw does not act on it again. */
+  onStepOpened?(n: number): void;
 }) {
   const t = useT();
   const client = useApi();
@@ -137,9 +147,21 @@ export default function WorkflowRunView({
   // The steps in the order the workflow runs (triggers first): the timeline's rows, Previous and Next.
   const nodeIds = useMemo(() => (graph ? readingOrder(graph).map((n) => n.id) : [...model.nodes.keys()]), [graph, model]);
   const actionStepId = action.data && action.data.id === wait?.actionId ? (action.data.step_id ?? null) : null;
+  // An agent step asking for approval on its own run reads Needs you, as the run's status does (oaf-ui#157).
+  const stepAsk = useStepAsk(run, events, model);
+  const askNode = stepAsk?.nodeId ?? null;
+  const askAction = stepAsk?.actionId ?? null;
   const views = useMemo(
-    () => resolveNodes(model, { nodeIds, edges: graph?.edges ?? [], steps: steps.data, runSucceeded: run.status === "succeeded", actionStepId }),
-    [model, nodeIds, graph, steps.data, run.status, actionStepId],
+    () =>
+      resolveNodes(model, {
+        nodeIds,
+        edges: graph?.edges ?? [],
+        steps: steps.data,
+        runSucceeded: run.status === "succeeded",
+        actionStepId,
+        childAsk: askNode !== null && askAction !== null ? { nodeId: askNode, actionId: askAction } : null,
+      }),
+    [model, nodeIds, graph, steps.data, run.status, actionStepId, askNode, askAction],
   );
   // A new object per poll, but each node's value only changes when its state does: the canvas redraws
   // only those nodes.
@@ -177,10 +199,10 @@ export default function WorkflowRunView({
     },
     [selection, panelTab],
   );
-  // A header link (ph3b): the step it names, on its Output tab.
-  const followFromHeader = useCallback(
+  // A step chosen from outside the diagram: as a click on it, and when it is already chosen, said again with its heading
+  // focused.
+  const openFromOutside = useCallback(
     (id: string) => {
-      selection.setIo("output");
       if (id === selected) {
         // The step already chosen: nothing changes, so the page says it again and its heading takes focus
         // (review #280 P3-2).
@@ -191,8 +213,26 @@ export default function WorkflowRunView({
       }
       choose(id);
     },
-    [selection, choose, selected, t, nodeIds],
+    [choose, selected, t, nodeIds],
   );
+  // A header link (ph3b): the step it names, on its Output tab.
+  const followFromHeader = useCallback(
+    (id: string) => {
+      selection.setIo("output");
+      openFromOutside(id);
+    },
+    [selection, openFromOutside],
+  );
+  // "Open the step" in the run page's request: each press once, as the node's own click.
+  // A press made before this view's code had loaded is acted on once it is drawn (#416b P3-1): never a press lost. Once
+  // acted on, the page drops it (`onStepOpened`), so drawing this view again never acts on it twice (#416c P2-1).
+  const opened = useRef(0);
+  useEffect(() => {
+    if (!openStep || openStep.n === opened.current) return;
+    opened.current = openStep.n;
+    openFromOutside(openStep.nodeId);
+    onStepOpened?.(openStep.n);
+  }, [openStep, openFromOutside, onStepOpened]);
   const back = useCallback(() => {
     focusBack.current = true;
     selection.clear();

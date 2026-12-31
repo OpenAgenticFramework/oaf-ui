@@ -73,6 +73,17 @@ export interface WorkflowRunModel {
   nodeOfStep: ReadonlyMap<string, string>;
   /** The pending action the run is waiting on, and what the event said owns it, while it waits. */
   waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
+  /**
+   * The node of each agent run a step started (`run.child.started`), by the child's run id, **only when that is
+   * certain**: an approval an agent step asks for belongs to that run, not the workflow's (oaf-ui#157). The event's
+   * own `node_id` or `step_id` when it names one (OpenAgenticFramework/oaf-orchestrator#56). Otherwise the service
+   * names neither, and writes all of a commit's children before all of its step events, in one transaction (review
+   * #416 P1-1, #416b P1-1). So the children are read **by block**: a run of `run.child.started` events (a new block
+   * starts at a child after any other event), and the nodes that park on children (`run.step.waiting`, `kind:
+   * "children"`) after it, up to the next block. The block's children are a node's only when exactly one node parks;
+   * with parallel branches (two nodes park) no child is attributed: no name beats a wrong one.
+   */
+  nodeOfChild: ReadonlyMap<string, string>;
   /** The run ended without succeeding (failed, timed out or cancelled): nothing in it is working any more. */
   stopped: boolean;
   /** What an unfinished node becomes when the run stopped: skipped when it was cancelled, failed otherwise. */
@@ -131,17 +142,36 @@ function latest(row: NodeRun, stepId: string): StepAttempt | undefined {
 export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel {
   const nodes = new Map<string, NodeRun>();
   const nodeOfStep = new Map<string, string>();
+  const nodeOfChild = new Map<string, string>();
+  // Children that named only their step, until that step's start names its node.
+  const childrenOfStep = new Map<string, string[]>();
+  // The current block: its children that named nothing, and the nodes that parked on children after it.
+  let unnamed: string[] = [];
+  const parked = new Set<string>();
+  let lastType: string | null = null;
+  const closeBlock = () => {
+    if (parked.size === 1) {
+      const [node] = parked;
+      for (const child of unnamed) nodeOfChild.set(child, node);
+    }
+    unnamed = [];
+    parked.clear();
+  };
   let waiting: WorkflowRunModel["waiting"] = null;
   let stopped = false;
   let stoppedAs: WorkflowRunModel["stoppedAs"] = null;
   for (const event of events) {
     const p = (event.payload ?? {}) as Record<string, unknown>;
     const stepId = str(p.step_id);
+    const previous = lastType;
+    lastType = event.type;
     switch (event.type) {
       case "run.step.started": {
         const nodeId = str(p.node_id);
         if (!stepId || !nodeId) break;
         nodeOfStep.set(stepId, nodeId);
+        for (const child of childrenOfStep.get(stepId) ?? []) nodeOfChild.set(child, nodeId);
+        childrenOfStep.delete(stepId);
         const row = nodeRun(nodes, nodeId);
         row.attempts.push({
           stepId,
@@ -189,6 +219,24 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
         row.skipReason = str(p.reason);
         break;
       }
+      case "run.child.started": {
+        const child = str(p.child_run_id);
+        if (!child) break;
+        // A child after any other event starts a new block: the one before is complete (one commit, one transaction).
+        if (previous !== "run.child.started") closeBlock();
+        const nodeId = str(p.node_id) ?? (stepId ? nodeOfStep.get(stepId) : undefined);
+        if (nodeId) nodeOfChild.set(child, nodeId);
+        else if (stepId) childrenOfStep.set(stepId, [...(childrenOfStep.get(stepId) ?? []), child]);
+        else unnamed.push(child);
+        break;
+      }
+      case "run.step.waiting": {
+        if (p.kind !== "children" || unnamed.length === 0) break;
+        const nodeId = str(p.node_id) ?? (stepId ? nodeOfStep.get(stepId) : undefined);
+        // A step whose node is not known makes the block uncertain: it counts as a node of its own.
+        parked.add(nodeId ?? `?${stepId ?? ""}`);
+        break;
+      }
       case "run.run.waiting": {
         const actionId = str(p.pending_action_id);
         waiting = actionId ? { actionId, stepId: str(p.step_id), nodeId: str(p.node_id) } : null;
@@ -221,7 +269,8 @@ export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel 
       }
     }
   }
-  return { nodes, nodeOfStep, waiting, stopped, stoppedAs };
+  closeBlock();
+  return { nodes, nodeOfStep, nodeOfChild, waiting, stopped, stoppedAs };
 }
 
 /** What the view shows for one node: its state, the request it waits on, and its items so far. */
@@ -246,6 +295,11 @@ export interface ResolveInput {
   runSucceeded: boolean;
   /** The step that owns the pending action, read from the action when the event did not name it. */
   actionStepId: string | null;
+  /**
+   * A request one of the run's agent steps holds on its own run while the workflow waits on it (oaf-ui#157): that
+   * node waits for a person, not "Working". `null` when there is none, or while it is not known.
+   */
+  childAsk?: { nodeId: string; actionId: string } | null;
 }
 
 /** The node that owns the pending action the run waits on, or `null` while it is not known. */
@@ -296,8 +350,11 @@ export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Reco
         }
       }
     }
-    const waits = owner === id && state === "running" && row.attempts.some((a) => a.endedAt === null);
-    out[id] = { state: waits ? "waiting_for_person" : state, pendingActionId: waits ? model.waiting!.actionId : null, progress };
+    const open = state === "running" && row.attempts.some((a) => a.endedAt === null);
+    const waits = owner === id && open;
+    const stepAsks = !waits && open && input.childAsk?.nodeId === id;
+    const pendingActionId = waits ? model.waiting!.actionId : stepAsks ? input.childAsk!.actionId : null;
+    out[id] = { state: waits || stepAsks ? "waiting_for_person" : state, pendingActionId, progress };
   }
   return out;
 }

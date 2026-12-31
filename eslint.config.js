@@ -50,6 +50,7 @@ export default tseslint.config(
       "src/screens/m09/RunView.tsx",
       "src/screens/m09/RunWorkbench.tsx",
       "src/screens/m09/WorkflowStepPanel.tsx",
+      "src/screens/m15/requestWords.tsx",
       "src/screens/starters/UseStarter.tsx",
     ],
     ignores: ["src/**/*.test.tsx"],

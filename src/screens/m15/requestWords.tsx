@@ -10,12 +10,12 @@
  */
 import { useTranslation } from "react-i18next";
 import type { RunStatus } from "../../api/runs";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Markdown } from "../../ds/patterns/Markdown";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
-import { Link } from "../../shell/router";
 import { RunStatusBadge } from "../m09/runStatus";
 import { relativeTime } from "../m09/runTitle";
 import { withoutDigest } from "./changeRisk";
@@ -64,9 +64,10 @@ export function LatestTest({ test }: { test: LatestTestLine }) {
         </time>
       </span>
       <RunStatusBadge status={test.status} />
-      <Link href={`/runs/${encodeURIComponent(test.runId)}`} className="font-medium text-accent underline underline-offset-4">
+      {/* It stands alone after the badge: a control with the 44 px region (TOKENS.md "Sizes"), not inline text. */}
+      <ActionLink href={`/runs/${encodeURIComponent(test.runId)}`} className="font-medium">
         {t("builder_words.latest_test_open")}
-      </Link>
+      </ActionLink>
     </p>
   );
 }

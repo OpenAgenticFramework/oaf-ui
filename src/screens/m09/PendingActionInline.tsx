@@ -30,7 +30,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCheck, CircleCheck, CircleMinus, Hand, X } from "lucide-react";
-import { Suspense, useId, useState } from "react";
+import { Suspense, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, type Me } from "../../api/react";
@@ -154,8 +154,22 @@ export function CommentDisclosure({ value, onChange, disabled, bare }: { value: 
  * What is asked, in a run's card, and its answer. `onAnswered` hears the answer given here (the run card
  * keeps showing it while the run goes on).
  */
-export function PendingActionInline({ action, onAnswered }: { action: PendingAction; onAnswered?(answered: PendingAction): void }) {
+export function PendingActionInline({
+  action,
+  onAnswered,
+  level = 3,
+  lead,
+}: {
+  action: PendingAction;
+  onAnswered?(answered: PendingAction): void;
+  level?: 2 | 3;
+  /** A line right under the subject (the run page's "Asked by the step triage."). */
+  lead?: ReactNode;
+}) {
   const t = useT();
+  // The subject's level where the card sits (an h2 right under a page's h1, oaf-ui#157 review), its parts one below.
+  const Subject = level === 2 ? "h2" : "h3";
+  const inner = level === 2 ? 3 : 4;
   const me = useMe();
   const id = useId();
   const subject = useSubject(action);
@@ -190,7 +204,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
   ) : action.kind === "form" ? (
     <>
       {selfNote}
-      <FormAnswer action={action} disabled={own} framed={false} onAnswered={(next) => answered(next, "submitted")} />
+      <FormAnswer action={action} disabled={own} framed={false} level={inner} onAnswered={(next) => answered(next, "submitted")} />
     </>
   ) : (
     <div className="grid gap-2" role="group" aria-label={t("runs.pending.answered")}>
@@ -242,13 +256,14 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
     >
       <div className="flex flex-wrap items-center gap-2">
         {open && <StatusBadge state="waiting_for_person" icon={Hand} label={t("runs.pending.status.open")} />}
-        <h3 id={`${id}-subject`} className="min-w-0 text-sm font-semibold text-fg">
+        <Subject id={`${id}-subject`} className="min-w-0 text-sm font-semibold text-fg">
           {subject}
-        </h3>
+        </Subject>
       </div>
-      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <RequestDescription text={action.description} headingFrom={4} testId="pending-description" />}
+      {lead}
+      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <RequestDescription text={action.description} headingFrom={inner} testId="pending-description" />}
       <ProposedCall action={action} />
-      {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
+      {action.change_diff && <ChangeDiff diff={action.change_diff} level={inner} small />}
       {open && action.deadline && <InlineDeadline action={action} />}
       {error && <AnswerError error={error} />}
       {answer}
@@ -257,12 +272,12 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
 }
 
 /** The platform-rendered change an `assistant_change` asks about, shown before it is answered. */
-export function ChangeDiff({ diff, level }: { diff: string; level: 2 | 3 | 4 }) {
+export function ChangeDiff({ diff, level, small = level === 4 }: { diff: string; level: 2 | 3 | 4; small?: boolean }) {
   const t = useT();
   const Heading = level === 2 ? "h2" : level === 3 ? "h3" : "h4";
   return (
     <div className="grid gap-stack-sm">
-      <Heading className={level === 4 ? "text-xs font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.pending.change")}</Heading>
+      <Heading className={small ? "text-xs font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.pending.change")}</Heading>
       {/* Fields by name, as they were and as they will be (oaf-ui#169), never the service's lines cut off sideways. */}
       <div data-testid="pending-diff">
         <ChangeDiffInWords diff={diff} label={t("runs.pending.change")} />
@@ -390,7 +405,7 @@ function Answered({ action, done, nameOf }: { action: PendingAction; done: Done 
  * One action by id, in a card: read, then drawn. A request that is gone or not this person's says so in
  * the same words either way (as its own page does), never which; any other failed read says why.
  */
-export function PendingActionById({ actionId, onAnswered }: { actionId: string; onAnswered?(answered: PendingAction): void }) {
+export function PendingActionById({ actionId, onAnswered, level, lead }: { actionId: string; onAnswered?(answered: PendingAction): void; level?: 2 | 3; lead?: ReactNode }) {
   const t = useT();
   const action = usePendingAction(actionId);
   if (action.isError && isUnavailable("pending_action", action.error)) {
@@ -402,7 +417,7 @@ export function PendingActionById({ actionId, onAnswered }: { actionId: string; 
   }
   if (action.isError) return <ApiErrorMessage error={asErrorBody(action.error)} />;
   if (!action.data) return <LoadingLabel />;
-  return <PendingActionInline action={action.data} onAnswered={onAnswered} />;
+  return <PendingActionInline action={action.data} onAnswered={onAnswered} level={level} lead={lead} />;
 }
 
 /**
@@ -413,7 +428,22 @@ export function PendingActionById({ actionId, onAnswered }: { actionId: string; 
  * one of its waiting steps' runs holds is answered here too (oaf-ui#157): a workflow waits while its agent
  * step asks for approval, and that request belongs to the step's run (`useOpenAction`'s `children`).
  */
-export function RunNeedsYou({ runId, status, seen, steps = false }: { runId: string; status: RunStatus; seen: number; steps?: boolean }) {
+export function RunNeedsYou({
+  runId,
+  status,
+  seen,
+  steps = false,
+  level,
+  lead,
+}: {
+  runId: string;
+  status: RunStatus;
+  seen: number;
+  steps?: boolean;
+  level?: 2 | 3;
+  /** A line under the subject of request `actionId` only (the step that asks); not under another one. */
+  lead?: { actionId: string; node: ReactNode };
+}) {
   const asking = asksAPerson(status, seen);
   const open = useOpenAction(runId, status, asking, seen, { children: steps });
   const [answeredHere, setAnsweredHere] = useState<string | null>(null);
@@ -421,7 +451,7 @@ export function RunNeedsYou({ runId, status, seen, steps = false }: { runId: str
   if (shown === null) return null;
   return (
     <div className="grid gap-stack-sm" data-testid="run-needs-you" data-action={shown}>
-      <PendingActionById key={shown} actionId={shown} onAnswered={(answered) => setAnsweredHere(answered.id)} />
+      <PendingActionById key={shown} actionId={shown} level={level} lead={lead?.actionId === shown ? lead.node : undefined} onAnswered={(answered) => setAnsweredHere(answered.id)} />
     </div>
   );
 }

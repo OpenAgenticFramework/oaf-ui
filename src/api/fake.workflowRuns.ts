@@ -59,8 +59,9 @@ const waitingForPerson = (step: string, node: string) => ({ type: "run.step.wait
 
 /**
  * What the run sends around an agent step's agent runs, in the order every live agent step sends it (review #286 P2;
- * oaf-orchestrator `children.py`, `interpreter/store.py` `_waiting_event`, migration 0004f): the child's start before the
- * step parks, then the run's own wait naming the first child still working (the run is `waiting` meanwhile), then, as each
+ * oaf-orchestrator `children.py`, `interpreter/store.py` `_waiting_event`, migration 0004f): the child's start, naming
+ * neither step nor node, before its own step's `run.step.started` (`store.py` performs the child first; review #416
+ * P1-1) and so before the step parks, then the run's own wait naming the first child still working (the run is `waiting` meanwhile), then, as each
  * child ends, its end and the run's resume, and a wait on the next child while one is left. The child ids are stand-ins
  * (`childOf`) until a planting function names the agent runs it planted (`nameChildren`).
  */
@@ -97,7 +98,7 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
     { status: "running", events: [{ type: "run.run.started", payload: {} }, started("stp_intake", "intake")] },
     {
       status: "waiting",
-      events: [succeeded("stp_intake", "intake"), started("stp_triage", "triage", 0), childStarted(childOf("stp_triage", 1)), waitingForChildren("stp_triage", "triage"), waitingOnChild(childOf("stp_triage", 1))],
+      events: [succeeded("stp_intake", "intake"), childStarted(childOf("stp_triage", 1)), started("stp_triage", "triage", 0), waitingForChildren("stp_triage", "triage"), waitingOnChild(childOf("stp_triage", 1))],
     },
     {
       status: "waiting",
@@ -105,8 +106,8 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
         { type: "run.log.appended", payload: { step_id: "stp_triage", line: "Asking the model to sort the ticket" } },
         ...childrenEnd([[childOf("stp_triage", 1), "timed_out"]]),
         { type: "run.step.failed", payload: { step_id: "stp_triage", error: { code: "step.timeout" }, will_retry: true } },
-        started("stp_triage", "triage", 0, 2),
         childStarted(childOf("stp_triage", 2)),
+        started("stp_triage", "triage", 0, 2),
         waitingForChildren("stp_triage", "triage"),
         waitingOnChild(childOf("stp_triage", 2)),
       ],
@@ -231,7 +232,7 @@ export function multiItemScript(actionId: string, runs: readonly [string | null,
     status: "waiting",
     events: [
       succeeded("stp_intake", "intake", [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }]),
-      ...steps.flatMap((step, item) => [started(step, "triage", item), childStarted(children[item]), waitingForChildren(step, "triage")]),
+      ...steps.flatMap((step, item) => [childStarted(children[item]), started(step, "triage", item), waitingForChildren(step, "triage")]),
       waitingOnChild(children[0]),
     ],
   };
