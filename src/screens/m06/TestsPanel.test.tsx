@@ -154,7 +154,7 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(within(dialog).getByText("Give a reason to publish anyway.")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
 
-  await fillIn(user, within(dialog).getByLabelText("Why publish anyway?"), "Greeting copy is changing next week.");
+  await fillIn(user, within(dialog).getByLabelText("Why publish with failing tests?"), "Greeting copy is changing next week.");
   await user.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const publishes = fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST");
