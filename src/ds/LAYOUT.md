@@ -55,7 +55,9 @@ that left a narrow column in empty space on a large screen. So Home takes the `l
 centred like every page; no other page changes width, and no width token changes. Inside it, the room above the page,
 between the two columns and between blocks grows with the window between existing steps (`home.css`: a `clamp()` of
 `stack-lg` to 2 x `stack-2xl` with a `vh` or `vw` middle term), and on a desktop window at least 1200 x 700 the content
-sits a third of the way down the spare height. Type does not scale. Home's other states (the provider form, the model
+sits a third of the way down the spare height. Type does not scale. The two columns also need the room: when the view is
+narrower than 48 rem (768 px at the default text size, so larger text such as 200 % counts as less room), they fold to one
+column, and links and the heading wrap rather than push the page sideways (WCAG 1.4.10, oaf-ui#403). Home's other states (the provider form, the model
 picker, the onboarding conversation) keep `content`.
 
 **Why 1280 from 1920 for a list.** A table with row actions reads worse the wider it gets: the actions drift away from

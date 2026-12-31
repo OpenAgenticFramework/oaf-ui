@@ -6,6 +6,9 @@
  * existing steps (a clamp with a vh or vw middle term); type does not scale (the type roles stay fixed).
  */
 .home-view {
+  /* The columns below fold by the room the view has, in rem, so larger text folds them as a narrower window would
+     (WCAG 1.4.10 Reflow, oaf-ui#403); a viewport query alone cannot see the text size. */
+  container: home-view / inline-size;
   --home-air-top: clamp(var(--oaf-space-stack-lg), 8vh, calc(2 * var(--oaf-space-stack-2xl)));
   --home-air-cols: clamp(var(--oaf-space-stack-xl), 5vw, calc(2 * var(--oaf-space-stack-2xl)));
   --home-air-block: clamp(var(--oaf-space-stack-xl), 5vh, var(--oaf-space-stack-2xl));
@@ -36,12 +39,17 @@
   align-items: start;
 }
 @media (min-width: 1200px) {
-  .home-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  /* Nothing to start: the list is the page, and its groups sit side by side so an action stays near its row. */
-  .home-layout[data-build="none"] { grid-template-columns: minmax(0, 1fr); }
-  .home-layout[data-build="none"] .home-since { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-lg) var(--home-air-cols); align-items: start; }
-  .home-layout[data-build="none"] .home-since > :not(.home-group) { grid-column: 1 / -1; }
-  .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
+  /* 48 rem is 768 px at the default text size, under the view's narrowest desktop width (about 790 px at a 1200 px
+     window), so nothing moves there; at larger text the columns fold once the view is under 48 rem (at a 1200 px
+     window from about 125 %; on a wider window, later). */
+  @container home-view (min-width: 48rem) {
+    .home-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    /* Nothing to start: the list is the page, and its groups sit side by side so an action stays near its row. */
+    .home-layout[data-build="none"] { grid-template-columns: minmax(0, 1fr); }
+    .home-layout[data-build="none"] .home-since { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-lg) var(--home-air-cols); align-items: start; }
+    .home-layout[data-build="none"] .home-since > :not(.home-group) { grid-column: 1 / -1; }
+    .home-layout[data-build="none"] .home-group + .home-group { padding-top: 0; border-top: 0; }
+  }
 }
 
 /*
@@ -50,7 +58,23 @@
  * keeps it: the heading starts beside the button, everything under it at the page's edge (mockup, phone).
  */
 .home-view { margin-inline-start: calc(-1 * var(--oaf-shell-offset, 0px)); }
-.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); text-wrap: balance; }
+/* A word that cannot fit even alone is broken at the view's edge, as a last resort (the box is capped so it can break). */
+.home-intro > :first-child { padding-inline-start: var(--oaf-shell-offset, 0px); text-wrap: balance; max-width: 100%; overflow-wrap: break-word; }
+/*
+ * Larger text on a phone (a view under 14 rem wide: a 390 px phone at about 200 % text):
+ * the room beside the menu button is too narrow for the heading's words, so the heading gets its own row, under the
+ * button, at the full width, and no word is broken (typography.md, Supporting Dynamic Type: "consider using a stacked
+ * layout"; oaf-ui#403). Under 1024 px only, where the shell keeps the room for the button.
+ */
+@media (max-width: 1023px) {
+  @container home-view (max-width: 14rem) {
+    .home-intro > :first-child {
+      padding-inline-start: 0;
+      /* From the view's top to just under the button: its room less the shell's top gutter, and a small gap. */
+      padding-top: calc(var(--oaf-shell-offset, 0px) - var(--oaf-space-stack-lg) + var(--oaf-space-stack-sm));
+    }
+  }
+}
 
 /* ---- the start */
 .home-start { display: flex; flex-direction: column; gap: var(--home-air-block); min-width: 0; }
@@ -127,8 +151,12 @@
   color: var(--oaf-color-accent);
   text-decoration: underline;
   text-underline-offset: var(--oaf-link-underline-offset);
-  white-space: nowrap;
+  /* The words wrap when the window is narrow or the text large ("See runs since 12 Dec 2026, 11:29" at 200 % text,
+     WCAG 1.4.10): a link that cannot wrap pushes the whole page sideways. The arrow keeps its size and stays at the end. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+.home-link > svg { flex: none; }
 .home-link:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); border-radius: var(--oaf-radius-sm); }
 .home-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md); }
 .home-foot p { margin: 0; }
