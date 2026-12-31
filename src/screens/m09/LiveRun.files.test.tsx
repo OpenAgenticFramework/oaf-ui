@@ -56,7 +56,15 @@ test("a_run_with_more_files_than_the_card_lists_points_to_all_of_them_on_the_run
   const files = await within(card).findByRole("region", { name: "Files" });
   expect(within(files).getAllByRole("listitem")).toHaveLength(CARD_FILES);
   expect(within(files).queryByText("gone.txt")).toBeNull();
-  expect(within(files).getByRole("link", { name: "See all 5 files on the run page" })).toHaveAttribute("href", `/runs/${runId}`);
+  const all = within(files).getByRole("link", { name: "See all 5 files on the run page" });
+  expect(all).toHaveAttribute("href", `/runs/${runId}`);
+  // A link on its own line is a control (TOKENS.md "Sizes"): it carries the 44 px target.
+  expect(all).toHaveClass("hit-target");
+  // Stacked rows are drawn 44 tall, so their Download targets meet and never overlap.
+  for (const row of within(files).getAllByRole("listitem")) expect(row).toHaveClass("min-h-target");
+  // The section names the list; the list is not named a second time.
+  expect(within(files).getByRole("list")).not.toHaveAttribute("aria-labelledby");
+  expect(within(files).getByRole("list")).toHaveAccessibleName("");
 });
 
 test("a_file_a_failed_run_did_not_save_says_so_instead_of_offering_a_download", async () => {

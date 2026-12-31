@@ -35,10 +35,10 @@ import { useApi, useSessionHolder } from "../../api/react";
 import type { components } from "../../api/schema";
 import type { RunStatus } from "../../api/runs";
 import { Button } from "../../ds/components/button";
+import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 import { NothingHereYet } from "../shared/Pager";
 import { safeHttpUrl } from "./events";
 
@@ -107,7 +107,8 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
   };
 
   return (
-    <li data-file-id={file.id} className={cn("grid gap-stack-sm", !compact && "border-b border-border pb-2 last:border-0 last:pb-0")}>
+    // Compact rows stack in a run's card: each is drawn 44 tall (`min-h-target`), so the Download targets meet and never overlap.
+    <li data-file-id={file.id} className={cn("grid gap-stack-sm", compact ? "min-h-target content-center" : "border-b border-border pb-2 last:border-0 last:pb-0")}>
       {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line at any width:
           a Download that drops under its name on a phone reads as belonging to the next file (oaf-ui#174). */}
       <div className="flex items-center gap-x-3">
@@ -253,15 +254,17 @@ export function RunCardFiles({ runId, over, status, pollMs = RUN_POLL_MS }: { ru
       <h3 id={headingId} className="text-sm font-semibold text-fg">
         {t("runs.artifacts.title")}
       </h3>
-      <ul aria-labelledby={headingId} className="grid gap-2">
+      {/* Named once, by its section: a list labelled too would be said twice ("Files, region", "Files, list"). */}
+      <ul className="grid">
         {shown.slice(0, CARD_FILES).map((file) => (
           <FileRow key={file.id} file={file} status={status} over={over} compact />
         ))}
       </ul>
       {more && (
-        <Link href={`/runs/${encodeURIComponent(runId)}`} data-testid="run-card-files-all" className="w-fit text-sm font-medium text-accent underline underline-offset-4">
+        // A link on its own line is a control: the 44 px target (TOKENS.md "Sizes").
+        <ActionLink href={`/runs/${encodeURIComponent(runId)}`} data-testid="run-card-files-all" className="w-fit font-medium underline">
           {files.hasNextPage ? t("runs.live.files_all_more") : t("runs.live.files_all", { count: shown.length })}
-        </Link>
+        </ActionLink>
       )}
     </section>
   );
