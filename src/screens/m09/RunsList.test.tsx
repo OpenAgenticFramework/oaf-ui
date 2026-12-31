@@ -7,6 +7,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
+import RunPage from "./RunPage";
 import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
 import { liveSeconds } from "./RunsListRows";
 import { WHAT_RAN_PAGE } from "./WhatRanPicker";
@@ -715,4 +716,85 @@ test("an agent's Runs tab neither reads nor writes the address's filters", async
   await choose(user, "Status", "Queued");
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("status")).toBe("queued"));
   expect(window.location.search).toBe("?status=failed");
+});
+
+test("a run page's Runs link goes back to the list with the filters it was left with", async () => {
+  window.sessionStorage.clear();
+  onTestFinished(() => window.sessionStorage.clear());
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  const failed = plantFailed(fake, agent.id);
+  atAddress("");
+  const list = await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  await choose(user, "Status", "Failed");
+  await waitFor(() => expect(window.location.search).toBe("?status=failed"));
+  list.unmount();
+
+  // The run, opened from the list: its one way back is the list as it was, not a bare /runs.
+  window.history.pushState(null, "", `/runs/${failed}`);
+  await renderSignedIn(fake, () => <RunPage runId={failed} />);
+  const crumbs = await screen.findByTestId("run-crumbs");
+  const back = crumbs.querySelector("a")!;
+  expect(back).toHaveTextContent(/^Runs$/);
+  expect(back).toHaveAttribute("href", "/runs?status=failed");
+});
+
+test("an address naming a workflow opens the list on its runs, by its name", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "end" });
+  atAddress(`?workflow=${workflowId}`);
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET")[0].query.get("workflow_id")).toBe(workflowId));
+  await waitFor(() => expect(screen.getByRole("button", { name: /^What ran: Support intake/ })).toBeVisible());
+});
+
+test("an address naming an agent or a workflow the person cannot read says so, in both languages", async () => {
+  for (const [search, words] of [
+    ["?agent=agt_0123abc", "An agent you can't see"],
+    ["?workflow=wf_0123abc", "A workflow you can't see"],
+  ] as const) {
+    const fake = new FakeApi();
+    atAddress(search);
+    const { unmount } = await renderSignedIn(fake, () => <RunsList />);
+    await waitFor(() => expect(screen.getByRole("button", { name: `What ran: ${words}` })).toBeVisible());
+    unmount();
+  }
+  const es = (await import("../../i18n/lazy/runsList.json")).default.es.runs.list_v1;
+  expect(es.what_ran_unseen_workflow).toBe("Un flujo de trabajo que no puedes ver");
+});
+
+test("an agent id without its prefix is ignored on its own too", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  atAddress("?agent=foo");
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(fake.requestsTo("/v1/runs", "GET")[0].query.get("agent_id")).toBeNull();
+  expect(screen.getByRole("button", { name: /^What ran: All agents and workflows/ })).toBeVisible();
+});
+
+test("while the agents are read, What ran from the address says Loading and its robot waits", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  fake.on("GET", "/v1/agents", async () => {
+    await held;
+    return new Response(JSON.stringify({ items: [{ id: agent.id, name: "Support bot", current_version: 1 }], next_cursor: null }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  atAddress(`?agent=${agent.id}`);
+  await renderSignedIn(fake, () => <RunsList />);
+  const button = await screen.findByRole("button", { name: "What ran: Loading…" });
+  expect(button.querySelector("[data-testid='agent-avatar']")).toHaveAttribute("data-pending", "true");
+  // Nothing asks for the agent's robot by id while its list is out.
+  expect(fake.requestsTo("/v1/agents/robots", "POST")).toHaveLength(0);
+  release();
+  await waitFor(() => expect(screen.getByRole("button", { name: /^What ran: Support bot/ })).toBeVisible());
 });

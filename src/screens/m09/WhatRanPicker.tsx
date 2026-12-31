@@ -32,8 +32,11 @@ import { useSettled } from "../shared/useSettled";
 /** One page of agents or workflows (`listAgents` and `listWorkflows` allow 1..200). */
 export const WHAT_RAN_PAGE = 25;
 
-/** `robotSeed` and `pictureFileId`: an agent's robot seed and uploaded picture, as its list answered them (`avatar_seed`, `avatar_file_id`). */
-export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string; robotSeed?: string | null; pictureFileId?: string | null };
+/**
+ * `robotSeed` and `pictureFileId`: an agent's robot seed and uploaded picture, as its list answered them (`avatar_seed`,
+ * `avatar_file_id`). `robotPending`: that list is still being read, so the robot waits for it.
+ */
+export type WhatRan = { kind: "agent" | "workflow"; id: string; name: string; robotSeed?: string | null; pictureFileId?: string | null; robotPending?: boolean };
 
 type Named = { id: string; name: string; avatar_seed?: string; avatar_file_id?: string | null };
 type NamedPage = { items: Named[]; next_cursor?: string | null };
@@ -58,8 +61,8 @@ function useDefinitions(kind: "agent" | "workflow", q: string) {
  * The icon of what ran: a chosen agent's own avatar (TOKENS.md "Agent avatars": where an agent is named,
  * its avatar comes first), a workflow's icon, or, for "All agents and workflows", the generic agent glyph.
  */
-export function WhatRanIcon({ what }: { what: Pick<WhatRan, "kind" | "id" | "robotSeed" | "pictureFileId"> | null }) {
-  if (what?.kind === "agent") return <AgentRobotAvatar agentId={what.id} robotSeed={what.robotSeed} pictureFileId={what.pictureFileId} size={16} />;
+export function WhatRanIcon({ what }: { what: Pick<WhatRan, "kind" | "id" | "robotSeed" | "pictureFileId" | "robotPending"> | null }) {
+  if (what?.kind === "agent") return <AgentRobotAvatar agentId={what.id} robotSeed={what.robotSeed} pictureFileId={what.pictureFileId} pending={what.robotPending} size={16} />;
   return what?.kind === "workflow" ? <Workflow aria-hidden /> : <Bot aria-hidden />;
 }
 

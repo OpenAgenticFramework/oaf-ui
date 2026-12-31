@@ -59,6 +59,7 @@ import {
   filtersOf,
   KIND_CHOICES,
   NO_FILTERS,
+  rememberRunsAddress,
   RUNS_PATH,
   STATUS_CHOICES,
   TIME_WINDOWS,
@@ -115,13 +116,20 @@ export function AgentName({ agentId }: { agentId: string }) {
 
 /**
  * What ran as the address named it, by id alone: named, and drawn, from the agents and workflows the person may
- * read; "An agent you can't see" or "A workflow you can't see" when it is not among them; no name while they load.
+ * read; "An agent you can't see" or "A workflow you can't see" when it is not among them. While they load it reads
+ * "Loading…" and the robot waits (`pending`), so nothing asks for the agent by id.
  */
 function namedFromReadable(what: WhatRan, readable: ReturnType<typeof useReadable>, t: ReturnType<typeof useT>): WhatRan {
   const unseen = what.kind === "agent" ? t("runs.trace.agent_unnamed") : t("runs.list_v1.what_ran_unseen_workflow");
-  const name = readableName(readable, what) ?? (readable === undefined ? "" : unseen);
+  const name = readableName(readable, what) ?? (readable === undefined ? t("shell.loading") : unseen);
   if (what.kind === "workflow") return { ...what, name };
-  return { ...what, name, robotSeed: readableSeed(readable, what.id) ?? null, pictureFileId: readablePicture(readable, what.id) ?? null };
+  return {
+    ...what,
+    name,
+    robotSeed: readableSeed(readable, what.id) ?? null,
+    pictureFileId: readablePicture(readable, what.id) ?? null,
+    robotPending: readable === undefined,
+  };
 }
 
 /**
@@ -168,6 +176,10 @@ export function RunsTable({
   useEffect(() => {
     if (keepInAddress) writeFilters({ status, kind, who, what: whatKind && whatId ? { kind: whatKind, id: whatId } : null, started });
   }, [keepInAddress, status, kind, who, whatKind, whatId, started]);
+  // After every change, `since` included: a run page's way back ("Runs") comes to this address.
+  useEffect(() => {
+    if (keepInAddress) rememberRunsAddress();
+  });
   // Back or Forward to another address of this screen: its filters are the list's now (`since` is followed above).
   useEffect(() => {
     if (!keepInAddress) return;

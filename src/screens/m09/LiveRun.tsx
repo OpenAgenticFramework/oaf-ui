@@ -60,6 +60,7 @@ import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } 
 import { RunNeedsYou } from "./PendingActionInline";
 import { runStateWords, timedOutWords, useRunLine, type LineNews } from "./runLine";
 import type { StartView } from "./startCancel";
+import { runsListHref } from "./runsFilters";
 
 addCatalogue(liveRunWords);
 
@@ -174,7 +175,7 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS, cancel }: { slowAfter
                 {t("runs.live.start_cancel.check_again")}
               </Button>
             )}
-            <Link href="/runs" className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+            <Link href={runsListHref()} className="text-sm font-medium text-accent underline-offset-4 hover:underline">
               {t("runs.live.start_cancel.open_runs")}
             </Link>
           </div>
