@@ -230,7 +230,7 @@ function RunCanvasBody(props: Omit<Parameters<typeof RunCanvas>[0], "steps">) {
       <div className="flex min-h-[52px] flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-2 ps-inset-md pe-inset-sm">
         {props.heading}
         <span className="flex-1" />
-        <div role="group" aria-label={t("runs.workflow.view_label")} className="flex gap-2">
+        <div role="group" aria-label={t("runs.workflow.view_label")} className="flex flex-wrap gap-2">
           <Button size="sm" variant={view === "drawing" ? "primary" : "secondary"} aria-pressed={view === "drawing"} onClick={() => setView("drawing")}>
             {t("runs.workflow.view_drawing")}
           </Button>

@@ -141,8 +141,8 @@ export function RunIoRows({ input, result }: { input: IoRow; result: IoRow }) {
       <dd className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-nowrap">
         {"wait" in r ? (
           <span className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted" data-testid={`${testId}-wait`}>
-            <CircleDashed aria-hidden className="size-icon-sm flex-none" />
-            {r.wait}
+            <CircleDashed aria-hidden data-drop-icon="" className="size-icon-sm flex-none" />
+            <span className="min-w-0 wrap-anywhere">{r.wait}</span>
           </span>
         ) : (
           <>
