@@ -29,7 +29,7 @@
  * tabs were touched, and only the fields that changed are sent.
  */
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Hand, MessageSquare, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, CircleCheck, Hand, MessageSquare, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
 import { memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -44,6 +44,7 @@ import { AGENT_DIRECTORY_KEY, AGENT_ROBOT_KEY, AgentRobotAvatar, useAgentDirecto
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useResendsWhenBack } from "../../ds/patterns/offlineResend";
 import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -190,6 +191,8 @@ export default function AgentProfile({
   const [startAsked, setStartAsked] = useState(() => new URLSearchParams(window.location.search).get("start") === "run");
   // Why a Run asked for from elsewhere could not be done here; shown once as a notice.
   const [startRefused, setStartRefused] = useState<{ why: "role" | "unpublished"; name: string } | null>(null);
+  // The version a publish on this page just made (oaf-ui#364): said once in the head until the next action.
+  const [publishedNotice, setPublishedNotice] = useState<number | null>(null);
   const toast = useToastIfProvided();
   const refusalShown = useRef<typeof startRefused>(null);
   useEffect(() => {
@@ -698,6 +701,8 @@ export default function AgentProfile({
   const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
   const holderName = readOnlyHolder === null ? null : readOnlyHolder === me.user_id ? me.name : names.data?.get(readOnlyHolder);
   const unpublished = hasUnpublishedChanges(agent);
+  // A change made after the publish (the assistant's, someone else's) is the next action too.
+  if (publishedNotice !== null && (unpublished || agent.current_version !== publishedNotice)) setPublishedNotice(null);
   // The tabs show the live version of a published agent, except while its next version is edited or
   // differs from it: then they show the draft, which is what Edit changes and Publish makes live.
   const shownVersion = published && !canType && !unpublished ? version.data : undefined;
@@ -856,11 +861,12 @@ export default function AgentProfile({
   const draftShown = holding || ((!published || unpublished || (canvas && dirty)) && !heldByOther);
   // Publish follows its own entry, the lock holder's too: holding the lock takes edit, not publish.
   const canPublish = allowed.publish && (holding || offerEdit);
-  const onPublished = async () => {
+  const onPublished = async (madeVersion: number) => {
     dropEdit();
     // A publish ends the edit, the next version's as a first one's: the lock is given back.
     if (holding) lock.release();
     await reload();
+    setPublishedNotice(madeVersion);
     // After a publish the agent goes back to its conversation (proposal v1 section 3.3).
     if (!liveFill) setTabRequest({ tab: "chat", at: Date.now() });
   };
@@ -895,6 +901,7 @@ export default function AgentProfile({
   const mayRun = published && agent.current_version != null && allowed.run;
   const runName = t("agents.profile.run_title", { name: agent.name });
   const askChat = (target: FocusRequest["target"]) => {
+    setPublishedNotice(null);
     setFocusRequest((last) => ({ target, at: (last?.at ?? 0) + 1 }));
     setTabRequest((last) => ({ tab: "chat", at: (last?.at ?? 0) + 1 }));
   };
@@ -931,7 +938,10 @@ export default function AgentProfile({
       accessibleName={runName}
       openRequest={formOpen}
       onMessageRun={() => askChat("published")}
-      onStarted={(started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 }))}
+      onStarted={(started) => {
+        setPublishedNotice(null);
+        setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 }));
+      }}
     />
   ));
   // A draft that was never published (or is stopped) has nothing to Run: Try runs the draft in Chat instead, beside
@@ -986,7 +996,18 @@ export default function AgentProfile({
     );
     const below = (saving || published || headActions) && (
       <>
-        {saving ? (
+        {/* The publish notice (oaf-ui#364): one polite live region, in the page before the publish, so the version is
+            announced once as it arrives; the focus stays where the publish left it (the heading, #366). It stands in
+            for the line below until the next action: Edit, Run, a change, another publish or leaving the page. */}
+        <span role="status" data-testid="published-notice" className="oaf-panel-head__notice inline-flex items-center gap-inline-sm text-sm text-fg empty:hidden">
+          {publishedNotice !== null && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
+              {t("agent_page.published_notice", { version: publishedNotice })}
+            </>
+          )}
+        </span>
+        {publishedNotice !== null ? null : saving ? (
           <SaveIndicator
             status={state}
             idle={t(published ? (unpublished ? "agent_page.flag_unpublished_long" : "agent_page.save_state_saved") : tryButton ? "agent_page.save_state_draft_try" : "agent_page.save_state_draft")}
@@ -1038,6 +1059,8 @@ export default function AgentProfile({
         sectionRequest={sectionRequest}
         onTabChange={(next, previous) => {
           if (next === "chat") setFromEdit(previous === "edit");
+          // Edit is the next action: the publish notice has been seen.
+          if (next === "edit") setPublishedNotice(null);
           // Leaving Edit writes what is pending (section 3.4: on leaving the field).
           if (previous === "edit") void autosave.flush();
         }}

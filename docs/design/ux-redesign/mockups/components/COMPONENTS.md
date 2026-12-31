@@ -176,8 +176,8 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
 - Use `--static` for in-flow mockups.
 
 ## Toast · `.oaf-toast` in `.oaf-toast-region`
-Confirms something that already happened and is no longer visible ("Version 3 published", "Agent
-copied as a draft").
+Confirms something that already happened and is no longer visible ("Agent copied as a draft").
+A publish is not a toast: its page stays in view, so it is said in that page's InlineStatus (below).
 - One region per page, `role="status" aria-live="polite"`, **mounted empty**; toasts are inserted into it.
 - `data-tone="success|info|warning|danger"` colours the icon only. A toast may carry **one** action
   (Open, Undo, Try again) and has a close button (`data-dismiss`).
@@ -191,6 +191,11 @@ A live region for one surface: the autosave indicator, or "Run started".
 - Autosave copy: "Saving…" → "Saved · 5 s ago" → "Not saved · Retrying…" → "Couldn’t save"
   → "Needs you · 1 change to confirm" (a field that waits for an explicit confirmation).
 - Do not announce every tick of a counter; announce state changes only.
+- **After a publish** (agent page oaf-ui#364, workflow tests panel): "Published as version 3." with the
+  success icon, in the head's second row next to the badge. No timer (HIG `accessibility.md`, "Minimize use
+  of time-boxed interface elements"): it stays until the next action (Edit, Run, a change, another publish,
+  leaving the page), then the row's usual line comes back. Mounted empty before the publish, so the
+  version is announced once; the focus stays where the publish left it.
 
 ## Skeleton · `.oaf-skeleton`
 Use it only for the **first** load of content with a known shape (lists, run page). Variants: default
