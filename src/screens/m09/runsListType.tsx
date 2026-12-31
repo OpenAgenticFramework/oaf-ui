@@ -37,7 +37,7 @@ export function RunTypeLabel({ type }: { type: RunType }) {
   const t = useT();
   const Icon = ICON[type];
   return (
-    <span data-testid="run-type" data-type={type} className="inline-flex items-center gap-inline-xs whitespace-nowrap text-fg">
+    <span data-testid="run-type" data-type={type} className="inline-flex items-center gap-inline-xs @min-[600px]:whitespace-nowrap text-fg">
       <Icon aria-hidden className="size-icon-sm shrink-0 text-fg-muted" />
       {t(`runs.list_v1.type.${type}`)}
     </span>
