@@ -45,7 +45,7 @@ test("an_agent_with_no_declared_input_is_run_from_its_chat_and_links_to_the_run"
   await expect(chat.getByTestId("chat-memory")).toBeVisible();
   const box = chat.getByLabel("Your message");
   await box.fill("Today's top stories");
-  await box.press("ControlOrMeta+Enter");
+  await box.press("Enter");
   const turn = chat.getByTestId("chat-turn");
   await expect(turn).toContainText("Today's top stories");
   const live = turn.getByTestId("live-run");

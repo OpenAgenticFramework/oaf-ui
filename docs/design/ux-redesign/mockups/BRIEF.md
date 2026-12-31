@@ -52,4 +52,4 @@ Run flow:
 - R4 mobile: R1 and C5 must work at 390 px (pending approval pinned above the composer).
 
 ## Accessibility contract (§7)
-One h1 per view; focus visible; live regions mounted empty then updated; disabled controls state their reason (`aria-describedby`); required fields marked; targets ≥ 24 px (44 px on mobile); keyboard shortcuts ⌘K, ⌘/Ctrl+Enter, Esc shown where relevant; never colour alone for status.
+One h1 per view; focus visible; live regions mounted empty then updated; disabled controls state their reason (`aria-describedby`); required fields marked; targets ≥ 24 px (44 px on mobile); keyboard shortcuts ⌘K, ⌘/Ctrl+Enter on a main action, Enter to send in a chat box (Shift+Enter adds a line), Esc shown where relevant; never colour alone for status.

@@ -300,11 +300,11 @@ const pubComposer = (P) => `
                   <div class="oaf-composer-dock">
                     <form class="oaf-composer" aria-label="Message Daily news">
                       <label class="oaf-sr-only" for="${P}-msg-pub">Message</label>
-                      <textarea class="oaf-composer__input" id="${P}-msg-pub" rows="2" placeholder="Write a message…" aria-keyshortcuts="Meta+Enter Control+Enter"></textarea>
+                      <textarea class="oaf-composer__input" id="${P}-msg-pub" rows="2" placeholder="Write a message…" aria-keyshortcuts="Enter Meta+Enter Control+Enter"></textarea>
                       <div class="oaf-composer__bar">
                         <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Attach file">${ic("paperclip")}</button>
                         <span class="oaf-composer__context">To: Published v3</span>
-                        <span class="oaf-composer__hint"><kbd class="oaf-kbd">⌘⏎</kbd> Send</span>
+                        <span class="oaf-composer__hint"><kbd class="oaf-kbd">⏎</kbd> Send · <kbd class="oaf-kbd">⇧⏎</kbd> New line</span>
                         <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Send" aria-disabled="true" aria-describedby="${P}-msg-pub-why">${ic("arrow-up")}</button>
                         <span class="oaf-sr-only" id="${P}-msg-pub-why">Write a message to send it.</span>
                       </div>
