@@ -38,7 +38,8 @@ const SPECIMEN = `
 
 async function specimen(page: Page, theme: "light" | "dark") {
   await page.goto(`/ds-gallery.html?theme=${theme}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible();
+  // The whole gallery is the heaviest page to load: on a slower CI runner it takes longer than the default 5 s.
+  await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible({ timeout: 15_000 });
   await inTheme(page, theme);
   await page.evaluate((html) => document.body.insertAdjacentHTML("afterbegin", html), SPECIMEN);
   await expect(page.locator("#fb-specimen")).toBeVisible();
