@@ -11,6 +11,7 @@
  * approved by the person on a card in the conversation. `window.__oafAgentAssistantCalls()` is every
  * API call its run made.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled, openSection } from "./helpers";
 import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, expectRequestReadable, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
@@ -168,6 +169,16 @@ test("missing_connection_pauses_and_shows_inline_setup", async ({ page }) => {
   await expect(panel(page).getByTestId("inline-connection-setup")).toHaveCount(0);
   await expect(card(page)).toContainText("Test Build an agent called");
   expect((await calls(page)).map((c) => c.tool)).toContain("agents.add_tool");
+});
+
+test("the builder skips no heading level while it waits for a connection (axe heading-order, oaf-ui#167)", async ({ page }) => {
+  await visit(page);
+  await build(page, INBOX, "Inbox sorter");
+  await expect(panel(page).getByTestId("inline-connection-setup")).toBeVisible();
+  await settled(page);
+  const result = await new AxeBuilder({ page }).withRules(["heading-order"]).analyze();
+  expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  await expect(panel(page).getByRole("heading", { level: 2, name: "Connect an account" })).toBeVisible();
 });
 
 test("the connection card picks up a focus left on nothing, and a refusal keeps it", async ({ page }) => {

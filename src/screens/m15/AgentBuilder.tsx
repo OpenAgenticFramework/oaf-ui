@@ -340,7 +340,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
 
   const cards = connection ? (
-    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
   ) : (
     requests.map((action) => (
       <ApprovalCard

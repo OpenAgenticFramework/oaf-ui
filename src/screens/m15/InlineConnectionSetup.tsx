@@ -32,11 +32,13 @@ import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 
 addCatalogue(words);
 
-export default function InlineConnectionSetup({ action, onAnswered }: { action: PendingAction; onAnswered?(): void }) {
+export default function InlineConnectionSetup({ action, onAnswered, level }: { action: PendingAction; onAnswered?(): void; level: 2 | 3 }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   const kind = connectionKindOf(action)!;
+  /** The card title: an h2 straight under a builder panel's h1, an h3 under a page section's h2. */
+  const Title = level === 2 ? "h2" : "h3";
   /** The answer being sent, if any: its button is busy, the other says why it waits. */
   const [busy, setBusy] = useState<"approve" | "reject" | false>(false);
   const [notConnected, setNotConnected] = useState(false);
@@ -70,10 +72,10 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
 
   return (
     <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border border-border-strong bg-surface p-3">
-      <h3 id={`connection-${action.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+      <Title id={`connection-${action.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
         <Plug aria-hidden className="size-4" />
         {t("connection_form.title")}
-      </h3>
+      </Title>
       {/* The wait in the Needs you look, as on the approval card: the solid pill, never a coloured edge. */}
       <p data-testid="connection-waiting" className="inline-flex flex-wrap items-center gap-inline-sm text-xs text-fg-muted">
         <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} />
