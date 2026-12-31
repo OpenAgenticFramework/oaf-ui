@@ -13,6 +13,7 @@ import { Page } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { BlockedState, CopyLinkButton } from "../../shell/Blocked";
 import { Link } from "../../shell/router";
+import { runsListHref } from "../m09/runsFilters";
 
 export type UnavailableKind = "agent" | "workflow" | "run" | "pending_action";
 
@@ -48,7 +49,7 @@ export function DefinitionUnavailable({ kind }: { kind: UnavailableKind }) {
         actions={
           <>
             <Button asChild size="sm">
-              <Link href={list.href}>
+              <Link href={kind === "run" ? runsListHref() : list.href}>
                 <ArrowLeft aria-hidden />
                 {t(list.back)}
               </Link>
