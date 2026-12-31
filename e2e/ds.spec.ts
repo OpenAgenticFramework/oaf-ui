@@ -209,28 +209,55 @@ test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
 
 // TOKENS.md "Type": the phone step (iOS default Dynamic Type sizes under 600 px), field text never under 16 px on a
 // phone, and every role following the browser's text size (rem).
-test("type: the phone step, field text and 200 % text", async ({ page }) => {
-  const sizes = () =>
-    page.evaluate(() => {
+test("type: the phone step, field text and 200 % text", async ({ page, browserName }) => {
+  const sizes = async () => {
+    const all = await page.evaluate(() => {
       document.getElementById("type-probe")?.remove();
       const box = document.createElement("div");
       box.id = "type-probe";
-      // A view passing a smaller class to a DS field: the floor still holds on a phone. The field is a textarea because
-      // Firefox never draws a one-line input's line under the font's own height (23 px here), whatever the rule says.
+      // A view passing a smaller class to a DS field: the floor still holds on a phone, for a textarea and a one-line
+      // input alike. Firefox never draws a one-line input's line under the font's own height (23 px here), whatever the
+      // rule says, so there only the textarea is measured.
       box.innerHTML = `<p class="text-caption">c</p><p class="text-ui">u</p><p class="text-body">b</p><p class="text-title">t</p>
-        <p class="text-heading">h</p><p class="text-display">d</p><textarea aria-label="probe" class="oaf-field-text text-caption"></textarea>`;
+        <p class="text-heading">h</p><p class="text-display">d</p><textarea aria-label="probe" class="oaf-field-text text-caption"></textarea>
+        <input aria-label="probe input" class="oaf-field-text text-caption" />`;
       document.body.append(box);
       const px = (el: Element) => [parseFloat(getComputedStyle(el).fontSize), parseFloat(getComputedStyle(el).lineHeight)];
       return [...box.children].map(px);
     });
+    return browserName === "firefox" ? all.slice(0, -1) : all;
+  };
+  /** The roles, then the textarea, then (not in Firefox) the input: both fields read as `field`. */
+  const withFields = (roles: number[][], field: number[]) => [...roles, field, ...(browserName === "firefox" ? [] : [field])];
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   // desktop: caption, ui, body, title, heading, display, then a field that was handed text-caption
-  expect(await sizes()).toEqual([[12, 16], [14, 20], [16, 24], [18, 26], [22, 28], [28, 34], [12, 16]]);
+  expect(await sizes()).toEqual(withFields([[12, 16], [14, 20], [16, 24], [18, 26], [22, 28], [28, 34]], [12, 16]));
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await sizes()).toEqual([[12, 16], [17, 22], [17, 22], [20, 25], [22, 28], [28, 34], [17, 22]]);
+  expect(await sizes()).toEqual(withFields([[12, 16], [17, 22], [17, 22], [20, 25], [22, 28], [28, 34]], [17, 22]));
   // 200 % text: every role doubles, so the hierarchy keeps its steps.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addStyleTag({ content: "html { font-size: 200% }" });
-  expect(await sizes()).toEqual([[24, 32], [28, 40], [32, 48], [36, 52], [44, 56], [56, 68], [24, 32]]);
+  expect(await sizes()).toEqual(withFields([[24, 32], [28, 40], [32, 48], [36, 52], [44, 56], [56, 68]], [24, 32]));
+});
+
+// A stacked card's title wraps beside its status (`table.css`, `td[data-slot="title"]`): never cut, never pushing the card wider.
+test("a stacked table's long title wraps inside its card at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const table = page.getByRole("table", { name: "Recent runs, stacked" });
+  await table.scrollIntoViewIfNeeded();
+  const title = table.locator('td[data-slot="title"]').first();
+  // One unbroken word longer than the card: only wrapping anywhere keeps it inside.
+  await title.evaluate((el) => {
+    el.textContent = "Weeklysupplierinvoicereconciliationforthenorthernwarehouses";
+  });
+  const seen = await title.evaluate((el) => {
+    const row = el.closest("tr")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { overflow: el.scrollWidth - el.clientWidth, inside: box.right <= row.right + 1, lines: Math.round(box.height / parseFloat(getComputedStyle(el).lineHeight)) };
+  });
+  expect(seen.overflow).toBeLessThanOrEqual(0);
+  expect(seen.inside).toBe(true);
+  expect(seen.lines).toBeGreaterThan(1);
 });

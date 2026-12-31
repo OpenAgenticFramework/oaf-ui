@@ -131,9 +131,10 @@ test.describe("with a fine pointer", () => {
     await expect(items.first()).toBeVisible();
     for (const h of await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
     await page.keyboard.press("Escape");
+    // The gallery shows the Tabs example: the check never passes with no tab to measure.
     const tabs = page.getByRole("tab");
-    if ((await tabs.count()) > 0)
-      for (const h of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+    expect(await tabs.count()).toBeGreaterThan(0);
+    for (const h of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
   });
 
   test("the design system's compact controls take the pointer over a full 44x44 region", async ({ page }) => {

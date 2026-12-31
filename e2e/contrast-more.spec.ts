@@ -150,6 +150,35 @@ test.describe("forced colours", () => {
     expect(await active.evaluate((el) => getComputedStyle(el).color)).toBe(await systemColour(page, "HighlightText"));
   });
 
+  test("a pressed toggle keeps a Highlight outline, and the current step's row in the outline a Highlight edge", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${GALLERY}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    const { past } = await page.evaluate(() => (window as unknown as { __oafWorkflowRuns: { past: string } }).__oafWorkflowRuns);
+    await page.goto(`${GALLERY}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${past}`)}`);
+    const canvas = page.getByTestId("run-canvas");
+    await expect(canvas.locator('[data-node="notify"][data-state]')).toBeVisible({ timeout: 15_000 });
+    // The step chosen on the drawing is the current one in the list view too (`aria-current`).
+    await canvas.locator('[data-node="notify"][data-state]').click();
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await list.click();
+    await expect(list).toHaveAttribute("aria-pressed", "true");
+    // Not focused: the focus ring would be the outline then.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    // The pressed one has an outline and the other none (the browser repaints an outline's colour in this mode, so
+    // the line itself is what is checked).
+    const highlight = await systemColour(page, "Highlight");
+    const outline = (el: HTMLElement) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineWidth];
+    expect(await list.evaluate(outline)).toEqual(["solid", "1px"]);
+    const drawing = page.getByRole("button", { name: "Drawing", exact: true });
+    expect((await drawing.evaluate(outline))[0]).toBe("none");
+    const row = page.locator('li[data-node="notify"]');
+    await expect(row).toHaveAttribute("aria-current", "true");
+    expect(await row.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(highlight);
+    const other = page.locator('li[data-node="intake"]');
+    expect(await other.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(highlight);
+  });
+
   test("the panel's tab row keeps its rule and the selected tab its bar", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${GALLERY}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent`);

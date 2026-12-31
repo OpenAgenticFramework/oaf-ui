@@ -202,7 +202,9 @@ test("a panel tab's focus ring is whole inside the scrolling tab row at 1440", a
   const tab = page.locator('.oaf-panel-tab[data-state="active"]').first();
   await expect(tab).toBeVisible();
   // The row scrolls sideways at this width, so it clips anything drawn outside a tab.
-  expect(await page.locator(".oaf-panel-tabs").first().evaluate((el) => getComputedStyle(el).overflowY)).toBe("hidden");
+  // Sideways only: tabs that outgrow the panel (large text) scroll instead of running into each other.
+  const scroll = await page.locator(".oaf-panel-tabs").first().evaluate((el) => [getComputedStyle(el).overflowX, getComputedStyle(el).overflowY]);
+  expect(scroll).toEqual(["auto", "hidden"]);
   // Focus with no pointer used yet: the browser marks it as keyboard focus (`:focus-visible`).
   await tab.focus();
   await expect(tab).toBeFocused();
