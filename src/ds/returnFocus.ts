@@ -14,14 +14,25 @@ export function returnFocus(opener: HTMLElement | null): void {
     opener.focus();
     return;
   }
-  const heading = document.querySelector<HTMLElement>("#main h1") ?? document.querySelector<HTMLElement>("h1");
-  if (heading) {
-    // Focusable from code only: the heading is not a stop in the tab order.
+  if (focusPageHeading()) return;
+  document.querySelector<HTMLElement>("#main")?.focus();
+}
+
+/**
+ * Puts the focus on the page's heading (`#main h1`, else the first h1 anywhere) and says whether it landed. The
+ * heading is focusable from code only: it is not a stop in the tab order. Shared by a dialog's action that took its
+ * opener away and by the shell after a route change (oaf-ui#95), where a screen reader announces the new page's
+ * title. A heading the page keeps hidden (the previous page's, while the next one's code loads) cannot take the
+ * focus, so it does not count: the answer is false until a visible one is there.
+ */
+export function focusPageHeading(): boolean {
+  const headings = document.querySelectorAll<HTMLElement>("#main h1");
+  for (const heading of headings.length > 0 ? headings : document.querySelectorAll<HTMLElement>("h1")) {
     if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
     heading.focus();
-    return;
+    if (document.activeElement === heading) return true;
   }
-  document.querySelector<HTMLElement>("#main")?.focus();
+  return false;
 }
 
 /** Whether nothing has the focus: it fell to the body when what had it left the page. */

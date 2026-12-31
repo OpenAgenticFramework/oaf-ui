@@ -24,6 +24,7 @@ import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
 import { RouteFallback } from "../ds/patterns/Loading";
 import { OfflineBanner } from "../ds/patterns/OfflineBanner";
 import { cn } from "../ds/cn";
+import { focusPageHeading } from "../ds/returnFocus";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
 import { lazyRoute } from "../lazyRoute";
@@ -118,6 +119,7 @@ function useRail(): [boolean, (rail: boolean) => void] {
 function ShellFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const path = usePath();
+  useFocusHeadingOnRoute(path);
   const { me } = useSession();
   // The drawer's workspace switcher reads the memberships. Below the dock width and on immersive pages the
   // drawer is drawn only when opened, so the shell reads them here, with the person and the workspace: a
@@ -132,8 +134,18 @@ function ShellFrame({ children }: { children: ReactNode }) {
   // to keep in step with the address.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const open = openedOn === path;
-  const setOpen = (next: boolean) => setOpenedOn(next ? path : null);
   const floatRef = useRef<HTMLButtonElement>(null);
+  // Set when a link in the drawer was followed; read when an overlay drawer has closed. A drawer opened again starts clean
+  // (a link followed in the docked drawer closes no dialog, so nothing has read the flag).
+  const followed = useRef(false);
+  const setOpen = (next: boolean) => {
+    if (next) followed.current = false;
+    setOpenedOn(next ? path : null);
+  };
+  const onNavigate = () => {
+    followed.current = true;
+    setOpen(false);
+  };
   const mode = immersive ? "immersive" : docked ? (rail ? "rail" : "expanded") : "overlay";
 
   return (
@@ -166,11 +178,19 @@ function ShellFrame({ children }: { children: ReactNode }) {
           onOpenChange={setOpen}
           labels={{ close: t("nav.close_menu") }}
           ribbon={immersive ? { label: t("nav.menu") } : undefined}
-          returnFocus={immersive ? undefined : () => floatRef.current}
+          returnFocus={() => {
+            // Closed by a followed link: the new page's heading takes the focus, not the button that opened the drawer.
+            if (followed.current) {
+              followed.current = false;
+              focusPageHeading();
+              return false;
+            }
+            return immersive ? undefined : floatRef.current;
+          }}
           className={docked ? "h-full" : undefined}
-          header={<DrawerHead docked={docked} rail={asRail} onRailChange={setRail} onNavigate={() => setOpen(false)} />}
+          header={<DrawerHead docked={docked} rail={asRail} onRailChange={setRail} onNavigate={onNavigate} />}
         >
-          <DrawerBody rail={asRail} onNavigate={() => setOpen(false)} onLanguage={setLanguage} />
+          <DrawerBody rail={asRail} onNavigate={onNavigate} onLanguage={setLanguage} />
         </NavDrawer>
       </div>
       <main id="main" tabIndex={-1} className="oaf-shell-main relative min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
@@ -188,6 +208,51 @@ function ShellFrame({ children }: { children: ReactNode }) {
       </main>
     </div>
   );
+}
+
+/** How long a page that loads its code or its first read may take to draw its heading before the focus settles on the page area. */
+const HEADING_WAIT_MS = 5_000;
+
+/**
+ * After a route change the focus goes to the new page's h1, so a keyboard user starts the page from its top and a
+ * screen reader announces its title (oaf-ui#95, WCAG 2.4.3). Not on the first load, which keeps the browser's own
+ * start (and the skip link as the first stop). A page whose code or first read is still loading has no h1 yet: the
+ * shell watches the page area until it draws one, and settles on the page area itself after `HEADING_WAIT_MS`.
+ * Any other focus change meanwhile (the person's Tab or click, the page's own error notice) ends the wait.
+ */
+function useFocusHeadingOnRoute(path: string) {
+  const previous = useRef(path);
+  useEffect(() => {
+    if (previous.current === path) return;
+    previous.current = path;
+    const main = document.getElementById("main");
+    if (!main) return;
+    // Anything else that takes the focus while the page loads (the person's Tab or click, the page's own error
+    // notice) has chosen where it goes: the wait ends and the focus is left there.
+    // (The overlay drawer closing moves it inside its own dialog: not a choice of the person's.)
+    const taken = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest('[role="dialog"]'))) stop();
+    };
+    const stop = () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", taken);
+      window.clearTimeout(timer);
+    };
+    const settle = () => {
+      if (focusPageHeading()) stop();
+    };
+    const observer = new MutationObserver(settle);
+    const timer = window.setTimeout(() => {
+      // No focus change since the route changed (any would have ended the wait), and still no heading.
+      stop();
+      main.focus();
+    }, HEADING_WAIT_MS);
+    // A page kept hidden while the next one loads is shown again by a style change, not by a new node.
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "hidden"] });
+    document.addEventListener("focusin", taken);
+    settle();
+    return stop;
+  }, [path]);
 }
 
 /**

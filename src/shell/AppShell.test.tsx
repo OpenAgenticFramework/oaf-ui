@@ -113,7 +113,18 @@ test("below 1024 px the floating menu button opens the drawer as a dialog, and a
   await user.click(within(dialog).getByRole("link", { name: "Runs" }));
   expect(window.location.pathname).toBe("/runs");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  // Focus goes back to the button that opened it.
+  // A followed link is a route change: the focus goes to the page's heading, not back to the button (oaf-ui#95).
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Page" })).toHaveFocus());
+});
+
+test("below 1024 px closing the drawer without following a link puts the focus back on the button that opened it", async () => {
+  viewport(800);
+  await shell(new FakeApi(), "/agents");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  await screen.findByRole("dialog", { name: "Main navigation" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus());
 });
 
