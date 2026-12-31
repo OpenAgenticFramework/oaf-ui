@@ -10,17 +10,18 @@
  * claims "the setup link went out as a setup link and nothing else", "the password went out once"
  * and "no second master key was created" can be settled.
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import jsQR from "jsqr";
 import { beforeEach, expect, test } from "vitest";
-import { Routes } from "../../App";
+import { Providers, Routes } from "../../App";
 import { errorResponse, FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderScreen, renderSignedIn } from "../harness";
 import { backupBody } from "./MasterKeyStep";
+import { StepUpPrompt } from "../../shell/StepUpPrompt";
 import SetupWizard from "./SetupWizard";
 import { forgetSetupToken, SETUP_KEY } from "./setup";
 
@@ -652,13 +653,16 @@ test("a cancelled code prompt leaves step 4 open, and the retry does not save th
   const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
-  // The refusal is said, the step is still open, and the provider that passed is offered.
+  // The refusal is said, the step is still open, and the provider that passed is the way on: the form
+  // closes, and its focus goes to that button rather than to the body.
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(fake.setupSteps[4]).toBe("pending");
   expect(screen.getByText("Local Ollama is already connected and passed its test.")).toBeVisible();
+  const useIt = screen.getByRole("button", { name: "Use Local Ollama and continue" });
+  await waitFor(() => expect(useIt).toHaveFocus());
+  expect(screen.queryByRole("button", { name: "Connect and test" })).toBeNull();
 
-  // The form's own button again: it records the step with the saved provider, after a code.
-  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  await user.click(useIt);
   const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
   await user.type(within(again).getByLabelText("Code"), FAKE_STEP_UP_CODE);
   await user.click(within(again).getByRole("button", { name: "Confirm" }));
@@ -666,6 +670,55 @@ test("a cancelled code prompt leaves step 4 open, and the retry does not save th
   await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
   expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
   expect(fake.providers.map((x) => [x.name, x.status])).toEqual([["Local Ollama", "ok"]]);
+});
+
+test("after a reload, the saved provider is the way on, and the same provider sent again is not saved twice", async () => {
+  // The issue's route: the provider passed, step 4 was refused, and the page was opened again.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.stepUpDone = false;
+  const first = await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+  await connectOllama(user);
+  await user.click(within(await screen.findByRole("dialog", { name: "Confirm it's you" })).getByRole("button", { name: "Cancel" }));
+  await screen.findByRole("button", { name: "Use Local Ollama and continue" });
+  first.unmount();
+
+  // A reload: a new page reads everything again.
+  provideQueryClient(fake, createQueryClient());
+  await renderSignedIn(fake, () => <SetupWizard />);
+  // The form is closed: the saved provider is offered, and another one is an explicit choice.
+  await screen.findByRole("button", { name: "Use Local Ollama and continue" });
+  expect(screen.queryByLabelText("Name")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Connect a different provider" }));
+  // The same provider typed again records the step with the one already saved.
+  await connectOllama(user);
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
+  expect(fake.providers).toHaveLength(1);
+});
+
+test("a different provider is connected only when asked for, and the step is recorded with it", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.failNext("POST", "/v1/setup/steps/4", 503, "service.unavailable");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+  await connectOllama(user);
+  await screen.findByRole("button", { name: "Use Local Ollama and continue" });
+
+  // Edits are made in a form the person opened on purpose, and what they typed is what is saved.
+  await user.click(screen.getByRole("button", { name: "Connect a different provider" }));
+  await user.type(screen.getByLabelText("Name"), "Office Ollama");
+  await user.type(screen.getByLabelText("Address"), "http://ollama.office:11434");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.requestsTo("/v1/providers", "POST").map((r) => (r.body as { name: string }).name)).toEqual(["Local Ollama", "Office Ollama"]);
 });
 
 test("a refused step 4 offers the provider it saved, and that button records the step without a second one", async () => {
@@ -683,6 +736,88 @@ test("a refused step 4 offers the provider it saved, and that button records the
   await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
   expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(1);
   expect(fake.providers).toHaveLength(1);
+});
+
+test("Escape on the code prompt gives the focus back to the button that asked", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.stepUpDone = false;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const skip = await screen.findByRole("button", { name: "Skip for now" });
+  await user.click(skip);
+  await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Skip for now" })).toHaveFocus());
+  expect(fake.setupSteps[5]).toBe("pending");
+});
+
+test("while a code is checked the prompt cannot be dismissed, and Cancel says why", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.stepUpDone = false;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const inner = fake.fetch;
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.url.endsWith("/v1/auth/step-up")) await held;
+    return inner(request);
+  };
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await user.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  await within(dialog).findByRole("button", { name: /Checking/ });
+
+  const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+  expect(cancel).toHaveAttribute("aria-disabled", "true");
+  await user.click(cancel);
+  expect(cancel).toHaveAccessibleDescription("Wait while the code is checked.");
+  await user.keyboard("{Escape}");
+  expect(within(dialog).queryByRole("button", { name: "Close" })).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Confirm it's you" })).toBeVisible();
+
+  release();
+  await waitFor(() => expect(fake.setupSteps[5]).toBe("skipped"));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull());
+});
+
+test("a prompt unmounted while it asks lets the next refusal ask again", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.stepUpDone = false;
+  const first = await renderSignedIn(fake, () => <StepUpPrompt />);
+  const skip = () =>
+    first.session.fetch(
+      new Request(`${fake.baseUrl}/v1/setup/steps/5`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state: "skipped" }) }),
+    );
+  const abandoned = skip();
+  await screen.findByRole("dialog", { name: "Confirm it's you" });
+  // The wizard leaves (in-app navigation) while the code is asked for.
+  first.unmount();
+  // Answered as a Cancel: the call comes back refused instead of waiting on a prompt that is gone.
+  const gone = await abandoned;
+  expect(((await gone.json()) as { error: { code: string } }).error.code).toBe("auth.step_up_required");
+
+  // A prompt mounted later answers the next refusal, rather than the session waiting on the old ask.
+  render(
+    <Providers session={first.session} queryClient={createQueryClient()}>
+      <StepUpPrompt />
+    </Providers>,
+  );
+  const next = skip();
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await userEvent.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  expect((await next).status).toBe(200);
+  expect(fake.setupSteps[5]).toBe("skipped");
 });
 
 test("the later steps ask for a code the same way: skipping step 5 with an expired second factor", async () => {

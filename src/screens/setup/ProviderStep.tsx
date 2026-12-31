@@ -29,13 +29,15 @@
  * the retry. **A provider that already passed is offered on arrival**: a reload between a passing
  * test and `completeSetupStep(4)` landing finds it, and one button records the step with it.
  *
- * **A refused step does not save the provider twice.** Recording the step can be refused after the
- * provider passed its test (a second factor that is no longer recent and a cancelled code prompt,
- * oaf-ui#265; the server briefly down). The passing provider is kept and offered as above, and a
- * second press of the form's button records the step with it instead of creating another copy.
+ * **A refused step does not save the provider twice** (oaf-ui#265). Recording the step can be refused
+ * after the provider passed its test (a second factor that is no longer recent and a cancelled code
+ * prompt; the server briefly down). Whenever a passing provider exists, the one this screen just saved
+ * or one found on arrival after a reload, the step offers it as the way on, and the form stays closed
+ * until the person explicitly asks to connect a different one. A form sent with the same kind, name and
+ * address as a passing keyless provider records the step with that one instead of creating a copy.
  */
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
@@ -64,8 +66,10 @@ export default function ProviderStep() {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** A provider this screen stored whose test was refused: it exists, the step is not done, and a retry replaces it. */
   const [refused, setRefused] = useState<{ id: string; name: string } | null>(null);
-  /** A provider this screen stored whose test passed while recording the step was refused: a retry records the step with it. */
-  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  /** A provider this screen stored whose test passed while recording the step was refused: it is the way on. */
+  const [saved, setSaved] = useState<Provider | null>(null);
+  /** The person chose to connect a different provider than the passing one offered. */
+  const [other, setOther] = useState(false);
   /** Providers already stored when the step was opened, for one that already passed its test. */
   const existing = useSuspenseQuery({
     queryKey: ["setup", "providers"],
@@ -79,7 +83,14 @@ export default function ProviderStep() {
     // Read once per arrival: what the step does after that is answered by the calls it makes.
     staleTime: Infinity,
   }).data;
-  const passing: Pick<Provider, "name"> | undefined = saved ?? existing.find((x) => x.status === "ok");
+  const passing: Provider | undefined = saved ?? existing.find((x) => x.status === "ok");
+  const formOpen = passing === undefined || other;
+  const useButton = useRef<HTMLButtonElement>(null);
+  // The form that held the focus closed when its provider was kept: the way on takes the focus, not the body.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (saved && (at === null || at === document.body)) useButton.current?.focus();
+  }, [saved]);
 
   const adoptPassing = async () => {
     setBusy(true);
@@ -103,8 +114,13 @@ export default function ProviderStep() {
     setActing("submit");
     setError(null);
     try {
-      if (saved !== null) {
-        // Saved and tested already: only the step is left to record.
+      // The same keyless provider as one that already passed: record the step with it, not a copy. A keyed
+      // one is never matched, since the key typed may be the change (it cannot be read back to compare).
+      const address = wantsBaseUrl ? baseUrl.trim() : null;
+      const same = wantsKey
+        ? undefined
+        : [saved, ...existing].find((x) => x !== null && x.status === "ok" && x.kind === kind && x.name === name.trim() && (x.base_url ?? null) === address);
+      if (same) {
         await completeStep(4, "done");
         return;
       }
@@ -130,8 +146,14 @@ export default function ProviderStep() {
         setError({ error: { code: data.test.error_code ?? "provider.unreachable", message: "", message_key: `errors.${data.test.error_code ?? "provider.unreachable"}`, details: {}, request_id: "" } });
         return;
       }
-      setSaved({ id: data.id, name: data.name });
-      await completeStep(4, "done");
+      try {
+        await completeStep(4, "done");
+      } catch (notRecorded) {
+        // Saved and passing, the step refused: this provider is now the way on, never a second copy.
+        setSaved(data);
+        setOther(false);
+        throw notRecorded;
+      }
     } catch (thrown) {
       // What was typed stays: a refusal should cost a correction, not a retype.
       setError(asErrorBody(thrown));
@@ -153,54 +175,73 @@ export default function ProviderStep() {
             <CircleCheck aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-success" />
             {t("setup.provider.already_passing", { name: passing.name })}
           </p>
-          <Button className="w-fit" busy={busy && acting === "adopt"} busyLabel={t("ds.busy.saving")} disabled={busy && acting !== "adopt"} onClick={() => void adoptPassing()}>
+          <Button ref={useButton} className="w-fit" busy={busy && acting === "adopt"} busyLabel={t("ds.busy.saving")} disabled={busy && acting !== "adopt"} onClick={() => void adoptPassing()}>
             {t("setup.provider.use_existing", { name: passing.name })}
           </Button>
         </div>
       )}
-      <Form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready && !busy) void submit();
-        }}
-      >
-        <Field label={t("connections.provider_form.kind")}>
-          {(p) => (
-            <Select value={kind} onValueChange={(v) => setKind(v as ProviderKind)}>
-              <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {OFFERED_KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {t(`connections.provider_form.kind_${k}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </Field>
-        <Field label={t("connections.provider_form.name")} description={t("connections.provider_form.name_hint")}>
-          {(p) => <Input {...p} autoComplete="off" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        {wantsBaseUrl && (
-          <Field label={t("connections.provider_form.base_url")} description={t("setup.provider.base_url_hint")}>
-            {(p) => <Input {...p} inputMode="url" autoComplete="off" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />}
-          </Field>
-        )}
-        {wantsKey ? (
-          <Field label={t("connections.provider_form.key")} description={t("connections.provider_form.key_hint")}>
+      {!formOpen && (
+        <Button
+          variant="secondary"
+          className="w-fit"
+          disabled={busy}
+          onClick={() => {
+            // A different provider starts from an empty form, not from the one already saved.
+            setName("");
+            setBaseUrl("");
+            setKey("");
+            setError(null);
+            setOther(true);
+          }}
+        >
+          {t("setup.provider.other")}
+        </Button>
+      )}
+      {formOpen && (
+        <Form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready && !busy) void submit();
+          }}
+        >
+          <Field label={t("connections.provider_form.kind")}>
             {(p) => (
-              <Input {...p} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
+              <Select value={kind} onValueChange={(v) => setKind(v as ProviderKind)}>
+                <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {OFFERED_KINDS.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {t(`connections.provider_form.kind_${k}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
-        ) : (
-          <p className="text-sm text-fg-muted">{t("connections.provider_form.key_not_needed")}</p>
-        )}
-        <Button type="submit" busy={busy && acting === "submit"} busyLabel={t("ds.busy.testing")} disabled={(busy && acting !== "submit") || !ready}>
-          {t("setup.provider.submit")}
-        </Button>
-      </Form>
+          <Field label={t("connections.provider_form.name")} description={t("connections.provider_form.name_hint")}>
+            {(p) => <Input {...p} autoComplete="off" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+          {wantsBaseUrl && (
+            <Field label={t("connections.provider_form.base_url")} description={t("setup.provider.base_url_hint")}>
+              {(p) => <Input {...p} inputMode="url" autoComplete="off" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />}
+            </Field>
+          )}
+          {wantsKey ? (
+            <Field label={t("connections.provider_form.key")} description={t("connections.provider_form.key_hint")}>
+              {(p) => (
+                <Input {...p} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
+              )}
+            </Field>
+          ) : (
+            <p className="text-sm text-fg-muted">{t("connections.provider_form.key_not_needed")}</p>
+          )}
+          <Button type="submit" busy={busy && acting === "submit"} busyLabel={t("ds.busy.testing")} disabled={(busy && acting !== "submit") || !ready}>
+            {t("setup.provider.submit")}
+          </Button>
+        </Form>
+      )}
     </>
   );
 }

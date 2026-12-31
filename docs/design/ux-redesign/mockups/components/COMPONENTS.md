@@ -166,6 +166,16 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet whose body
   scrolls under a footer that stays at the bottom (Publish above Cancel, a neutral divider, clear of the
   home indicator), so the action is always in reach however long the step is.
+- **Code check** (step-up, "Confirm it's you", oaf-ui#265): the one dialog that is not a confirmation.
+  A call refused `auth.step_up_required` asks for a code in a short `role="dialog"` over whatever screen
+  made the call (the app shell, and the setup wizard, which is drawn outside it) and the call is retried
+  after the code is accepted, so the person never leaves what they were doing (HIG `modality.md`:
+  a modal for a short, self-contained task). Focus starts on Code, a 44 px field. Cancel, Esc and ×
+  end the ask and leave the screen as it was. While the code is being checked it cannot be dismissed
+  (Cancel stays focusable with its reason, "Wait while the code is checked.", and × is hidden), since an
+  accepted code replays the call. On close the focus goes back to the button that asked; when the
+  refusal took that button away, the screen that replaced it places the focus, else the page's heading.
+  The dialog's one column may shrink, so at 200 % text on a 320 px phone nothing scrolls sideways.
 - After a dialog's action the focus goes back to the opener; when the action took the opener away
   (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
   never to the body, and a focus the person moved meanwhile is left where it is.

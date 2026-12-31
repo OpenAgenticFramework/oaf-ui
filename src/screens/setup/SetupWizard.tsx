@@ -13,7 +13,7 @@
  * Which step is shown comes from `getSetupStatus` every time (see `setup.ts`): nothing here
  * remembers where it was.
  */
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleDashed, LoaderCircle } from "lucide-react";
 import { useApi, useMe, useSessionState } from "../../api/react";
@@ -133,6 +133,23 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
   const stepNumbers = [1, 2, 3, 4, 5, 6, 7] as const;
   const currentNumber = place === "finish" ? 7 : place;
   const settled = stepNumbers.filter((step) => states[step] === "done" || states[step] === "skipped").length;
+  const body = useRef<HTMLElement>(null);
+  const shown = useRef(place);
+  // A new step replaced the one whose button had the focus (a step recorded, often after a code): the new
+  // step's heading takes it, never the body. A focus the person or the step's own field took is left alone.
+  useEffect(() => {
+    if (shown.current === place) return;
+    shown.current = place;
+    const timer = setTimeout(() => {
+      const at = document.activeElement;
+      if (at !== null && at !== document.body) return;
+      const heading = body.current?.querySelector<HTMLElement>("h2");
+      if (!heading) return;
+      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+      heading.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [place]);
   return (
     <main className="oaf-plate mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
       <header className="grid gap-1">
@@ -176,7 +193,9 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
           );
         })}
       </ol>
-      <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">{children}</section>
+      <section ref={body} className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">
+        {children}
+      </section>
     </main>
   );
 }

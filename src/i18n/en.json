@@ -972,7 +972,8 @@
       "title": "Confirm it's you",
       "body": "Enter the code from your authenticator app.",
       "code": "Code",
-      "submit": "Confirm"
+      "submit": "Confirm",
+      "wait": "Wait while the code is checked."
     },
     "select": {
       "placeholder": "Choose…"
@@ -1186,7 +1187,8 @@
       "refused": "{name} was saved, and its test did not pass. Fix what the message above names and try again: {name} is removed and the corrected one is saved in its place.",
       "submit": "Connect and test",
       "already_passing": "{name} is already connected and passed its test.",
-      "use_existing": "Use {name} and continue"
+      "use_existing": "Use {name} and continue",
+      "other": "Connect a different provider"
     },
     "sign_in": {
       "title": "Sign-in options",

@@ -280,23 +280,59 @@ test("an expired second factor at step 4 asks for a code, and the provider is sa
   const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
   await expect(prompt).toBeVisible();
   expect(await axe(page)).toEqual([]);
-  // Cancelled: the step stays open, the refusal is said, and the saved provider is offered.
+  // The code field is a full 44 px target (HIG), like the dialog's buttons.
+  expect(Math.round((await prompt.getByLabel("Code").boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  // Cancelled: the step stays open, the refusal is said, and the saved provider is the way on.
   await prompt.getByRole("button", { name: "Cancel" }).click();
   await expect(prompt).toBeHidden();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByText("Local Ollama is already connected and passed its test.")).toBeVisible();
   await expect(page.getByTestId("setup-step")).toHaveText("Your AI");
+  const useIt = page.getByRole("button", { name: "Use Local Ollama and continue" });
+  await expect(useIt).toBeFocused();
+  await expect(page.getByRole("button", { name: "Connect and test" })).toHaveCount(0);
+
+  const posts = async () =>
+    (await page.evaluate(() => (window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls())).filter((u) => u.startsWith("POST /v1/providers?"));
+  expect(await posts()).toHaveLength(1);
+
+  // A reload offers the same provider, with the form closed.
+  await reboot(page);
+  await expect(useIt).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveCount(0);
 
   // Tried again with a new code: the step is recorded and the wizard moves on.
-  await page.getByRole("button", { name: "Connect and test" }).click();
+  await useIt.click();
   await expect(prompt).toBeVisible();
   await prompt.getByLabel("Code").fill(CODE);
   await prompt.getByRole("button", { name: "Confirm" }).click();
   await expect(prompt).toBeHidden();
   await expect(page.getByTestId("setup-step")).toHaveText("Sign-in options");
+  // The new step's heading has the focus, not the body.
+  await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
 
-  const urls = await page.evaluate(() => (window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls());
-  expect(urls.filter((u) => u.startsWith("POST /v1/providers?"))).toHaveLength(1);
+  // Nothing saved again after the reload: the one provider is the one from before it.
+  expect(await posts()).toHaveLength(0);
+});
+
+test("the code prompt fits a 320 px phone at 200 % text, without sideways scrolling (oaf-ui#265)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await visit(page, 4, "&second_factor_expired");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const prompt = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(prompt).toBeVisible();
+  const { scroll, client } = await prompt.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(scroll).toBeLessThanOrEqual(client);
+  for (const control of [prompt.getByLabel("Code"), prompt.getByRole("button", { name: "Cancel" }), prompt.getByRole("button", { name: "Confirm" })]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  // Escape gives the focus back to the button that asked.
+  await page.keyboard.press("Escape");
+  await expect(prompt).toBeHidden();
+  await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
 });
 
 test("test_setup_resumes_at_first_pending_step_after_reload", async ({ page }) => {
