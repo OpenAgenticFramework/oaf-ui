@@ -245,3 +245,43 @@ test("the panel names the agent step that asks, its request is an h2 under the p
   await user.click(open);
   await waitFor(() => expect(document.activeElement).toBe(heading));
 });
+
+test("a request held by the second of two parallel agent steps names no step, and neither step reads Needs you (#416b P1-1)", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const { runId: branchA } = fake.plantWaitingRun({ action: { subject: "Unused" } });
+  const { runId: branchB } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  // Only branch B's agent run asks: branch A's request is answered already.
+  for (const action of fake.pendingActions) if (action.run_id === branchA) action.status = "approved";
+  const step = (id: string, node: string) => ({ step_id: id, node_id: node, attempt: 1, input: [{ subject: "Refund now" }] });
+  const workflowRun = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    script: [
+      ...e1Script("pact_none").slice(0, 3),
+      {
+        status: "waiting",
+        events: [
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1, output: [{ subject: "Refund now" }] } },
+          // The service's order: the commit's children first, then each node's start and wait side by side.
+          { type: "run.child.started", payload: { child_run_id: branchA, awaited: true } },
+          { type: "run.child.started", payload: { child_run_id: branchB, awaited: true } },
+          { type: "run.step.started", payload: step("stp_triage", "triage") },
+          { type: "run.step.waiting", payload: { step_id: "stp_triage", node_id: "triage", kind: "children" } },
+          { type: "run.step.started", payload: step("stp_urgent", "urgent") },
+          { type: "run.step.waiting", payload: { step_id: "stp_urgent", node_id: "urgent", kind: "children" } },
+          { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: branchA } },
+        ],
+      },
+    ],
+    advance: true,
+  });
+  for (const id of [branchA, branchB]) Object.assign(fake.runs.get(id)!.run, { parent_run_id: workflowRun, root_run_id: workflowRun, awaited: true, started_by: { kind: "run", id: workflowRun } });
+  await renderSignedIn(fake, () => <RunPage runId={workflowRun} pollMs={POLL} />);
+
+  const notice = await screen.findByTestId("run-waiting-on");
+  expect(await within(notice).findByRole("heading", { level: 2, name: "Send the weekly report" })).toBeVisible();
+  await waitFor(() => expect(document.querySelector('[data-node="urgent"][data-state]:not([data-testid=node-run-panel] *)')).toHaveAttribute("data-state", "running"));
+  expect(within(notice).queryByTestId("run-step-asks")).toBeNull();
+  for (const node of ["triage", "urgent"]) expect(document.querySelector(`[data-node="${node}"][data-state]:not([data-testid=node-run-panel] *)`)).not.toHaveAttribute("data-state", "waiting_for_person");
+});

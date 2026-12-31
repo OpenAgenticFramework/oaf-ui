@@ -221,8 +221,8 @@ export default function WorkflowRunView({
     [selection, openFromOutside],
   );
   // "Open the step" in the run page's request: each press once, as the node's own click.
-  // A press made before this view was drawn is not replayed when it is drawn.
-  const opened = useRef(openStep?.n ?? 0);
+  // A press made before this view's code had loaded is acted on once it is drawn (#416b P3-1): never a press lost.
+  const opened = useRef(0);
   useEffect(() => {
     if (!openStep || openStep.n === opened.current) return;
     opened.current = openStep.n;

@@ -225,20 +225,41 @@ test("an agent run belongs to its step only when that is certain, in the service
   expect(views(model, { childAsk: { nodeId: "intake", actionId: "pact_step" } }).intake.state).toBe("done");
 });
 
-test("with two agent steps started in parallel, no child is given a step: no name beats a wrong one (#416 P1-1)", () => {
+test("with two agent steps started in parallel, in the service's order, no child is given a step: no name beats a wrong one (#416 P1-1, #416b P1-1)", () => {
   const model = workflowRunModel(
     events([
       { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", item_index: null, attempt: 1 } },
       { type: "run.step.succeeded", payload: { step_id: "stp_intake" } },
-      // Independent ready nodes are dispatched together: both children, then both steps.
+      // One commit: both children first, then each node's start and wait side by side (interpreter.py, store.py).
       { type: "run.child.started", payload: { child_run_id: "run_a", awaited: true } },
       { type: "run.child.started", payload: { child_run_id: "run_b", awaited: true } },
       { type: "run.step.started", payload: { step_id: "stp_a", node_id: "triage", item_index: null, attempt: 1 } },
-      { type: "run.step.started", payload: { step_id: "stp_b", node_id: "urgent", item_index: null, attempt: 1 } },
       { type: "run.step.waiting", payload: { step_id: "stp_a", node_id: "triage", kind: "children" } },
+      { type: "run.step.started", payload: { step_id: "stp_b", node_id: "urgent", item_index: null, attempt: 1 } },
       { type: "run.step.waiting", payload: { step_id: "stp_b", node_id: "urgent", kind: "children" } },
       { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: "run_a" } },
     ]),
   );
   expect(model.nodeOfChild.size).toBe(0);
+  // A request run_b holds marks no node: urgent, the node that really asks, is not taken for triage.
+  expect(states(model)).toMatchObject({ triage: "running", urgent: "running" });
+});
+
+test("several items of one agent node in one commit all belong to it, and a later commit is a block of its own (#416b P1-1)", () => {
+  const model = workflowRunModel(
+    events([
+      { type: "run.child.started", payload: { child_run_id: "run_1", awaited: true } },
+      { type: "run.child.started", payload: { child_run_id: "run_2", awaited: true } },
+      { type: "run.step.started", payload: { step_id: "stp_t1", node_id: "triage", item_index: 0, attempt: 1 } },
+      { type: "run.step.waiting", payload: { step_id: "stp_t1", node_id: "triage", kind: "children" } },
+      { type: "run.step.started", payload: { step_id: "stp_t2", node_id: "triage", item_index: 1, attempt: 1 } },
+      { type: "run.step.waiting", payload: { step_id: "stp_t2", node_id: "triage", kind: "children" } },
+      { type: "run.run.waiting", payload: { wait_kind: "child", child_run_id: "run_1" } },
+      // A later commit: its child starts a new block, and only its own node parks after it.
+      { type: "run.child.started", payload: { child_run_id: "run_3", awaited: true } },
+      { type: "run.step.started", payload: { step_id: "stp_r", node_id: "reply", item_index: null, attempt: 1 } },
+      { type: "run.step.waiting", payload: { step_id: "stp_r", node_id: "reply", kind: "children" } },
+    ]),
+  );
+  expect(Object.fromEntries(model.nodeOfChild)).toEqual({ run_1: "triage", run_2: "triage", run_3: "reply" });
 });
