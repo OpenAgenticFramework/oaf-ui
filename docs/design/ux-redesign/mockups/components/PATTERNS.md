@@ -89,9 +89,10 @@ scrim fading both ways, and rail ↔ expanded glides the page (v1.7); all instan
 - v1.11: **Chat** (es: Chat) is the agent page's tab where you talk to the agent; its target says where a message goes:
   "Published v3" or "Draft", and the composer repeats it ("To: Published v3", "To: Draft"). "Use" and "Try draft" are
   retired as names of tabs or panels (the target selector does both jobs).
-- "Needs you" (es: Te necesita) is the only status label for waiting for a person. "Try" appears only in
-  "Create and try" (es: Crear y probar) and the retry action "Try again" (es: Reintentar).
-- Button labels are verb + object: "Create and try", "Try again with the same input", "Copy my changes".
+- "Needs you" (es: Te necesita) is the only status label for waiting for a person. "Try" appears only on the
+  agent page's button "Try" (es: Probar), which opens Chat with the Draft target, and in the retry action
+  "Try again" (es: Reintentar).
+- Button labels are verb + object: "Create draft" (es: Crear borrador), "Try again with the same input", "Copy my changes".
 - An error message names the problem in human terms, then gives the next step: "The model provider could
   not be reached." → [Try again] · "If it keeps failing, tell whoever runs OAF".
 - Busy labels are "-ing" verbs with an ellipsis character (…): "Saving…", "Sending…", "Publishing…".

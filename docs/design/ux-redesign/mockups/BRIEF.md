@@ -40,7 +40,7 @@ Foundation (shared shell): app shell (sidebar + header), page header, buttons, i
 Create flow:
 - C1 `agents.html` — agents list populated + `?state=empty`; single "New agent" entry.
 - C2 `new-agent.html` — "New agent" sheet: "With the assistant" (primary) / "Blank" / "From a template" / "Copy an agent" (§3.1).
-- C3 `new-agent-blank.html` — one-screen form with defaults and "Create and try" (§3.2).
+- C3 `new-agent-blank.html`: one-screen form with defaults and "Create draft" (§3.2).
 - C4 `agent-edit.html` — editor (draft) with "Try draft" conversation panel; states: `saving`, `saved`, `offline`, `conflict` (412), `lock-lost`, `needs-confirmation` (§3.3–3.4).
 - C5 `builder.html` — build with the assistant, two panes, inline one-step approval (§3.5).
 - C6 `first-use.html` — fresh install: provider → default model → new agent with one-click examples (§3.6).
