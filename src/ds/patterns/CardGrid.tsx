@@ -44,6 +44,10 @@ export interface CardFact {
  * The title is a heading (`level`, 2 by default) so a screen reader can move card to card by heading. A
  * long name wraps on up to two lines and is cut after that; the full name is the link's name all the same.
  * No `title` attribute: it would be read again as the link's description.
+ *
+ * A card narrower than 14rem inside (a phone at a large text size: the width is in rem, so it follows the
+ * text) reflows instead of squeezing: the status drops under the title, each fact stacks its value under its
+ * label, and the name is no longer cut, since its words are all the card has to say (cardGrid.css).
  */
 export function LinkCard({
   href,
@@ -80,15 +84,15 @@ export function LinkCard({
   return (
     <li
       className={cn(
-        "relative grid content-start gap-stack-sm rounded-lg border border-border bg-surface p-inset-md transition-colors duration-fast",
+        "oaf-link-card relative grid content-start gap-stack-sm rounded-lg border border-border bg-surface p-inset-md transition-colors duration-fast",
         "hover:border-border-strong hover:bg-surface-hover has-[a:focus-visible]:focus-ring",
         className,
       )}
     >
       {header}
-      <div className="flex min-w-0 items-start justify-between gap-inline-md">
+      <div className="oaf-link-card__head flex min-w-0 items-start justify-between gap-inline-md">
         {leading && <div className="flex shrink-0">{leading}</div>}
-        <Heading className="mr-auto min-w-0 font-sans text-ui font-medium text-fg">
+        <Heading className="oaf-link-card__title mr-auto min-w-0 font-sans text-ui font-medium text-fg">
           {/* The whole card is this link's target (its `after:` covers the card). */}
           {/* eslint-disable-next-line oaf/control-target */}
           <Link
@@ -98,13 +102,13 @@ export function LinkCard({
             {title}
           </Link>
         </Heading>
-        {status && <div className="flex shrink-0">{status}</div>}
+        {status && <div className="oaf-link-card__status flex shrink-0">{status}</div>}
       </div>
       {description}
       {facts.length > 0 && (
-        <dl className="grid grid-cols-details gap-x-inline-md gap-y-stack-xs text-ui">
+        <dl className="oaf-link-card__facts grid grid-cols-details gap-x-inline-md gap-y-stack-xs text-ui">
           {facts.map((fact) => (
-            <div key={fact.label} className="contents">
+            <div key={fact.label} className="oaf-link-card__fact contents">
               <dt className="text-fg-muted">{fact.label}</dt>
               <dd className="min-w-0 wrap-anywhere text-fg">{fact.value}</dd>
             </div>
