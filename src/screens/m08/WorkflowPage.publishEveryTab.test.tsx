@@ -153,3 +153,106 @@ test("a step whose agent is not published says so; a published agent's step does
   // It is the meta of the step that calls the unpublished agent.
   expect(flags[0].closest(".react-flow__node")).toHaveAttribute("data-id", "write");
 });
+
+// ---- review of #404 ------------------------------------------------------------------------------------------
+
+test("a published workflow with nothing to publish has no second head row (review P1-1)", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  const { container } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading();
+  await waitFor(() => expect(screen.getByTestId("workflow-status")).toHaveTextContent("Published v1"));
+  expect(screen.queryByTestId("unpublished-changes")).toBeNull();
+  expect(container.querySelector(".oaf-panel-head__below")).toBeNull();
+  expect(screen.queryByTestId("publish-with-tests")).toBeNull();
+});
+
+test("Edit chosen while Publish's take is on its way keeps Edit's lock: a later Cancel in Edit gives nothing back (review P2-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = publishedWithChanges(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading();
+  const publish = await waitFor(headPublish);
+  // The first take answers late: the person has moved to Edit by then.
+  fake.on("POST", `/v1/workflows/${wf.id}/lock`, async (req) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return fake.answerUnheld(req);
+  });
+  await user.click(publish);
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  // The press on Run opened nothing once Edit was chosen.
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(headPublish());
+  const step = await screen.findByRole("dialog", { name: "Publish Order sync" });
+  await user.click(within(step).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id);
+  expect(screen.getByTestId("save-status")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Edit", selected: true })).toBeVisible();
+});
+
+test("the lock lost while the publish step is open: the step goes and the focus is on the page's heading (review P2-2)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = publishedWithChanges(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading();
+  await user.click(await waitFor(headPublish));
+  await screen.findByRole("dialog", { name: "Publish Order sync" });
+  // An admin takes over: the next renewal is refused.
+  fake.workflows.plantLock(wf.id, "usr_2");
+  await waitFor(() => expect(screen.getByTestId("workflow-lock")).toHaveTextContent("Bruno Díaz is editing"), { timeout: 5_000 });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Order sync" })).toHaveFocus());
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST")).toHaveLength(0);
+});
+
+test("Esc gives the lock back, and so does Cancel after a refused publish (review P3-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = publishedWithChanges(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading();
+  await user.click(await waitFor(headPublish));
+  await screen.findByRole("dialog", { name: "Publish Order sync" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)).toBeUndefined());
+
+  fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => errorResponse(409, "workflow.reference_not_published"));
+  await user.click(await waitFor(headPublish));
+  const step = await screen.findByRole("dialog", { name: "Publish Order sync" });
+  await user.click(within(step).getByRole("button", { name: "Publish" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST")).toHaveLength(1));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)).toBeUndefined());
+  expect(fake.workflows.row(wf.id)!.published_version).toBe(1);
+});
+
+test("on the canvas the step's meta is its description, so Agent not published is heard with the step (review P2-3)", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const draftAgent = fake.draftAgent("Report writer");
+  const graph: WorkflowGraph = {
+    nodes: [START, { id: "write", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: draftAgent.id }, position: { x: 280, y: 0 }, mode: "per_item" }],
+    edges: [{ from_node: "start", from_port: "main", to_node: "write", to_port: "main" }],
+  };
+  const wf = fake.workflows.draft("Order sync", graph);
+  const { container } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading();
+  await screen.findByTestId("agent-unpublished-flag", {}, { timeout: 5_000 });
+  const node = container.querySelector<HTMLElement>(".react-flow__node[data-id='write']")!;
+  // jsdom draws the flow unmeasured (hidden), which the description computation skips: read what it points at.
+  const described = (node.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "");
+  expect(described.join(" ")).toContain("Agent not published");
+  // React Flow's own keyboard instructions are still part of it.
+  expect(node.getAttribute("aria-describedby")).toMatch(/^react-flow__node-desc-/);
+  expect(document.getElementById(node.getAttribute("aria-describedby")!.split(" ")[0])).not.toBeNull();
+});

@@ -636,10 +636,16 @@ export function PublishWithTests({
   // Publishing leaves nothing to publish, so the page may take this away while its button has the focus:
   // the focus goes to the page's heading then, not to the body (review P2-1). A layout effect: its cleanup
   // runs while the button is still in the page, so whether it had the focus can be read.
+  // The same when the page takes Publish away with its step open (the lock went to somebody else): the step goes
+  // with it, and the focus inside it would fall to the body.
+  const stepOpen = useRef(false);
+  useLayoutEffect(() => {
+    stepOpen.current = asking;
+  }, [asking]);
   useLayoutEffect(() => {
     const button = publishButton.current;
     return () => {
-      if (button !== null && document.activeElement === button) returnFocusIfLost(() => null);
+      if ((button !== null && document.activeElement === button) || stepOpen.current) returnFocusIfLost(() => null);
     };
   }, []);
 

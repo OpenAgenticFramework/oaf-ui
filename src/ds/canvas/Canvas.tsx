@@ -45,6 +45,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -102,6 +103,15 @@ export function flowLabels(t: Translate, editing = true) {
 const ContentContext = createContext<CanvasProps["nodeComponent"]>(undefined);
 /** The caller's step meta (`CanvasProps.nodeMeta`), drawn under the content. */
 const MetaContext = createContext<CanvasProps["nodeMeta"]>(undefined);
+/**
+ * The id prefix of each step's meta container (`<prefix>meta-<step>`), or `null` with no meta. The step's own name
+ * (`ariaLabel`) replaces its content as its accessible name, so the meta (Paused, Not reached, Agent not published)
+ * is tied to it as its description (`aria-describedby`): a keyboard on the canvas hears what the drawing shows.
+ */
+const MetaIdContext = createContext<string | null>(null);
+const metaIdOf = (prefix: string, step: string) => `${prefix}meta-${step}`;
+/** React Flow's description of the keys on a node, `<this>-<flow id>` (`ARIA_NODE_DESC_KEY`); the flow id is the prefix. */
+const NODE_KEYS_DESC = "react-flow__node-desc";
 /** Whether nodes animate in as they mount: a node mounts once, when it first appears. */
 const AppearContext = createContext(false);
 
@@ -227,6 +237,7 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
   // The caller's component comes from context, so its identity is stable across renders.
   const contentComponent = useContext(ContentContext) ?? DefaultNodeContent;
   const metaComponent = useContext(MetaContext);
+  const metaPrefix = useContext(MetaIdContext);
   const appear = useContext(AppearContext);
   const { inputs, outputs, ...content } = data;
   const rows = Math.max(inputs.length, outputs.length, 1);
@@ -276,7 +287,7 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
         {metaComponent && (
-          <div className="mt-2 grid justify-items-start gap-1 empty:hidden" data-testid="node-meta">
+          <div className="mt-2 grid justify-items-start gap-1 empty:hidden" data-testid="node-meta" id={metaPrefix === null ? undefined : metaIdOf(metaPrefix, content.node.id)}>
             {createElement(metaComponent, content)}
           </div>
         )}
@@ -481,6 +492,7 @@ function toFlowNodes(
   drag: Readonly<Record<string, XYPosition>>,
   measured: Readonly<Record<string, { width: number; height: number }>>,
   cache: Map<string, FlowNode>,
+  metaPrefix: string | null,
 ): FlowNode[] {
   const seen = new Set<string>();
   const out: FlowNode[] = [];
@@ -522,7 +534,15 @@ function toFlowNodes(
         ? t("canvas.node_label_status", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug, status: inputs.status })
         : t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
       // The step the page shows in its panel (`current`).
-      domAttributes: inputs.current ? { "aria-current": "true" } : undefined,
+      // Its meta, when the caller draws one, joins its description (`MetaIdContext`), after React Flow's own
+      // keyboard instructions, which this attribute would otherwise replace.
+      domAttributes:
+        inputs.current || metaPrefix !== null
+          ? {
+              ...(inputs.current ? { "aria-current": "true" as const } : {}),
+              ...(metaPrefix !== null ? { "aria-describedby": `${NODE_KEYS_DESC}-${metaPrefix} ${metaIdOf(metaPrefix, node.id)}` } : {}),
+            }
+          : undefined,
       data: { node, kind, problems: inputs.problems, state: inputs.state, look: inputs.look, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs, status: inputs.status },
     };
     cache.set(node.id, next);
@@ -666,10 +686,12 @@ export function Canvas({ ref, ...props }: CanvasProps) {
 
   // Drawn nodes by id, reused while their inputs are unchanged. A new translation function (the
   // language changed) starts a new cache, since every node's label is in it.
-  const nodeCache = useMemo(() => ({ for: t, nodes: new Map<string, FlowNode>() }), [t]);
+  const metaIds = useId();
+  const metaPrefix = nodeMeta ? metaIds : null;
+  const nodeCache = useMemo(() => ({ for: t, meta: metaPrefix, nodes: new Map<string, FlowNode>() }), [t, metaPrefix]);
   const { problems, states, looks, unused, current, nodeStatus } = props;
   const nodes = useMemo(
-    () => toFlowNodes(graph, kinds, { problems, states, looks, mode, unused, current, nodeStatus }, t, selected, drag, measured, nodeCache.nodes),
+    () => toFlowNodes(graph, kinds, { problems, states, looks, mode, unused, current, nodeStatus }, t, selected, drag, measured, nodeCache.nodes, nodeCache.meta),
     [graph, kinds, problems, states, looks, mode, unused, current, nodeStatus, t, selected, drag, measured, nodeCache],
   );
 
@@ -886,7 +908,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
           <MetaContext.Provider value={nodeMeta}>
+            <MetaIdContext.Provider value={metaPrefix}>
             <ReactFlow<FlowNode>
+              // The flow's id names React Flow's own descriptions, which a step's description joins (`NODE_KEYS_DESC`).
+              id={metaIds}
               nodes={nodes}
               edges={edges}
               nodeTypes={NODE_TYPES}
@@ -937,6 +962,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
                   </Panel>
                 ))}
             </ReactFlow>
+            </MetaIdContext.Provider>
           </MetaContext.Provider>
         </ContentContext.Provider>
       </AppearContext.Provider>

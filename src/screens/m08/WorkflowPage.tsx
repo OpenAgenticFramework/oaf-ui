@@ -383,18 +383,23 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     }
   }, [tab, freeToTake, takeLock]);
 
-  // The lock Publish took outside Edit (oaf-ui#173): given back when its step is cancelled. A publish gives it
-  // back by itself (`useWorkflowEditLock`), and so does anything else that ends the edit: then it is not ours.
-  const [publishHold, setPublishHold] = useState(false);
-  if (publishHold && !isEditing) setPublishHold(false);
+  // The lock Publish takes outside Edit (oaf-ui#173): "taking" from the press until the lock arrives, then "held"
+  // until the step is cancelled (given back) or published (given back by `useWorkflowEditLock`). Set before the
+  // request, so Publish and its step stay mounted however the lock's arrival and this state are rendered. Anything
+  // else that ends the edit ends it too, and so does Edit: a lock Edit holds is Edit's, never given back by Publish.
+  const [publishHold, setPublishHold] = useState<"taking" | "held" | null>(null);
+  if (publishHold !== null && tab === "edit") setPublishHold(null);
+  else if (publishHold === "taking" && isEditing) setPublishHold("held");
+  else if (publishHold === "held" && !isEditing) setPublishHold(null);
   const takeToPublish = async () => {
+    setPublishHold("taking");
     const took = await takeLock();
-    if (took) setPublishHold(true);
+    if (!took) setPublishHold(null);
     return took;
   };
   const giveBackAfterPublish = () => {
-    if (!publishHold) return;
-    setPublishHold(false);
+    if (publishHold !== "held") return;
+    setPublishHold(null);
     lock.release();
   };
 
@@ -626,9 +631,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   );
   const somethingToPublish = graph.nodes.length > 0 && (!published || unpublished || dirty);
   // Publish outside Edit (oaf-ui#173): the head offers it while nobody holds the lock, and takes the lock first.
-  const publishFree = canEdit && published && freeToTake && tab !== "edit";
-  const publishHere = live !== null || publishFree || (publishHold && isEditing);
-  const publishNode = canEdit && somethingToPublish && (
+  const canPublish = canEdit && somethingToPublish;
+  const publishFree = canPublish && published && freeToTake && tab !== "edit";
+  // No row at all when there is nothing to show in it (a published workflow with nothing to publish).
+  const publishHere = live !== null || publishFree || (canPublish && publishHold !== null);
+  const publishNode = canPublish && (
     <span className="ms-auto">
       <PublishWithTests
         workflow={workflow}
