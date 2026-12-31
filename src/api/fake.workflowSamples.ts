@@ -164,9 +164,13 @@ export class FakeWorkflowSamples {
     return row;
   }
 
-  plantResult(testId: string, passed: boolean): void {
+  /** A recorded result; `failures` replaces the default one `testformat.field_mismatch` of a failed one. */
+  plantResult(testId: string, passed: boolean, failures?: string[]): P["WorkflowTestResult"] {
     const test = this.tests.find((x) => x.id === testId)!;
-    this.results.push(this.result(test, passed, this.next("run"), "snap_planted"));
+    const row = this.result(test, passed, this.next("run"), "snap_planted");
+    if (failures) row.failures = [...failures];
+    this.results.push(row);
+    return row;
   }
 
   private result(test: P["WorkflowTest"], passed: boolean, runId: string, snapshot: string): P["WorkflowTestResult"] {
