@@ -89,9 +89,13 @@ export const ANSWER_WAIT_MS = 120_000;
 export const ANSWER_GIVE_UP_MS = 15 * 60_000;
 export const ANSWER_SLOW_POLL_MS = 5_000;
 
-/** Whether `turns` hold something the assistant said after the person's message numbered `seq`. */
+/**
+ * Whether `turns` hold something the assistant said after the person's message numbered `seq`. A
+ * reply that is only a call's arguments (oaf-ui#379) is not words, but it is the end of the turn: a
+ * turn is stored only once it ends, so the wait is over, as for any other reply.
+ */
 export function answeredAfter(turns: readonly Turn[], seq: number): boolean {
-  return turns.some((turn) => turn.seq > seq && turn.message.role === "assistant" && isSpoken(turn));
+  return turns.some((turn) => turn.seq > seq && turn.message.role === "assistant" && (isSpoken(turn) || rawCallOf(turn) !== null));
 }
 
 /** Whether `held` says an answer is due: the message `sent` is not stored yet, or the person's last
@@ -658,8 +662,9 @@ function TurnView({
     return <ApprovalLine actionId={approved} rule={approvalRules?.get(approved)} fallback={<Bubble role="user" said={said} sent={sent} calls={[]} />} />;
   // In a builder the steps are the log's; the chat's line for them is `StepsLine`.
   const calls: ToolCallPart[] = steps === "log" ? [] : turn.message.parts.flatMap((p) => (p.type === "tool_call" ? [p] : []));
-  // A reply that is only a call's arguments (oaf-ui#379) is one more step line, its JSON behind the toggle.
-  const raw = steps === "log" ? null : rawCallOf(turn);
+  // A reply that is only a call's arguments (oaf-ui#379) is one more step line, its JSON behind the
+  // toggle; a turn that holds a real call already has its line, so the same arguments written as text add none.
+  const raw = steps === "log" || calls.length > 0 ? null : rawCallOf(turn);
   if (raw !== null) calls.push(...raw.map((args, i): ToolCallPart => ({ type: "tool_call", id: `raw-${turn.seq}-${i}`, name: "", arguments: args })));
   if (said.trim() === "" && calls.length === 0) return null;
   return <Bubble role={role} said={said} sent={sent} calls={calls} />;

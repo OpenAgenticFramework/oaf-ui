@@ -5519,10 +5519,10 @@ export class FakeApi {
   }
 
   /** A conversation as if `userId` had started it, with its turns, for a test of somebody else's. */
-  plantConversation(opts: { userId?: string; mode?: FakeConversation["mode"]; turns?: [FakeTurn["message"]["role"], string][]; state?: FakeConversation["state"] } = {}): FakeConversation {
+  plantConversation(opts: { userId?: string; mode?: FakeConversation["mode"]; turns?: [FakeTurn["message"]["role"], string | FakeTurn["message"]["parts"]][]; state?: FakeConversation["state"] } = {}): FakeConversation {
     const conversation = this.newConversation(opts.userId ?? this.me.user_id, opts.mode ?? "build_agent", null);
     conversation.state = opts.state ?? "open";
-    for (const [role, text] of opts.turns ?? []) this.appendTurn(conversation, { role, parts: [{ type: "text", text }] });
+    for (const [role, said] of opts.turns ?? []) this.appendTurn(conversation, { role, parts: typeof said === "string" ? [{ type: "text", text: said }] : said });
     return conversation;
   }
 

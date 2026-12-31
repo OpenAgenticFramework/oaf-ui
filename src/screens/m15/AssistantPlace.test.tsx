@@ -9,7 +9,7 @@ import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import { ShellRoutes } from "../../App";
 import Home from "../home/Home";
-import { AssistantChat } from "./AssistantChat";
+import { AssistantChat, awaitsAnswer } from "./AssistantChat";
 import { CONVERSATION_WAIT } from "./AssistantStopped";
 import { WIZARD_WAIT, wizardView } from "./OnboardingWizard";
 import { forgetSuggestionPrefills, forgetUnstored, messageText, rawCallOf, textOf, type Turn } from "./assistant";
@@ -667,6 +667,34 @@ test("a reply that is only a tool call's arguments is a step line with the JSON 
   expect(step).toHaveTextContent("Took a step");
   await user.click(within(step).getByRole("button", { name: /Show/ }));
   expect(within(step).getByText(/"q": "hacker news api"/)).toBeVisible();
+});
+
+test("a reply that is only a tool call's arguments ends the wait: no working line when it is the last thing (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByTestId("assistant-tool-call")).toBeVisible();
+  expect(screen.queryByText("The assistant is working")).toBeNull();
+  expect(screen.queryByTestId("assistant-answer")).toBeNull();
+  // The builders' busy panel reads the same rule.
+  const turn = (seq: number, role: "user" | "assistant", text: string) => ({ seq, message: { role, parts: [{ type: "text", text }] } }) as Turn;
+  expect(awaitsAnswer([turn(1, "user", "Find a news API"), turn(2, "assistant", RAW_CALL)], undefined)).toBe(false);
+  expect(awaitsAnswer([turn(1, "user", "Find a news API")], undefined)).toBe(true);
+});
+
+test("a real tool call with the same arguments written as text is one step line, not two (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({
+    turns: [
+      ["user", "Find a news API"],
+      ["assistant", [{ type: "text", text: RAW_CALL }, { type: "tool_call", id: "call_1", name: "tools.find", arguments: JSON.parse(RAW_CALL) }] as Turn["message"]["parts"]],
+      ["assistant", "I found one."],
+    ],
+  });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByText("I found one.")).toBeVisible();
+  expect(screen.getAllByTestId("assistant-tool-call")).toHaveLength(1);
+  expect(screen.getAllByTestId("assistant-answer")).toHaveLength(1);
 });
 
 test("only a whole reply of JSON objects is a call's arguments: prose around it, a fenced block and a person's JSON stay words", () => {
