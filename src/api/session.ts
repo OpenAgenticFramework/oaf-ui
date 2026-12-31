@@ -86,14 +86,14 @@ export interface SessionOptions {
   storage?: Storage;
   /** Where the session hint is kept (`SESSION_HINT_KEY`); defaults to `localStorage`. */
   hintStorage?: Storage | null;
-  /** How long a step-up code check may take before the step-up ends as refused (`STEP_UP_TIMEOUT_MS`). */
+  /** How long a step-up code check may take before the step-up ends unanswered (`STEP_UP_TIMEOUT_MS`). */
   stepUpTimeoutMs?: number;
 }
 
 /**
- * A code check that takes longer than this ends the step-up as refused (oaf-ui#265 review): the prompt cannot
- * be dismissed while a code is checked, so a stalled answer must not hold it open. The refused call comes back
- * as it was, and the person can try again.
+ * A code check that takes longer than this ends the step-up (oaf-ui#265 review): the prompt cannot be dismissed
+ * while a code is checked, so a stalled answer must not hold it open. The call that asked for the code fails
+ * with `ui.network_unreachable`, and the person can try again.
  */
 export const STEP_UP_TIMEOUT_MS = 20_000;
 
@@ -668,7 +668,9 @@ export class SessionHolder {
         const code = await this.#prompter({ retry });
         if (code === null) return false;
         const checked = await this.#checkCode(code);
-        if (checked === null) return false;
+        // No answer in time: the call fails as one the service did not answer, whose message says so and what to
+        // do next ("cannot be reached... try again"), not as the bare refusal that asked for the code.
+        if (checked === null) throw new NetworkUnreachableError(new Error("step-up check timed out"));
         const { response, error } = checked;
         if (response.ok) {
           this.#stepUps += 1;

@@ -423,8 +423,45 @@ test.describe("in Spanish at 200 % text on a 320 px phone (oaf-ui#265)", () => {
     });
     expect(fits.inside).toBe(true);
     expect(fits.page).toBeLessThanOrEqual(320);
+    // And ordinary words stay whole: only a word wider than its whole line may break ("li/s/t/o" did).
+    expect(await brokenWords(page)).toEqual([]);
   });
 });
+
+/**
+ * The words on the page split across lines although they are narrower than the page's own column. Only a word
+ * wider than that whole line may break; a box squeezed down to a few letters (which split "li/s/t/o") may not.
+ */
+async function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const main = document.querySelector("main");
+    if (main === null) return ["(no main)"];
+    const column = getComputedStyle(main);
+    const line = main.clientWidth - parseFloat(column.paddingLeft) - parseFloat(column.paddingRight);
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (parent === null || parent.closest("[hidden], .sr-only") !== null) continue;
+      const style = getComputedStyle(parent);
+      for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (lines.size < 2) continue;
+        const probe = document.createElement("span");
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
+        probe.textContent = match[0];
+        document.body.append(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        if (width <= line) broken.push(match[0]);
+      }
+    }
+    return broken;
+  });
+}
 
 test("test_setup_resumes_at_first_pending_step_after_reload", async ({ page }) => {
   await visit(page, 1);

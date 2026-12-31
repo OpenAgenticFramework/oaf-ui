@@ -35,9 +35,9 @@
  * whenever a passing provider exists (saved a moment ago, before a trip to Home and back, or found after
  * a reload) the step offers it as the way on, and the form stays closed until the person explicitly asks
  * to connect a different one. A form sent with the same kind, name and address (where the kind has one)
- * as a passing provider records the step with that one instead of creating a copy; the key is not
- * compared, because it is never read back. A refused step reads the list again, so a provider removed
- * elsewhere stops being offered.
+ * as a passing provider records the step with that one instead of creating a copy; a key typed for it
+ * (it cannot be compared, being never read back) replaces the stored one first. A refused step reads the
+ * list again, so a provider removed elsewhere stops being offered.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +59,12 @@ import { useCompleteStep } from "./setup";
 function latest(list: readonly Provider[], pick: (x: Provider) => boolean): Provider | undefined {
   for (let i = list.length - 1; i >= 0; i--) if (pick(list[i])) return list[i];
   return undefined;
+}
+
+/** A provider's refused test, in the shape `ApiErrorMessage` shows. */
+function testRefusal(code: string | null | undefined): ApiErrorBody {
+  const known = code ?? "provider.unreachable";
+  return { error: { code: known, message: "", message_key: `errors.${known}`, details: {}, request_id: "" } };
 }
 
 /** The providers step 4 knows of: read on arrival, and kept current by what the step itself saves. */
@@ -154,10 +160,21 @@ export default function ProviderStep() {
         setRefused(null);
       }
       // The same connection as a provider that already passed (kind, name and, where there is one, address):
-      // record the step with it, not a copy. The key is not compared: it is never read back.
+      // record the step with it, not a copy. The key cannot be compared (it is never read back), so the one typed
+      // replaces the stored one first: the service tests it before storing it, and a refused key leaves the old
+      // one in place and the step open, with the refusal shown.
       const address = wantsBaseUrl ? baseUrl.trim() : null;
       const same = latest(existing, (x) => x.status === "ok" && x.kind === kind && x.name === name.trim() && (!wantsBaseUrl || (x.base_url ?? null) === address));
       if (same) {
+        if (wantsKey) {
+          const { data: replaced, error: notReplaced } = await client.PUT("/v1/providers/{provider_id}/key", {
+            params: { path: { provider_id: same.id } },
+            body: { key },
+          });
+          if (!replaced) throw notReplaced;
+          remember(replaced);
+          if (!replaced.test.ok) throw testRefusal(replaced.test.error_code);
+        }
         await record();
         return;
       }
@@ -174,7 +191,7 @@ export default function ProviderStep() {
         remember(data);
         // Stored, and not working. Say which provider it was and why, and leave the step open.
         setRefused({ id: data.id, name: data.name });
-        setError({ error: { code: data.test.error_code ?? "provider.unreachable", message: "", message_key: `errors.${data.test.error_code ?? "provider.unreachable"}`, details: {}, request_id: "" } });
+        setError(testRefusal(data.test.error_code));
         return;
       }
       try {
@@ -204,9 +221,9 @@ export default function ProviderStep() {
       {refused !== null && <Banner tone="warning" title={t("setup.provider.refused", { name: refused.name })} data-testid="provider-refused" />}
       {passing && (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border border-border px-3 py-2">
-          <p className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <p className="flex items-start gap-inline-xs text-sm text-fg">
             <CircleCheck aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-success" />
-            {t("setup.provider.already_passing", { name: passing.name })}
+            <span className="min-w-0">{t("setup.provider.already_passing", { name: passing.name })}</span>
           </p>
           {/* The one primary while the form is closed; beside an open form, "Connect and test" is. A long name
               wraps inside the button at large text sizes rather than spilling out of a fixed height. */}
