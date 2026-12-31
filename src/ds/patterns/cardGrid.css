@@ -9,3 +9,40 @@
   grid-template-columns: repeat(auto-fill, minmax(min(var(--oaf-container-card), 100%), 1fr));
   gap: var(--oaf-space-stack-md);
 }
+
+/*
+ * LinkCard (CardGrid.tsx) at a narrow width. The card is its own container, and its width is measured in rem,
+ * so it narrows as the text grows: a 320 px phone at 200% text leaves a card about 7rem wide inside, where the
+ * status badge, the facts' label column and a two-line clamp would leave the name and the values a few letters
+ * wide. Below 14rem (224 px at the default size, so a phone at the default size is untouched):
+ * - the status moves under the title row instead of beside the name;
+ * - each fact is its label with the value under it, instead of two columns;
+ * - the name wraps without the two-line cut: no word of it is hidden.
+ */
+.oaf-link-card {
+  container: link-card / inline-size;
+}
+
+@container link-card (width < 14rem) {
+  .oaf-link-card__head {
+    flex-wrap: wrap;
+  }
+  .oaf-link-card__title {
+    flex: 1 1 4rem;
+  }
+  .oaf-link-card__title > a {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+  .oaf-link-card__status {
+    flex-basis: 100%;
+  }
+  .oaf-link-card__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oaf-link-card__fact {
+    display: grid;
+  }
+}

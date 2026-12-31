@@ -170,7 +170,7 @@ Agents, workflows and templates use it.
 - **`LinkCard` is one link.** The title's link is stretched over the card (`after:inset-0`): a click anywhere opens
   the item, Tab stops once per card, a screen reader reads the link by the item's name and then the status and the
   facts. The card draws the link's focus ring around itself and darkens its border on hover. The title is an `h2`
-  (`level={3}` under a section heading) and wraps on up to two lines. **Nothing else interactive inside**: a second
+  (`level={3}` under a section heading) and wraps on up to two lines (in full on a narrow card, below). **Nothing else interactive inside**: a second
   link or a button would sit under the stretched link. A card whose one control is a button (an agent template opens
   New agent) keeps its own markup inside `CardGrid`'s `li`, as Templates does, with the same rule: its title is the
   only control (a link or a `button`), stretched over the card, named by the item; the card answers hover and press
@@ -184,6 +184,11 @@ Agents, workflows and templates use it.
   classes). No picture beside a template's title: an agent template's robot is in its drawing (user, 2026-12-30).
 - **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
   to say, rather than an empty line.
+- **At a large text size a card reflows, it does not squeeze** (oaf-ui#361, `typography.md` › Supporting Dynamic
+  Type: "Keep text truncation to a minimum as font size increases", "consider using a stacked layout"). `LinkCard` is
+  its own container, measured in rem, so it narrows as the text grows: below 14rem inside (a 320 px phone at 200%;
+  a phone at the default size is untouched) the status drops under the title, each fact is its label with the value
+  under it, and the title loses its two-line cut, so no word of a name is hidden. Spec: `card-text-size.spec.ts`.
 - **Loading:** `CardGridLoading` waits 300 ms (`LOADING_DELAY_MS`), then draws the 3 px activity bar on its top
   edge and `Skeleton` cards (neutral, slow sheen; faintly striped and still under reduced motion, out of the
   accessibility tree) under one busy `status` with its words ("Loading agents"), only before the first page
