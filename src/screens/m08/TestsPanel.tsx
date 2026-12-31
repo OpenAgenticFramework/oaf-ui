@@ -29,7 +29,7 @@
  *   (each write moves the draft revision). A refusal or a request with no answer is shown here.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, ListChecks, LoaderCircle, Plus, Rocket, Trash2, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, ListChecks, LoaderCircle, Plus, Rocket, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -40,6 +40,7 @@ import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import type { GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import { problemText } from "../../ds/canvas/problems";
+import { cn } from "../../ds/cn";
 import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
@@ -56,6 +57,7 @@ import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest
 import { revisionTag, TEST_REREAD_MS, testGateOf, workflowKey, type Workflow } from "./workflows";
 import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
+import { checkMarks, isRunFailure, KIND_OF_REASON } from "./testFailures";
 import { returnFocus, returnFocusIfLost, useFocusKeeper } from "../../ds/returnFocus";
 import WorkflowPublishDialog from "./WorkflowPublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
@@ -265,9 +267,25 @@ function ResultBadge({ result, running }: { result: WorkflowTestResult | undefin
   return result.passed ? <StatusBadge state="done" label={t("workflows.tests.result_passed")} /> : <StatusBadge state="failed" label={t("workflows.tests.result_failed")} />;
 }
 
+/**
+ * One saved test. A failed result says which check failed (oaf-ui#174): the check is marked in the test's
+ * row of checks (an X and bold words, a passed one its check; never a coloured border), each reason is led by
+ * the check's kind, a run that failed before anything was checked says so in words, and the row links to the
+ * test's run with the time it ran.
+ */
 function TestRow({ test, result, running, canWrite, onDelete }: { test: WorkflowTest; result: WorkflowTestResult | undefined; running: boolean; canWrite: boolean; onDelete(): void }) {
   const t = useT();
   const { i18n } = useTranslation();
+  const kindOf = (type: string) => (i18n.exists(`agents.tests.kind_${type}`) ? t(`agents.tests.kind_${type}`) : type);
+  const failed = result && !result.passed ? result : undefined;
+  const marks = failed ? checkMarks(test.assertions, failed.failures) : test.assertions.map(() => null);
+  const reason = (key: string) => {
+    if (isRunFailure(key)) return t("workflows.tests.run_did_not_finish");
+    const words = i18n.exists(key) ? t(key) : key;
+    const kind = KIND_OF_REASON[key];
+    return kind !== undefined && test.assertions.some((a) => a.type === kind) ? t("workflows.tests.failure_of", { kind: kindOf(kind), reason: words }) : words;
+  };
+  const when = failed ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(failed.created_at)) : "";
   return (
     <li className="grid gap-2 rounded-md border border-border p-3 text-sm" data-testid="workflow-test">
       <div className="flex flex-wrap items-center gap-2">
@@ -283,21 +301,43 @@ function TestRow({ test, result, running, canWrite, onDelete }: { test: Workflow
       </div>
       <p className="text-fg-muted">{test.node_id ? t("workflows.tests.checks_step", { step: test.node_id }) : t("workflows.tests.checks_output")}</p>
       <ul className="flex flex-wrap gap-2" aria-label={t("workflows.tests.assertions_of", { name: test.name })}>
-        {test.assertions.map((a, i) => (
-          <li key={i} className="rounded-full border border-border px-2 py-0.5 text-xs">
-            {i18n.exists(`agents.tests.kind_${a.type}`) ? t(`agents.tests.kind_${a.type}`) : a.type}
-          </li>
-        ))}
+        {test.assertions.map((a, i) => {
+          const mark = marks[i];
+          return (
+            <li
+              key={i}
+              data-mark={mark ?? undefined}
+              className={cn("inline-flex items-center gap-inline-xs rounded-full border border-border px-2 py-0.5 text-xs", mark === "failed" && "font-semibold")}
+            >
+              {mark === "failed" && <CircleX aria-hidden className="size-3.5 shrink-0 text-danger" />}
+              {mark === "passed" && <CircleCheck aria-hidden className="size-3.5 shrink-0 text-success" />}
+              {mark === null ? kindOf(a.type) : (
+                <>
+                  <span aria-hidden>{kindOf(a.type)}</span>
+                  <span className="sr-only">{t(mark === "failed" ? "workflows.tests.check_failed" : "workflows.tests.check_passed", { kind: kindOf(a.type) })}</span>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {result && !result.passed && result.failures.length > 0 && (
+      {failed && failed.failures.length > 0 && (
         <ul className="grid gap-1 text-fg" aria-label={t("workflows.tests.why_failed", { name: test.name })}>
-          {result.failures.map((f, i) => (
+          {failed.failures.map((f, i) => (
             <li key={i} className="flex items-start gap-inline-xs">
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
-              <span>{i18n.exists(f) ? t(f) : f}</span>
+              <span>{reason(f)}</span>
             </li>
           ))}
         </ul>
+      )}
+      {failed && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <ActionLink href={`/runs/${encodeURIComponent(failed.run_id)}`} data-testid="workflow-test-run" className="w-fit font-medium underline">
+            {t("workflows.tests.see_run")}
+          </ActionLink>
+          <span className="text-xs text-fg-muted">{t("workflows.tests.result_at", { when })}</span>
+        </p>
       )}
     </li>
   );

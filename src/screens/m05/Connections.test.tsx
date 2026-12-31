@@ -332,6 +332,23 @@ test("the section links are one row that scrolls sideways on a phone, as Setting
   expect(within(list).getByRole("link", { name: "Extensions" })).toHaveAttribute("aria-current", "page");
 });
 
+test.each(["/connections/nope", "/connections/services/a/b", "/connections/mcp/"])("an address under Connections that names no section shows the not-found page, not AI providers: %s", async (path) => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Connections path={path} />);
+  expect(await screen.findByRole("heading", { name: "We can't find this page" })).toBeVisible();
+  expect(screen.getByTestId("not-found")).toHaveTextContent(path);
+  expect(screen.queryByRole("navigation", { name: "Connections sections" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Connections" })).toBeNull();
+});
+
+test("a known section the role may not open keeps the fallback: OAuth apps for a builder open AI providers", async () => {
+  const builder = new FakeApi();
+  builder.me.role = "builder";
+  await renderSignedIn(builder, () => <Connections path="/connections/oauth-apps" />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+  expect(screen.queryByTestId("not-found")).toBeNull();
+});
+
 test("OAuth apps are offered to an admin only, and the client secret never comes back", async () => {
   const builder = new FakeApi();
   builder.me.role = "builder";

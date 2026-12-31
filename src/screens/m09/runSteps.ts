@@ -11,7 +11,8 @@
  *   one tool are "Used web_search · 6 times". The calls themselves stay one click away on the step.
  * - **Each step has a state**: done; current while the run is still on it; failed on the step a failed
  *   run stopped at ("stopped here"), so the failure is told once, by the alert, and the list only says
- *   where; timed out on the step a limit stopped the run at (approved 7c: a warning, not a failure).
+ *   where; timed out on the step a limit stopped the run at (approved 7c: a warning, not a failure); stopped on
+ *   the Cancelled step of a run the person cancelled (neutral: it is what they asked for, oaf-ui#168).
  * - **Durations** are from a step's first event to the next step's (or the run's end), only when both are
  *   known; a step still going has none.
  */
@@ -20,7 +21,7 @@ import { answerOf } from "./answer";
 import { traceOf, type TraceStep } from "./trace";
 
 export type MilestoneKind = "preparing" | "thinking" | "tool" | "child" | "approval" | "untrusted" | "answered" | "finished" | "cancelled" | "waiting";
-export type MilestoneState = "done" | "current" | "failed" | "timed_out";
+export type MilestoneState = "done" | "current" | "failed" | "timed_out" | "stopped";
 
 export interface Milestone {
   id: string;
@@ -125,7 +126,7 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
   else if (answeredBeforeOver(run, events)) {
     for (const step of out) if (step.state === "current") step.state = "done";
     out.push(milestone("answered", "end", outputAt));
-  } else if (run.status === "cancelled") out.push(milestone("cancelled", "end", run.ended_at, { state: "failed" }));
+  } else if (run.status === "cancelled") out.push(milestone("cancelled", "end", run.ended_at, { state: "stopped" }));
   else if (run.status === "waiting") {
     const previous = out.at(-1)!;
     const openApproval = previous.kind === "approval" && previous.steps.some((s) => s.kind === "approval" && s.status === "open");

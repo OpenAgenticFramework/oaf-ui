@@ -102,6 +102,17 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page, '[role="menu"]')).toEqual([]);
   });
 
+  test(`an activity list: a cancelled run's step is Stopped in the neutral tone, never the failure red (${theme})`, async ({ page }) => {
+    await gallery(page, theme);
+    const stopped = page.getByTestId("activity-stopped").locator('li[data-state="stopped"]');
+    await expect(stopped).toHaveClass(/text-fg-muted/);
+    await expect(stopped).not.toHaveClass(/text-danger/);
+    await expect(stopped).toContainText("Stopped: Cancelled");
+    await expect(stopped.locator("svg.lucide-circle-minus")).toBeVisible();
+    await settled(page);
+    expect(await axe(page, '[data-testid="activity-stopped"]')).toEqual([]);
+  });
+
   test(`an activity list: Needs you's hand and a step a limit stopped in the warning tone (${theme})`, async ({ page }) => {
     await gallery(page, theme);
     const waiting = page.getByTestId("activity-needs-you").locator('li[data-state="needs_you"]');

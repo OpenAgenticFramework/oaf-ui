@@ -340,7 +340,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
 
   const cards = connection ? (
-    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} level={2} />
   ) : (
     requests.map((action) => (
       <ApprovalCard
@@ -638,10 +638,10 @@ function NextSteps({ agentId, published, onPublish, onKeepBuilding }: { agentId:
   const t = useT();
   return (
     <section aria-labelledby="builder-next-steps" data-testid="builder-next-steps" className="grid gap-2 rounded-md border border-border bg-surface p-3">
-      <h3 id="builder-next-steps" className="inline-flex items-center gap-inline-sm text-sm font-semibold text-fg">
+      <h2 id="builder-next-steps" className="inline-flex items-center gap-inline-sm text-sm font-semibold text-fg">
         <CircleCheck aria-hidden className="size-4" />
         {t("builder_canvas.done_title")}
-      </h3>
+      </h2>
       <p className="text-sm text-fg-muted">{t(published || !onPublish ? "builder_canvas.done_body_published" : "builder_canvas.done_body")}</p>
       <nav aria-label={t("builder_canvas.next_steps")} className="flex flex-wrap gap-2">
         <Button asChild size="sm" variant="secondary">

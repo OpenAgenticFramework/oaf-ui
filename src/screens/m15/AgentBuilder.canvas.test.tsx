@@ -16,6 +16,7 @@ import { robotFeatures } from "../../ds/avatar/robot";
 import { ShellRoutes } from "../../App";
 import { renderSignedIn } from "../harness";
 import AgentBuilder from "./AgentBuilder";
+import { headingOrderProblems } from "./headingOrder";
 import { forgetUnstored } from "./assistant";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -104,6 +105,43 @@ test("when the assistant is done: Try it opens the agent's chat on the draft, Pu
   await user.click(within(next).getByRole("button", { name: "Keep building" }));
   await waitFor(() => expect(screen.getByLabelText("Message the assistant")).toHaveFocus());
   expect(screen.queryByTestId("builder-next-steps")).toBeNull();
+});
+
+test("the Assistant tab skips no heading level under the panel's h1: the done card is an h2 (oaf-ui#167)", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const next = await screen.findByTestId("builder-next-steps", {}, { timeout: 5_000 });
+  expect(within(next).getByRole("heading", { level: 2, name: "The draft is ready" })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
+});
+
+test("the Assistant tab skips no heading level while an approval card waits (oaf-ui#167)", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: "Answer questions about our refund policy." });
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const card = await screen.findByTestId("approval-card", {}, { timeout: 5_000 });
+  expect(within(card).getByRole("heading", { level: 2 })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
+});
+
+test("the Assistant tab skips no heading level while the builder waits for a connection (oaf-ui#167)", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const view = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  fake.plantPendingAction({
+    kind: "form",
+    run_id: conversation.run_id,
+    created_by_run: conversation.run_id,
+    subject: "Connect an account: gmail",
+    form_schema: { type: "object", properties: {}, additionalProperties: false, "x-oaf-connection-kind": "gmail" },
+  });
+  const setup = await screen.findByTestId("inline-connection-setup", {}, { timeout: 5_000 });
+  expect(within(setup).getByRole("heading", { level: 2, name: "Connect an account" })).toBeVisible();
+  // The form's own title (Connect Gmail) sits one level under the card's.
+  expect(await within(setup).findByRole("heading", { level: 3, name: "Connect Gmail" })).toBeVisible();
+  expect(await headingOrderProblems(view.container)).toEqual([]);
 });
 
 test("the last step opens the Steps tab, not a modal: every step and the changes, beside the diagram", async () => {

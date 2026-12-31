@@ -16,7 +16,7 @@ import { migrationTestsRefusal, type MigrationTests } from "../../api/fake.workf
 import { renderSignedIn } from "../harness";
 import VersionsPanel from "../m06/VersionsPanel";
 import { WorkflowVersions } from "../m08/WorkflowVersions";
-import { failingOf, missingOf, testsStartedOf } from "./MigrateGeneration";
+import { alreadyCurrentOf, failingOf, missingOf, testsStartedOf } from "./MigrateGeneration";
 import { migrationTiming, resetMigrations } from "./migrationStore";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -297,6 +297,58 @@ test("an_unrelated_refusal_whose_code_merely_ends_alike_is_shown_as_itself", asy
   expect(alert).not.toHaveTextContent(/Something went wrong/i);
 });
 
+const ALREADY_CURRENT = { status: 422, code: "request.validation", details: { field: "target_generation" } };
+
+test("a_version_already_on_the_current_release_says_so_instead_of_the_generic_refusal", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { panel } = publishedAgent(fake);
+  fake.agentMigrationRefusal = ALREADY_CURRENT;
+  await renderSignedIn(fake, panel);
+  await confirmMove(user);
+  const section = await progress();
+  expect(await within(section).findByText("This version is already on the current release.")).toBeVisible();
+  expect(within(section).getByRole("heading", { name: "Nothing to move for version 1" })).toBeVisible();
+  expect(screen.getByTestId("migration-announce")).toHaveTextContent("Version 1 is already on the current release; nothing was made.");
+  // Not an error: no alert, no generic words, nothing to try again.
+  expect(within(section).queryByRole("alert")).toBeNull();
+  expect(section).not.toHaveTextContent(/The request is not valid|could not be completed/);
+  expect(within(section).queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(section).toHaveAttribute("data-phase", "current");
+
+  // Closing it frees the button again: it is not a move under way.
+  await user.click(within(section).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByTestId("migration-progress")).toBeNull());
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).not.toHaveAttribute("aria-disabled");
+});
+
+test("a_workflow_version_already_on_the_current_release_says_so_too", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  fake.workflows.migrationRefusal = ALREADY_CURRENT;
+  await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
+  await confirmMove(user);
+  const section = await progress();
+  expect(await within(section).findByText("This version is already on the current release.")).toBeVisible();
+  expect(within(section).queryByRole("alert")).toBeNull();
+  expect(fake.workflows.versions.get(wf.id)).toHaveLength(1);
+});
+
+test("another_validation_refusal_keeps_the_generic_message", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { panel } = publishedAgent(fake);
+  fake.agentMigrationRefusal = { status: 422, code: "request.validation", details: { field: "override_failing_tests" } };
+  await renderSignedIn(fake, panel);
+  await confirmMove(user);
+  const section = await progress();
+  expect(await within(section).findByRole("alert")).toBeVisible();
+  expect(within(section).queryByText("This version is already on the current release.")).toBeNull();
+});
+
 test("another_persons_edit_lock_is_shown_by_its_key", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
@@ -312,6 +364,30 @@ test("another_persons_edit_lock_is_shown_by_its_key", async () => {
   expect(await within(section).findByText(/Version 2 was made from version 1/)).toBeVisible();
 });
 
+test("move_to_the_current_release_says_what_it_does_before_it_is_pressed_once_per_list", async () => {
+  const fake = new FakeApi();
+  const { agent, panel } = publishedAgent(fake);
+  await renderSignedIn(fake, panel);
+  const hint = await screen.findByText(/^Move to the current release makes a new version from the one you choose/);
+  expect(hint).toBeVisible();
+  // What is true of the move: platform tools only, and live once the tests pass (not unconditionally).
+  expect(hint).toHaveTextContent("with the engine and platform tools this server runs now, and makes it live once its tests pass.");
+  expect(hint).toHaveTextContent("Use it after the server is updated; the version you choose is not changed.");
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
+  // Nothing was sent to say it.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toHaveLength(0);
+});
+
+test("a_workflows_move_to_the_current_release_says_what_it_does_too", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
+  const hint = await screen.findByText(/^Move to the current release makes a new version/);
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).toHaveAccessibleDescription(hint.textContent ?? "");
+});
+
 test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
   const fake = new FakeApi();
   const { panel } = publishedAgent(fake);
@@ -319,6 +395,8 @@ test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
   await renderSignedIn(fake, panel);
   await row(1);
   expect(screen.queryByRole("button", { name: "Move to the current release" })).toBeNull();
+  // Nor is a line about a button the person does not have.
+  expect(screen.queryByText(/^Move to the current release makes/)).toBeNull();
 });
 
 const assertions = [{ type: "contains" as const, path: "summary", text: "story", case_sensitive: false }];
@@ -414,4 +492,13 @@ test("only_the_two_refusals_it_understands_are_read_as_gaps_or_failing_tests", (
   expect(missingOf(body("knowledge.migration_refused", { missing: [{ kind: "tool", name: "x" }] }))).toBeNull();
   expect(failingOf(body("agent_test.tests_failed", { failing_tests: ["a"] }))).toBeNull();
   expect(testsStartedOf(body("run.tests_failed", { tests_started: true }))).toBe(false);
+});
+
+test("only_a_validation_refusal_about_the_target_generation_reads_as_already_current", () => {
+  const body = (code: string, details: Record<string, unknown>) => ({ error: { code, message: code, message_key: `errors.${code}`, details, request_id: "r" } });
+  expect(alreadyCurrentOf(body("request.validation", { field: "target_generation" }))).toBe(true);
+  expect(alreadyCurrentOf(body("request.validation", { field: "override_failing_tests" }))).toBe(false);
+  expect(alreadyCurrentOf(body("request.validation", {}))).toBe(false);
+  expect(alreadyCurrentOf(body("agent.stale_draft", { field: "target_generation" }))).toBe(false);
+  expect(alreadyCurrentOf(null)).toBe(false);
 });

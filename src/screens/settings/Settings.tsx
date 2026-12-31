@@ -16,6 +16,8 @@
  * Notifications `notification_settings.manage`, Security for admins and owners (require two-factor)
  * or whoever holds `assistant.settings.manage` (acting without asking), Delete `tenancy.delete`. Its
  * address opens General instead, so no read of a section somebody cannot use ever starts.
+ * An address that names no section at all (`/settings/nope`) is not that case: it shows the not-found page
+ * (oaf-ui#164), as any other unknown address does.
  *
  * **The sections are a side list from 960 px**, one row of links that scrolls sideways below that
  * (oaf-ui#135). **Widths follow the mockups' layouts** (CONTRIBUTING-SCREENS.md): the frame is the list
@@ -38,6 +40,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
 import { lazyRoute } from "../../lazyRoute";
+import NotFoundPage from "../../shell/Blocked";
 import { ModelDefaults } from "./Models";
 import ChatAdapterSettings, { NOTIFICATION_SETTINGS_MANAGE } from "../m13/ChatAdapterSettings";
 import Usage, { USAGE_READ } from "../m13/Usage";
@@ -102,8 +105,11 @@ function useSections(): Set<SettingsSection> {
 export default function Settings({ path }: { path: string }) {
   const tenant = useCurrentTenant();
   const offered = useSections();
+  // An address that names no section is not a section this person may not use: it leads nowhere (oaf-ui#164).
+  const asked = SETTINGS_SECTIONS.find((s) => s.path === path)?.id;
+  if (!asked) return <NotFoundPage path={path} />;
   if (tenant.state === "deleted") return <Deleted tenant={tenant} />;
-  const asked = SETTINGS_SECTIONS.find((s) => s.path === path)?.id ?? "general";
+  // A section somebody may not use opens General.
   const current = offered.has(asked) ? asked : "general";
   return (
     <SettingsFrame current={current} offered={offered}>
