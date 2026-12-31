@@ -356,7 +356,7 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
   if (asked && !idle)
     return (
       <div data-testid="run-waiting-on" data-waiting-on="person" className="oaf-plate grid gap-2">
-        <RunNeedsYou runId={run.id} status={run.status} seen={seen} />
+        <RunNeedsYou runId={run.id} status={run.status} seen={seen} steps={!isConversationRun(run)} />
       </div>
     );
   if (!idle) return null;
@@ -510,7 +510,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
   const actionEvents = pendingEventsOf(events);
   // A running run too, once it has had a card: a site card never holds its run (OpenAgenticFramework#55).
-  const openAction = useOpenAction(runId, run?.status ?? "queued", asksAPerson(run?.status ?? "queued", actionEvents), actionEvents);
+  // A workflow's own steps too: an approval its agent step asks for belongs to the step's run (oaf-ui#157).
+  const openAction = useOpenAction(runId, run?.status ?? "queued", asksAPerson(run?.status ?? "queued", actionEvents), actionEvents, {
+    children: run !== undefined && !isConversationRun(run),
+  });
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
   // "Needs you" only when a person has something to answer: a workflow waiting for its agent step reads
   // as working (oaf-ui#142, A2).

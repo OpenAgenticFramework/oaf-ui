@@ -56,7 +56,7 @@ import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
-import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
+import { asksAPerson, isConversationRun, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RunCardFiles } from "./RunArtifacts";
 import { runStateWords, timedOutWords, useRunLine, type LineNews } from "./runLine";
@@ -76,7 +76,7 @@ export function NeedsYouInCard({ run, events }: { run: Run | undefined; events: 
   if (run && asksAPerson(run.status, seen) && !asked) setAsked(true);
   if (!run || !asked) return null;
   return (
-    <RunNeedsYou runId={run.id} status={run.status} seen={seen} />
+    <RunNeedsYou runId={run.id} status={run.status} seen={seen} steps={!isConversationRun(run)} />
   );
 }
 

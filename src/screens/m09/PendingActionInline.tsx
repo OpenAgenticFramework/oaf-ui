@@ -407,11 +407,13 @@ export function PendingActionById({ actionId, onAnswered }: { actionId: string; 
  * What a run waits on, answered in place: its open request while it is `waiting`, and the one the person
  * answered here after that. `seen` is how many `run.pending_action.*` events the run has had, so a request
  * raised or answered while the run stays `waiting` is read again at once. Nothing while there is nothing
- * to answer (a run waiting on something else, or before the service has said).
+ * to answer (a run waiting on something else, or before the service has said). With `steps`, a request
+ * one of its waiting steps' runs holds is answered here too (oaf-ui#157): a workflow waits while its agent
+ * step asks for approval, and that request belongs to the step's run (`useOpenAction`'s `children`).
  */
-export function RunNeedsYou({ runId, status, seen }: { runId: string; status: RunStatus; seen: number }) {
+export function RunNeedsYou({ runId, status, seen, steps = false }: { runId: string; status: RunStatus; seen: number; steps?: boolean }) {
   const asking = asksAPerson(status, seen);
-  const open = useOpenAction(runId, status, asking, seen);
+  const open = useOpenAction(runId, status, asking, seen, { children: steps });
   const [answeredHere, setAnsweredHere] = useState<string | null>(null);
   const shown = asking && typeof open === "string" ? open : answeredHere;
   if (shown === null) return null;
