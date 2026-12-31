@@ -19,13 +19,14 @@
  * A file's name is the uploader's and is rendered as text. Only a `stored` file can be downloaded;
  * one still uploading or already deleted says so instead of offering a button that would fail.
  *
- * Two places show them (oaf-ui#122): **beside the answer** (`RunAnswerFiles`: the first few, with name,
- * size and download, since a run's output is often a file) and **in Details** (`RunArtifacts`: the
- * full list, every state, paged). Both read the same query, so the page asks for the list once.
+ * On the run page they show in two places (oaf-ui#122): **beside the answer** (`RunAnswerFiles`: how many,
+ * and the way to the list) and **in Details** (`RunArtifacts`: the full list, every state, paged). A run's
+ * live card (Run tab, agent Chat, Run agent) lists the first few once the run has ended (`RunCardFiles`,
+ * oaf-ui#174). All read the same query, so a page asks for the list once.
  */
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
@@ -37,6 +38,7 @@ import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
 import { NothingHereYet } from "../shared/Pager";
 import { safeHttpUrl } from "./events";
 
@@ -106,23 +108,27 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
 
   return (
     <li data-file-id={file.id} className={cn("grid gap-stack-sm", !compact && "border-b border-border pb-2 last:border-0 last:pb-0")}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line at any width:
+          a Download that drops under its name on a phone reads as belonging to the next file (oaf-ui#174). */}
+      <div className="flex items-center gap-x-3">
         <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
-        <span data-testid="artifact-name" className="text-sm break-all text-fg">
-          {file.name}
-        </span>
-        <span className="text-xs text-fg-muted">{size.format(file.size / 1000)}</span>
-        {/* A saved file with no content: the run wrote it, but it holds nothing. */}
-        {file.state === "stored" && file.size === 0 && (
-          <span data-testid="artifact-empty" className="text-xs font-medium text-fg">
-            {t("runs.artifacts.empty_file")}
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <span data-testid="artifact-name" className="text-sm break-all text-fg">
+            {file.name}
           </span>
-        )}
+          <span className="text-xs text-fg-muted">{size.format(file.size / 1000)}</span>
+          {/* A saved file with no content: the run wrote it, but it holds nothing. */}
+          {file.state === "stored" && file.size === 0 && (
+            <span data-testid="artifact-empty" className="text-xs font-medium text-fg">
+              {t("runs.artifacts.empty_file")}
+            </span>
+          )}
+        </span>
         {file.state === "stored" ? (
           <Button
             variant="secondary"
             size="sm"
-            className="ml-auto"
+            className="shrink-0"
             busy={busy}
             busyLabel={t("run_page.feedback.downloading")}
             onClick={() => void download()}
@@ -132,7 +138,7 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
             {t("runs.artifacts.download")}
           </Button>
         ) : (
-          <span data-testid="artifact-state" className="ml-auto text-xs text-fg-muted">
+          <span data-testid="artifact-state" className="max-w-[45%] shrink-0 text-right text-xs text-fg-muted">
             {t(stateKey(file.state, status, over))}
           </span>
         )}
@@ -222,6 +228,42 @@ export function RunAnswerFiles({
         </Button>
       </p>
     </div>
+  );
+}
+
+/** How many of a run's files its live card lists; the rest are on the run page. */
+export const CARD_FILES = 3;
+
+/**
+ * **A run card's files** (oaf-ui#174): once the run has ended, the first `CARD_FILES` it kept or tried to keep,
+ * each with its name, size and Download (or why it was not saved), and the way to the rest on the run page. Read
+ * only once the run is over, so the card does not jump while it works and a file still being written is never
+ * offered. A deleted file is left out, as it is beside the run page's answer. Nothing while there are none.
+ */
+export function RunCardFiles({ runId, over, status, pollMs = RUN_POLL_MS }: { runId: string; over: boolean; status?: RunStatus; pollMs?: number }) {
+  const t = useT();
+  const files = useRunFiles(runId, over, pollMs, over);
+  const headingId = `run-card-files-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  if (!over) return null;
+  const shown = (files.data?.pages.flatMap((page) => page.items) ?? []).filter((file) => file.state !== "tombstoned");
+  if (shown.length === 0) return null;
+  const more = shown.length > CARD_FILES || files.hasNextPage;
+  return (
+    <section aria-labelledby={headingId} data-testid="run-card-files" className="grid gap-stack-sm border-t border-border pt-3">
+      <h3 id={headingId} className="text-sm font-semibold text-fg">
+        {t("runs.artifacts.title")}
+      </h3>
+      <ul aria-labelledby={headingId} className="grid gap-2">
+        {shown.slice(0, CARD_FILES).map((file) => (
+          <FileRow key={file.id} file={file} status={status} over={over} compact />
+        ))}
+      </ul>
+      {more && (
+        <Link href={`/runs/${encodeURIComponent(runId)}`} data-testid="run-card-files-all" className="w-fit text-sm font-medium text-accent underline underline-offset-4">
+          {files.hasNextPage ? t("runs.live.files_all_more") : t("runs.live.files_all", { count: shown.length })}
+        </Link>
+      )}
+    </section>
   );
 }
 

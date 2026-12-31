@@ -58,6 +58,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
+import { RunCardFiles } from "./RunArtifacts";
 import { runStateWords, timedOutWords, useRunLine, type LineNews } from "./runLine";
 import type { StartView } from "./startCancel";
 
@@ -713,6 +714,8 @@ export function LiveRunCard({
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} leading={answerLeading} />}
+      {/* What the run produced, under its answer once it has ended (oaf-ui#174): the first question after a run. */}
+      <RunCardFiles runId={runId} over={over} status={run?.status} pollMs={pollMs} />
       {actions}
       <RunLine run={run} events={events} answered={answered} waitOn={waitOn} trouble={trouble} cancelRequested={cancelRequested} cancelFailed={cancelFailed} />
     </RunCardFrame>
