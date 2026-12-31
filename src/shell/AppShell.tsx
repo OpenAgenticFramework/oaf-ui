@@ -24,11 +24,13 @@ import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
 import { RouteFallback } from "../ds/patterns/Loading";
 import { OfflineBanner } from "../ds/patterns/OfflineBanner";
 import { cn } from "../ds/cn";
+import { focusPageHeading } from "../ds/returnFocus";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
 import { lazyRoute } from "../lazyRoute";
 import { mayInvite } from "../screens/settings/mayInvite";
 import { activeItem, isImmersive, navGroups } from "./nav";
+import { lastRouteChange } from "./routeChange";
 import { Link, navigate, usePath } from "./router";
 import { SetUpTwoFactor } from "./SetUpTwoFactor";
 import { StepUpPrompt } from "./StepUpPrompt";
@@ -118,6 +120,7 @@ function useRail(): [boolean, (rail: boolean) => void] {
 function ShellFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const path = usePath();
+  const refocus = useFocusHeadingOnRoute(path);
   const { me } = useSession();
   // The drawer's workspace switcher reads the memberships. Below the dock width and on immersive pages the
   // drawer is drawn only when opened, so the shell reads them here, with the person and the workspace: a
@@ -132,8 +135,14 @@ function ShellFrame({ children }: { children: ReactNode }) {
   // to keep in step with the address.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const open = openedOn === path;
-  const setOpen = (next: boolean) => setOpenedOn(next ? path : null);
   const floatRef = useRef<HTMLButtonElement>(null);
+  // The address the drawer was opened on: when it has closed on another (a link, the browser's Back or Forward),
+  // the new page has the focus, not the button that opened the drawer.
+  const openedAt = useRef(path);
+  const setOpen = (next: boolean) => {
+    if (next) openedAt.current = window.location.pathname;
+    setOpenedOn(next ? path : null);
+  };
   const mode = immersive ? "immersive" : docked ? (rail ? "rail" : "expanded") : "overlay";
 
   return (
@@ -166,11 +175,19 @@ function ShellFrame({ children }: { children: ReactNode }) {
           onOpenChange={setOpen}
           labels={{ close: t("nav.close_menu") }}
           ribbon={immersive ? { label: t("nav.menu") } : undefined}
-          returnFocus={immersive ? undefined : () => floatRef.current}
+          returnFocus={() => {
+            if (openedAt.current !== window.location.pathname) {
+              // The drawer's focus trap may have kept the focus off the heading while it was still open: give it
+              // again. While the new page has no heading yet, the route's own wait does it when it comes.
+              refocus();
+              return false;
+            }
+            return immersive ? undefined : floatRef.current;
+          }}
           className={docked ? "h-full" : undefined}
           header={<DrawerHead docked={docked} rail={asRail} onRailChange={setRail} onNavigate={() => setOpen(false)} />}
         >
-          <DrawerBody rail={asRail} onNavigate={() => setOpen(false)} onLanguage={setLanguage} />
+          <DrawerBody rail={asRail} refocus={refocus} onNavigate={() => setOpen(false)} onLanguage={setLanguage} />
         </NavDrawer>
       </div>
       <main id="main" tabIndex={-1} className="oaf-shell-main relative min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
@@ -188,6 +205,92 @@ function ShellFrame({ children }: { children: ReactNode }) {
       </main>
     </div>
   );
+}
+
+/** How long a page that loads its code or its first read may take to draw its heading before the focus settles on the page area. */
+const HEADING_WAIT_MS = 5_000;
+
+/**
+ * After a route change the focus goes to the new page's h1, so a keyboard user starts the page from its top and a
+ * screen reader announces its title (oaf-ui#95, WCAG 2.4.3). Answers a function that gives the heading the focus
+ * again, for a drawer or menu that closes after the route changed and whose focus trap held it off meanwhile.
+ *
+ * - **The new page's heading, not the old one's.** The address changes before the page does: a lazy page keeps the
+ *   previous one on screen while its code loads, and on a history traversal React keeps showing the old page until
+ *   the new one is ready. The headings on screen when the address changed (`routeChange.ts`, taken before React draws
+ *   anything) are skipped, and the shell watches the page area until another
+ *   visible one is drawn. A route that keeps its heading (the sections of one page, `SectionLinks`) is one page: the
+ *   focus stays on the link the person used.
+ * - **Not on the first load**, which keeps the browser's own start with the skip link as the first stop: a route
+ *   change counts when the browser traversed history, or the person has used the page (a redirect a page makes
+ *   as it opens does not).
+ * - **The person and the page win.** Any Tab, key or click, a focus that goes anywhere else (the page's own error
+ *   notice, an autofocused field) ends the wait and is left where it is. Without a heading after `HEADING_WAIT_MS`
+ *   the page area takes the focus, so it is not lost to the body.
+ */
+function useFocusHeadingOnRoute(path: string): () => void {
+  const previous = useRef(path);
+  const landed = useRef<HTMLElement | null>(null);
+  const used = useRef(false);
+  useEffect(() => {
+    const use = () => void (used.current = true);
+    window.addEventListener("pointerdown", use, true);
+    window.addEventListener("keydown", use, true);
+    return () => {
+      window.removeEventListener("pointerdown", use, true);
+      window.removeEventListener("keydown", use, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (previous.current === path) return;
+    previous.current = path;
+    landed.current = null;
+    const { headings, trusted } = lastRouteChange();
+    const main = document.getElementById("main");
+    if (!main || !(trusted || used.current)) return;
+    const start = document.activeElement;
+    // The overlay drawer and the account menu close moving the focus inside themselves: not a choice of the person's.
+    const inDrawer = (node: EventTarget | null) => node instanceof Element && node.closest(`#${NAV_ID}, [role="menu"]`) !== null;
+    const claimed = () => {
+      const at = document.activeElement;
+      return at !== start && at !== null && at !== document.body && at !== main && main.contains(at);
+    };
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      for (const type of ["pointerdown", "keydown"]) window.removeEventListener(type, stop, true);
+      document.removeEventListener("focusin", taken);
+    };
+    const taken = (e: Event) => {
+      if (!inDrawer(e.target)) stop();
+    };
+    const settle = () => {
+      if (claimed()) return stop();
+      const heading = focusPageHeading({ skip: headings, preventScroll: trusted });
+      if (!heading) return;
+      landed.current = heading;
+      stop();
+    };
+    const observer = new MutationObserver(settle);
+    const timer = window.setTimeout(() => {
+      stop();
+      // A heading the page still shows, the same one as before: the route is one page (its sections), and the
+      // person's focus is where they left it. No heading at all: the page area, so the focus is not lost.
+      const kept = [...headings].some((h) => h.isConnected && (h.checkVisibility?.() ?? true));
+      if (!kept) main.focus();
+    }, HEADING_WAIT_MS);
+    observer.observe(main, { childList: true, subtree: true });
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, stop, true);
+    document.addEventListener("focusin", taken);
+    settle();
+    return stop;
+  }, [path]);
+  return () => {
+    const heading = landed.current?.isConnected ? landed.current : focusPageHeading({ skip: lastRouteChange().headings, preventScroll: lastRouteChange().trusted });
+    if (!heading) return;
+    landed.current = heading;
+    heading.focus({ preventScroll: lastRouteChange().trusted });
+  };
 }
 
 /**
@@ -243,7 +346,7 @@ function DrawerHead({ docked, rail, onRailChange, onNavigate }: { docked: boolea
   );
 }
 
-function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigate(): void; onLanguage(language: Language): void }) {
+function DrawerBody({ rail, refocus, onNavigate, onLanguage }: { rail: boolean; refocus(): void; onNavigate(): void; onLanguage(language: Language): void }) {
   const t = useT();
   const path = usePath();
   const { me, tenant } = useSession();
@@ -285,7 +388,7 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
         ))}
       </nav>
       <div className="mt-auto border-t border-border pt-2">
-        <AccountMenu name={me.name} role={me.role} rail={rail} onNavigate={onNavigate} onLanguage={onLanguage} />
+        <AccountMenu name={me.name} role={me.role} rail={rail} refocus={refocus} onNavigate={onNavigate} onLanguage={onLanguage} />
       </div>
     </div>
   );
@@ -379,15 +482,18 @@ function initials(name: string): string {
  * follow the system), language, sign out and sign out everywhere, in one menu that opens upward (to the
  * right on the rail).
  */
-function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: string; role: string; rail: boolean; onNavigate(): void; onLanguage(language: Language): void }) {
+function AccountMenu({ name, role, rail, refocus, onNavigate, onLanguage }: { name: string; role: string; rail: boolean; refocus(): void; onNavigate(): void; onLanguage(language: Language): void }) {
   const t = useT();
   const session = useSessionHolder();
   const { i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   // Named by its content, "Ana Pérez, your account": the visible name first (WCAG 2.5.3), the initials hidden.
   const label = `${name}${t("shell.account_suffix")}`;
+  // The menu's trigger outlives a route change (the docked drawer stays), and Radix gives it the focus back as the
+  // menu closes: after Account or Your role that would undo the move to the new page's heading.
+  const openedAt = useRef(window.location.pathname);
   return (
-    <Menu>
+    <Menu onOpenChange={(open) => open && (openedAt.current = window.location.pathname)}>
       <MenuTrigger asChild>
         <button
           type="button"
@@ -404,7 +510,17 @@ function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: strin
           {rail ? <RailTip label={label} hidden /> : <MoreHorizontal aria-hidden className="size-icon-sm shrink-0 text-fg-muted" />}
         </button>
       </MenuTrigger>
-      <MenuContent side={rail ? "right" : "top"} align="start" className="min-w-56">
+      <MenuContent
+        side={rail ? "right" : "top"}
+        align="start"
+        className="min-w-56"
+        onCloseAutoFocus={(e) => {
+          if (openedAt.current === window.location.pathname) return;
+          // The menu's own focus trap may have kept the focus off the heading while it was open: give it again.
+          e.preventDefault();
+          refocus();
+        }}
+      >
         <MenuLabel>{name}</MenuLabel>
         {/* The account screen (oaf-ui#5) is reached from here; nothing else links to it. */}
         <MenuItem

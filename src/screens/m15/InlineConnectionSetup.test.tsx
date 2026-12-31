@@ -152,6 +152,36 @@ test("the set-up form in a request card picks up a focus that was dropped", asyn
   await waitFor(() => expect(name).toHaveFocus());
 });
 
+test("the set-up form in a request card picks up a focus a route change left on the page's heading", async () => {
+  // The shell puts the focus on the page's h1 after a route change (oaf-ui#95): that is a focus at rest, as a
+  // dropped one is, and the card that asks for the person's attention takes it. The person's own is still kept.
+  const fake = new FakeApi();
+  ask(fake);
+  const id = fake.pendingActions.at(-1)!.id;
+  // The heading has the focus from the moment it is on the page, before the card's form can exist, whatever the
+  // load: no step waits for the page to be drawn before the focus is set.
+  let headingHadFocus = false;
+  await renderSignedIn(fake, () => (
+    <main id="main">
+      <h1
+        tabIndex={-1}
+        ref={(el) => {
+          el?.focus();
+          headingHadFocus = document.activeElement === el;
+        }}
+      >
+        Build
+      </h1>
+      <PendingActionPage actionId={id} />
+    </main>
+  ));
+  const heading = await screen.findByRole("heading", { level: 1, name: "Build" }, { timeout: 10_000 });
+  expect(headingHadFocus).toBe(true);
+  const name = await screen.findByRole("textbox", { name: "Name" }, { timeout: 10_000 });
+  await waitFor(() => expect(name).toHaveFocus(), { timeout: 5_000 });
+  expect(heading).not.toHaveFocus();
+}, 30_000);
+
 test("the request's reason is drawn as markdown, not raw markers", async () => {
   const fake = new FakeApi();
   const id = fake.plantPendingAction({ kind: "form", subject: "Connect an account: gmail", description: "To read the **mail** in `inbox`:\n\n- unread only", run_id: "run_1", created_by_kind: "run", created_by_run: "run_1", form_schema: SCHEMA });

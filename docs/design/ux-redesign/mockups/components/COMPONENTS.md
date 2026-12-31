@@ -136,6 +136,8 @@ Controls: `.oaf-input`, `.oaf-textarea`, `.oaf-select` (inside `.oaf-select-wrap
 ## Tabs · `.oaf-tabs > .oaf-tab`
 - **Route tabs**: `<nav aria-label>` with `<a class="oaf-tab">` and `aria-current="page"` on the current tab. The
   agent page does not use them: its Chat · Edit · Runs · Versions are the right panel's in-page tabs (v1.11).
+  Following one is a change inside one page (the heading stays), so the focus stays on the link used; it does not
+  go to the h1 as on a route change to another page (oaf-ui#95).
 - **In-page tabs** (the agent page's right panel, `.oaf-dock__tabs`): `role="tablist"` (`aria-label`), `role="tab"`
   (`aria-selected`, `aria-controls`, roving `tabindex`, optional `aria-keyshortcuts` + `data-shortcut`) and
   `role="tabpanel"` (`aria-labelledby`). ←/→ (wrap), Home/End move and select (mock.js); a `hidden` tab (a permission)
@@ -543,7 +545,13 @@ PATTERNS.md § "Shell". References behind it: `references.md`.
   label "Collapse navigation" / "Expand navigation". Shown only when the drawer is docked.
 - **Overlay drawer** (modal): the floating button has `aria-expanded` + `aria-controls`; opening moves focus to
   "Close navigation", traps Tab inside the drawer, makes the rest `inert`; Esc, the scrim and the close button
-  close it and return focus to the button. Under `prefers-reduced-motion` it appears without sliding.
+  close it and return focus to the button, unless the address changed meanwhile (a followed link, the browser's Back or
+  Forward): then the new page's heading has the focus. Under `prefers-reduced-motion` it appears without sliding.
+- **Focus on a route change** (oaf-ui#95, WCAG 2.4.3): after a link, Back or Forward, the focus goes to the new page's
+  `h1` (focusable from code only, `tabindex="-1"`), so a keyboard user starts the page from its top and a screen reader
+  announces its title. Not on the first load. The h1 of the page being left is never the target, and the person's own
+  Tab, key or click while the page loads wins. Back and Forward keep the browser's scroll position. A route that
+  keeps the same heading (the sections of one page) leaves the focus on the link used.
 - **Needs you** is not a drawer entry (decision 28, oaf-ui#95): it lives in Runs, as the link "Needs you"
   above the list, with the count in a solid `needs-you` pill next to the word (the one solid status, with its slow
   attention ring until it was seen, a static ring under reduced motion) and a hidden "waiting for you" ("2 waiting

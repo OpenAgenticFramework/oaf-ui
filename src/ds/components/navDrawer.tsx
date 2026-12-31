@@ -26,8 +26,11 @@ export interface NavDrawerProps {
   labels: { close: string };
   /** The left-edge ribbon that opens it in overlay mode ("Menu"). Omit to bring your own trigger (`aria-controls` = `id`). */
   ribbon?: { label: string; icon?: LucideIcon };
-  /** Where focus returns on close when there is no ribbon (your own trigger). */
-  returnFocus?: () => HTMLElement | null | undefined;
+  /**
+   * Where focus returns on close when there is no ribbon (your own trigger). It may move the focus itself (a link was
+   * followed, so the new page's heading takes it) and answer `false`: the drawer then leaves the focus alone.
+   */
+  returnFocus?: () => HTMLElement | null | undefined | false;
   className?: string;
 }
 
@@ -81,7 +84,8 @@ export function NavDrawer(props: NavDrawerProps) {
             }}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              (returnFocus?.() ?? ribbonRef.current)?.focus();
+              const target = returnFocus?.();
+              if (target !== false) (target ?? ribbonRef.current)?.focus();
             }}
           >
             <div id={id} className={cn("oaf-navdrawer", className)} data-mode="overlay">
