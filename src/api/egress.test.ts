@@ -21,13 +21,13 @@ test("a provider's base address gives the host and port its calls reach", () => 
 });
 
 test("an entry matches its address as the runner compares it, and admits a workspace for every kind asked", () => {
-  const entry = { target: "Ollama.Internal.", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"] as ("provider" | "key_test")[], reason: "Lab" };
+  const entry = { target: "Ollama.Internal.", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"] as ("provider" | "key_test")[], reason: "Lab" };
   expect(sameAddress(entry, "ollama.internal", 11434)).toBe(true);
   expect(sameAddress(entry, "ollama.internal", 80)).toBe(false);
-  expect(admits(entry, "ten_1", ["provider", "key_test"])).toBe(true);
-  expect(admits(entry, "ten_2", ["provider"])).toBe(false);
-  expect(admits({ ...entry, tenants: "all" }, "ten_2", ["key_test"])).toBe(true);
-  expect(admits(entry, "ten_1", ["mcp"])).toBe(false);
+  expect(admits(entry, "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", ["provider", "key_test"])).toBe(true);
+  expect(admits(entry, "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", ["provider"])).toBe(false);
+  expect(admits({ ...entry, tenants: "all" }, "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", ["key_test"])).toBe(true);
+  expect(admits(entry, "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", ["mcp"])).toBe(false);
 });
 
 test("an IP target outside the private ranges is public: it needs no entry and the kernel takes none (review of #425)", () => {

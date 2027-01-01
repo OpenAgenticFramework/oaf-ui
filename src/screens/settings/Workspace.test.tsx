@@ -16,9 +16,9 @@ test("shows the workspace as the server has it", async () => {
   expect(screen.getByText("Acme")).toBeVisible();
   expect(screen.getByText("Active")).toBeVisible();
   // The raw id is under Details, not among the plain facts (mockup settings.html).
-  expect(screen.getByText("ten_1")).not.toBeVisible();
+  expect(screen.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).not.toBeVisible();
   await userEvent.setup().click(screen.getByText("Details"));
-  expect(screen.getByText("ten_1")).toBeVisible();
+  expect(screen.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeVisible();
 });
 
 test("the name is shown and not editable: no operation changes it", async () => {

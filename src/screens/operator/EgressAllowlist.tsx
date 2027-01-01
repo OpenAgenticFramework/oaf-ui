@@ -23,6 +23,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleCheck, Globe, Plus, ShieldBan, Trash2 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { workspaceId } from "../../api/ids";
 import { useApi } from "../../api/react";
 import {
   changeAllowlist,
@@ -98,7 +99,12 @@ function Allowlist() {
   const workspaces = useSuspenseQuery({
     queryKey: WORKSPACES_KEY,
     queryFn: async (): Promise<Workspace[]> =>
-      (await readAll((cursor) => client.GET("/v1/operator/directory/workspaces", { params: { query: { limit: 200, cursor } } }))).map((w) => ({ id: w.id, name: w.name })),
+      // The directory lists plain UUIDs; an entry names workspaces by `ten_<hex>` (the kernel's `EgressAllowlistEntry`),
+      // so each is turned into that form, and one in neither form is left out (oaf-api#221).
+      (await readAll((cursor) => client.GET("/v1/operator/directory/workspaces", { params: { query: { limit: 200, cursor } } }))).flatMap((w) => {
+        const id = workspaceId(w.id);
+        return id === null ? [] : [{ id, name: w.name }];
+      }),
   }).data;
   const nameOf = (id: string) => workspaces.find((w) => w.id === id)?.name;
   /** What is being sent: "add", or the index of the entry being removed (its button is the busy one). */
