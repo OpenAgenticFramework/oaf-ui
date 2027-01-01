@@ -964,6 +964,9 @@
     "egress": {
       "unreachable": "No se pudo contactar la dirección externa o no está permitida.",
       "allowlist_entry_invalid": "Esta entrada de la lista permitida no es un host, rango de direcciones o puerto válido."
+    },
+    "inbound_email": {
+      "domain_invalid": "El dominio de correo no es válido."
     }
   },
   "ds": {

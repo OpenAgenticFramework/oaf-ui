@@ -1102,6 +1102,12 @@ if (params.has("egress"))
     { target: "10.0.0.20", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
     { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
   ];
+// `?inbound=<domain>`: inbound email on for that domain; `?inbound_down`: the trigger service that answers it (oaf-triggers) not answering (oaf-ui#61).
+if (params.get("inbound")) fake.inboundMailDomain = params.get("inbound");
+if (params.has("inbound_down")) fake.inboundEmailDown = true;
+// `?inbound_refused`: the next save of the domain is refused by the service; `?inbound_failed`: it fails (review-441b).
+if (params.has("inbound_refused")) fake.failNext("PUT", "/v1/operator/inbound-email", 400, "inbound_email.domain_invalid");
+if (params.has("inbound_failed")) fake.failNext("PUT", "/v1/operator/inbound-email", 500, "platform.internal");
 // `?origins`: the public addresses with this page's own and a second, plain-http one to remove (oaf-ui#61); with
 // `&lan-first`, the plain-http one comes first, so the page's own address is not the first.
 if (params.has("origins")) {
