@@ -64,7 +64,7 @@ test("what the file holds and leaves out is said before the button; an export is
   expect(screen.getByText(/^Started /)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Prepare export" })).toBeNull();
   // Kept in this browser, for this workspace, so a reload finds it.
-  const kept = JSON.parse(localStorage.getItem(exportStorageKey("ten_1"))!);
+  const kept = JSON.parse(localStorage.getItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"))!);
   expect(kept.id).toBe(fake.exports.exports[0].id);
 
   fake.exports.finishes = true;
@@ -80,7 +80,7 @@ test("what the file holds and leaves out is said before the button; an export is
   expect(links[0]).not.toBe(links[1]);
   expect(new URL(links[0]).origin).toBe(new URL(fake.baseUrl).origin);
   // Done: shown on this visit and forgotten, so the next visit offers a new export instead of an old result.
-  expect(localStorage.getItem(exportStorageKey("ten_1"))).toBeNull();
+  expect(localStorage.getItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"))).toBeNull();
   expect(screen.getByTestId("export-said")).toHaveTextContent("The export is ready");
 });
 
@@ -88,7 +88,7 @@ test("a read that fails for another reason than not found keeps the way to start
   const fake = fakeAs("owner");
   const running = fake.exports.plant("running");
   fake.exports.finishes = false;
-  localStorage.setItem(exportStorageKey("ten_1"), JSON.stringify({ id: running.id, started_at: "2027-01-01T10:00:00.000Z" }));
+  localStorage.setItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"), JSON.stringify({ id: running.id, started_at: "2027-01-01T10:00:00.000Z" }));
   fake.failNext("GET", `/v1/tenant/exports/${running.id}`, 503, "platform.unavailable");
   await renderSignedIn(fake, () => <ExportData pollMs={5} />);
   expect(await screen.findByRole("button", { name: "Prepare export" })).toBeVisible();
@@ -99,7 +99,7 @@ test("the export this browser started is found again when the section opens", as
   const fake = fakeAs("owner");
   const running = fake.exports.plant("running");
   fake.exports.finishes = false;
-  localStorage.setItem(exportStorageKey("ten_1"), JSON.stringify({ id: running.id, started_at: "2027-01-01T10:00:00.000Z" }));
+  localStorage.setItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"), JSON.stringify({ id: running.id, started_at: "2027-01-01T10:00:00.000Z" }));
   await renderSignedIn(fake, () => <ExportData pollMs={5} />);
   expect(await screen.findByText("Preparing the export", { selector: STATE_TEXT })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Prepare export" })).toBeNull();
@@ -125,7 +125,7 @@ test("a failed export says why and offers to try again; a kept id the service no
   await waitFor(() => expect(screen.getByTestId("export-said")).toHaveTextContent("The export could not be prepared"));
   const failed = document.querySelector<HTMLElement>("[data-export-state=failed]")!;
   // Shown on this visit, not kept for the next one.
-  expect(localStorage.getItem(exportStorageKey("ten_1"))).toBeNull();
+  expect(localStorage.getItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"))).toBeNull();
   expect(failed).toHaveTextContent("The export could not be prepared");
   expect(failed).toHaveTextContent("The file is larger than allowed.");
   expect(failed).toHaveTextContent("The limit is 256 MB.");
@@ -134,11 +134,11 @@ test("a failed export says why and offers to try again; a kept id the service no
   expect(await screen.findByText("The export is ready", { selector: STATE_TEXT })).toBeVisible();
   view.unmount();
 
-  localStorage.setItem(exportStorageKey("ten_1"), JSON.stringify({ id: "exp_unknown", started_at: "2027-01-01T10:00:00.000Z" }));
+  localStorage.setItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"), JSON.stringify({ id: "exp_unknown", started_at: "2027-01-01T10:00:00.000Z" }));
   await renderSignedIn(fake, () => <ExportData pollMs={5} />);
   expect(await screen.findByText("The export this browser started can no longer be read. You can prepare another.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Prepare export" })).toBeVisible();
-  expect(localStorage.getItem(exportStorageKey("ten_1"))).toBeNull();
+  expect(localStorage.getItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"))).toBeNull();
 });
 
 test("Delete workspace points the owner to Export data first", async () => {
