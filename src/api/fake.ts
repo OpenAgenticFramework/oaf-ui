@@ -446,7 +446,7 @@ function isFakeOrigin(value: string): boolean {
   return value.length <= 300 && /^https?:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$/.test(value);
 }
 
-function pageOf<T>(items: T[], req: RecordedRequest, prefix: string): Response {
+function pageOf<T>(items: T[], req: RecordedRequest, prefix: string, extra: Record<string, unknown> = {}): Response {
   const raw = req.query.get("limit");
   const limit = raw === null ? 50 : Number(raw);
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) return errorResponse(400, "request.validation", {}, { field: "limit", min: 1, max: 200 });
@@ -454,7 +454,7 @@ function pageOf<T>(items: T[], req: RecordedRequest, prefix: string): Response {
   const start = cursor === null ? 0 : Number(new RegExp(`^${prefix}_(\\d+)$`).exec(cursor)?.[1] ?? NaN);
   if (!Number.isInteger(start)) return errorResponse(400, "request.bad_cursor");
   const page = items.slice(start, start + limit);
-  return json({ items: page, next_cursor: start + limit < items.length ? `${prefix}_${start + limit}` : null });
+  return json({ items: page, next_cursor: start + limit < items.length ? `${prefix}_${start + limit}` : null, ...extra });
 }
 
 export const FAKE_STEP_UP_CODE = "123456";
@@ -672,7 +672,8 @@ export class FakeApi {
     clock: () => this.clock(),
     json: (body, status, headers) => json(body, status, headers),
     error: (status, code, details) => errorResponse(status, code, {}, details),
-    page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
+    page: (items, prefix, extra) => pageOf(items, this.currentRequest!, prefix, extra),
+    currentGeneration: () => this.currentReleaseGeneration,
     published: (id, version, nodes) => this.armWorkflowTriggers(id, version, nodes),
   });
   /** The ready-made templates (oaf-api#92). */
@@ -1021,6 +1022,15 @@ export class FakeApi {
   private readonly agentFrozenDrafts = new Map<string, Map<number, string>>();
   /** The last `rollbackAgent` answered, for a test to read. */
   lastAgentRollback: { agentId: string; version: number } | null = null;
+  /**
+   * `current_release_generation` on the agent and workflow version lists (oaf-api#210): the release the
+   * server runs now, `null` when none is recorded yet. `undefined` leaves the field out, as a service
+   * from before it answers (the 2026.12.42 pin), so a test opts in to it.
+   */
+  currentReleaseGeneration: string | null | undefined = undefined;
+  private currentGenerationField(): Record<string, unknown> {
+    return this.currentReleaseGeneration === undefined ? {} : { current_release_generation: this.currentReleaseGeneration };
+  }
   /**
    * `migrateAgentGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
    * (never lifted by an override), the agent's tests on the candidate (`MigrationTests`), and the
@@ -3756,7 +3766,7 @@ export class FakeApi {
           migration_candidate: this.migrationCandidateView(id, v.version),
         }),
       );
-      return pageOf(rows, req, "vcur");
+      return pageOf(rows, req, "vcur", this.currentGenerationField());
     }
     if (sub === "version" && req.method === "GET") {
       const found = this.agentVersions.get(id)?.find((v) => v.version === Number(m[4]));
@@ -3834,7 +3844,7 @@ export class FakeApi {
     if (tests) return errorResponse(409, "agent.tests_failed", {}, tests);
     const number = (this.agentVersions.get(id)?.at(-1)?.version ?? 0) + 1;
     const made = { ...structuredClone(source), version: number, created_at: this.clock(), created_by: this.me.user_id };
-    made.definition.release_generation = FAKE_CURRENT_GENERATION;
+    made.definition.release_generation = this.currentReleaseGeneration ?? FAKE_CURRENT_GENERATION;
     this.agentVersions.set(id, [...(this.agentVersions.get(id) ?? []), made]);
     agent.state = "published";
     agent.current_version = number;
