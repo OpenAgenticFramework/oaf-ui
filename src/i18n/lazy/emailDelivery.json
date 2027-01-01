@@ -61,6 +61,33 @@
         "not_delivered": "Not delivered: {reason}.",
         "resend": "Send again",
         "resend_named": "Send the invite to {email} again"
+      },
+      "inbound": {
+        "title": "Inbound email",
+        "on": "On",
+        "off": "Off",
+        "intro": "With a mail domain, agents' email triggers receive messages at addresses in that domain, and each message starts a run.",
+        "unavailable_title": "Inbound email cannot be read right now",
+        "unavailable_body": "The server's trigger service is not answering, so other triggers may not be working either. Check the server, then reload this page.",
+        "domain": "Mail domain",
+        "domain_hint": "A domain you control, such as mail.example.com.",
+        "domain_shape": "Trigger addresses will look like a7k2…@in.{domain}. The MX record of in.{domain} must point to this server, and the server must run with the inbound-email profile, which receives the mail.",
+        "problem": {
+          "blank": "Type a domain.",
+          "scheme": "Type only the domain, with no https:// or @.",
+          "invalid": "This is not a domain name. Write it as mail.example.com."
+        },
+        "turn_on": "Turn on inbound email",
+        "save": "Save domain",
+        "turn_off": "Turn off inbound email",
+        "cancel": "Cancel",
+        "off_question": "Turn off inbound email?",
+        "off_body": "Email triggers will stop starting runs: mail to their addresses at in.{domain} is refused. You can turn it on again with the same domain.",
+        "done_on": "Inbound email is on for {domain}.",
+        "done_saved": "The mail domain is now {domain}.",
+        "done_off": "Inbound email is off.",
+        "step_up_note": "Opening and saving this section ask for a code from your authenticator app if you have not used one recently.",
+        "placeholder": "mail.example.com"
       }
     }
   },
@@ -126,6 +153,33 @@
         "not_delivered": "No se entregó: {reason}.",
         "resend": "Enviar de nuevo",
         "resend_named": "Enviar de nuevo la invitación a {email}"
+      },
+      "inbound": {
+        "title": "Correo entrante",
+        "on": "Encendido",
+        "off": "Apagado",
+        "intro": "Con un dominio de correo, los disparadores de correo de los agentes reciben mensajes en direcciones de ese dominio, y cada mensaje inicia una ejecución.",
+        "unavailable_title": "El correo entrante no se puede leer ahora",
+        "unavailable_body": "El servicio de disparadores del servidor no responde, así que puede que otros disparadores tampoco funcionen. Revisa el servidor y vuelve a cargar esta página.",
+        "domain": "Dominio de correo",
+        "domain_hint": "Un dominio que controles, como correo.example.com.",
+        "domain_shape": "Las direcciones de los disparadores serán como a7k2…@in.{domain}. El registro MX de in.{domain} debe apuntar a este servidor, y el servidor debe correr con el perfil inbound-email, que recibe el correo.",
+        "problem": {
+          "blank": "Escribe un dominio.",
+          "scheme": "Escribe solo el dominio, sin https:// ni @.",
+          "invalid": "Esto no es un nombre de dominio. Escríbelo como correo.example.com."
+        },
+        "turn_on": "Encender correo entrante",
+        "save": "Guardar dominio",
+        "turn_off": "Apagar correo entrante",
+        "cancel": "Cancelar",
+        "off_question": "¿Apagar el correo entrante?",
+        "off_body": "Los disparadores de correo dejarán de iniciar ejecuciones: el correo a sus direcciones en in.{domain} se rechaza. Puedes volver a encenderlo con el mismo dominio.",
+        "done_on": "El correo entrante está encendido para {domain}.",
+        "done_saved": "El dominio de correo ahora es {domain}.",
+        "done_off": "El correo entrante está apagado.",
+        "step_up_note": "Abrir y guardar esta sección piden un código de tu app de autenticación si no lo usaste hace poco.",
+        "placeholder": "correo.example.com"
       }
     }
   }
