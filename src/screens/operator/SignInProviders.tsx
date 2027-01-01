@@ -50,6 +50,16 @@ const ISSUER = /^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?([/?][!-"$-~]*
 /** oaf-api `MICROSOFT_ISSUER_PATTERN`. */
 const MICROSOFT_ISSUER = /^https:\/\/login[.]microsoftonline[.]com\/([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|organizations|consumers|common)\/v2[.]0$/;
 
+/**
+ * The issuer as it is checked and sent: trimmed, and for Microsoft the directory ID in lower case, the only case oaf-api
+ * accepts (`MICROSOFT_TENANT_ID`) and the one Entra shows, so a pasted upper-case ID is not refused for its case.
+ */
+export function normalIssuer(kind: ProviderKind, value: string): string {
+  const trimmed = value.trim();
+  if (kind !== "microsoft") return trimmed;
+  return trimmed.replace(/^(https:\/\/login[.]microsoftonline[.]com\/)([0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})(\/v2[.]0)$/, (_, head: string, id: string, tail: string) => `${head}${id.toLowerCase()}${tail}`);
+}
+
 /** What is wrong with an issuer for this kind of provider, or `null`. */
 export function issuerProblem(kind: ProviderKind, value: string): "blank" | "https" | "microsoft" | null {
   if (value === "") return "blank";
@@ -60,6 +70,10 @@ export function issuerProblem(kind: ProviderKind, value: string): "blank" | "htt
 
 /** The first body field in oaf-kernel's `details.errors[].loc`, or `undefined`. */
 function refusedBodyField(details: unknown): string | undefined {
+  // The route's own checks name the field directly (`details.field`, oaf-api `routes_operator.py`); a body that fails
+  // the schema names it in oaf-kernel's `details.errors[].loc` (`["body", "issuer"]`).
+  const field = (details as { field?: unknown } | undefined)?.field;
+  if (typeof field === "string") return field;
   const errors = (details as { errors?: { loc?: unknown[] }[] } | undefined)?.errors;
   const loc = Array.isArray(errors) ? errors.find((e) => Array.isArray(e.loc) && e.loc[0] === "body")?.loc : undefined;
   return typeof loc?.[1] === "string" ? loc[1] : undefined;
@@ -158,7 +172,7 @@ export function SignInProviders() {
                   <ProviderForm
                     kind={kind}
                     replace={isOn}
-                    api={origins.data?.api_public_origin ?? null}
+                    api={origins.isPending ? undefined : (origins.data?.api_public_origin ?? null)}
                     onCancel={() => close(kind)}
                     onSaved={() => {
                       setSaved({ kind, replaced: isOn });
@@ -176,7 +190,8 @@ export function SignInProviders() {
   );
 }
 
-function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: ProviderKind; replace: boolean; api: string | null; onCancel(): void; onSaved(): void }) {
+/** `api`: the API address, `undefined` while it loads, `null` when it could not be read. */
+function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: ProviderKind; replace: boolean; api: string | null | undefined; onCancel(): void; onSaved(): void }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -200,13 +215,13 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
   const touch = (field: string) => (e: { currentTarget: HTMLInputElement }) => {
     if (e.currentTarget.value !== "") setTouched((s) => (s.has(field) ? s : new Set(s).add(field)));
   };
+  const issuerValue = normalIssuer(kind, issuer);
   const problems = {
     client_id: clientId.trim() === "" ? t("operator.sign_in.problem.client_id") : null,
     client_secret: secret === "" ? t("operator.sign_in.problem.client_secret") : null,
-    issuer: needsIssuer && issuerProblem(kind, issuer.trim()) ? t(`operator.sign_in.problem.issuer_${issuerProblem(kind, issuer.trim())}`) : null,
+    issuer: needsIssuer && issuerProblem(kind, issuerValue) ? t(`operator.sign_in.problem.issuer_${issuerProblem(kind, issuerValue)}`) : null,
   };
-  // A field the server refused, said at that field: oaf-kernel answers a body that fails its schema with
-  // `request.validation` and `details.errors[].loc` (`["body", "issuer"]`).
+  // A field the server refused (`request.validation`), said at that field.
   const refusedField = error?.error.code === "request.validation" ? refusedBodyField(error.error.details) : undefined;
   const fieldError = (field: keyof typeof problems) => (shown(field) ? problems[field] : null) ?? (refusedField === field ? t("operator.sign_in.problem.refused") : null);
   const redirect = api ? `${api}/v1/auth/callback/${kind}` : null;
@@ -220,14 +235,19 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
     }
     setBusy(true);
     setError(null);
-    const { data, error: refused } = await client.PUT("/v1/operator/sign-in/{provider}", {
-      params: { path: { provider: kind } },
-      body: { client_id: clientId.trim(), client_secret: secret, ...(needsIssuer ? { issuer: issuer.trim() } : {}) },
-    });
-    setBusy(false);
-    if (!data) {
-      setError(asErrorBody(refused));
+    // A dropped network or an unanswered code check throws rather than answers: said in the form, and the form is
+    // usable again either way (review of #442, P1-1).
+    try {
+      const { data, error: refused } = await client.PUT("/v1/operator/sign-in/{provider}", {
+        params: { path: { provider: kind } },
+        body: { client_id: clientId.trim(), client_secret: secret, ...(needsIssuer ? { issuer: issuerValue } : {}) },
+      });
+      if (!data) throw refused;
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
       return;
+    } finally {
+      setBusy(false);
     }
     await queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
     onSaved();
@@ -263,9 +283,9 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
                 {t(copied ? "operator.sign_in.copied" : "operator.sign_in.copy")}
               </Button>
             </div>
-          ) : (
+          ) : api === null ? (
             <p className="text-sm text-fg-muted">{t("operator.sign_in.redirect_unknown")}</p>
-          )}
+          ) : null}
           <p className="text-sm text-fg-muted">{t("operator.sign_in.redirect_hint")}</p>
         </div>
       )}

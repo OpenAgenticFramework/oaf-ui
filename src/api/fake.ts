@@ -2641,21 +2641,27 @@ export class FakeApi {
   /** The last body each provider was configured with, secret included, for tests to read; oaf-api keeps the secret in M3. */
   readonly signInConfigs = new Map<string, { client_id: string; client_secret: string; issuer?: string | null }>();
 
-  /** `configureSignInProvider` with oaf-api's refusals, in its order: the kind, the issuer rule, a blank client id. */
+  /**
+   * `configureSignInProvider` with oaf-api's refusals, in its order: the body's schema first, in oaf-kernel's shape
+   * (`details.errors[].loc`: the kind in the path, a client ID or secret of the wrong length); then the route's own
+   * checks, which name the field as `details.field` (`routes_operator.py`): an issuer missing or sent for Google, the
+   * issuer rule, Microsoft's issuer, a blank client ID.
+   */
   private configureSignInProvider(kind: string, req: RecordedRequest): Response {
-    // oaf-kernel's answer to a body that fails the schema: `details.errors[].loc` names the field.
-    const refusedField = (field: string) =>
+    const schemaRefused = (field: string) =>
       errorResponse(422, "request.validation", {}, { errors: [{ loc: field === "provider" ? ["path", field] : ["body", field], msg: "invalid", type: "value_error" }] });
-    if (kind !== "google" && kind !== "microsoft" && kind !== "oidc") return refusedField("provider");
+    const routeRefused = (field: string) => errorResponse(422, "request.validation", {}, { field });
+    if (kind !== "google" && kind !== "microsoft" && kind !== "oidc") return schemaRefused("provider");
     const body = req.body as { client_id?: unknown; client_secret?: unknown; issuer?: unknown } | undefined;
-    if (typeof body?.client_id !== "string" || body.client_id.length < 1 || body.client_id.length > 200) return refusedField("client_id");
-    if (typeof body.client_secret !== "string" || body.client_secret.length < 1 || body.client_secret.length > 500) return refusedField("client_secret");
+    if (typeof body?.client_id !== "string" || body.client_id.length < 1 || body.client_id.length > 200) return schemaRefused("client_id");
+    if (typeof body.client_secret !== "string" || body.client_secret.length < 1 || body.client_secret.length > 500) return schemaRefused("client_secret");
     const issuer = body.issuer ?? null;
-    if ((kind !== "google") !== (issuer !== null)) return refusedField("issuer");
-    if (typeof issuer === "string" && !/^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?([/?][!-"$-~]*)?$/.test(issuer)) return refusedField("issuer");
+    if (issuer !== null && (typeof issuer !== "string" || issuer.length > 500)) return schemaRefused("issuer");
+    if ((kind !== "google") !== (issuer !== null)) return routeRefused("issuer");
+    if (typeof issuer === "string" && !/^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?([/?][!-"$-~]*)?$/.test(issuer)) return routeRefused("issuer");
     if (kind === "microsoft" && !/^https:\/\/login[.]microsoftonline[.]com\/([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|organizations|consumers|common)\/v2[.]0$/.test(String(issuer)))
-      return refusedField("issuer");
-    if (!body.client_id.trim()) return refusedField("client_id");
+      return routeRefused("issuer");
+    if (!body.client_id.trim()) return routeRefused("client_id");
     this.signInConfigs.set(kind, { client_id: body.client_id, client_secret: body.client_secret, issuer: issuer as string | null });
     if (!this.signInProviders.includes(kind)) this.signInProviders = [...this.signInProviders, kind];
     return json({ kind, configured: true });

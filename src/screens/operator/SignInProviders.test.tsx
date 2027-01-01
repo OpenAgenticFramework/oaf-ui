@@ -54,7 +54,7 @@ test("the section is renamed Sign-in and lists the three providers with their st
   expect(screen.getByRole("button", { name: "Replace credentials for Google" })).toBeVisible();
   expect(screen.getByText("Removing a provider is not possible from here yet.")).toBeVisible();
   // Who may sign up is still here, above.
-  expect(screen.getByRole("heading", { name: "Sign-in providers" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Who can sign up" })).toBeVisible();
 });
 
 test("passing an empty field says nothing yet; a typed issuer of the wrong shape is said on leaving it, and blanks on saving", async () => {
@@ -154,7 +154,7 @@ test("replacing credentials says what it changes in the row, with every field em
   expect(fake.signInConfigs.get("google")?.client_id).toBe("456.apps.googleusercontent.com");
 });
 
-test("a field the server refuses is said at that field, in oaf-kernel's error shape (oaf-ui#61)", async () => {
+test("a field the schema refuses is said at that field, in oaf-kernel's error shape (oaf-ui#61)", async () => {
   const fake = operatorFake();
   const user = await open(fake);
   fake.on("PUT", "/v1/operator/sign-in/oidc", () => errorResponse(422, "request.validation", {}, { errors: [{ loc: ["body", "issuer"], msg: "invalid", type: "value_error" }] }));
@@ -167,6 +167,63 @@ test("a field the server refuses is said at that field, in oaf-kernel's error sh
   await expect.poll(() => issuer.getAttribute("aria-invalid")).toBe("true");
   expect(issuer).toHaveAccessibleDescription(expect.stringContaining("The server did not accept this value. Check it against the provider."));
   expect(screen.getByRole("form", { name: "OpenID Connect" })).toBeVisible();
+});
+
+test("a field the route's own checks refuse is said at that field, in the route's details.field shape (review of #442)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  fake.on("PUT", "/v1/operator/sign-in/google", () => errorResponse(422, "request.validation", {}, { field: "client_id" }));
+  await user.click(screen.getByRole("button", { name: "Set up Google" }));
+  await user.type(screen.getByRole("textbox", { name: "Client ID" }), "123.apps.googleusercontent.com");
+  await user.type(screen.getByLabelText("Client secret"), "s3cret");
+  await user.click(screen.getByRole("button", { name: "Save Google" }));
+  const clientId = screen.getByRole("textbox", { name: "Client ID" });
+  await expect.poll(() => clientId.getAttribute("aria-invalid")).toBe("true");
+  expect(clientId).toHaveAccessibleDescription(expect.stringContaining("The server did not accept this value."));
+});
+
+test("a dropped network during Save is said in the form, and Cancel and the rows work again (review of #442)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Set up Google" }));
+  await user.type(screen.getByRole("textbox", { name: "Client ID" }), "123.apps.googleusercontent.com");
+  await user.type(screen.getByLabelText("Client secret"), "s3cret");
+  fake.setNetworkDown(true);
+  await user.click(screen.getByRole("button", { name: "Save Google" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save Google" })).not.toHaveAttribute("aria-busy", "true");
+  expect(screen.getByRole("textbox", { name: "Client ID" })).toHaveValue("123.apps.googleusercontent.com");
+  fake.setNetworkDown(false);
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  expect(cancel).toBeEnabled();
+  await user.click(cancel);
+  expect(screen.queryByRole("form", { name: "Google" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Set up Microsoft" })).toBeEnabled();
+});
+
+test("a pasted upper-case directory ID is sent in lower case, the only case oaf-api takes (review of #442)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Set up Microsoft" }));
+  await user.type(screen.getByRole("textbox", { name: "Client ID" }), "0a1b2c3d-aaaa-bbbb-cccc-0123456789ab");
+  await user.type(screen.getByLabelText("Client secret"), "s3cret");
+  await user.type(screen.getByRole("textbox", { name: "Issuer" }), TENANT.toUpperCase().replace("HTTPS://LOGIN.MICROSOFTONLINE.COM", "https://login.microsoftonline.com").replace("/V2.0", "/v2.0"));
+  await user.click(screen.getByRole("button", { name: "Save Microsoft" }));
+  expect(await screen.findByText("Microsoft is set up")).toBeVisible();
+  expect(fake.signInConfigs.get("microsoft")?.issuer).toBe(TENANT);
+});
+
+test("while the API address loads, the form does not say it could not be read (review of #442)", async () => {
+  const fake = operatorFake();
+  let release: () => void = () => {};
+  fake.on("GET", "/v1/operator/origins", (req) => new Promise((resolve) => (release = () => resolve(fake.answerUnheld(req)))));
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Set up Microsoft" }));
+  expect(screen.getByText("Return address to register with Microsoft")).toBeVisible();
+  expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument();
+  expect(screen.queryByTestId("redirect-address")).not.toBeInTheDocument();
+  release();
+  expect(await screen.findByTestId("redirect-address")).toHaveTextContent(`${API}/v1/auth/callback/microsoft`);
 });
 
 test("any other refusal is shown in the form, which keeps what was typed (oaf-ui#61)", async () => {
