@@ -43,7 +43,7 @@
         "backed_up": "Backed up on {date}",
         "not_backed_up": "Not confirmed: back it up before destroying the old one",
         "retired_on": "Retired on {date}",
-        "retired_old": "Retired on {date}. Old enough to destroy",
+        "retired_old": "Retired on {date}. Past the retention period",
         "destroyed_note": "Opens nothing any more",
         "pending_note": "Not in use yet",
         "destroy": "Destroy…",
@@ -74,7 +74,19 @@
           "retention_elapsed": "The retention period must pass.",
           "grace_elapsed": "The grace period must pass.",
           "new_key_usable": "The new key must be usable by the key service."
-        }
+        },
+        "rotation_damaged_one": "Stopped: {n} secret could not be re-encrypted",
+        "rotation_damaged_other": "Stopped: {n} secrets could not be re-encrypted",
+        "rotation_unread": "Cannot be read right now",
+        "rotation_retry": "Try again",
+        "damaged_title": "{key} is active. Some secrets could not be re-encrypted",
+        "damaged_body_one": "{n} secret could not be re-encrypted and keeps the old key in use. The daily maintenance tries again; the old key cannot be destroyed until it is repaired.",
+        "damaged_body_other": "{n} secrets could not be re-encrypted and keep the old key in use. The daily maintenance tries again; the old key cannot be destroyed until they are repaired.",
+        "rotation_wait_damaged": "Secrets are still on the old key. Rotate again once they are repaired.",
+        "rotation_wait_unread": "Whether a rotation is running cannot be read right now.",
+        "no_active": "There is no active key.",
+        "rotated_master_unnamed": "The master key is rotated. Back up the new key below.",
+        "backup_no_file": "This server cannot hand out a backup file of {key}. On a server whose master key lives in a key service, the key never leaves it, so there is no file to keep."
       }
     }
   },
@@ -122,7 +134,7 @@
         "backed_up": "Respaldada el {date}",
         "not_backed_up": "Sin confirmar: respáldala antes de destruir la anterior",
         "retired_on": "Retirada el {date}",
-        "retired_old": "Retirada el {date}. Ya se puede destruir por antigüedad",
+        "retired_old": "Retirada el {date}. Pasó el plazo de retención",
         "destroyed_note": "Ya no abre nada",
         "pending_note": "Todavía sin usar",
         "destroy": "Destruir…",
@@ -153,7 +165,19 @@
           "retention_elapsed": "Que pase el plazo de retención.",
           "grace_elapsed": "Que pase el periodo de gracia.",
           "new_key_usable": "Que el servicio de claves pueda usar la clave nueva."
-        }
+        },
+        "rotation_damaged_one": "Detenida: {n} secreto no se pudo volver a cifrar",
+        "rotation_damaged_other": "Detenida: {n} secretos no se pudieron volver a cifrar",
+        "rotation_unread": "No se puede leer ahora",
+        "rotation_retry": "Reintentar",
+        "damaged_title": "{key} está activa. Algunos secretos no se pudieron volver a cifrar",
+        "damaged_body_one": "{n} secreto no se pudo volver a cifrar y mantiene en uso la clave anterior. El mantenimiento diario lo vuelve a intentar; la clave anterior no se puede destruir hasta que se repare.",
+        "damaged_body_other": "{n} secretos no se pudieron volver a cifrar y mantienen en uso la clave anterior. El mantenimiento diario lo vuelve a intentar; la clave anterior no se puede destruir hasta que se reparen.",
+        "rotation_wait_damaged": "Hay secretos que siguen en la clave anterior. Vuelve a rotar cuando se reparen.",
+        "rotation_wait_unread": "Ahora no se puede saber si hay una rotación en curso.",
+        "no_active": "No hay una clave activa.",
+        "rotated_master_unnamed": "La clave maestra quedó rotada. Respalda la clave nueva abajo.",
+        "backup_no_file": "Este servidor no puede entregar un archivo de respaldo de {key}. En un servidor cuya clave maestra vive en un servicio de claves, la clave nunca sale de él, así que no hay archivo que guardar."
       }
     }
   }

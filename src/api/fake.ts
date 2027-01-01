@@ -1255,8 +1255,10 @@ export class FakeApi {
   /**
    * The master-key rotation re-wrapping in the background (`startMasterKeyRotation`), or `null`: the rows still on the
    * key it retired, fewer by `rotationStep` at each `getMasterKeyRotation`, and `null` again once none is left.
+   * `damaged_rows` are rows the pass could not re-wrap: they stay on the old key, so the rows left never go below them
+   * (oaf-api `rotation.py`).
    */
-  masterRotation: { retired: string; rows_left: number; started_at: string } | null = null;
+  masterRotation: { retired: string; rows_left: number; started_at: string; damaged_rows?: number } | null = null;
   /** How many rows a new master-key rotation starts with, and how many each read of its progress finishes. */
   rotationRows = 3100;
   rotationStep = 1000;
@@ -2146,13 +2148,14 @@ export class FakeApi {
   private masterKeyRotationNow(): Response {
     const now = this.masterRotation;
     if (now === null) return json(null);
-    const rows_left = Math.max(0, now.rows_left - this.rotationStep);
+    const damaged_rows = now.damaged_rows ?? 0;
+    const rows_left = Math.max(damaged_rows, now.rows_left - this.rotationStep);
     if (rows_left === 0) {
       this.masterRotation = null;
       return json(null);
     }
     this.masterRotation = { ...now, rows_left };
-    return json({ kind: "master", rows_left, damaged_rows: 0, started_at: now.started_at });
+    return json({ kind: "master", rows_left, damaged_rows, started_at: now.started_at });
   }
 
   /**

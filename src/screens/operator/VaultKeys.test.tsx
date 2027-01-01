@@ -51,7 +51,7 @@ test("health and the master keys, newest first, with Destroy only on a retired k
   const rows = within(list).getAllByRole("listitem");
   expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual([`master-key-${keys.active}`, `master-key-${keys.retired}`, `master-key-${keys.destroyed}`]);
   expect(within(rows[0]).getByText("Active")).toBeVisible();
-  expect(within(rows[1]).getByText("Retired on Dec 2, 2026. Old enough to destroy")).toBeVisible();
+  expect(within(rows[1]).getByText("Retired on Dec 2, 2026. Past the retention period")).toBeVisible();
   expect(within(rows[2]).getByText("Opens nothing any more")).toBeVisible();
   expect(within(list).getAllByRole("button")).toHaveLength(1);
   expect(within(rows[1]).getByRole("button", { name: `Destroy ${keys.retired}…` })).toBeVisible();
@@ -151,6 +151,8 @@ test("an active key without a confirmed backup offers the backup in place (oaf-u
   expect(passphrase).toHaveFocus();
   expect(screen.getByLabelText("Check the backup file")).toBeDisabled();
   await user.type(passphrase, "a long backup passphrase");
+  // A file kept from an earlier download (before a reload) can be checked without downloading again, as in setup.
+  expect(screen.getByLabelText("Check the backup file")).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Download backup" }));
   expect(await screen.findByText(`Downloaded ${keys.active}.sealed. Now choose that file to prove it opens.`)).toBeVisible();
   expect(fake.requestsTo(`/v1/operator/vault/master-keys/${keys.active}/sealed-backup`, "POST").at(-1)?.body).toEqual({ passphrase: "a long backup passphrase" });
@@ -172,4 +174,104 @@ test("Spanish: the section, the dialog and the refusal read in Spanish (oaf-ui#6
   expect(refused).toHaveTextContent("Todavía no se puede destruir esta clave antigua.");
   expect(within(refused).getByText(`Confirmar el respaldo de la clave activa, ${keys.active}.`)).toBeVisible();
   expect(within(dialog).getByRole("button", { name: "Entendido" })).toBeVisible();
+});
+
+test("the backup keeps what was typed when the rotation ends mid-backup (review-443 P1-1)", async () => {
+  const { fake } = operatorFake();
+  fake.rotationStep = 3100;
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Rotate master key…" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Rotate master key" }));
+  await user.click(await screen.findByRole("button", { name: "Back up new key" }));
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "typed during the rotation");
+  expect(screen.getByRole("heading", { name: /Secrets are being re-encrypted/ })).toBeVisible();
+  // The next read of the progress finds no rows left: the rotation card goes, the backup stays as it was.
+  await waitFor(() => expect(screen.queryByRole("heading", { name: /Secrets are being re-encrypted/ })).not.toBeInTheDocument(), { timeout: 6000 });
+  expect(screen.getByLabelText("Passphrase for the backup")).toHaveValue("typed during the rotation");
+  expect(screen.getByLabelText("Passphrase for the backup")).toHaveFocus();
+}, 10_000);
+
+test("a pass that left damaged rows says so, stops saying it carries on, and stops reading (review-443 P2-1)", async () => {
+  const { fake, keys } = operatorFake();
+  fake.rotationStep = 0;
+  fake.masterRotation = { retired: keys.retired, rows_left: 3, started_at: "2026-12-31T09:00:00.000Z", damaged_rows: 3 };
+  await open(fake);
+  const health = await screen.findByRole("region", { name: "Health" });
+  expect(await within(health).findByText("Stopped: 3 secrets could not be re-encrypted")).toBeVisible();
+  expect(screen.getByRole("heading", { name: `${keys.active} is active. Some secrets could not be re-encrypted` })).toBeVisible();
+  expect(screen.getByText(/3 secrets could not be re-encrypted and keep the old key in use\. The daily maintenance tries again/)).toBeVisible();
+  expect(screen.queryByText(/carries on in the background/)).not.toBeInTheDocument();
+  expect(screen.getByText("Secrets are still on the old key. Rotate again once they are repaired.")).toBeInTheDocument();
+  const reads = fake.requestsTo("/v1/operator/vault/master-key-rotations/current", "GET").length;
+  await new Promise((r) => setTimeout(r, 3500));
+  expect(fake.requestsTo("/v1/operator/vault/master-key-rotations/current", "GET")).toHaveLength(reads);
+}, 10_000);
+
+test("editing the passphrase after the download warns, as setup step 3 does (review-443 P2-2)", async () => {
+  const { fake } = operatorFake({ backupConfirmed: false });
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Back up new key" }));
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "a long backup passphrase");
+  await user.click(screen.getByRole("button", { name: "Download backup" }));
+  await screen.findByText(/Now choose that file/);
+  expect(screen.queryByTestId("passphrase-changed")).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "!");
+  expect(screen.getByTestId("passphrase-changed")).toHaveTextContent("The passphrase has changed since the download.");
+});
+
+test("a master rotation that succeeded is reported as done even if reading the new key fails (review-443 P2-3)", async () => {
+  const { fake } = operatorFake();
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Rotate master key…" }));
+  const dialog = await screen.findByRole("dialog");
+  fake.failNext("GET", "/v1/operator/vault", 500, "platform.internal");
+  await user.click(within(dialog).getByRole("button", { name: "Rotate master key" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(await screen.findByText("The master key is rotated. Back up the new key below.")).toBeVisible();
+  expect(fake.requestsTo("/v1/operator/vault/master-key-rotations", "POST")).toHaveLength(1);
+});
+
+test("the notice's live region is in the page, empty, before anything happens (review-443 P3-1)", async () => {
+  const { fake } = operatorFake();
+  const user = await open(fake);
+  const notice = screen.getByTestId("keys-notice");
+  expect(notice).toHaveAttribute("role", "status");
+  expect(notice).toBeEmptyDOMElement();
+  await user.click(screen.getByRole("button", { name: "Rotate installation key" }));
+  await waitFor(() => expect(notice).toHaveTextContent("The installation key is rotated."));
+});
+
+test("a rotation that cannot be read says so, with Try again, and holds the master rotation (review-443 P3-2)", async () => {
+  const { fake } = operatorFake();
+  fake.failNext("GET", "/v1/operator/vault/master-key-rotations/current", 500, "platform.internal");
+  const user = await open(fake);
+  const health = screen.getByRole("region", { name: "Health" });
+  expect(await within(health).findByText("Cannot be read right now")).toBeVisible();
+  expect(within(health).queryByText("None in progress")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Rotate master key…" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Whether a rotation is running cannot be read right now.")).toBeInTheDocument();
+  await user.click(within(health).getByRole("button", { name: "Try again" }));
+  expect(await within(health).findByText("None in progress")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Rotate master key…" })).not.toHaveAttribute("aria-disabled");
+});
+
+test("a server that cannot hand out a backup file says why instead of the form (review-443 P3-5)", async () => {
+  const { fake, keys } = operatorFake({ backupConfirmed: false });
+  // On a key service the download answers `vault.key_not_found` for the active key (oaf-api `lifecycle.py`).
+  fake.failNext("POST", `/v1/operator/vault/master-keys/${keys.active}/sealed-backup`, 404, "vault.key_not_found");
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Back up new key" }));
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "a long backup passphrase");
+  await user.click(screen.getByRole("button", { name: "Download backup" }));
+  expect(await screen.findByTestId("backup-no-file")).toHaveTextContent(`This server cannot hand out a backup file of ${keys.active}.`);
+  expect(screen.queryByLabelText("Passphrase for the backup")).not.toBeInTheDocument();
+});
+
+test("with no active key both rotations say why they cannot be used (review-443 P3-7)", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, is_operator: true };
+  fake.stepUpDone = true;
+  await open(fake);
+  for (const name of ["Rotate master key…", "Rotate installation key"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getAllByText("There is no active key.")).toHaveLength(2);
 });

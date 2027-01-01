@@ -111,6 +111,35 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("at 200 % text on a 640 px screen, Health stacks its answers and the rotation buttons stay in their cards (review-443 P1-2, P2-4)", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await visitKeys(page, "&theme=light&lang=es&vault=unconfirmed", true);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const health = page.getByRole("region", { name: "Estado" });
+  await expect(health.getByText("Se puede leer")).toBeVisible();
+  await settled(page);
+  // Each answer keeps room for words (it was about 20 px wide, a letter a line).
+  for (const dd of await health.locator("dd").all()) expect((await dd.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+  for (const [card, name] of [
+    ["Rotar la clave maestra", "Rotar clave maestra…"],
+    ["Rotar la clave de instalación", "Rotar clave de instalación"],
+  ]) {
+    const box = (await page.getByRole("region", { name: card }).boundingBox())!;
+    const button = (await page.getByRole("button", { name }).boundingBox())!;
+    expect(button.x + button.width, name).toBeLessThanOrEqual(box.x + box.width);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(640);
+});
+
+test("a rotation whose pass left damaged rows says so, and axe is clean (review-443 P2-1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitKeys(page, "&theme=dark&vault&vault_rotating&vault_damaged");
+  await expect(page.getByRole("region", { name: "Health" })).toContainText("Stopped: 3 secrets could not be re-encrypted");
+  await expect(page.getByText("Secrets are still on the old key. Rotate again once they are repaired.")).toBeVisible();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+});
+
 test.describe("in Spanish on a 390 px phone (oaf-ui#61)", () => {
   test.use({ locale: "es-ES", viewport: { width: 390, height: 844 } });
 

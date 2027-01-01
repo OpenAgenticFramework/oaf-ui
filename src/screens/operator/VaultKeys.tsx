@@ -83,7 +83,8 @@ export default function VaultKeys() {
       if (error) throw error;
       return data ?? null;
     },
-    refetchInterval: (query) => (query.state.data ? ROTATION_POLL_MS : false),
+    // A pass that left damaged rows has ended: they stay on the old key until repaired, so reading again changes nothing.
+    refetchInterval: (query) => (query.state.data && query.state.data.damaged_rows === 0 ? ROTATION_POLL_MS : false),
   });
   /** The row count a rotation started on this page began with: the bar's total. */
   const [startRows, setStartRows] = useState<number | null>(null);
@@ -122,6 +123,8 @@ export default function VaultKeys() {
         <Keys
           status={vault.data}
           running={running}
+          rotationUnread={rotation.isError}
+          onRetryRotation={() => void rotation.refetch()}
           startRows={startRows}
           notice={notice}
           onNotice={setNotice}
@@ -135,7 +138,7 @@ export default function VaultKeys() {
           onClose={close}
           onDone={(progress, key) => {
             setStartRows(progress.rows_left);
-            setNotice(t("operator.keys.rotated_master", { key }));
+            setNotice(key ? t("operator.keys.rotated_master", { key }) : t("operator.keys.rotated_master_unnamed"));
             queryClient.setQueryData(ROTATION_KEY, progress.rows_left > 0 ? progress : null);
             void queryClient.invalidateQueries({ queryKey: VAULT_KEY, exact: true });
             close();
@@ -163,6 +166,8 @@ export default function VaultKeys() {
 function Keys({
   status,
   running,
+  rotationUnread,
+  onRetryRotation,
   startRows,
   notice,
   onNotice,
@@ -171,6 +176,8 @@ function Keys({
 }: {
   status: VaultStatus;
   running: Rotation | null;
+  rotationUnread: boolean;
+  onRetryRotation: () => void;
   startRows: number | null;
   notice: string | null;
   onNotice: (text: string | null) => void;
@@ -187,22 +194,36 @@ function Keys({
   // Newest first: the active key on top, then the retired ones, the destroyed at the end (the server lists oldest first).
   const keys = [...status.master_keys].reverse();
   const retiredOld = new Set(status.health.retired_backups_to_destroy);
+  const damaged = running !== null && running.damaged_rows > 0;
+  const count = (n: number) => ({ count: n, n: number.format(n) });
+  /** Why Rotate master key cannot be used now, or `undefined` when it can. */
+  const rotateBlocked = !active
+    ? t("operator.keys.no_active")
+    : running
+      ? t(damaged ? "operator.keys.rotation_wait_damaged" : "operator.keys.rotation_wait")
+      : rotationUnread
+        ? t("operator.keys.rotation_wait_unread")
+        : undefined;
 
   return (
     <>
-      {notice && (
-        <p role="status" data-testid="keys-notice" className="inline-flex items-start gap-inline-xs text-sm text-fg">
-          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
-          {notice}
-        </p>
-      )}
+      {/* Mounted empty, so the words are announced when they arrive (a live region added with its text often is not). */}
+      <p role="status" data-testid="keys-notice" className="inline-flex items-start gap-inline-xs text-sm text-fg empty:sr-only">
+        {notice && (
+          <>
+            <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
+            {notice}
+          </>
+        )}
+      </p>
       <section aria-labelledby="vault-health" className="grid gap-stack-sm rounded-lg border border-border bg-surface p-inset-md">
         <h3 id="vault-health" className="text-sm font-semibold text-fg">
           {t("operator.keys.health")}
         </h3>
-        <dl className="grid gap-x-inline-lg gap-y-stack-xs text-sm tablet:grid-cols-[max-content_minmax(0,1fr)]">
-          <dt className="text-fg-muted">{t("operator.keys.file")}</dt>
-          <dd className="mb-stack-xs tablet:mb-0">
+        {/* Each row is a label and its answer side by side while both fit, and stacked when they do not: the widths are
+            in rem, so at 200 % text the answer goes under its label instead of being squeezed to a letter a line. */}
+        <dl className="grid gap-y-stack-sm text-sm">
+          <HealthRow label={t("operator.keys.file")}>
             {status.health.key_file_ok ? (
               <Fact icon={<CircleCheck aria-hidden className="size-icon-sm shrink-0 text-success" />}>{t("operator.keys.file_ok")}</Fact>
             ) : (
@@ -210,55 +231,68 @@ function Keys({
                 {status.health.missing_key_id ? t("operator.keys.file_missing", { key: status.health.missing_key_id }) : t("operator.keys.file_none")}
               </Fact>
             )}
-          </dd>
-          <dt className="text-fg-muted">{t("operator.keys.backup")}</dt>
-          <dd className="mb-stack-xs tablet:mb-0">
+          </HealthRow>
+          <HealthRow label={t("operator.keys.backup")}>
             {active?.backup_confirmed_at ? (
               <Fact icon={<CircleCheck aria-hidden className="size-icon-sm shrink-0 text-success" />}>{t("operator.keys.backup_ok", { date: day(active.backup_confirmed_at) })}</Fact>
             ) : (
               <Fact icon={<TriangleAlert aria-hidden className="size-icon-sm shrink-0 text-warning" />}>{t("operator.keys.backup_no")}</Fact>
             )}
-          </dd>
-          <dt className="text-fg-muted">{t("operator.keys.rotation")}</dt>
-          <dd>
-            {running ? (
-              <Fact icon={<LoaderCircle aria-hidden className="size-icon-sm shrink-0 text-activity fb-spin" />}>{t("operator.keys.rotation_running", { count: running.rows_left, n: number.format(running.rows_left) })}</Fact>
+          </HealthRow>
+          <HealthRow label={t("operator.keys.rotation")}>
+            {damaged ? (
+              <Fact icon={<TriangleAlert aria-hidden className="size-icon-sm shrink-0 text-warning" />}>{t("operator.keys.rotation_damaged", count(running.damaged_rows))}</Fact>
+            ) : running ? (
+              <Fact icon={<LoaderCircle aria-hidden className="size-icon-sm shrink-0 text-activity fb-spin" />}>{t("operator.keys.rotation_running", count(running.rows_left))}</Fact>
+            ) : rotationUnread ? (
+              <span className="inline-flex flex-wrap items-center gap-inline-sm">
+                <Fact icon={<TriangleAlert aria-hidden className="size-icon-sm shrink-0 text-warning" />}>{t("operator.keys.rotation_unread")}</Fact>
+                <Button variant="link" size="link" onClick={onRetryRotation}>
+                  {t("operator.keys.rotation_retry")}
+                </Button>
+              </span>
             ) : (
               <Fact>{t("operator.keys.rotation_none")}</Fact>
             )}
-          </dd>
+          </HealthRow>
         </dl>
       </section>
 
       {running && active && (
         <section aria-labelledby="vault-now" className="grid gap-stack-sm rounded-lg border border-border bg-surface p-inset-md">
           <h3 id="vault-now" className="text-sm font-semibold text-fg">
-            {t("operator.keys.rotating_title", { key: active.key_id })}
+            {t(damaged ? "operator.keys.damaged_title" : "operator.keys.rotating_title", { key: active.key_id })}
           </h3>
-          <p className="text-sm text-fg-muted">{t("operator.keys.rotating_body", { count: running.rows_left, n: number.format(running.rows_left) })}</p>
-          {startRows !== null && startRows > 0 && <RowsBar left={running.rows_left} total={startRows} label={t("operator.keys.rotation")} />}
-          {backupMissing && <Backup keyId={active.key_id} afterRotation onConfirmed={() => onNotice(t("operator.keys.backup_confirmed", { key: active.key_id }))} />}
+          <p className="text-sm text-fg-muted">{damaged ? t("operator.keys.damaged_body", count(running.damaged_rows)) : t("operator.keys.rotating_body", count(running.rows_left))}</p>
+          {!damaged && startRows !== null && startRows > 0 && <RowsBar left={running.rows_left} total={startRows} label={t("operator.keys.rotation")} />}
         </section>
       )}
-      {/* With no rotation running the backup stands alone: one banner, not a card around it. */}
-      {!running && backupMissing && active && (
-        <Backup keyId={active.key_id} afterRotation={status.master_keys.some((k) => k.state === "retired")} onConfirmed={() => onNotice(t("operator.keys.backup_confirmed", { key: active.key_id }))} />
+      {/* One backup, always at this place in the page and keyed by the key it backs up: a rotation ending while the
+          person is typing or between download and check leaves what they typed and downloaded as it was. */}
+      {backupMissing && active && (
+        <Backup
+          key={active.key_id}
+          keyId={active.key_id}
+          afterRotation={running !== null || status.master_keys.some((k) => k.state === "retired")}
+          onConfirmed={() => onNotice(t("operator.keys.backup_confirmed", { key: active.key_id }))}
+        />
       )}
 
-      <div className="grid gap-stack-md tablet:grid-cols-2">
+      {/* Side by side while each card has 20rem, stacked below that (so at 200 % text too). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-stack-md">
         <section aria-labelledby="rotate-master" className="grid content-start gap-stack-sm rounded-lg border border-border bg-surface p-inset-md">
           <h3 id="rotate-master" className="text-sm font-semibold text-fg">
             {t("operator.keys.rotate_master_title")}
           </h3>
           <p className="text-sm text-fg-muted">{t("operator.keys.rotate_master_body")}</p>
           <div>
-            <Button variant="secondary" className={WRAP} onClick={onRotate} disabled={!active} disabledReason={running ? t("operator.keys.rotation_wait") : undefined}>
+            <Button variant="secondary" className={WRAP} onClick={onRotate} disabledReason={rotateBlocked}>
               <RotateCw aria-hidden />
               {t("operator.keys.rotate_master")}
             </Button>
           </div>
         </section>
-        <RotateInstallation disabled={!active} onNotice={onNotice} />
+        <RotateInstallation blocked={active ? undefined : t("operator.keys.no_active")} onNotice={onNotice} />
       </div>
       <p className="text-xs text-fg-muted">{t("operator.keys.step_up_note")}</p>
 
@@ -277,7 +311,7 @@ function Keys({
                 <span className="font-mono text-sm font-medium text-fg [overflow-wrap:anywhere]">{k.key_id}</span>
                 <span className="text-xs text-fg-muted">{keyNote(k, retiredOld.has(k.key_id), day, t)}</span>
               </div>
-              <span className="ms-auto flex items-center gap-inline-md">
+              <span className="ms-auto flex flex-wrap items-center justify-end gap-inline-md">
                 <Badge tone={STATE_TONE[k.state]}>{t(`operator.keys.state.${k.state}`)}</Badge>
                 {k.state === "retired" && (
                   <Button variant="secondary" size="sm" aria-label={t("operator.keys.destroy_label", { key: k.key_id })} onClick={() => onDestroy(k.key_id)}>
@@ -296,9 +330,18 @@ function Keys({
 /** Long labels wrap inside the button rather than push the page wider at 200 % text. */
 const WRAP = "h-auto min-h-control-md max-w-full whitespace-normal py-2 text-start";
 
+function HealthRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-x-inline-lg gap-y-stack-xs">
+      <dt className="flex-[1_1_12rem] text-fg-muted">{label}</dt>
+      <dd className="min-w-[min(100%,14rem)] flex-[999_1_14rem]">{children}</dd>
+    </div>
+  );
+}
+
 function Fact({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-start gap-inline-xs text-fg [overflow-wrap:anywhere]">
+    <span className="inline-flex items-start gap-inline-xs text-fg break-words">
       {icon && <span className="mt-0.5 inline-flex">{icon}</span>}
       <span>{children}</span>
     </span>
@@ -330,7 +373,7 @@ function RowsBar({ left, total, label }: { left: number; total: number; label: s
 }
 
 /** Rotate the installation key: no dialog, it finishes before the server answers and changes no backup. */
-function RotateInstallation({ disabled, onNotice }: { disabled: boolean; onNotice: (text: string | null) => void }) {
+function RotateInstallation({ blocked, onNotice }: { blocked: string | undefined; onNotice: (text: string | null) => void }) {
   const t = useT();
   const client = useApi();
   const [busy, setBusy] = useState(false);
@@ -358,7 +401,7 @@ function RotateInstallation({ disabled, onNotice }: { disabled: boolean; onNotic
       <p className="text-sm text-fg-muted">{t("operator.keys.rotate_installation_body")}</p>
       {error && <ApiErrorMessage error={error} />}
       <div>
-        <Button variant="secondary" className={WRAP} busy={busy} busyLabel={t("ds.busy.saving")} disabled={disabled} onClick={() => void rotate()}>
+        <Button variant="secondary" className={WRAP} busy={busy} busyLabel={t("ds.busy.saving")} disabledReason={blocked} onClick={() => void rotate()}>
           <RotateCw aria-hidden />
           {t("operator.keys.rotate_installation")}
         </Button>
@@ -368,7 +411,7 @@ function RotateInstallation({ disabled, onNotice }: { disabled: boolean; onNotic
 }
 
 /** The confirmation before a master rotation: it leaves the kept backup unable to open the new key. */
-function RotateMasterDialog({ active, onClose, onDone }: { active: string; onClose: () => void; onDone: (progress: Rotation, newKey: string) => void }) {
+function RotateMasterDialog({ active, onClose, onDone }: { active: string; onClose: () => void; onDone: (progress: Rotation, newKey: string | null) => void }) {
   const t = useT();
   const client = useApi();
   const [busy, setBusy] = useState(false);
@@ -380,13 +423,22 @@ function RotateMasterDialog({ active, onClose, onDone }: { active: string; onClo
     try {
       const { data, error: refused } = await client.POST("/v1/operator/vault/master-key-rotations");
       if (!data) throw refused;
-      // The answer carries no key id: the vault says which key is active now.
-      const { data: after } = await client.GET("/v1/operator/vault");
-      const now = after?.master_keys.find((k) => k.state === "active")?.key_id ?? "";
-      onDone(data, now);
+      onDone(data, await activeKeyNow());
     } catch (thrown) {
       setError(asErrorBody(thrown));
       setBusy(false);
+    }
+  };
+  /**
+   * The rotation's answer carries no key id, so the vault is read for it. The rotation has happened whatever this read
+   * does: if it fails, the note simply does not name the key, and the page's own read of the vault shows it.
+   */
+  const activeKeyNow = async (): Promise<string | null> => {
+    try {
+      const { data } = await client.GET("/v1/operator/vault");
+      return data?.master_keys.find((k) => k.state === "active")?.key_id ?? null;
+    } catch {
+      return null;
     }
   };
   return (
@@ -497,6 +549,10 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
   const [open, setOpen] = useState(false);
   const [passphrase, setPassphrase] = useState("");
   const [downloaded, setDownloaded] = useState(false);
+  /** The field was edited after the download, so the file on disk is sealed with something else (as setup step 3). */
+  const [changedSinceDownload, setChangedSinceDownload] = useState(false);
+  /** The server has no file to hand out for this key (a key service holds it): the form gives way to why. */
+  const [noFile, setNoFile] = useState(false);
   const [acting, setActing] = useState<"download" | "confirm" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
@@ -512,8 +568,13 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
       if (!data) throw refused;
       saveFile(data, `${keyId}.sealed`);
       setDownloaded(true);
+      setChangedSinceDownload(false);
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const body = asErrorBody(thrown);
+      // The active key exists, so "not found" here means the server cannot export it: on a key service the key never
+      // leaves it (oaf-api `lifecycle.py`). The API has no field that says so before the attempt.
+      if (body.error.code === "vault.key_not_found") setNoFile(true);
+      else setError(body);
     } finally {
       setActing(null);
     }
@@ -553,7 +614,8 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
         )
       }
     >
-      {open && (
+      {open && noFile && <p data-testid="backup-no-file">{t("operator.keys.backup_no_file", { key: keyId })}</p>}
+      {open && !noFile && (
         <div className="grid gap-stack-sm">
           <Form
             onSubmit={(e) => {
@@ -562,7 +624,20 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
             }}
           >
             <Field label={t("operator.keys.backup_passphrase")} description={t("operator.keys.backup_passphrase_hint")}>
-              {(p) => <Input {...p} autoFocus type="password" autoComplete="new-password" spellCheck={false} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />}
+              {(p) => (
+                <Input
+                  {...p}
+                  autoFocus
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  value={passphrase}
+                  onChange={(e) => {
+                    setPassphrase(e.target.value);
+                    if (downloaded) setChangedSinceDownload(true);
+                  }}
+                />
+              )}
             </Field>
             <div className="flex flex-wrap gap-inline-sm">
               <Button type="submit" className={WRAP} busy={acting === "download"} busyLabel={t("ds.busy.exporting")} disabled={acting === "confirm" || !passphrase}>
@@ -577,6 +652,7 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
                   setOpen(false);
                   setPassphrase("");
                   setDownloaded(false);
+                  setChangedSinceDownload(false);
                   setError(null);
                 }}
               >
@@ -585,12 +661,19 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
             </div>
           </Form>
           {downloaded && <p className="text-sm text-fg">{t("operator.keys.backup_downloaded", { file: `${keyId}.sealed` })}</p>}
+          {/* Inside the backup's own warning: a line with the warning triangle, not a second banner. */}
+          {downloaded && changedSinceDownload && (
+            <p role="note" data-testid="passphrase-changed" className="inline-flex items-start gap-inline-xs text-sm font-medium text-fg">
+              <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+              {t("setup.master_key.passphrase_changed")}
+            </p>
+          )}
           <Field label={t("operator.keys.backup_upload")} description={t("operator.keys.backup_upload_hint")}>
             {(p) => (
               <Input
                 {...p}
                 type="file"
-                disabled={acting !== null || !passphrase || !downloaded}
+                disabled={acting !== null || !passphrase}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
