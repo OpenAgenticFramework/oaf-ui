@@ -1114,6 +1114,9 @@ if (params.has("origins")) {
   const both = [window.location.origin, "http://oaf.lan:8080"];
   fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: params.has("lan-first") ? both.reverse() : both };
 }
+// `?providers=google,microsoft`: those sign-in providers configured (oaf-ui#61).
+if (params.has("providers"))
+  fake.signInProviders = (params.get("providers") ?? "").split(",").filter((k): k is "google" | "microsoft" | "oidc" => k === "google" || k === "microsoft" || k === "oidc");
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {

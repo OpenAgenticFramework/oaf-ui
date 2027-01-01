@@ -4,7 +4,7 @@
 /**
  * **The operator's server pages in one frame** (oaf-ui#127; audit §1.11, W15). One page, `Server`,
  * with its sections as links like Settings' (`SettingsFrame`, decision 26) and Connections'
- * (`ConnectionsFrame`): Health · Maintenance · Run limits · Telemetry · Trust · Sign-up · Addresses ·
+ * (`ConnectionsFrame`): Health · Maintenance · Run limits · Telemetry · Trust · Sign-in (who may sign up, and the sign-in providers) · Addresses ·
  * Email · Egress · Workspaces · Users, each at the address it always had, so a link, a reload, a new tab and the
  * browser's history all land on the same one, and `aria-current` says which is open.
  *

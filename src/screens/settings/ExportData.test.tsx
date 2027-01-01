@@ -81,7 +81,8 @@ test("what the file holds and leaves out is said before the button; an export is
   expect(new URL(links[0]).origin).toBe(new URL(fake.baseUrl).origin);
   // Done: shown on this visit and forgotten, so the next visit offers a new export instead of an old result.
   expect(localStorage.getItem(exportStorageKey("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"))).toBeNull();
-  expect(screen.getByTestId("export-said")).toHaveTextContent("The export is ready");
+  // The live line is filled a moment after the state changes (`LiveSentence`), so it is waited for, as below.
+  await waitFor(() => expect(screen.getByTestId("export-said")).toHaveTextContent("The export is ready"));
 });
 
 test("a read that fails for another reason than not found keeps the way to start a new export", async () => {

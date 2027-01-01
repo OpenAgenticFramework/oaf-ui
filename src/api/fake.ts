@@ -2642,6 +2642,37 @@ export class FakeApi {
     return json(this.originsWithWarnings());
   }
 
+  // ---- M01 sign-in providers (oaf-ui#61) -----------------------------------------------------------
+
+  /** The last body each provider was configured with, secret included, for tests to read; oaf-api keeps the secret in M3. */
+  readonly signInConfigs = new Map<string, { client_id: string; client_secret: string; issuer?: string | null }>();
+
+  /**
+   * `configureSignInProvider` with oaf-api's refusals, in its order: the body's schema first, in oaf-kernel's shape
+   * (`details.errors[].loc`: the kind in the path, a client ID or secret of the wrong length); then the route's own
+   * checks, which name the field as `details.field` (`routes_operator.py`): an issuer missing or sent for Google, the
+   * issuer rule, Microsoft's issuer, a blank client ID.
+   */
+  private configureSignInProvider(kind: string, req: RecordedRequest): Response {
+    const schemaRefused = (field: string) =>
+      errorResponse(422, "request.validation", {}, { errors: [{ loc: field === "provider" ? ["path", field] : ["body", field], msg: "invalid", type: "value_error" }] });
+    const routeRefused = (field: string) => errorResponse(422, "request.validation", {}, { field });
+    if (kind !== "google" && kind !== "microsoft" && kind !== "oidc") return schemaRefused("provider");
+    const body = req.body as { client_id?: unknown; client_secret?: unknown; issuer?: unknown } | undefined;
+    if (typeof body?.client_id !== "string" || body.client_id.length < 1 || body.client_id.length > 200) return schemaRefused("client_id");
+    if (typeof body.client_secret !== "string" || body.client_secret.length < 1 || body.client_secret.length > 500) return schemaRefused("client_secret");
+    const issuer = body.issuer ?? null;
+    if (issuer !== null && (typeof issuer !== "string" || issuer.length > 500)) return schemaRefused("issuer");
+    if ((kind !== "google") !== (issuer !== null)) return routeRefused("issuer");
+    if (typeof issuer === "string" && !/^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?([/?][!-"$-~]*)?$/.test(issuer)) return routeRefused("issuer");
+    if (kind === "microsoft" && !/^https:\/\/login[.]microsoftonline[.]com\/([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|organizations|consumers|common)\/v2[.]0$/.test(String(issuer)))
+      return routeRefused("issuer");
+    if (!body.client_id.trim()) return routeRefused("client_id");
+    this.signInConfigs.set(kind, { client_id: body.client_id, client_secret: body.client_secret, issuer: issuer as string | null });
+    if (!this.signInProviders.includes(kind)) this.signInProviders = [...this.signInProviders, kind];
+    return json({ kind, configured: true });
+  }
+
   // ---- M17 first run, M01 enrolment, M03 master key (the routes) ------------------------------
 
   /** `getSetupStatus`: whether setup is open, each step's state, and the recorded origins. */
@@ -2890,6 +2921,8 @@ export class FakeApi {
     }
     if (call === "GET /v1/operator/origins") return json(this.originsWithWarnings());
     if (call === "GET /v1/operator/sign-in-settings") return json({ providers: this.signInProviders.map((kind) => ({ kind, configured: true })) });
+    const signIn = /^\/v1\/operator\/sign-in\/([^/]+)$/.exec(path);
+    if (signIn && req.method === "PUT") return this.configureSignInProvider(signIn[1], req);
     if (call === "PUT /v1/operator/origins") return this.setPublicOrigins(req);
     if (call === "GET /v1/operator/egress-allowlist") return json({ entries: this.egressAllowlist });
     if (call === "PUT /v1/operator/egress-allowlist") return this.updateEgressAllowlist(req);

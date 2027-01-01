@@ -16,7 +16,7 @@ const SECTIONS = [
   ["Run limits", "/operator/run-limits"],
   ["Telemetry", "/operator/telemetry"],
   ["Trust", "/operator/trust"],
-  ["Sign-up", "/operator/sign-up"],
+  ["Sign-in", "/operator/sign-up"],
   ["Addresses", "/operator/addresses"],
   ["Email", "/operator/email"],
   ["Egress", "/operator/egress"],

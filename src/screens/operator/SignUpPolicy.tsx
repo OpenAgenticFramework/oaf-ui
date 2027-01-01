@@ -24,6 +24,7 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { Loading } from "../../ds/patterns/Loading";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
+import { SignInProviders } from "./SignInProviders";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workspaces.json";
@@ -68,6 +69,7 @@ export default function SignUpPolicy() {
       {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <Loading />}
       {policy.data && policy.isFetchedAfterMount && !policy.isError && <PolicyForm initial={policy.data} />}
       <WorkspaceCreation />
+      <SignInProviders />
     </OperatorFrame>
   );
 }
