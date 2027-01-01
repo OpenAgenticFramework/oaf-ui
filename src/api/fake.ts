@@ -653,6 +653,15 @@ function approvalLinkCredential(req: RecordedRequest): string | null {
   return value?.startsWith("Bearer oafa_") ? value.slice("Bearer ".length) : null;
 }
 
+/**
+ * A workspace id as oaf-api's operator directory lists it: `str(uuid)`, the dashed plain UUID, not `ten_<hex>`
+ * (`operator_directory.py`; oaf-api#221). An id this fake made up in another shape is listed unchanged.
+ */
+function directoryId(tenantId: string): string {
+  const hex = /^ten_([0-9a-f]{32})$/.exec(tenantId)?.[1];
+  return hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : tenantId;
+}
+
 export class FakeApi {
   readonly baseUrl: string;
   readonly requests: RecordedRequest[] = [];
@@ -879,9 +888,9 @@ export class FakeApi {
   tenants: Record<string, FakeTenant>;
   /** Every account of the installation, for the operator's directory (`listUserDirectory`). */
   directoryUsers: FakeDirectoryUser[] = [
-    { id: "usr_1", name: "Ana Pérez", email: "ana@example.test", state: "active", two_factor_enrolled: true, last_sign_in_at: "2026-12-08T15:30:00.000Z", memberships: [{ tenant_id: "ten_1", role: "owner" }, { tenant_id: "ten_2", role: "admin" }] },
-    { id: "usr_2", name: "Bruno Díaz", email: "bruno@example.test", state: "active", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "owner" }] },
-    { id: "usr_3", name: "Carla Soto", email: "carla@beta.test", state: "unverified", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "viewer" }] },
+    { id: "usr_1", name: "Ana Pérez", email: "ana@example.test", state: "active", two_factor_enrolled: true, last_sign_in_at: "2026-12-08T15:30:00.000Z", memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", role: "owner" }, { tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "admin" }] },
+    { id: "usr_2", name: "Bruno Díaz", email: "bruno@example.test", state: "active", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "owner" }] },
+    { id: "usr_3", name: "Carla Soto", email: "carla@beta.test", state: "unverified", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "viewer" }] },
   ];
   /** Whether the browser holds a live refresh cookie. */
   refreshCookie: boolean;
@@ -1306,9 +1315,9 @@ export class FakeApi {
       { membership_id: "mem_3", workspace_name: "New Co", role: "owner", state: "setting_up" },
     ];
     this.tenants = {
-      mem_1: { id: "ten_1", name: "Acme", state: "active", kind: "standard", is_publisher: opts.publisher ?? false, has_parent: false, purge_after: null },
-      mem_2: { id: "ten_2", name: "Beta Labs", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
-      mem_3: { id: "ten_3", name: "New Co", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
+      mem_1: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", name: "Acme", state: "active", kind: "standard", is_publisher: opts.publisher ?? false, has_parent: false, purge_after: null },
+      mem_2: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", name: "Beta Labs", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
+      mem_3: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a63", name: "New Co", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
     };
     this.me = {
       user_id: "usr_1",
@@ -5119,7 +5128,7 @@ export class FakeApi {
         .map((t) => {
           const members = this.directoryUsers.filter((u) => u.memberships.some((m) => m.tenant_id === t.id));
           const owners = members.filter((u) => u.memberships.some((m) => m.tenant_id === t.id && m.role === "owner"));
-          return { id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z", member_count: members.length, owners: owners.map((u) => ({ id: u.id, name: u.name, email: u.email })) };
+          return { id: directoryId(t.id), name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z", member_count: members.length, owners: owners.map((u) => ({ id: u.id, name: u.name, email: u.email })) };
         });
       return pageOf(rows, req, "dwcur");
     }
@@ -5136,7 +5145,7 @@ export class FakeApi {
           created_at: "2026-11-01T09:00:00.000Z",
           two_factor_enrolled: u.two_factor_enrolled,
           last_sign_in_at: u.last_sign_in_at,
-          workspaces: u.memberships.map((m) => ({ workspace_id: m.tenant_id, workspace_name: names.get(m.tenant_id) ?? null, role: m.role })),
+          workspaces: u.memberships.map((m) => ({ workspace_id: directoryId(m.tenant_id), workspace_name: names.get(m.tenant_id) ?? null, role: m.role })),
         }));
       return pageOf(rows, req, "ducur");
     }
@@ -5147,6 +5156,8 @@ export class FakeApi {
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z" }));
       return pageOf(rows, req, "wcur");
     }
+    const suspension = /^\/v1\/operator\/workspaces\/([^/]+)\/(suspension|reactivation)$/.exec(path);
+    if (suspension && req.method === "POST") return this.setWorkspaceSuspended(suspension[1], suspension[2] === "suspension", req);
     if (call === "PUT /v1/operator/run-cap") {
       const cap = (req.body as { cap?: unknown } | undefined)?.cap;
       if (!Number.isInteger(cap)) return errorResponse(422, "request.validation", {}, { field: "cap" });
@@ -5170,6 +5181,34 @@ export class FakeApi {
       return json({ cap });
     }
     return null;
+  }
+
+  /** Workspaces suspended by the operator, with the reason given: oaf-api keeps it in the audit log only, as here. */
+  readonly suspensionReasons = new Map<string, string | null>();
+
+  /**
+   * `suspendWorkspaceAsOperator` and `reactivateWorkspaceAsOperator`, with oaf-api's refusals: the operator's own
+   * workspace is `auth.forbidden` (`_not_own_workspace`), an unknown one `tenant.not_found`, and suspending a suspended
+   * or deleted one, or reactivating one that is not suspended, `tenant.invalid_state` (A64's definer).
+   */
+  private setWorkspaceSuspended(id: string, suspend: boolean, req: RecordedRequest): Response {
+    const reason = (req.body as { reason?: unknown } | undefined)?.reason;
+    // Characters, as pydantic counts them, not UTF-16 units.
+    if (suspend && reason !== undefined && reason !== null && (typeof reason !== "string" || [...reason].length > 500))
+      return errorResponse(422, "request.validation", {}, { field: "reason" });
+    // oaf-api parses the id with `to_uuid(id, "ten")` (`_target`): anything but `ten_` and 32 lowercase hex digits, the
+    // directory's plain UUID included, is `tenant.not_found`.
+    if (!/^ten_[0-9a-f]{32}$/.test(id)) return errorResponse(404, "tenant.not_found");
+    const entry = Object.entries(this.tenants).find(([, t]) => t.id === id);
+    if (entry && entry[0] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
+    if (!entry) return errorResponse(404, "tenant.not_found");
+    const [membership, tenant] = entry;
+    if (tenant.state === "deleted" || (suspend ? tenant.state === "suspended" : tenant.state !== "suspended")) return errorResponse(409, "tenant.invalid_state");
+    this.tenants = { ...this.tenants, [membership]: { ...tenant, state: suspend ? "suspended" : "active" } };
+    if (suspend) this.suspensionReasons.set(id, typeof reason === "string" ? reason : null);
+    else this.suspensionReasons.delete(id);
+    const summary: FakeWorkspaceSummary = { id, name: tenant.name, kind: tenant.kind, state: suspend ? "suspended" : "active", created_at: "2026-11-01T09:00:00.000Z" };
+    return json(summary);
   }
 
   // ---- M18 files (a run's outputs, and their download links) -----------------------------------

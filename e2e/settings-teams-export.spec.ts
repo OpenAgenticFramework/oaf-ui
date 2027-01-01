@@ -98,7 +98,7 @@ test("export_prepare_wait_download", async ({ page }) => {
 
   // Kept in this browser for this workspace, so the section finds it again (the harness's fake does not survive a
   // reload, so the finding itself is the unit test's).
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("oaf.tenantExport.ten_1") ?? "null")?.id)).toMatch(/^exp_/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("oaf.tenantExport.ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61") ?? "null")?.id)).toMatch(/^exp_/);
   await expect(page.locator("[data-export-state]").getByText("The export is ready")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("It holds every person's email.", { exact: false })).toBeVisible();
 
