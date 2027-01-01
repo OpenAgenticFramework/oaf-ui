@@ -48,9 +48,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     exclude: [...configDefaults.exclude, "e2e/**", "measurements/**"],
-    // The 5 s default is spent waiting for a core, not testing, when the workers outnumber the free
-    // cores: a fixed cap and a wider budget in CI (shared host), the same kind of limits keyed on the
-    // core count of a developer machine. scripts/test-limits.ts has the rule (oaf-ui#12).
+    // The 5 s default is spent waiting for a core, not testing, when the workers fill the free cores:
+    // a fixed cap and a wider budget in CI (shared host), a 15 s budget on small machines and a cap of
+    // CI's 4 workers on big ones locally. scripts/test-limits.ts has the rule (oaf-ui#12).
     ...testLimits(Boolean(process.env.CI), availableParallelism()),
   },
 });
