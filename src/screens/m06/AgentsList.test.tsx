@@ -3,12 +3,26 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import AgentsList, { AGENTS_PAGE } from "./AgentsList";
+import { FINE_POINTER_QUERY } from "../shared/cardFacts";
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
+});
+
+/** A mouse (`FINE_POINTER_QUERY` matches) or not: jsdom answers every pointer query false, as a touch screen would. */
+function mouse(on: boolean) {
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+    query === FINE_POINTER_QUERY ? ({ ...real(query), matches: on, media: query } as MediaQueryList) : real(query),
+  );
+}
+
 
 /** The agent list's rows, top to bottom. */
 function rows(): HTMLElement[] {
@@ -173,8 +187,8 @@ test("each agent shows its author: You for the signed-in person, a member's name
 
   await waitFor(() => expect(within(rows()[0]).getByText("You")).toBeVisible());
   const byName = Object.fromEntries(rows().map((row) => [within(row).getAllByRole("link")[0].textContent, row]));
-  // Each card names the fact it shows (a card has no column header): "Author", then who.
-  const authorOf = (row: HTMLElement) => within(row).getByText("Author").nextElementSibling;
+  // Each card names the fact it shows (a card has no column header): "Created by", then who.
+  const authorOf = (row: HTMLElement) => within(row).getByText("Created by").nextElementSibling;
   expect(authorOf(byName["Daily news"])).toHaveTextContent("You");
   await waitFor(() => expect(authorOf(byName["Research a topic"])).toHaveTextContent("Marta Gil"));
   // Somebody no longer in the member list is still somebody, not an id.
@@ -259,7 +273,7 @@ test("a row without created_by (a service older than oaf-api#125) shows no autho
   await waitFor(() => expect(names()).toEqual(["Email replies"]));
   expect(within(rows()[0]).queryByText("You")).toBeNull();
   // No author line at all, rather than an empty one.
-  expect(within(rows()[0]).queryByText("Author")).toBeNull();
+  expect(within(rows()[0]).queryByText("Created by")).toBeNull();
   expect(within(rows()[0]).getByText("Draft")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
 });
@@ -274,4 +288,70 @@ test("the empty state's Ask the assistant opens the New agent modal on the assis
   const dialog = await screen.findByRole("dialog", { name: "New agent" });
   await waitFor(() => expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked());
   expect(window.location.pathname).toBe("/agents");
+});
+
+test("oaf-ui#104: each card says who made it, its last run and when it last changed, in that order", async () => {
+  mouse(true);
+  const fake = new FakeApi();
+  const ran = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: ran.id, outcome: "failed", ended: true });
+  fake.draftAgent("Draft helper");
+  await renderSignedIn(fake, () => <AgentsList />);
+  await waitFor(() => expect(names()).toHaveLength(2));
+  const byName = Object.fromEntries(rows().map((row) => [within(row).getAllByRole("link")[0].textContent, row]));
+  const bot = byName["Support bot"];
+  // The same three facts as a workflow's card, in the same words and order.
+  expect([...bot.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Created by", "Last run", "Last changed"]);
+  expect(within(bot).getByText("Created by").nextElementSibling).toHaveTextContent("You");
+  expect(await within(bot).findByText("Failed")).toBeVisible();
+  expect(await within(byName["Draft helper"]).findByText("No runs yet")).toBeVisible();
+  // One read a card, a page of one, filtered by the agent alone: test runs count, as on the Runs tab.
+  const reads = fake.requestsTo("/v1/runs", "GET");
+  expect(reads).toHaveLength(2);
+  expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
+  expect(reads.map((r) => [...r.query.keys()].sort().join(","))).toEqual(["agent_id,limit", "agent_id,limit"]);
+  expect(reads.map((r) => r.query.get("agent_id"))).toContain(ran.id);
+  // With a mouse, the date opens that run: a pointer shortcut, out of the Tab order and the accessibility tree, so the card
+  // stays one link to the agent; the same date is said once more as text.
+  const shortcut = within(bot).getByTestId("last-run-link");
+  expect(shortcut).toHaveAttribute("href", `/runs/${runId}`);
+  expect(shortcut).toHaveAttribute("tabindex", "-1");
+  expect(shortcut).toHaveAttribute("aria-hidden", "true");
+  expect(within(bot).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([`/agents/${ran.id}`]);
+  await userEvent.setup().click(shortcut);
+  expect(window.location.pathname).toBe(`/runs/${runId}`);
+});
+
+test("oaf-ui#104: on a touch screen the date is text, said once, so nothing but the card takes a tap", async () => {
+  mouse(false);
+  const fake = new FakeApi();
+  const ran = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: ran.id, outcome: "failed", ended: true });
+  await renderSignedIn(fake, () => <AgentsList />);
+  await waitFor(() => expect(names()).toEqual(["Support bot"]));
+  const bot = rows()[0];
+  expect(await within(bot).findByText("Failed")).toBeVisible();
+  // No shortcut: no second target under the card's own, and the date is read once, as visible text.
+  expect(within(bot).queryByTestId("last-run-link")).toBeNull();
+  const lastRun = within(bot).getByText("Last run").nextElementSibling as HTMLElement;
+  const dates = lastRun.querySelectorAll("time");
+  expect(dates).toHaveLength(1);
+  expect(dates[0].closest("a")).toBeNull();
+  // jsdom lays out no stretched link: that a tap there opens the card is e2e/card-facts.spec.ts.
+});
+
+test("oaf-ui#104: the facts read in Spanish", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    const fake = new FakeApi();
+    fake.draftAgent("Ayudante");
+    await renderSignedIn(fake, () => <AgentsList />);
+    const list = await screen.findByRole("list", { name: "Agentes" }, { timeout: 5_000 });
+    const card = within(list).getAllByRole("listitem")[0];
+    expect([...card.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Creado por", "Última ejecución", "Último cambio"]);
+    expect(within(card).getByText("Creado por").nextElementSibling).toHaveTextContent("Tú");
+    expect(await within(card).findByText("Aún sin ejecuciones")).toBeVisible();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });

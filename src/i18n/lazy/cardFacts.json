@@ -1,0 +1,20 @@
+{
+  "en": {
+    "card_facts": {
+      "created_by": "Created by",
+      "last_run": "Last run",
+      "last_changed": "Last changed",
+      "no_runs": "No runs yet",
+      "not_found_yet": "Not found yet. There may be more."
+    }
+  },
+  "es": {
+    "card_facts": {
+      "created_by": "Creado por",
+      "last_run": "Última ejecución",
+      "last_changed": "Último cambio",
+      "no_runs": "Aún sin ejecuciones",
+      "not_found_yet": "Aún no encontrada. Puede haber más."
+    }
+  }
+}

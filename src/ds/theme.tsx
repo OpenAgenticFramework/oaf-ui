@@ -48,7 +48,8 @@ function keepTheme(theme: ThemeChoice): void {
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-function useMediaQuery(query: string): boolean {
+/** Whether a media query matches now, followed as it changes (a window moved to another screen, a mouse plugged in). */
+export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (cb) => {
       const mql = window.matchMedia(query);
