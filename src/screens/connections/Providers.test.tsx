@@ -231,6 +231,55 @@ test("a stored key the provider refuses on a test is said as an alert, in the da
   expect(alert).toHaveAttribute("data-result", "danger");
 });
 
+test("refreshing the models asks the provider again, and the row's count shows what it added since (oaf-ui#62)", async () => {
+  const fake = new FakeApi();
+  fake.modelNames = ["gpt-a", "gpt-b"];
+  fake.addProvider({ kind: "openai", name: "OpenAI", status: "ok" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+  await waitFor(() => expect(within(rowOf(/OpenAI/)).getByText(/2 models/)).toBeVisible());
+
+  // The provider offers a third model; nothing on the screen knows until the list is refreshed.
+  fake.modelNames = ["gpt-a", "gpt-b", "gpt-c"];
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refresh the models" }));
+
+  expect(await screen.findByText("The model list of OpenAI was refreshed.")).toBeVisible();
+  expect(screen.getByText("The model list of OpenAI was refreshed.").closest("[data-result]")).toHaveAttribute("data-result", "success");
+  await waitFor(() => expect(within(rowOf(/OpenAI/)).getByText(/3 models/)).toBeVisible());
+  expect(fake.requestsTo(`/v1/providers/${fake.providers[0].id}/models/refresh`, "POST")).toHaveLength(1);
+});
+
+test("a refresh the provider refuses is shown by its message, and the row says the key is refused", async () => {
+  const fake = new FakeApi();
+  fake.rejectedKeys.add(KEY);
+  fake.addProvider({ kind: "openai", name: "OpenAI", status: "ok" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refresh the models" }));
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("The model list of OpenAI was refreshed.")).toBeNull();
+  await waitFor(() => expect(rowOf(/OpenAI/)).toHaveTextContent("Key refused"));
+});
+
+test("a provider that has no key can have its models refreshed too", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for Local Ollama" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refresh the models" }));
+
+  expect(await screen.findByText("The model list of Local Ollama was refreshed.")).toBeVisible();
+});
+
 test("a provider that has no key is still offered a test, and not a key replacement", async () => {
   const fake = new FakeApi();
   fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);

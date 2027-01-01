@@ -131,6 +131,11 @@ test("a provider is tested, renamed and removed from its own actions", async ({ 
   await expect(page.getByRole("status")).toContainText("OpenAI spare answered, and 3 models were found.");
   await expect(page.getByRole("listitem").filter({ hasText: /OpenAI spare/ })).toContainText("Key works");
 
+  // Its model list is asked for again, from the same actions (oaf-ui#62).
+  await page.getByRole("button", { name: "Actions for OpenAI spare" }).click();
+  await page.getByRole("menuitem", { name: "Refresh the models" }).click();
+  await expect(page.getByRole("status")).toContainText("The model list of OpenAI spare was refreshed.");
+
   await page.getByRole("button", { name: "Actions for OpenAI spare" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   const edit = page.getByRole("dialog");
