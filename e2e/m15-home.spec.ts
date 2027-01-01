@@ -147,7 +147,7 @@ test("onboarding ends with one suggestion from the answers; Build this opens New
   await expect(main(page)).toContainText(request);
   // The assistant's run took it as its input and acted on it: its steps are counted in the chat
   // (their detail is the builder log's, OpenAgenticFramework#600).
-  await expect(main(page).getByTestId("assistant-steps")).toContainText(/\d+ steps?/);
+  await expect(main(page).getByTestId("assistant-steps")).toContainText(/\d+ actions?/);
 });
 
 test("Build this on a workflow suggestion opens the workflow builder with it prefilled, not sent (OpenAgenticFramework#52)", async ({ page }) => {
