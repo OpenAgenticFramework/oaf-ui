@@ -33,9 +33,9 @@
  * are sorted by name then licence, versions are sorted, notices are deduplicated in first-seen
  * order, and no absolute path reaches the output.
  */
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { prodLicencesJson } from "./pnpm-command.ts";
 
 type Entry = {
   name: string;
@@ -133,11 +133,7 @@ export function noticesFor(dir: string): { notices: string[]; files: number } {
 }
 
 export function read(): Entry[] {
-  const pnpm = process.env.npm_execpath;
-  const args = ["licenses", "list", "--prod", "--json"];
-  const raw = pnpm?.match(/\.c?js$/)
-    ? execFileSync(process.execPath, [pnpm, ...args], { encoding: "utf8", maxBuffer: 64 << 20 })
-    : execFileSync(pnpm ?? "pnpm", args, { encoding: "utf8", maxBuffer: 64 << 20 });
+  const raw = prodLicencesJson(undefined, { maxBuffer: 64 << 20 });
   const report = JSON.parse(raw) as Record<string, Entry[]>;
   const all: Entry[] = [];
   for (const [license, pkgs] of Object.entries(report)) {
