@@ -28,6 +28,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { followDownload as follow, sameOriginLink } from "../../api/downloadLink";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
 import { RUN_POLL_MS } from "../../api/poll";
@@ -40,7 +41,6 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { NothingHereYet } from "../shared/Pager";
-import { safeHttpUrl } from "./events";
 
 type FileMeta = components["schemas"]["FileMeta"];
 type FilePage = components["schemas"]["FilePage"];
@@ -48,21 +48,7 @@ type FilePage = components["schemas"]["FilePage"];
 /** One screenful of a run's files; `listFiles` allows 1..200. */
 export const ARTIFACTS_PAGE = 50;
 
-/** `url` when it is an absolute `http(s)` address on the same origin as `apiBaseUrl`, else `null`. */
-export function sameOriginLink(url: unknown, apiBaseUrl: string): string | null {
-  const safe = safeHttpUrl(url);
-  if (safe === null) return null;
-  return new URL(safe).origin === new URL(apiBaseUrl).origin ? safe : null;
-}
-
-/** Sends the browser to a download link without leaving the page (the answer is an attachment). */
-function follow(url: string): void {
-  const a = document.createElement("a");
-  a.href = url;
-  // The link's own credential is in its query; neither header would add anything but a leak.
-  a.rel = "noopener noreferrer";
-  a.click();
-}
+export { sameOriginLink };
 
 /**
  * A file the run never finished saving: once the run has ended, a `pending` file will not finish, so
