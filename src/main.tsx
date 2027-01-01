@@ -7,12 +7,21 @@ import "./index.css";
 import { App } from "./App";
 import { InsecureApiOrigin, loadConfig } from "./api/config";
 import { CircleX, RotateCw, WifiOff } from "lucide-react";
-import { translate, pickLanguage } from "./i18n";
+import { i18n, loadLanguage, translate, pickLanguage, type Language } from "./i18n";
+import { addCatalogue } from "./i18n/lazy";
+import bootWords from "./i18n/lazy/bootFailure.json";
+
+// The failure page's own words ship with the entry: it must read right when the language catalogue is what failed to load.
+addCatalogue(bootWords);
 
 const root = createRoot(document.getElementById("root")!);
 
-loadConfig().then(
-  ({ apiBaseUrl }) =>
+// The page's language catalogue is fetched alongside the config, and nothing renders before both are in,
+// so no screen paints a key (oaf-ui#13).
+const words = loadLanguage(i18n.language as Language);
+
+Promise.all([loadConfig(), words]).then(
+  ([{ apiBaseUrl }]) =>
     root.render(
       <StrictMode>
         <App apiBaseUrl={apiBaseUrl} />
@@ -43,7 +52,7 @@ function BootFailure({ insecure }: { insecure: boolean }) {
       >
         <Icon aria-hidden className={`fb-pop mt-0.5 size-icon-sm shrink-0 ${insecure ? "text-danger" : "text-offline"}`} />
         <div className="grid min-w-0 flex-1 gap-stack-xs">
-          <p className="font-semibold">{translate(lang, insecure ? "ui.api_origin_cleartext" : "ui.network_unreachable")}</p>
+          <p className="font-semibold">{translate(lang, insecure ? "boot_failure.api_origin_cleartext" : "boot_failure.network_unreachable")}</p>
           {!insecure && (
             <div className="mt-stack-xs">
               <button
@@ -52,7 +61,7 @@ function BootFailure({ insecure }: { insecure: boolean }) {
                 className="inline-flex h-control-sm items-center gap-2 rounded-md border border-border-strong bg-surface px-inline-md text-sm font-medium hover:bg-surface-hover"
               >
                 <RotateCw aria-hidden className="size-icon-sm" />
-                {translate(lang, "ds.retry")}
+                {translate(lang, "boot_failure.retry")}
               </button>
             </div>
           )}

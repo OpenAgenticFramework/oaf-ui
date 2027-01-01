@@ -49,7 +49,7 @@ The design-system gallery is at `/ds-gallery.html` on the dev server; it drives 
 | Runtime dependency licences (MIT, ISC, BSD-2/3-Clause, Apache-2.0, 0BSD) | `pnpm check:licences` |
 | No "tenant" in UI strings | `pnpm check:catalogue-words` |
 | Build | `pnpm build` |
-| Initial JavaScript at most 300 KB gzip (after a build) | `pnpm check:bundle-size` |
+| Initial JavaScript, gzipped, with the page's language catalogue, within `BUDGET_BYTES` (after a build) | `pnpm check:bundle-size` |
 | Browser tests and axe (Chromium, Firefox, WebKit) | `pnpm e2e` (or `pnpm exec playwright test e2e/setup.spec.ts`) |
 
 The browser tests start their own Vite server and run against the gallery harness over `FakeApi`. Set
@@ -116,7 +116,8 @@ These hold for every change in this repository. A change that cannot keep one of
 10. **Show API errors by `message_key`**, never by parsing `message`; unknown keys fall back to
     `ui.unknown_error_key` with the request id.
 11. **Stay within the budgets**: initial JavaScript, **gzipped**, within `BUDGET_BYTES` in
-    `scripts/bundle-size.ts`, which `pnpm check:bundle-size` enforces, and first load ≤ 2.5 s on
+    `scripts/bundle-size.ts`, which `pnpm check:bundle-size` enforces (it counts the larger language
+    catalogue too: the page waits for it before the first render), and first load ≤ 2.5 s on
     the CI browser. **Read the budget from the script, never from here.** The figure stated here
     sat below the enforced one from 2026-11-21 to 2026-12-03: a number repeated in
     prose is a number that drifts, and the copy nobody enforces is the one people read.

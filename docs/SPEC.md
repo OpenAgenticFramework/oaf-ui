@@ -294,7 +294,7 @@ the UI in the glue `release.yaml` (ADR 0011 points 1–2). A screen is built aga
 
 | Item | Value | Source |
 |---|---|---|
-| Initial JavaScript | ≤ 300 KB gzip (`check:bundle-size`) | decisions (c); P1-40 rules.md *Budgets*; amendment A4 |
+| Initial JavaScript | ≤ `BUDGET_BYTES` gzip, with the larger language catalogue (`check:bundle-size`; 264 KB since 2027-01-01, oaf-ui#13) | decisions (c); P1-40 rules.md *Budgets*; amendment A4 |
 | First load on the CI browser | ≤ 2.5 s | same |
 | Run-mode canvas | 500 nodes render < 1 s, scroll ≥ 30 fps | M16 OQ 4; P2-8 |
 | Live workflow run view | 300 nodes, 50 events/s for 60 s: frame time p95 ≤ 50 ms (target) | ADR 0008; P4-7 |

@@ -76,8 +76,26 @@ import { gzipSync } from "node:zlib";
  * `AgentTestsPanel`, `TriggersAndApi`): **303.8 to 297.1 KB**. With those panels lazy, their words and
  * the live run's moved to `i18n/lazy/` (`agentTests`, `agentTriggers`, `liveRun`): **to 293.3 KB**.
  * `RunPage`, `RunsList` and `PendingActions` are still static in `App`, with `poll.ts` and `sse.ts`.
+ *
+ * **Lowered from 300 KB to 264 KB on 1 Jan 2027 (oaf-ui#13).** `en.json` and `es.json` left the static
+ * graph: each is its own chunk and a page fetches only its own language (`src/i18n/index.ts`). `main.tsx`
+ * waits for that chunk before the first render, so it is still part of what a first paint costs, and this
+ * check counts it: the larger of the two (`CATALOGUES`), so the figure holds for a Spanish reader too.
+ * Measured against main at `d23cd7c`:
+ *
+ * | | first load |
+ * |---|---|
+ * | before, both languages in the static graph | **293.5 KB** |
+ * | after, static graph alone | **216.0 KB** |
+ * | after, static graph plus the larger catalogue (`es`, 41.0 KB) | **257.0 KB** (English, 37.2 KB: 253.2 KB) |
+ *
+ * 264 KB leaves 7.0 KB of headroom, about what the 300 KB cap left when it was set (6.7 KB). The rest of the way to
+ * 250 KB is screen words that still sit in `en.json` and `es.json` and can move to `i18n/lazy/`.
  */
-export const BUDGET_BYTES = 300 * 1024;
+export const BUDGET_BYTES = 264 * 1024;
+
+/** The main catalogues: a page loads one of them, lazily, before its first render. */
+const CATALOGUES = ["src/i18n/en.json", "src/i18n/es.json"];
 
 interface Chunk {
   file: string;
@@ -108,13 +126,23 @@ if (entries.length === 0) {
 }
 entries.forEach(visit);
 
+const gzipSize = (file: string) => gzipSync(readFileSync(join("dist", file))).length;
+
 let total = 0;
 for (const key of seen) {
   const file = manifest[key].file;
   if (!file.endsWith(".js")) continue;
-  const size = gzipSync(readFileSync(join("dist", file))).length;
+  const size = gzipSize(file);
   total += size;
   console.log(`  ${file}: ${(size / 1024).toFixed(1)} KB gzip`);
 }
+const missing = CATALOGUES.filter((key) => !manifest[key]);
+if (missing.length > 0) {
+  console.error(`FAIL the manifest has no chunk for ${missing.join(", ")}: the language catalogues must load on their own`);
+  process.exit(1);
+}
+const [largest] = CATALOGUES.map((key) => ({ file: manifest[key].file, size: gzipSize(manifest[key].file) })).sort((a, b) => b.size - a.size);
+total += largest.size;
+console.log(`  ${largest.file}: ${(largest.size / 1024).toFixed(1)} KB gzip (the larger language catalogue, in before the first render)`);
 console.log(`check:bundle-size — initial JavaScript ${(total / 1024).toFixed(1)} KB gzip of ${BUDGET_BYTES / 1024} KB`);
 process.exit(total > BUDGET_BYTES || total === 0 ? 1 : 0);
