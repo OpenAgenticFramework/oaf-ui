@@ -5862,6 +5862,8 @@ export interface components {
          * @description ``listAgentVersions``'s response, newest first.
          */
         AgentVersionPage: {
+            /** Current Release Generation */
+            current_release_generation?: string | null;
             /** Items */
             items: components["schemas"]["AgentVersionSummary"][];
             /** Next Cursor */
@@ -13688,6 +13690,8 @@ export interface components {
          * @description ``listWorkflowVersions``' response, newest first.
          */
         WorkflowVersionPage: {
+            /** Current Release Generation */
+            current_release_generation?: string | null;
             /** Items */
             items: components["schemas"]["WorkflowVersionSummary"][];
             /** Next Cursor */
@@ -13712,6 +13716,8 @@ export interface components {
             published_at: string;
             /** Published By */
             published_by: string;
+            /** Release Generation */
+            release_generation?: string | null;
             /** Tests Overridden */
             tests_overridden: boolean;
             /** Version */
