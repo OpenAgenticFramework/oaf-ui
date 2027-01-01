@@ -92,11 +92,14 @@ test("the connection says what its step needs and adds the task field, its value
   // Not written while empty (review of #435, F1): the service would refuse an empty expression. The row says why.
   for (const [graph] of onChange.mock.calls as [WorkflowGraph][]) expect(graph.edges[0].mapping?.fields ?? {}).not.toHaveProperty("task");
   expect(screen.getByTestId("mapping-value-needed")).toHaveTextContent("Give task a value: pick a field or write an expression. It is saved once it has one.");
+  // Read with the value box, where the focus is (review of #435, N1).
+  expect(screen.getByLabelText("Value of task")).toHaveAccessibleDescription("Give task a value: pick a field or write an expression. It is saved once it has one.");
   // Once a row has that name, the button goes; the words stay until the next save says otherwise.
   expect(within(needs).queryByRole("button", { name: "Add the task field" })).toBeNull();
   await user.type(screen.getByLabelText("Value of task"), "item.slot");
   expect((onChange.mock.lastCall![0] as WorkflowGraph).edges[0].mapping).toEqual({ fields: { task: "item.slot" } });
   expect(screen.queryByTestId("mapping-value-needed")).toBeNull();
+  expect(screen.getByLabelText("Value of task")).not.toHaveAccessibleDescription();
 });
 
 test("an agent with input fields is offered only the input field, even when the task reason comes too (review of #435, F5)", async () => {
@@ -144,6 +147,10 @@ test("on the workflow page: step → its connection → back to the step, in Spa
     // never the service's answer to an empty expression.
     await user.click(within(connection).getByRole("button", { name: "Añadir el campo task" }));
     await waitFor(() => expect(screen.getByLabelText("Valor de task")).toHaveFocus());
+    // Past the draft's save delay (500 ms), so a save of the empty field would have happened (review of #435, N2).
+    await new Promise((r) => setTimeout(r, 800));
+    await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
+    expect((fake.workflows.row(wf.id)!.graph as unknown as WorkflowGraph).edges[0].mapping?.fields ?? {}).not.toHaveProperty("task");
     await user.click(within(connection).getByRole("button", { name: "Volver a summarize" }));
     const back = await screen.findByTestId("edit-step");
     expect(within(back).getByRole("heading", { level: 2, name: /^summarize/ })).toHaveFocus();

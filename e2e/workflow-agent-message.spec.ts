@@ -126,6 +126,21 @@ for (const lang of ["en", "es"] as const) {
         return { left: r.left >= p.left - 1, right: r.right <= p.right + 1, screen: r.right <= 320 + 1, wraps: b.scrollWidth <= b.clientWidth + 1 };
       }, panel);
       expect(fit).toEqual({ left: true, right: true, screen: true, wraps: true });
+      // Lines break between words, never inside one (review of #435, N3): each word sits on one line.
+      const split = await button.evaluate((b) => {
+        const broken: string[] = [];
+        const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          for (const m of (n.textContent ?? "").matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index);
+            r.setEnd(n, m.index + m[0].length);
+            if (new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1) broken.push(m[0]);
+          }
+        }
+        return broken;
+      });
+      expect(split).toEqual([]);
     };
     const step = page.getByTestId("edit-step");
     await inside(step.getByRole("button", { name: w.open }), '[data-testid="edit-step"]');

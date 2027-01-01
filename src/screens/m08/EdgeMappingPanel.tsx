@@ -34,7 +34,7 @@ import { Input } from "../../ds/components/input";
 import { portText } from "../../ds/canvas/portText";
 import type { GraphProblem, WorkflowEdge, WorkflowGraph } from "../../ds/canvas/graph";
 import { useFocusOnMount } from "./focusOnMount";
-import { PROBLEM_ACTION } from "../../ds/canvas/problems";
+import { PROBLEM_ACTION, PROBLEM_ACTION_ICON_START } from "../../ds/canvas/problems";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT, type Translate } from "../../i18n";
@@ -338,8 +338,10 @@ function NeededFields({ problems, step, rows, editable, onAdd }: { problems: rea
           {editable && !rows.some((r) => r.key === n.field) && (
             <div className="col-span-2 min-w-0 text-fg">
               <Button size="sm" variant="secondary" className={PROBLEM_ACTION} onClick={() => onAdd(n.field)}>
-                <Plus aria-hidden />
-                {t(n.add)}
+                <span>
+                  <Plus aria-hidden className={PROBLEM_ACTION_ICON_START} />
+                  {t(n.add)}
+                </span>
               </Button>
             </div>
           )}
@@ -394,6 +396,7 @@ function MappingRow({
   const keyProblemShown = keyLeft ? problem : null;
   const missing = check.find((p) => p.code === "expression.field_missing");
   const first = missing ?? check[0];
+  const valueNeeded = editable && row.value.trim() === "";
   const range = first?.position ?? previewRange;
   const fieldType = referenced ? fields.find((f) => f.path.join("\u0000") === referenced.path.join("\u0000"))?.type : undefined;
 
@@ -428,6 +431,7 @@ function MappingRow({
           {keyProblemShown}
         </FieldError>
       )}
+      {/* A field with no value yet is not saved (see `commit`): said under the box and read with it. */}
       <ExpressionBox
         label={t("workflows.mapping.value_of", { name: row.key })}
         value={row.value}
@@ -435,7 +439,7 @@ function MappingRow({
         fields={fields}
         problemRange={range}
         disabled={!editable}
-        describedBy={first ? `${id}-problem` : undefined}
+        describedBy={[first && `${id}-problem`, valueNeeded && `${id}-value-needed`].filter(Boolean).join(" ") || undefined}
         onFocus={onActive}
         focusOnMount={focusValue}
       />
@@ -451,8 +455,9 @@ function MappingRow({
           </FieldError>
         </div>
       )}
-      {editable && row.value.trim() === "" && (
-        <p className="text-sm text-fg-muted" data-testid="mapping-value-needed">
+      {valueNeeded && (
+        // Tied to the value box, so a screen reader says it there too (review of #435, N1).
+        <p id={`${id}-value-needed`} className="text-sm text-fg-muted" data-testid="mapping-value-needed">
           {t("workflows.mapping.value_needed", { name: row.key })}
         </p>
       )}

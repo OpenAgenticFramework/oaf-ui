@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
-import { PROBLEM_ACTION, ProblemList, connectionOf } from "../../ds/canvas/problems";
+import { PROBLEM_ACTION, PROBLEM_ACTION_ICON_END, ProblemList, connectionOf } from "../../ds/canvas/problems";
 import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import { cn } from "../../ds/cn";
@@ -119,8 +119,10 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
           if (at === null) return null;
           return (
             <Button size="sm" variant="secondary" className={PROBLEM_ACTION} onClick={() => onOpenConnection!(at)} data-testid="step-open-connection">
-              {t("workflows.panel.open_connection", { from: graph!.edges[at].from_node })}
-              <ArrowRight aria-hidden />
+              <span>
+                {t("workflows.panel.open_connection", { from: graph!.edges[at].from_node })}
+                <ArrowRight aria-hidden className={PROBLEM_ACTION_ICON_END} />
+              </span>
             </Button>
           );
         }}

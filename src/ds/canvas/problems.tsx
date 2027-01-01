@@ -79,6 +79,12 @@ function ActionSlot({ children }: { children: ReactNode }) {
 
 /**
  * The class of a problem's action button (`Button size="sm" variant="secondary"`): it grows to its words and wraps
- * them, breaking a word longer than the row, never wider than the row.
+ * them between words, never wider than the row; only a word longer than the whole row is broken. Its words and icon
+ * go in one `<span>`, the icon inline (`PROBLEM_ACTION_ICON_*`), so the icon does not take a column of its own and
+ * narrow the words' one (review of #435, N3).
  */
-export const PROBLEM_ACTION = "h-auto min-h-control-sm max-w-full py-1 text-left whitespace-normal wrap-anywhere";
+export const PROBLEM_ACTION = "h-auto min-h-control-sm max-w-full py-1 text-left whitespace-normal break-words";
+/** An inline icon before a problem action's words. */
+export const PROBLEM_ACTION_ICON_START = "me-1 inline align-[-0.125em]";
+/** An inline icon after a problem action's words. */
+export const PROBLEM_ACTION_ICON_END = "ms-1 inline align-[-0.125em]";
