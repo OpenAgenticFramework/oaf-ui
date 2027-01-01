@@ -68,6 +68,7 @@ import {
   lastUserSeq,
   latestSeq,
   rawCallOf,
+  rawRequestOf,
   readingOrder,
   rememberUnstored,
   suggestionPrefillOf,
@@ -333,6 +334,12 @@ export function AssistantChat({
   const shown = readingOrder(items);
   const cut = shown.filter((turn) => turn.seq <= (sent?.after ?? 1e9)).length;
   const stepsBefore = stepLines(shown);
+  // The turn ended on a request written as text and nothing after it: say so, and offer the person's last
+  // typed message again (oaf-ui#379). Never while a reply is due, a request waits for them, or a send is out.
+  const last = shown.at(-1);
+  const noReply = own && mayConverse && !closed && !heldByPerson && !unsent && !awaiting(turns.data) && last !== undefined && rawRequestOf(last) !== null;
+  const lastUserTurn = items.filter((turn) => turn.message.role === "user").reduce<Turn | null>((latest, turn) => (latest === null || turn.seq > latest.seq ? turn : latest), null);
+  const retryText = lastUserTurn !== null && approvalOf(lastUserTurn) === null ? textOf(lastUserTurn).trim() : "";
   // A message still in flight holds the box, for as long as it is read for: a second one sent then
   // would have nothing stored to be read against, and the first would drop out of sight.
   // What the person asked last: the message not stored yet, or their last stored one (never an approval).
@@ -469,6 +476,7 @@ export function AssistantChat({
             </Fragment>
           ))}
           {onShowSteps && stepsBefore.get(shown.length) !== undefined && <StepsLine count={stepsBefore.get(shown.length)!} onShow={onShowSteps} />}
+          {noReply && <NoReply onRetry={retryText === "" ? null : () => void send(retryText, false)} busy={busy} />}
           {cut === shown.length && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
         </ol>
       )}
@@ -662,12 +670,47 @@ function TurnView({
     return <ApprovalLine actionId={approved} rule={approvalRules?.get(approved)} fallback={<Bubble role="user" said={said} sent={sent} calls={[]} />} />;
   // In a builder the steps are the log's; the chat's line for them is `StepsLine`.
   const calls: ToolCallPart[] = steps === "log" ? [] : turn.message.parts.flatMap((p) => (p.type === "tool_call" ? [p] : []));
-  // A reply that is only a call's arguments (oaf-ui#379) is one more step line, its JSON behind the
-  // toggle; a turn that holds a real call already has its line, so the same arguments written as text add none.
-  const raw = steps === "log" || calls.length > 0 ? null : rawCallOf(turn);
-  if (raw !== null) calls.push(...raw.map((args, i): ToolCallPart => ({ type: "tool_call", id: `raw-${turn.seq}-${i}`, name: "", arguments: args })));
+  // A reply that is only a call's arguments (oaf-ui#379) is not words and not a step: it is a line
+  // that says so, in a builder too, with the JSON behind the toggle. A turn that holds a real call
+  // already did something, so the same arguments written as text add nothing.
+  const raw = rawRequestOf(turn);
+  if (raw !== null) return <RawRequest role={role} raw={raw} />;
   if (said.trim() === "" && calls.length === 0) return null;
   return <Bubble role={role} said={said} sent={sent} calls={calls} />;
+}
+
+/** What the assistant wrote when it meant to make a call and made none (oaf-ui#379): one line, the JSON one click away. */
+function RawRequest({ role, raw }: { role: "user" | "assistant"; raw: Record<string, unknown>[] }) {
+  const t = useT();
+  return (
+    <li data-role={role} data-testid="assistant-raw-request" className="grid min-w-0 grid-cols-1 gap-1">
+      <span className="text-xs font-medium text-fg-muted">{t("assistant.chat.assistant")}</span>
+      <div className="max-w-[85%] min-w-0 text-sm wrap-break-word text-fg-muted">
+        <DetailOnDemand summary={<span>{t("assistant.chat.wrote_request")}</span>} raw={raw.length === 1 ? raw[0] : raw} />
+      </div>
+    </li>
+  );
+}
+
+/**
+ * **The turn ended on a request and no answer** (oaf-ui#379): says so, and Retry sends the person's
+ * last message again in this conversation (their click; never on its own). No Retry when that message
+ * is not theirs to resend: an approval, or nothing typed.
+ */
+function NoReply({ onRetry, busy }: { onRetry: (() => void) | null; busy: boolean }) {
+  const t = useT();
+  return (
+    <li data-testid="assistant-no-reply" className="grid justify-items-start gap-2">
+      <p role="status" className="text-sm text-fg-muted">
+        {t("assistant.chat.no_reply")}
+      </p>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry} busy={busy} busyLabel={t("assistant.chat.no_reply_retrying")}>
+          {t("assistant.chat.no_reply_retry")}
+        </Button>
+      )}
+    </li>
+  );
 }
 
 type ToolCallPart = Extract<Turn["message"]["parts"][number], { type: "tool_call" }>;

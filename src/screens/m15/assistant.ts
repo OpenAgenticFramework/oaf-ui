@@ -192,6 +192,15 @@ export function approvalRulesOf(events: readonly { type: string; payload?: unkno
   return rules;
 }
 
+/**
+ * **A reply that meant to make a call and made none** (oaf-ui#379): `rawCallOf`'s objects, when the
+ * turn holds no real tool call. With one, the turn did something and the same arguments written
+ * as text add nothing.
+ */
+export function rawRequestOf(turn: Turn): Record<string, unknown>[] | null {
+  return turn.message.parts.some((p) => p.type === "tool_call") ? null : rawCallOf(turn);
+}
+
 /** `text` as one or more JSON objects written back to back, or `null` when it is anything else. */
 function jsonObjects(text: string): Record<string, unknown>[] | null {
   if (!text.startsWith("{") || !text.endsWith("}")) return null;

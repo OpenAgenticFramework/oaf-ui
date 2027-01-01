@@ -653,7 +653,7 @@ test("somebody else's conversation is read without an answer box, as an admin ma
 
 const RAW_CALL = '{"connection_kind":"public_https_address","cursor":"0","effect":"read","limit":10,"q":"hacker news api","source":"built_in"}';
 
-test("a reply that is only a tool call's arguments is a step line with the JSON behind its toggle, not the assistant's words (oaf-ui#379)", async () => {
+test("a reply that is only a tool call's arguments is a line that says so, its JSON behind Show details, not the assistant's words (oaf-ui#379)", async () => {
   const fake = readyFake({ onboarded: true });
   const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL], ["assistant", "I found one."]] });
   const user = userEvent.setup();
@@ -662,27 +662,80 @@ test("a reply that is only a tool call's arguments is a step line with the JSON 
   // Never drawn as a reply: the one answer is the real one.
   expect(screen.getAllByTestId("assistant-answer")).toHaveLength(1);
   expect(screen.queryByText(/hacker news api/)).toBeNull();
-  // The same line a tool call gets, closed, with the arguments one click away.
-  const step = screen.getByTestId("assistant-tool-call");
-  expect(step).toHaveTextContent("Took a step");
-  await user.click(within(step).getByRole("button", { name: /Show/ }));
-  expect(within(step).getByText(/"q": "hacker news api"/)).toBeVisible();
+  // Not a step either: nothing ran. Its own words, closed, with the arguments one click away.
+  expect(screen.queryByTestId("assistant-tool-call")).toBeNull();
+  const line = screen.getByTestId("assistant-raw-request");
+  expect(line).toHaveTextContent("The assistant wrote a request instead of answering");
+  await user.click(within(line).getByRole("button", { name: /Show details/ }));
+  expect(within(line).getByText(/"q": "hacker news api"/)).toBeVisible();
+  // An answer follows, so nothing is missing.
+  expect(screen.queryByTestId("assistant-no-reply")).toBeNull();
+});
+
+test("a turn that ends on such a request says the assistant did not reply, and Retry sends the last message again (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL]] });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  const none = await screen.findByTestId("assistant-no-reply");
+  expect(none).toHaveTextContent("The assistant did not reply");
+  // The wait is over: no working line, no answer drawn.
+  expect(screen.queryByText("The assistant is working")).toBeNull();
+  expect(screen.queryByTestId("assistant-answer")).toBeNull();
+  expect(screen.getByTestId("assistant-raw-request")).toBeVisible();
+  const path = `/v1/assistant/conversations/${conversation.id}/messages`;
+  expect(fake.requestsTo(path, "POST")).toHaveLength(0);
+  await user.click(within(none).getByRole("button", { name: "Retry" }));
+  // The person's own last message, again, in this conversation; the line gives way to the reply due.
+  await waitFor(() => expect(fake.requestsTo(path, "POST")).toHaveLength(1));
+  expect(fake.requestsTo(path, "POST")[0].body).toEqual({ text: "Find a news API" });
+  await waitFor(() => expect(screen.queryByTestId("assistant-no-reply")).toBeNull());
+});
+
+test("no Retry when the last thing the person did was an approval, and no line while a request waits (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["user", '{"approved_action_id":"pa_gone"}'], ["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  const none = await screen.findByTestId("assistant-no-reply");
+  expect(within(none).queryByRole("button", { name: "Retry" })).toBeNull();
+});
+
+test("a builder shows the request the assistant wrote, with no step log line for it, and says it did not reply (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} onShowSteps={() => undefined} built={null} />);
+  expect(await screen.findByTestId("assistant-raw-request")).toHaveTextContent("The assistant wrote a request instead of answering");
+  expect(screen.getByTestId("assistant-no-reply")).toBeVisible();
+  expect(screen.queryByTestId("assistant-steps")).toBeNull();
+  expect(screen.queryByText(/hacker news api/)).toBeNull();
+});
+
+test("the request line and the no-reply line are in Spanish for a person who reads Spanish (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Busca una API de noticias"], ["assistant", RAW_CALL]] });
+  await act(async () => {
+    await i18n.changeLanguage("es");
+  });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByText("El asistente escribió una petición en vez de responder")).toBeVisible();
+  expect(screen.getByText("El asistente no respondió")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  expect(screen.getByRole("button", { name: /Mostrar detalles/ })).toBeVisible();
 });
 
 test("a reply that is only a tool call's arguments ends the wait: no working line when it is the last thing (oaf-ui#379)", async () => {
   const fake = readyFake({ onboarded: true });
   const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["assistant", RAW_CALL]] });
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
-  expect(await screen.findByTestId("assistant-tool-call")).toBeVisible();
+  expect(await screen.findByTestId("assistant-raw-request")).toBeVisible();
   expect(screen.queryByText("The assistant is working")).toBeNull();
-  expect(screen.queryByTestId("assistant-answer")).toBeNull();
   // The builders' busy panel reads the same rule.
   const turn = (seq: number, role: "user" | "assistant", text: string) => ({ seq, message: { role, parts: [{ type: "text", text }] } }) as Turn;
   expect(awaitsAnswer([turn(1, "user", "Find a news API"), turn(2, "assistant", RAW_CALL)], undefined)).toBe(false);
   expect(awaitsAnswer([turn(1, "user", "Find a news API")], undefined)).toBe(true);
 });
 
-test("a real tool call with the same arguments written as text is one step line, not two (oaf-ui#379)", async () => {
+test("a real tool call with the same arguments written as text is one step line and no request line (oaf-ui#379)", async () => {
   const fake = readyFake({ onboarded: true });
   const conversation = fake.plantConversation({
     turns: [
@@ -694,6 +747,7 @@ test("a real tool call with the same arguments written as text is one step line,
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
   expect(await screen.findByText("I found one.")).toBeVisible();
   expect(screen.getAllByTestId("assistant-tool-call")).toHaveLength(1);
+  expect(screen.queryByTestId("assistant-raw-request")).toBeNull();
   expect(screen.getAllByTestId("assistant-answer")).toHaveLength(1);
 });
 
