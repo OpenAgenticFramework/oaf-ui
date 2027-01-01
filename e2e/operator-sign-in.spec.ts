@@ -38,7 +38,7 @@ test("setting up Microsoft: the return address, a field check, then saved and co
   await form.getByLabel("Client secret").fill("s3cret");
   await form.getByRole("textbox", { name: "Issuer" }).fill("https://login.microsoftonline.com/acme/v2.0");
   await form.getByRole("textbox", { name: "Issuer" }).press("Enter");
-  await expect(form.getByText(/followed by the tenant ID/)).toBeVisible();
+  await expect(form.getByText(/followed by the directory ID/)).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await form.getByRole("textbox", { name: "Issuer" }).fill(TENANT);
   await form.getByRole("button", { name: "Save Microsoft" }).click();

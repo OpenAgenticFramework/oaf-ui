@@ -14,7 +14,7 @@
             "name": "Microsoft",
             "about": "Microsoft Entra ID accounts",
             "client_id_hint": "Entra calls it Application (client) ID.",
-            "issuer_hint": "https://login.microsoftonline.com/<tenant ID>/v2.0. Write organizations, consumers or common in place of the tenant ID to admit any work or school account, personal accounts, or both."
+            "issuer_hint": "https://login.microsoftonline.com/<directory ID>/v2.0, with the Directory ID from Entra. Write organizations, consumers or common in place of the directory ID to admit any work or school account, personal accounts, or both."
           },
           "oidc": {
             "name": "OpenID Connect",
@@ -44,7 +44,7 @@
           "client_secret": "Type the client secret.",
           "issuer_blank": "Type the issuer.",
           "issuer_https": "Use the full https address, such as https://auth.example.com.",
-          "issuer_microsoft": "Use https://login.microsoftonline.com/ followed by the tenant ID (or organizations, consumers or common) and /v2.0.",
+          "issuer_microsoft": "Use https://login.microsoftonline.com/ followed by the directory ID (or organizations, consumers or common) and /v2.0.",
           "refused": "The server did not accept this value. Check it against the provider."
         },
         "no_test": "This server cannot test a provider yet. After saving, sign in with it from a private window to check it.",
@@ -75,7 +75,7 @@
             "name": "Microsoft",
             "about": "Cuentas de Microsoft Entra ID",
             "client_id_hint": "En Entra se llama ID de aplicación (cliente).",
-            "issuer_hint": "https://login.microsoftonline.com/<ID de inquilino>/v2.0. Escribe organizations, consumers o common en lugar del ID de inquilino para admitir cualquier cuenta de trabajo o escuela, cuentas personales, o ambas."
+            "issuer_hint": "https://login.microsoftonline.com/<ID de directorio>/v2.0, con el ID de directorio de Entra. Escribe organizations, consumers o common en lugar del ID de directorio para admitir cualquier cuenta de trabajo o escuela, cuentas personales, o ambas."
           },
           "oidc": {
             "name": "OpenID Connect",
@@ -105,7 +105,7 @@
           "client_secret": "Escribe el secreto de cliente.",
           "issuer_blank": "Escribe el emisor.",
           "issuer_https": "Usa la dirección https completa, como https://auth.example.com.",
-          "issuer_microsoft": "Usa https://login.microsoftonline.com/ seguido del ID de inquilino (u organizations, consumers o common) y /v2.0.",
+          "issuer_microsoft": "Usa https://login.microsoftonline.com/ seguido del ID de directorio (u organizations, consumers o common) y /v2.0.",
           "refused": "El servidor no aceptó este valor. Revísalo con el proveedor."
         },
         "no_test": "Este servidor todavía no puede probar un proveedor. Después de guardar, entra con él desde una ventana privada para comprobarlo.",

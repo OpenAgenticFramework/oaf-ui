@@ -2033,7 +2033,7 @@
       "unpinned": "{name} ya no está fijada."
     },
     "sign_up": {
-      "intro": "Elige quién puede crear una cuenta en este servidor.",
+      "intro": "Elige quién puede crear una cuenta en este servidor, quién puede crear espacios de trabajo y cómo se entra.",
       "who_title": "Quién puede registrarse",
       "mode_invite_only": "Solo personas con invitación",
       "mode_invite_only_body": "Los administradores invitan personas desde Configuración, Personas.",

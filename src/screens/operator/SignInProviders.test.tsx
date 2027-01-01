@@ -57,6 +57,25 @@ test("the section is renamed Sign-in and lists the three providers with their st
   expect(screen.getByRole("heading", { name: "Sign-in providers" })).toBeVisible();
 });
 
+test("passing an empty field says nothing yet; a typed issuer of the wrong shape is said on leaving it, and blanks on saving", async () => {
+  const user = await open(operatorFake());
+  await user.click(screen.getByRole("button", { name: "Set up Microsoft" }));
+  const clientId = screen.getByRole("textbox", { name: "Client ID" });
+  expect(clientId).toHaveFocus();
+  await user.tab();
+  await user.tab();
+  expect(screen.queryByText("Type the client ID.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Type the client secret.")).not.toBeInTheDocument();
+  const issuer = screen.getByRole("textbox", { name: "Issuer" });
+  await user.type(issuer, "https://login.example.com/tenant");
+  await user.tab();
+  expect(issuer).toHaveAccessibleDescription(expect.stringContaining("followed by the directory ID"));
+  expect(screen.queryByText("Type the client ID.")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Save Microsoft" }));
+  expect(screen.getByText("Type the client ID.")).toBeVisible();
+  expect(clientId).toHaveFocus();
+});
+
 test("setting up Microsoft shows the return address to register, checks the issuer at the field, and saves (oaf-ui#61)", async () => {
   const fake = operatorFake();
   const user = await open(fake);
@@ -79,7 +98,7 @@ test("setting up Microsoft shows the return address to register, checks the issu
   await user.type(issuer, "https://login.microsoftonline.com/acme/v2.0");
   await user.click(within(form).getByRole("button", { name: "Save Microsoft" }));
   expect(issuer).toHaveFocus();
-  expect(issuer).toHaveAccessibleDescription(expect.stringContaining("followed by the tenant ID"));
+  expect(issuer).toHaveAccessibleDescription(expect.stringContaining("followed by the directory ID"));
   expect(fake.requestsTo("/v1/operator/sign-in/microsoft", "PUT")).toHaveLength(0);
 
   await user.clear(issuer);

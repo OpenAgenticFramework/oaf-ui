@@ -195,7 +195,11 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
   useEffect(() => first.current?.focus(), []);
 
   const shown = (field: string) => submitted || touched.has(field);
-  const touch = (field: string) => setTouched((s) => (s.has(field) ? s : new Set(s).add(field)));
+  // Checked on leaving a field only once something was typed in it: passing an empty field is not a mistake yet, and
+  // a blank one is said when saving.
+  const touch = (field: string) => (e: { currentTarget: HTMLInputElement }) => {
+    if (e.currentTarget.value !== "") setTouched((s) => (s.has(field) ? s : new Set(s).add(field)));
+  };
   const problems = {
     client_id: clientId.trim() === "" ? t("operator.sign_in.problem.client_id") : null,
     client_secret: secret === "" ? t("operator.sign_in.problem.client_secret") : null,
@@ -278,12 +282,12 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
             maxLength={CLIENT_ID_MAX}
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
-            onBlur={() => touch("client_id")}
+            onBlur={touch("client_id")}
           />
         )}
       </Field>
       <Field label={t("operator.sign_in.client_secret")} description={t("operator.sign_in.client_secret_hint")} error={fieldError("client_secret")} announceError>
-        {(p) => <Input {...p} ref={register("client_secret")} type="password" autoComplete="new-password" maxLength={CLIENT_SECRET_MAX} value={secret} onChange={(e) => setSecret(e.target.value)} onBlur={() => touch("client_secret")} />}
+        {(p) => <Input {...p} ref={register("client_secret")} type="password" autoComplete="new-password" maxLength={CLIENT_SECRET_MAX} value={secret} onChange={(e) => setSecret(e.target.value)} onBlur={touch("client_secret")} />}
       </Field>
       {needsIssuer && (
         <Field label={t("operator.sign_in.issuer")} description={t(`operator.sign_in.kind.${kind}.issuer_hint`)} error={fieldError("issuer")} announceError>
@@ -298,7 +302,7 @@ function ProviderForm({ kind, replace, api, onCancel, onSaved }: { kind: Provide
               maxLength={ISSUER_MAX}
               value={issuer}
               onChange={(e) => setIssuer(e.target.value)}
-              onBlur={() => touch("issuer")}
+              onBlur={touch("issuer")}
             />
           )}
         </Field>

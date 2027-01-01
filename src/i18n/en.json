@@ -2033,7 +2033,7 @@
       "unpinned": "{name} is unpinned."
     },
     "sign_up": {
-      "intro": "Choose who can create an account on this server.",
+      "intro": "Choose who can create an account on this server, who can create workspaces, and how people sign in.",
       "who_title": "Who can sign up",
       "mode_invite_only": "Only people with an invite",
       "mode_invite_only_body": "Admins invite people from Settings, People.",
