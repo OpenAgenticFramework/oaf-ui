@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Server, Email, inbound email (oaf-ui#61): turn it on with a mail domain, turn it off after a question in place, and
+ * the group when the service is not running, from a wide screen down to a 390-px phone, in English and Spanish.
+ */
+import { expect, test, type Page } from "./fixtures";
+import { axe, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+const CODE = "123456";
+
+async function visitEmail(page: Page, query = "&theme=light", spanish = false) {
+  await page.goto(`${HARNESS}?screens&operator&at=${encodeURIComponent("/operator/email")}${query}`);
+  const dialog = page.getByRole("dialog", { name: spanish ? "Confirma que eres tú" : "Confirm it's you" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(spanish ? "Código" : "Code").fill(CODE);
+  await dialog.getByRole("button", { name: spanish ? "Confirmar" : "Confirm" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("inbound email is turned on with a domain and off after a question in place (oaf-ui#61)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitEmail(page);
+  const group = page.getByRole("region", { name: "Inbound email" });
+  await expect(group.getByText("Off", { exact: true })).toBeVisible();
+  await group.getByLabel("Mail domain").fill("mail.acme.example");
+  await expect(group).toContainText("a7k2…@in.mail.acme.example");
+  await group.getByRole("button", { name: "Turn on" }).click();
+  await expect(group.getByText("Inbound email is on for mail.acme.example.")).toBeVisible();
+  await expect(group.getByText("On", { exact: true })).toBeVisible();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+
+  await group.getByRole("button", { name: "Turn off" }).click();
+  const question = group.getByRole("group", { name: "Turn off inbound email?" });
+  await expect(question.getByRole("button", { name: "Turn off" })).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await question.getByRole("button", { name: "Turn off" }).click();
+  await expect(group.getByText("Inbound email is off.")).toBeVisible();
+  await expect(group.getByText("Off", { exact: true })).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`test_every_screen_passes_axe (inbound email on, and not available, ${theme})`, async ({ page }) => {
+    await visitEmail(page, `&theme=${theme}&inbound=mail.acme.example`);
+    await inTheme(page, theme);
+    await expect(page.getByRole("region", { name: "Inbound email" }).getByLabel("Mail domain")).toHaveValue("mail.acme.example");
+    await settled(page);
+    expect(await axe(page), theme).toEqual([]);
+    await visitEmail(page, `&theme=${theme}&inbound_down`);
+    await expect(page.getByText("Inbound email is not available on this server")).toBeVisible();
+    await settled(page);
+    expect(await axe(page), theme).toEqual([]);
+  });
+}
+
+test.describe("in Spanish on a 390 px phone (oaf-ui#61)", () => {
+  test.use({ locale: "es-ES", viewport: { width: 390, height: 844 } });
+
+  test("the group and the question fit the screen, with full-size targets", async ({ page }) => {
+    await visitEmail(page, "&theme=light&lang=es&inbound=correo.acme.example", true);
+    const group = page.getByRole("region", { name: "Correo entrante" });
+    await expect(group.getByText("Encendido", { exact: true })).toBeVisible();
+    await settled(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    for (const control of [group.getByLabel("Dominio de correo"), group.getByRole("button", { name: "Guardar dominio" }), group.getByRole("button", { name: "Apagar" })])
+      expect(Math.round((await control.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    await group.getByRole("button", { name: "Apagar" }).click();
+    await expect(group.getByRole("group", { name: "¿Apagar el correo entrante?" })).toContainText("Los disparadores se conservan.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await axe(page)).toEqual([]);
+  });
+});

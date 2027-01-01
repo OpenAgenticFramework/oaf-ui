@@ -955,6 +955,9 @@
     "egress": {
       "unreachable": "The outside address could not be reached or is not allowed.",
       "allowlist_entry_invalid": "This allowlist entry is not a valid host, address range or port."
+    },
+    "inbound_email": {
+      "domain_invalid": "The mail domain is not valid."
     }
   },
   "ds": {

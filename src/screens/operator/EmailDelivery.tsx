@@ -4,7 +4,7 @@
 /**
  * **Operator console → Email** (M13 `getEmailDelivery`, `configureEmailDelivery`,
  * `testEmailDelivery`): the installation's SMTP server, whether it works, and the mail it could not
- * deliver.
+ * deliver; and, below it, **inbound email** (`InboundEmail.tsx`, oaf-ui#61).
  *
  * **The password is write-only.** The service never returns it and takes the login with every save
  * (it keeps no way to name the stored one), so the field starts empty and saving asks for it again.
@@ -31,6 +31,7 @@ import { Banner } from "../../ds/patterns/Banner";
 import { cn } from "../../ds/cn";
 import { Loading } from "../../ds/patterns/Loading";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { InboundEmail } from "./InboundEmail";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import words from "../../i18n/lazy/emailDelivery.json";
@@ -105,6 +106,8 @@ export default function EmailDelivery() {
           <TestForm configured={query.data.configured} />
         </>
       )}
+      {/* Its own read: it is another service's setting (oaf-triggers), and SMTP being down does not hide it. */}
+      <InboundEmail />
     </OperatorFrame>
   );
 }

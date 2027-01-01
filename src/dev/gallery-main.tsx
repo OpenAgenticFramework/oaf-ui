@@ -1102,6 +1102,9 @@ if (params.has("egress"))
     { target: "10.0.0.20", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
     { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
   ];
+// `?inbound=<domain>`: inbound email on for that domain; `?inbound_down`: the service that answers it not running (oaf-ui#61).
+if (params.get("inbound")) fake.inboundMailDomain = params.get("inbound");
+if (params.has("inbound_down")) fake.inboundEmailDown = true;
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {

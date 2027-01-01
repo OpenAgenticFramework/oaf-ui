@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Operator console → Email → **Inbound email** (oaf-ui#61, `getInboundEmailSettings`, `updateInboundEmailSettings`):
+ * the mail domain that turns inbound email on, forwarded by oaf-api to `oaf-triggers` (M11 section 6.9).
+ *
+ * Inbound email is off until the domain is set, and `mail_domain: null` turns it off again. Each inbound-email
+ * trigger then gets an address `<20 characters>@in.<mail domain>`; the domain is always the operator's own and the
+ * operator arranges for mail to reach this server (M11 contract). The form shows the address shape under the field so
+ * a domain typed with `in.` in front is caught by eye.
+ *
+ * **Turning it off asks in place** (Cancel / Turn off, no dialog): it is undone by turning it on again, but mail sent
+ * to trigger addresses meanwhile is refused. **When the service that answers this is not running** (the gateway's
+ * `platform.unavailable`), the group says so instead of a form that would fail.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Circle, CircleCheck } from "lucide-react";
+import { useState } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
+import type { components } from "../../api/schema";
+import { Button } from "../../ds/components/button";
+import { Field, Form } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
+import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { Loading } from "../../ds/patterns/Loading";
+import { useT } from "../../i18n";
+
+type Settings = components["schemas"]["InboundEmailSettings"];
+type Done = "" | "on" | "saved" | "off";
+export const INBOUND_EMAIL_KEY = ["operator", "inbound-email"] as const;
+
+/** A lower-case DNS name with at least two labels, or what to fix first. The service has the last word. */
+export function domainProblem(value: string): "blank" | "scheme" | "upper" | "invalid" | null {
+  if (value === "") return "blank";
+  if (/^[a-z]+:\/\//i.test(value) || value.includes("@") || value.includes("/")) return "scheme";
+  if (value !== value.toLowerCase()) return "upper";
+  if (value.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(value)) return "invalid";
+  return null;
+}
+
+export function InboundEmail() {
+  const t = useT();
+  const client = useApi();
+  const query = useQuery({
+    queryKey: INBOUND_EMAIL_KEY,
+    queryFn: async (): Promise<Settings> => {
+      const { data, error } = await client.GET("/v1/operator/inbound-email");
+      if (!data) throw error;
+      return data;
+    },
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  /** What the last save did, kept here because the form starts again (new key) from the server's answer. */
+  const [done, setDone] = useState<Done>("");
+  const unavailable = query.isError && asErrorBody(query.error).error.code === "platform.unavailable";
+  const on = !!query.data?.mail_domain;
+  return (
+    <section aria-labelledby="inbound-email" className="grid gap-4 rounded-lg border border-border bg-surface p-4">
+      <div className="grid gap-stack-xs">
+        <div className="flex flex-wrap items-center justify-between gap-inline-sm">
+          <h2 id="inbound-email" className="text-base font-semibold">
+            {t("email_delivery.inbound.title")}
+          </h2>
+          {query.data && (
+            <Badge tone={on ? "ok" : "neutral"} icon={on ? CircleCheck : Circle}>
+              {t(on ? "email_delivery.inbound.on" : "email_delivery.inbound.off")}
+            </Badge>
+          )}
+        </div>
+        <p className="text-sm text-fg-muted">{t("email_delivery.inbound.intro")}</p>
+      </div>
+      {query.isPending ? (
+        <Loading />
+      ) : unavailable ? (
+        <Banner tone="info" note title={t("email_delivery.inbound.unavailable_title")}>
+          {t("email_delivery.inbound.unavailable_body")}
+        </Banner>
+      ) : query.isError ? (
+        <ApiErrorMessage error={asErrorBody(query.error)} />
+      ) : (
+        <DomainForm key={query.data.mail_domain ?? ""} stored={query.data.mail_domain ?? null} done={done} onDone={setDone} />
+      )}
+    </section>
+  );
+}
+
+function DomainForm({ stored, done, onDone }: { stored: string | null; done: Done; onDone(done: Done): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [domain, setDomain] = useState(stored ?? "");
+  const [checked, setChecked] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState<"save" | "off" | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const value = domain.trim();
+  const problem = checked ? domainProblem(value) : null;
+
+  const put = async (mail_domain: string | null, kind: "save" | "off") => {
+    setBusy(kind);
+    setError(null);
+    onDone("");
+    const { data, error: refused } = await client.PUT("/v1/operator/inbound-email", { body: { mail_domain } });
+    setBusy(null);
+    if (!data) {
+      setError(asErrorBody(refused));
+      return;
+    }
+    setAsking(false);
+    onDone(mail_domain === null ? "off" : stored ? "saved" : "on");
+    // The form is keyed on the stored domain, so it starts again from the answer.
+    queryClient.setQueryData(INBOUND_EMAIL_KEY, data);
+  };
+
+  return (
+    <Form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setChecked(true);
+        if (busy || domainProblem(value)) return;
+        void put(value, "save");
+      }}
+    >
+      <Field
+        label={t("email_delivery.inbound.domain")}
+        description={value && !domainProblem(value) ? t("email_delivery.inbound.domain_shape", { domain: value }) : t("email_delivery.inbound.domain_hint")}
+        error={problem ? t(`email_delivery.inbound.problem.${problem}`) : undefined}
+        announceError
+      >
+        {(p) => (
+          <Input
+            {...p}
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="url"
+            placeholder={t("email_delivery.inbound.placeholder")}
+            className="sm:w-96"
+            value={domain}
+            onChange={(e) => {
+              setDomain(e.target.value);
+              onDone("");
+              setAsking(false);
+            }}
+            onBlur={() => setChecked(true)}
+          />
+        )}
+      </Field>
+      {error && <ApiErrorMessage error={error} />}
+      {asking ? (
+        <div role="group" aria-labelledby="inbound-off-question" className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md">
+          <p id="inbound-off-question" className="font-semibold text-fg">
+            {t("email_delivery.inbound.off_question")}
+          </p>
+          <p className="text-sm text-fg-muted">{t("email_delivery.inbound.off_body", { domain: stored ?? "" })}</p>
+          <div className="flex flex-wrap gap-inline-sm">
+            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => setAsking(false)}>
+              {t("email_delivery.inbound.cancel")}
+            </Button>
+            <Button type="button" variant="danger" autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
+              {t("email_delivery.inbound.turn_off")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-inline-sm">
+          <Button type="submit" busy={busy === "save"} busyLabel={t("ds.busy.saving")} disabled={busy !== null || (stored !== null && value === stored)}>
+            {t(stored ? "email_delivery.inbound.save" : "email_delivery.inbound.turn_on")}
+          </Button>
+          {stored && (
+            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => setAsking(true)}>
+              {t("email_delivery.inbound.turn_off")}
+            </Button>
+          )}
+        </div>
+      )}
+      <p role="status" className="inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden">
+        {done && (
+          <>
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+            {t(`email_delivery.inbound.done_${done}`, { domain: stored ?? "" })}
+          </>
+        )}
+      </p>
+      <p className="text-xs text-fg-muted">{t("email_delivery.inbound.step_up_note")}</p>
+    </Form>
+  );
+}

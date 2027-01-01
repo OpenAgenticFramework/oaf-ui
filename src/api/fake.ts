@@ -950,6 +950,10 @@ export class FakeApi {
    * makes that address reachable, as the runner's check does.
    */
   egressAllowlist: EgressEntry[] = [];
+  /** Inbound email's mail domain (`getInboundEmailSettings`, oaf-ui#61); `null` is off. */
+  inboundMailDomain: string | null = null;
+  /** `oaf-triggers` not answering: the gateway's `platform.unavailable` on the inbound-email routes. */
+  inboundEmailDown = false;
   /** Provider ids whose deletion is refused (`provider.in_use`). */
   readonly providersInUse = new Set<string>();
   // ---- M06 agents and M09 runs (the slice) ----------------------------------------------------
@@ -1988,6 +1992,7 @@ export class FakeApi {
       unreachableBaseUrls: [...this.unreachableBaseUrls],
       downBaseUrls: [...this.downBaseUrls],
       egressAllowlist: this.egressAllowlist,
+      inboundMailDomain: this.inboundMailDomain,
     });
   }
 
@@ -2025,6 +2030,7 @@ export class FakeApi {
     for (const url of (s.unreachableBaseUrls ?? []) as string[]) this.unreachableBaseUrls.add(url);
     for (const url of (s.downBaseUrls ?? []) as string[]) this.downBaseUrls.add(url);
     this.egressAllowlist = s.egressAllowlist ?? [];
+    this.inboundMailDomain = s.inboundMailDomain ?? null;
     this.signInOptions = s.signInOptions;
     this.runnerProblems = s.runnerProblems ?? [];
     this.runnerUnavailable = s.runnerUnavailable ?? false;
@@ -2793,6 +2799,15 @@ export class FakeApi {
     if (call === "GET /v1/operator/version") return json(this.installationVersion);
     if (call === "GET /v1/operator/telemetry") return json(this.telemetry);
     if (call === "PUT /v1/operator/telemetry") return this.updateTelemetry(req);
+    if (path === "/v1/operator/inbound-email" && this.inboundEmailDown) return errorResponse(503, "platform.unavailable");
+    if (call === "GET /v1/operator/inbound-email") return json({ mail_domain: this.inboundMailDomain });
+    if (call === "PUT /v1/operator/inbound-email") {
+      const domain = (req.body as { mail_domain?: unknown } | undefined)?.mail_domain ?? null;
+      if (domain !== null && (typeof domain !== "string" || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(domain)))
+        return errorResponse(400, "inbound_email.domain_invalid");
+      this.inboundMailDomain = domain as string | null;
+      return json({ mail_domain: this.inboundMailDomain });
+    }
     if (call === "GET /v1/operator/egress-allowlist") return json({ entries: this.egressAllowlist });
     if (call === "PUT /v1/operator/egress-allowlist") return this.updateEgressAllowlist(req);
     if (call === "GET /v1/operator/email-delivery") return json(this.emailDelivery);

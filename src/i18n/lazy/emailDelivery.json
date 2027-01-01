@@ -61,6 +61,34 @@
         "not_delivered": "Not delivered: {reason}.",
         "resend": "Send again",
         "resend_named": "Send the invite to {email} again"
+      },
+      "inbound": {
+        "title": "Inbound email",
+        "on": "On",
+        "off": "Off",
+        "intro": "Lets triggers start runs from email. Each inbound-email trigger gets its own address at your mail domain.",
+        "unavailable_title": "Inbound email is not available on this server",
+        "unavailable_body": "The service that receives email is not running. Start it with the server's inbound email option, then come back to set the domain.",
+        "domain": "Mail domain",
+        "domain_hint": "A domain you control, such as mail.example.com. Mail for it has to reach this server.",
+        "domain_shape": "Trigger addresses will look like a7k2…@in.{domain}. Mail for in.{domain} has to reach this server.",
+        "problem": {
+          "blank": "Type a domain.",
+          "scheme": "Type only the domain, with no https:// or @.",
+          "upper": "Use lower case.",
+          "invalid": "This is not a domain name. Write it as mail.example.com."
+        },
+        "turn_on": "Turn on",
+        "save": "Save domain",
+        "turn_off": "Turn off",
+        "cancel": "Cancel",
+        "off_question": "Turn off inbound email?",
+        "off_body": "Mail sent to trigger addresses at in.{domain} will be refused until you turn it on again. The triggers themselves are kept.",
+        "done_on": "Inbound email is on for {domain}.",
+        "done_saved": "The mail domain is now {domain}.",
+        "done_off": "Inbound email is off.",
+        "step_up_note": "Saving asks for a code from your authenticator app if you have not used one recently.",
+        "placeholder": "mail.example.com"
       }
     }
   },
@@ -126,6 +154,34 @@
         "not_delivered": "No se entregó: {reason}.",
         "resend": "Enviar de nuevo",
         "resend_named": "Enviar de nuevo la invitación a {email}"
+      },
+      "inbound": {
+        "title": "Correo entrante",
+        "on": "Encendido",
+        "off": "Apagado",
+        "intro": "Permite que los disparadores inicien ejecuciones desde un correo. Cada disparador de correo entrante recibe su propia dirección en tu dominio de correo.",
+        "unavailable_title": "El correo entrante no está disponible en este servidor",
+        "unavailable_body": "El servicio que recibe el correo no está en marcha. Inícialo con la opción de correo entrante del servidor y vuelve para poner el dominio.",
+        "domain": "Dominio de correo",
+        "domain_hint": "Un dominio que controles, como correo.example.com. El correo para él tiene que llegar a este servidor.",
+        "domain_shape": "Las direcciones de los disparadores serán como a7k2…@in.{domain}. El correo para in.{domain} tiene que llegar a este servidor.",
+        "problem": {
+          "blank": "Escribe un dominio.",
+          "scheme": "Escribe solo el dominio, sin https:// ni @.",
+          "upper": "Usa minúsculas.",
+          "invalid": "Esto no es un nombre de dominio. Escríbelo como correo.example.com."
+        },
+        "turn_on": "Encender",
+        "save": "Guardar dominio",
+        "turn_off": "Apagar",
+        "cancel": "Cancelar",
+        "off_question": "¿Apagar el correo entrante?",
+        "off_body": "Los correos enviados a las direcciones de los disparadores en in.{domain} se rechazarán hasta que lo vuelvas a encender. Los disparadores se conservan.",
+        "done_on": "El correo entrante está encendido para {domain}.",
+        "done_saved": "El dominio de correo ahora es {domain}.",
+        "done_off": "El correo entrante está apagado.",
+        "step_up_note": "Guardar pide un código de tu app de autenticación si no lo usaste hace poco.",
+        "placeholder": "correo.example.com"
       }
     }
   }
