@@ -42,8 +42,8 @@ import { OperatorFrame } from "./OperatorFrame";
 addCatalogue(words);
 
 type Origins = components["schemas"]["PublicOrigins"];
-const ORIGINS_KEY = ["operator", "origins"] as const;
-const PROVIDERS_KEY = ["operator", "sign-in-settings"] as const;
+export const ORIGINS_KEY = ["operator", "origins"] as const;
+export const PROVIDERS_KEY = ["operator", "sign-in-settings"] as const;
 /** oaf-api `MAX_UI_ORIGINS`. */
 export const MAX_UI_ORIGINS = 32;
 const PROVIDER_NAMES: Record<string, string> = { google: "Google", microsoft: "Microsoft", oidc: "OpenID Connect" };

@@ -1226,7 +1226,7 @@
     "sign_in": {
       "title": "Sign-in options",
       "body": "You can let people sign in with Google or Microsoft instead of a password.",
-      "not_yet": "This cannot be set up here yet. Password sign-in works now. This is the one step you may skip.",
+      "not_yet": "Set them up after setup, in Server, Sign-in. Password sign-in works now. This is the one step you may skip.",
       "skip": "Skip for now"
     },
     "runner": {

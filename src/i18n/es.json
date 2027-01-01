@@ -1226,7 +1226,7 @@
     "sign_in": {
       "title": "Opciones de inicio de sesión",
       "body": "Puedes permitir que se inicie sesión con Google o Microsoft en lugar de una contraseña.",
-      "not_yet": "Esto todavía no se puede configurar aquí. El inicio de sesión con contraseña ya funciona. Este es el único paso que puedes omitir.",
+      "not_yet": "Configúralos después de la configuración inicial, en Servidor, Acceso. El inicio de sesión con contraseña ya funciona. Este es el único paso que puedes omitir.",
       "skip": "Omitir por ahora"
     },
     "runner": {

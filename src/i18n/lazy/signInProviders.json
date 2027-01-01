@@ -1,0 +1,124 @@
+{
+  "en": {
+    "operator": {
+      "sign_in": {
+        "title": "Sign-in providers",
+        "intro": "Let people sign in with their Google, Microsoft or other OpenID Connect account. Signing in with a password always keeps working.",
+        "kind": {
+          "google": {
+            "name": "Google",
+            "about": "Google and Google Workspace accounts",
+            "client_id_hint": "Ends in .apps.googleusercontent.com."
+          },
+          "microsoft": {
+            "name": "Microsoft",
+            "about": "Microsoft Entra ID accounts",
+            "client_id_hint": "Entra calls it Application (client) ID.",
+            "issuer_hint": "https://login.microsoftonline.com/<tenant ID>/v2.0. Write organizations, consumers or common in place of the tenant ID to admit any work or school account, personal accounts, or both."
+          },
+          "oidc": {
+            "name": "OpenID Connect",
+            "about": "Another provider, such as Okta, Keycloak or Authentik",
+            "client_id_hint": "The one your provider gave you.",
+            "issuer_hint": "The provider's https address, such as https://auth.example.com/realms/oaf."
+          }
+        },
+        "configured": "Configured",
+        "not_configured": "Not configured",
+        "set_up": "Set up",
+        "set_up_label": "Set up {name}",
+        "replace": "Replace credentials",
+        "replace_label": "Replace credentials for {name}",
+        "redirect": "Return address to register with {name}",
+        "redirect_hint": "Paste it as it is into the app you register with the provider. It follows the API address, in Addresses.",
+        "redirect_unknown": "The API address could not be read. It is in Addresses.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copy_label": "Copy the return address for {name}",
+        "client_id": "Client ID",
+        "client_secret": "Client secret",
+        "client_secret_hint": "Stored encrypted and never shown again.",
+        "issuer": "Issuer",
+        "problem": {
+          "client_id": "Type the client ID.",
+          "client_secret": "Type the client secret.",
+          "issuer_blank": "Type the issuer.",
+          "issuer_https": "Use the full https address, such as https://auth.example.com.",
+          "issuer_microsoft": "Use https://login.microsoftonline.com/ followed by the tenant ID (or organizations, consumers or common) and /v2.0.",
+          "refused": "The server did not accept this value. Check it against the provider."
+        },
+        "no_test": "This server cannot test a provider yet. After saving, sign in with it from a private window to check it.",
+        "replace_note": "From the moment you save, people who sign in with {name} use these credentials. If they are wrong, nobody can sign in with {name} until you fix them; passwords still work. The server does not show the stored client ID, so type every field again.",
+        "save": "Save {name}",
+        "replace_go": "Replace {name} credentials",
+        "cancel": "Cancel",
+        "saved_title": "{name} is set up",
+        "replaced_title": "{name} credentials are replaced",
+        "saved_body": "Check it: open a private window and sign in with {name}.",
+        "no_remove": "Removing a provider is not possible from here yet.",
+        "step_up_note": "Saving asks for a code from your authenticator app if you have not used one recently."
+      }
+    }
+  },
+  "es": {
+    "operator": {
+      "sign_in": {
+        "title": "Proveedores de inicio de sesión",
+        "intro": "Deja que las personas entren con su cuenta de Google, Microsoft u otro proveedor OpenID Connect. Entrar con contraseña sigue funcionando siempre.",
+        "kind": {
+          "google": {
+            "name": "Google",
+            "about": "Cuentas de Google y Google Workspace",
+            "client_id_hint": "Termina en .apps.googleusercontent.com."
+          },
+          "microsoft": {
+            "name": "Microsoft",
+            "about": "Cuentas de Microsoft Entra ID",
+            "client_id_hint": "En Entra se llama ID de aplicación (cliente).",
+            "issuer_hint": "https://login.microsoftonline.com/<ID de inquilino>/v2.0. Escribe organizations, consumers o common en lugar del ID de inquilino para admitir cualquier cuenta de trabajo o escuela, cuentas personales, o ambas."
+          },
+          "oidc": {
+            "name": "OpenID Connect",
+            "about": "Otro proveedor, como Okta, Keycloak o Authentik",
+            "client_id_hint": "El que te dio el proveedor.",
+            "issuer_hint": "La dirección https del proveedor, como https://auth.example.com/realms/oaf."
+          }
+        },
+        "configured": "Configurado",
+        "not_configured": "Sin configurar",
+        "set_up": "Configurar",
+        "set_up_label": "Configurar {name}",
+        "replace": "Reemplazar credenciales",
+        "replace_label": "Reemplazar credenciales de {name}",
+        "redirect": "Dirección de retorno para registrar en {name}",
+        "redirect_hint": "Cópiala tal cual en la aplicación que registres en el proveedor. Depende de la dirección de la API, en Direcciones.",
+        "redirect_unknown": "No se pudo leer la dirección de la API. Está en Direcciones.",
+        "copy": "Copiar",
+        "copied": "Copiada",
+        "copy_label": "Copiar la dirección de retorno de {name}",
+        "client_id": "ID de cliente",
+        "client_secret": "Secreto de cliente",
+        "client_secret_hint": "Se guarda cifrado y nunca se vuelve a mostrar.",
+        "issuer": "Emisor",
+        "problem": {
+          "client_id": "Escribe el ID de cliente.",
+          "client_secret": "Escribe el secreto de cliente.",
+          "issuer_blank": "Escribe el emisor.",
+          "issuer_https": "Usa la dirección https completa, como https://auth.example.com.",
+          "issuer_microsoft": "Usa https://login.microsoftonline.com/ seguido del ID de inquilino (u organizations, consumers o common) y /v2.0.",
+          "refused": "El servidor no aceptó este valor. Revísalo con el proveedor."
+        },
+        "no_test": "Este servidor todavía no puede probar un proveedor. Después de guardar, entra con él desde una ventana privada para comprobarlo.",
+        "replace_note": "Desde que guardes, quienes entran con {name} usarán estas credenciales. Si están mal, nadie podrá entrar con {name} hasta que las corrijas; con contraseña sí. El servidor no muestra el ID de cliente guardado, así que escribe todos los campos de nuevo.",
+        "save": "Guardar {name}",
+        "replace_go": "Reemplazar credenciales de {name}",
+        "cancel": "Cancelar",
+        "saved_title": "{name} quedó configurado",
+        "replaced_title": "Las credenciales de {name} quedaron reemplazadas",
+        "saved_body": "Compruébalo: abre una ventana privada y entra con {name}.",
+        "no_remove": "Quitar un proveedor todavía no se puede desde aquí.",
+        "step_up_note": "Guardar pide un código de tu app de autenticación si no lo usaste hace poco."
+      }
+    }
+  }
+}

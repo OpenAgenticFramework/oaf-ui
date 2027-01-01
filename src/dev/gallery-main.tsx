@@ -1104,6 +1104,9 @@ if (params.has("egress"))
   ];
 // `?origins`: the public addresses with this page's own and a second, plain-http one to remove (oaf-ui#61).
 if (params.has("origins")) fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [window.location.origin, "http://oaf.lan:8080"] };
+// `?providers=google,microsoft`: those sign-in providers configured (oaf-ui#61).
+if (params.has("providers"))
+  fake.signInProviders = (params.get("providers") ?? "").split(",").filter((k): k is "google" | "microsoft" | "oidc" => k === "google" || k === "microsoft" || k === "oidc");
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {

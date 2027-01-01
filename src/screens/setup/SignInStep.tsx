@@ -4,12 +4,9 @@
 /**
  * Step 5: Google and Microsoft sign-in — the one step of first run that may be skipped.
  *
- * **Skipping is the whole of what this screen can do today, and it says so.** Configuring a sign-in
- * provider is `M01.configureSignInProvider` / `testSignInProvider`, and the pinned OpenAPI document
- * publishes neither: `GET /v1/operator/sign-in-settings` reads the settings and there is no
- * operation that writes one. A form here would be a form whose save had nowhere to go, so what is
- * offered is the truth — password sign-in works, this can be added later from the operator console,
- * and the step is skippable by design.
+ * **Skipping is the whole of what this screen does**, and it says where the providers are set up instead: Server,
+ * Sign-in (`SignInProviders`, oaf-ui#61, through `configureSignInProvider`). A provider form here would repeat that one
+ * and need the API address, which setup has not confirmed yet at this step.
  *
  * `completeSetupStep(5, "skipped")` is the only step the service accepts `skipped` for; every other
  * step answers `setup.step_not_skippable`.

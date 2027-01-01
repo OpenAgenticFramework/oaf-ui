@@ -15,7 +15,7 @@ function operatorFake(): FakeApi {
   return fake;
 }
 
-const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-up", "Addresses", "Email", "Egress", "Workspaces", "Users"];
+const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-in", "Addresses", "Email", "Egress", "Workspaces", "Users"];
 
 test("every server section is one page, Server, with the eleven sections as links in order", async () => {
   const fake = operatorFake();
