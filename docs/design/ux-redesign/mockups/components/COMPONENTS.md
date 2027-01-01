@@ -347,8 +347,9 @@ ink-filled, **never `--primary`**, so the screen keeps one primary (Publish, App
 | structured input | the agent declares a schema, so the textarea is replaced by fields (`.oaf-field`) in the same frame |
 
 - **a11y:** a `<form>` with `aria-label="Message <agent>"` and a visually hidden label on the textarea.
-  ⏎ sends and ⇧⏎ adds a new line (⌘/Ctrl+⏎ sends too), shown in the hint and in `aria-keyshortcuts`.
-  An ⏎ that confirms an IME composition belongs to the input method and never sends (oaf-ui#381). After sending,
+  With a fine pointer and hover, ⏎ sends and ⇧⏎ adds a new line, shown in the hint and in `aria-keyshortcuts`;
+  on a phone or tablet (no physical keyboard) Return adds a line, the hint is not shown and the button sends. ⌘/Ctrl+⏎
+  sends everywhere. An ⏎ that confirms an IME composition belongs to the input method and never sends (oaf-ui#381). After sending,
   focus stays in the textarea.
 
 ## User message · `.oaf-msg-user` and Answer · `.oaf-answer`

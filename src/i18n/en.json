@@ -2349,6 +2349,7 @@
       "assistant": "Assistant",
       "message": "Message the assistant",
       "send": "Send",
+      "send_hint": "Enter to send, Shift+Enter for a new line",
       "sending": "Sending…",
       "empty": "Tell the assistant what you want to build.",
       "read_only": "You're reading someone else's conversation. Only they can write in it.",

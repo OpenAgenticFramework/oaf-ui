@@ -2,7 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Keys of the agent chat box** (oaf-ui#381): Enter sends, Shift+Enter adds a line, Ctrl/Cmd+Enter still sends;
+ * **Keys of the agent chat box** (oaf-ui#381): with a fine pointer Enter sends, Shift+Enter adds a line, Ctrl/Cmd+Enter
+ * still sends; on a phone or tablet (no physical keyboard) Return adds a line and the button or Ctrl/Cmd+Enter sends;
  * an Enter that confirms an IME composition belongs to the input method; and an Enter that cannot send
  * (empty box, message on its way, box not ready) sends nothing.
  */
@@ -12,9 +13,13 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
+import { coarsePointer } from "../../testing/pointerMedia";
 import { Composer } from "./Composer";
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
 
 const i18n = createI18n("en");
 
@@ -87,5 +92,34 @@ describe("Enter in the agent chat box", () => {
     render(<Harness onSend={() => {}} />);
     expect(screen.getByText("Enter to send, Shift+Enter for a new line")).toBeInTheDocument();
     expect(box()).toHaveAttribute("aria-keyshortcuts", expect.stringMatching(/^Enter /));
+  });
+});
+
+describe("a phone or tablet (coarse pointer, no hover)", () => {
+  test("Return adds a line and sends nothing; the button sends", async () => {
+    coarsePointer();
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    await userEvent.type(box(), "first{Enter}second");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(box().value).toBe("first\nsecond");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  test("Ctrl/Cmd+Enter still sends", () => {
+    coarsePointer();
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} start="hello" />);
+    fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(box(), { key: "Enter", metaKey: true });
+    expect(onSend).toHaveBeenCalledTimes(2);
+  });
+
+  test("the hint is not shown and the shortcut announced is only the chord", () => {
+    coarsePointer();
+    render(<Harness onSend={() => {}} />);
+    expect(screen.queryByText("Enter to send, Shift+Enter for a new line")).toBeNull();
+    expect(box()).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
   });
 });

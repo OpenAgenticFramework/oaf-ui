@@ -5,14 +5,15 @@
  * **The composer** (COMPONENTS.md Composer; proposal v1 section 4.1, decision 15): the one message box of
  * Chat, to the published version or to the draft. It repeats where the message goes ("To: Published v3",
  * "To: Draft"), and the Draft one has its own frame (`--oaf-composer-border-draft`), never colour alone:
- * the words say it too. Enter sends and Shift+Enter adds a line (oaf-ui#381; ⌘/Ctrl+Enter sends too). Send is never the page's primary, so the
+ * the words say it too. With a fine pointer Enter sends and Shift+Enter adds a line; on a phone or tablet
+ * Return adds a line (oaf-ui#381). ⌘/Ctrl+Enter sends everywhere. Send is never the page's primary, so the
  * panel keeps one (Publish).
  */
 import { Send } from "lucide-react";
 import { useId, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button } from "../../ds/components/button";
 import { Textarea } from "../../ds/components/input";
-import { sendOnEnter } from "../../ds/components/sendOnEnter";
+import { sendOnEnter, sendShortcuts, useEnterSends } from "../../ds/components/sendOnEnter";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
@@ -60,6 +61,7 @@ export function Composer({
 }) {
   const t = useT();
   const id = useId();
+  const enterSends = useEnterSends();
   const empty = value.trim() === "";
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -67,7 +69,7 @@ export function Composer({
     if (empty) document.getElementById(`${id}-text`)?.focus();
     if (!disabled && !busy && !empty) onSend();
   };
-  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => sendOnEnter(e, !disabled && !busy && !empty, onSend);
+  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => sendOnEnter(e, !disabled && !busy && !empty, onSend, enterSends);
   return (
     // The dock (the mockups' `.oaf-composer-dock`) keeps the box at the bottom of the panel's view while the
     // conversation above it scrolls: it never falls below the edge after a few exchanges (oaf-ui#141, A4).
@@ -91,7 +93,7 @@ export function Composer({
           value={value}
           disabled={disabled}
           placeholder={placeholder}
-          aria-keyshortcuts="Enter Meta+Enter Control+Enter"
+          aria-keyshortcuts={sendShortcuts(enterSends)}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={keys}
           aria-describedby={note ? `${id}-note` : undefined}
@@ -106,9 +108,11 @@ export function Composer({
               {context}
             </span>
           )}
-          <span className="oaf-composer__hint" aria-hidden>
-            {t("agent_page.chat.send_hint")}
-          </span>
+          {enterSends && (
+            <span className="oaf-composer__hint" aria-hidden>
+              {t("agent_page.chat.send_hint")}
+            </span>
+          )}
           <div className="ms-auto">
           <Button
             type="submit"
