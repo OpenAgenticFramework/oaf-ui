@@ -151,7 +151,7 @@ export function ActWithoutAskingSetting() {
   const [confirming, setConfirming] = useState(false);
   const on = settings.data?.act_without_asking ?? false;
   return (
-    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-act-without-asking">
+    <section className="grid gap-3" aria-labelledby="workspace-act-without-asking">
       <h2 id="workspace-act-without-asking" className="text-base font-semibold">
         {t("assistant.act_without_asking.title")}
       </h2>
