@@ -347,9 +347,10 @@ export function AssistantChat({
   // Counted from the send, not from this mount: a reload must not hold the box for that long again.
   const inFlight = unsent && sent && turns.dataUpdatedAt <= sent.at + ANSWER_GIVE_UP_MS;
 
-  const send = async (typed = text, fromBox = true) => {
+  /** Whether the message was taken: a refusal, or nothing to send, is `false`. */
+  const send = async (typed = text, fromBox = true): Promise<boolean> => {
     const message = typed.trim();
-    if (message === "" || busy || switching) return;
+    if (message === "" || busy || switching) return false;
     setBusy(true);
     setError(null);
     // Read before sending: the baseline is what the screen held when the message left.
@@ -376,12 +377,14 @@ export function AssistantChat({
       setSent({ text: message, after, at });
       setStartedAt(at);
       await queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
+      return true;
     } catch (thrown) {
       const refusal = asErrorBody(thrown);
       dropUnstored(conversation.id);
       // What was typed stays: a refusal should cost a correction, not a retype.
       setError(refusal);
       if (refusal.error.code === "assistant.conversation_closed") setClosed(true);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -446,7 +449,7 @@ export function AssistantChat({
       {/* Said when a request arrives on a phone's sheet: the conversation, where "Waiting for you" would be
           read, has stepped away. Always present (out of the flow), so the words are announced as they change. */}
       <span role="status" data-testid="conversation-status" className="sr-only">
-        {requestFirst ? t("assistant.chat.away_status") : ""}
+        {requestFirst ? t("assistant.chat.away_status") : noReply ? t("assistant.chat.no_reply") : ""}
       </span>
       {requestFirst && (
         // What stands in for the conversation while it gives way: why it is away, and the way back to it.
@@ -476,7 +479,7 @@ export function AssistantChat({
             </Fragment>
           ))}
           {onShowSteps && stepsBefore.get(shown.length) !== undefined && <StepsLine count={stepsBefore.get(shown.length)!} onShow={onShowSteps} />}
-          {noReply && <NoReply onRetry={retryText === "" ? null : () => void send(retryText, false)} busy={busy} />}
+          {noReply && <NoReply onRetry={retryText === "" ? null : () => void send(retryText, false).then((taken) => taken && boxRef.current?.focus())} busy={busy} />}
           {cut === shown.length && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
         </ol>
       )}
@@ -694,16 +697,16 @@ function RawRequest({ role, raw }: { role: "user" | "assistant"; raw: Record<str
 
 /**
  * **The turn ended on a request and no answer** (oaf-ui#379): says so, and Retry sends the person's
- * last message again in this conversation (their click; never on its own). No Retry when that message
- * is not theirs to resend: an approval, or nothing typed.
+ * last message again in this conversation (their click; never on its own), and focus goes to the message
+ * box once it is taken, since this line goes away. No Retry when that message is not theirs to resend:
+ * an approval, or nothing typed.
  */
 function NoReply({ onRetry, busy }: { onRetry: (() => void) | null; busy: boolean }) {
   const t = useT();
   return (
     <li data-testid="assistant-no-reply" className="grid justify-items-start gap-2">
-      <p role="status" className="text-sm text-fg-muted">
-        {t("assistant.chat.no_reply")}
-      </p>
+      {/* Announced through the conversation's always-present status region, so it is read as it appears. */}
+      <p className="text-sm text-fg-muted">{t("assistant.chat.no_reply")}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} busy={busy} busyLabel={t("assistant.chat.no_reply_retrying")}>
           {t("assistant.chat.no_reply_retry")}

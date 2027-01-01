@@ -679,6 +679,7 @@ test("a turn that ends on such a request says the assistant did not reply, and R
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
   const none = await screen.findByTestId("assistant-no-reply");
   expect(none).toHaveTextContent("The assistant did not reply");
+  expect(screen.getByTestId("conversation-status")).toHaveTextContent("The assistant did not reply");
   // The wait is over: no working line, no answer drawn.
   expect(screen.queryByText("The assistant is working")).toBeNull();
   expect(screen.queryByTestId("assistant-answer")).toBeNull();
@@ -690,14 +691,27 @@ test("a turn that ends on such a request says the assistant did not reply, and R
   await waitFor(() => expect(fake.requestsTo(path, "POST")).toHaveLength(1));
   expect(fake.requestsTo(path, "POST")[0].body).toEqual({ text: "Find a news API" });
   await waitFor(() => expect(screen.queryByTestId("assistant-no-reply")).toBeNull());
+  // The button went with the line: focus is in the message box, never the page's body.
+  await waitFor(() => expect(screen.getByLabelText("Message the assistant")).toHaveFocus());
+  // And the status region is cleared with the line.
+  expect(screen.getByTestId("conversation-status")).toBeEmptyDOMElement();
 });
 
-test("no Retry when the last thing the person did was an approval, and no line while a request waits (oaf-ui#379)", async () => {
+test("no Retry when the last thing the person did was an approval (oaf-ui#379)", async () => {
   const fake = readyFake({ onboarded: true });
   const conversation = fake.plantConversation({ turns: [["user", "Find a news API"], ["user", '{"approved_action_id":"pa_gone"}'], ["assistant", RAW_CALL]] });
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
   const none = await screen.findByTestId("assistant-no-reply");
   expect(within(none).queryByRole("button", { name: "Retry" })).toBeNull();
+});
+
+test("a conversation that has ended offers no Retry line: its own ended state says so (oaf-ui#379)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ state: "closed", turns: [["user", "Find a news API"], ["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByTestId("assistant-raw-request")).toBeVisible();
+  expect(screen.getByText("This conversation has ended.")).toBeVisible();
+  expect(screen.queryByTestId("assistant-no-reply")).toBeNull();
 });
 
 test("a builder shows the request the assistant wrote, with no step log line for it, and says it did not reply (oaf-ui#379)", async () => {
@@ -718,7 +732,8 @@ test("the request line and the no-reply line are in Spanish for a person who rea
   });
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
   expect(await screen.findByText("El asistente escribió una petición en vez de responder")).toBeVisible();
-  expect(screen.getByText("El asistente no respondió")).toBeVisible();
+  expect(within(screen.getByTestId("assistant-no-reply")).getByText("El asistente no respondió")).toBeVisible();
+  expect(screen.getByTestId("conversation-status")).toHaveTextContent("El asistente no respondió");
   expect(screen.getByRole("button", { name: "Reintentar" })).toBeVisible();
   expect(screen.getByRole("button", { name: /Mostrar detalles/ })).toBeVisible();
 });
