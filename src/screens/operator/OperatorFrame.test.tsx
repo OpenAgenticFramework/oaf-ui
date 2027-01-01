@@ -15,9 +15,9 @@ function operatorFake(): FakeApi {
   return fake;
 }
 
-const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-up", "Email", "Egress", "Workspaces", "Users"];
+const LINKS = ["Health", "Maintenance", "Run limits", "Telemetry", "Trust", "Sign-up", "Addresses", "Email", "Egress", "Workspaces", "Users"];
 
-test("every server section is one page, Server, with the ten sections as links in order", async () => {
+test("every server section is one page, Server, with the eleven sections as links in order", async () => {
   const fake = operatorFake();
   await renderSignedIn(fake, () => <OperatorConsole path="/operator/maintenance" />);
 
@@ -55,6 +55,7 @@ test("each address opens its own section, at the width its main component asks f
     telemetry: "content",
     trust: "list",
     sign_up: "content",
+    addresses: "content",
     email: "content",
     egress: "list",
     workspaces: "list",

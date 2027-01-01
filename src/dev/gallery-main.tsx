@@ -1102,6 +1102,8 @@ if (params.has("egress"))
     { target: "10.0.0.20", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
     { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
   ];
+// `?origins`: the public addresses with this page's own and a second, plain-http one to remove (oaf-ui#61).
+if (params.has("origins")) fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [window.location.origin, "http://oaf.lan:8080"] };
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {
