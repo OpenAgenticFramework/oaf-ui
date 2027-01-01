@@ -17,6 +17,7 @@ import EgressAllowlist from "./EgressAllowlist";
 import EmailDelivery from "./EmailDelivery";
 import { operatorSection } from "./OperatorFrame";
 import PlatformHealth from "./PlatformHealth";
+import PublicOrigins from "./PublicOrigins";
 import RunCap from "./RunCap";
 import SignUpPolicy from "./SignUpPolicy";
 import Telemetry from "./Telemetry";
@@ -37,6 +38,8 @@ export default function OperatorConsole({ path }: { path: string }) {
       return <TrustPolicy />;
     case "sign_up":
       return <SignUpPolicy />;
+    case "addresses":
+      return <PublicOrigins />;
     case "email":
       return <EmailDelivery />;
     case "egress":

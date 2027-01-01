@@ -10,8 +10,10 @@
         "usage": "Usage",
         "alerts": "Alerts",
         "notifications": "Notifications",
+        "teams": "Teams",
         "keys": "API keys",
         "security": "Security",
+        "export": "Export data",
         "danger": "Delete workspace"
       },
       "runs_section": {
@@ -33,8 +35,10 @@
         "usage": "Uso",
         "alerts": "Alertas",
         "notifications": "Notificaciones",
+        "teams": "Equipos",
         "keys": "Claves de API",
         "security": "Seguridad",
+        "export": "Exportar datos",
         "danger": "Eliminar el espacio de trabajo"
       },
       "runs_section": {

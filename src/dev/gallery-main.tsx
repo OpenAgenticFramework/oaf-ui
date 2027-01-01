@@ -1102,6 +1102,12 @@ if (params.has("egress"))
     { target: "10.0.0.20", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
     { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
   ];
+// `?origins`: the public addresses with this page's own and a second, plain-http one to remove (oaf-ui#61); with
+// `&lan-first`, the plain-http one comes first, so the page's own address is not the first.
+if (params.has("origins")) {
+  const both = [window.location.origin, "http://oaf.lan:8080"];
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: params.has("lan-first") ? both.reverse() : both };
+}
 const upgradeCheck = params.get("upgrade_check");
 if (upgradeCheck === "failed") {
   fake.lastUpgradeCheck = {
@@ -1153,6 +1159,21 @@ if (params.has("api_keys")) {
   fake.apiKeys.plant({ name: "Old Zapier", role: "operator", expires_at: new Date(now - 30 * day).toISOString() });
   fake.apiKeys.plant({ name: "Ana's test", role: "builder", revoked: true });
 }
+// `?teams` plants Settings → Teams (oaf-ui#60): three more people and three teams, one of them empty.
+if (params.has("teams")) {
+  fake.members.push(
+    { user_id: "usr_21", membership_id: "mem_21", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" },
+    { user_id: "usr_22", membership_id: "mem_22", name: "Carla Ruiz", email: "carla@example.test", role: "operator", language: "es" },
+    { user_id: "usr_23", membership_id: "mem_23", name: "Nina Soto", email: "nina@example.test", role: "viewer", language: "en" },
+  );
+  fake.teams.plant("Support", [fake.me.membership_id, "mem_21", "mem_22"]);
+  fake.teams.plant("Finance", ["mem_23"]);
+  fake.teams.plant("Testing");
+}
+// `?export=elsewhere` starts a workspace export this browser never saw (Settings → Export data, oaf-ui#60);
+// `?export=fails` makes the next one end as too large.
+if (params.get("export") === "elsewhere") fake.exports.plant("running");
+if (params.get("export") === "fails") fake.exports.outcome = { state: "failed", error_key: "file.too_large" };
 // `?usage` seeds what Settings → Usage totals: two providers, a published agent's calls (one of
 // them unpriced), a workflow's call, a platform key test, and one call from forty days ago that
 // only "All time" reaches. `?spend_limit=passed` adds a monthly soft limit this month's spend has
