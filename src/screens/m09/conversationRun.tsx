@@ -23,6 +23,7 @@
  *   wording without a link rather than a link to the wrong place.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { CheckCircle2, LoaderCircle, MessageCircle } from "lucide-react";
 import type { components } from "../../api/schema";
 import type { Run, RunStatus } from "../../api/runs";
@@ -62,30 +63,63 @@ export function asksAPerson(status: RunStatus, seen: number): boolean {
 /** How often a waiting run's open pending action is asked again while nothing else says it changed. */
 export const OPEN_ACTION_REFRESH_MS = 10_000;
 
+/** A spaced read stops doubling its wait at this many times the base wait (10 s doubles up to a minute). */
+export const OPEN_ACTION_BACKOFF_CAP = 6;
+
+/**
+ * How a list of waiting rows asks again (oaf-ui#156, R2a): only while the row is in view, and each wait
+ * longer than the last (starting over when the run's status changes). A row out of view is not asked
+ * again; it is asked once when it comes back into view if its answer has gone stale. `baseMs` is the first wait (default
+ * `OPEN_ACTION_REFRESH_MS`).
+ */
+export interface SpacedReads {
+  inView: boolean;
+  baseMs?: number;
+}
+
+/**
+ * The wait before a spaced read asks again, after `reads` answers: the base wait, doubling with each
+ * answer that came since the question was last changed (a new status or event count is a new question
+ * and starts over), up to `OPEN_ACTION_BACKOFF_CAP` times the base.
+ */
+export function spacedWaitMs(reads: number, baseMs = OPEN_ACTION_REFRESH_MS): number {
+  const doublings = Math.max(0, reads - 1);
+  return Math.min(baseMs * 2 ** Math.min(doublings, 8), baseMs * OPEN_ACTION_BACKOFF_CAP);
+}
+
+/** What one read of a run's open action found: its id (or none) and whether the read went all the way. */
+interface OpenAnswer {
+  id: string | null;
+  known: boolean;
+}
+
 /**
  * The run's open pending action, if it has one: `undefined` while unknown (loading, the read was
  * refused, or the requests still went on past the empty pages read), `null` when the service says
  * there is none. Asked only while `enabled`; asked again whenever the run's status or `seen` changes
  * (the run page passes how many pending-action events it has read, so an action raised or answered
  * while the run stays `waiting` is picked up at once), and every `OPEN_ACTION_REFRESH_MS` otherwise
- * (the runs list has no events to watch).
+ * (the runs list has no events to watch). With `spaced`, the runs list's way: only while in view, and
+ * each wait longer than the last (`SpacedReads`).
  *
  * With `children`, a run with no open action of its own is asked about **its waiting steps' runs**
  * too (oaf-ui#142, A2): a workflow run waits (`wait_kind: "child"`) while an agent step runs, and an
  * approval that step asks for belongs to the step's run, not the workflow's. So the workflow needs a
  * person only when one of those has an open action; otherwise it is waiting for a step to finish.
  */
-export function useOpenAction(runId: string, status: RunStatus, enabled: boolean, seen = 0, opts: { children?: boolean } = {}): string | null | undefined {
+export function useOpenAction(runId: string, status: RunStatus, enabled: boolean, seen = 0, opts: { children?: boolean; spaced?: SpacedReads } = {}): string | null | undefined {
   const client = useApi();
   const children = opts.children === true;
-  const query = useQuery({
+  const spaced = opts.spaced;
+  const baseMs = spaced?.baseMs ?? OPEN_ACTION_REFRESH_MS;
+  const query = useQuery<OpenAnswer>({
     queryKey: ["pending-actions", "open-of-run", runId, status, seen, ...(children ? ["children"] : [])],
     enabled,
-    refetchInterval: enabled ? OPEN_ACTION_REFRESH_MS : false,
+    refetchInterval: !enabled ? false : !spaced ? OPEN_ACTION_REFRESH_MS : spaced.inView ? (q) => spacedWaitMs(q.state.dataUpdateCount + q.state.errorUpdateCount, baseMs) : false,
     // Each read steps over empty pages with more after them (`readPage`): an open action, or a waiting
     // step, behind one is still found, and a run waiting on a person is not taken for one waiting on a step.
     // Past the bound a list that still goes on is not "none": the answer is unknown (`known: false`).
-    queryFn: async (query): Promise<{ id: string | null; known: boolean }> => {
+    queryFn: async (query): Promise<OpenAnswer> => {
       let known = true;
       const openOf = async (id: string) => {
         const page = await readPage(
@@ -119,6 +153,12 @@ export function useOpenAction(runId: string, status: RunStatus, enabled: boolean
       return { id: null, known };
     },
   });
+  // A row that was out of view while its answer aged is asked again as it comes back into view.
+  const { refetch, dataUpdatedAt } = query;
+  const inView = spaced?.inView;
+  useEffect(() => {
+    if (enabled && inView === true && dataUpdatedAt > 0 && Date.now() - dataUpdatedAt >= baseMs) void refetch();
+  }, [enabled, inView, baseMs, dataUpdatedAt, refetch]);
   if (!enabled || !query.isSuccess) return undefined;
   return query.data.known ? query.data.id : undefined;
 }
@@ -148,10 +188,14 @@ export function waitHintOf(events: readonly { type: string; payload?: unknown }[
  * answers, the run's own events may say (`waitHintOf`). Unknown keeps M09's word, "Needs you":
  * saying "only a step" without having looked would hide a real approval.
  */
-export function useWaitOn(run: { id: string; status: RunStatus; definition: { kind: string } } | undefined, events: readonly { type: string; payload?: unknown }[] = []): WaitOn | undefined {
+export function useWaitOn(
+  run: { id: string; status: RunStatus; definition: { kind: string } } | undefined,
+  events: readonly { type: string; payload?: unknown }[] = [],
+  opts: { spaced?: SpacedReads } = {},
+): WaitOn | undefined {
   const waiting = run?.status === "waiting";
   const conversation = run !== undefined && isConversationRun(run);
-  const open = useOpenAction(run?.id ?? "", run?.status ?? "queued", waiting, pendingEventsOf(events), { children: !conversation });
+  const open = useOpenAction(run?.id ?? "", run?.status ?? "queued", waiting, pendingEventsOf(events), { children: !conversation, spaced: opts.spaced });
   if (!waiting) return undefined;
   if (typeof open === "string") return "person";
   if (open === null) return conversation ? "conversation" : "step";

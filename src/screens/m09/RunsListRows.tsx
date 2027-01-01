@@ -12,12 +12,13 @@ import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowLink } from "../../ds/components/table";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
-import { useWaitOn, WaitAwareBadge } from "./conversationRun";
+import { OPEN_ACTION_REFRESH_MS, useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { readableName, useReadable } from "./readable";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";
 import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
 import { StartedBy, starterOf, useActorNames } from "./runsListWho";
 import { RunTitle } from "./runTitle";
+import { useInView } from "./useInView";
 
 /**
  * A row's status. A waiting run asks the service whether it waits on a pending action, its own or one
@@ -25,8 +26,16 @@ import { RunTitle } from "./runTitle";
  * conversation (OpenAgenticFramework#594) and any other as working, waiting for a step (oaf-ui#142,
  * A2), rather than as work waiting on a person. Every other run is M09's status as it stands.
  */
-function RowStatus({ run }: { run: RunSummary }) {
-  return <WaitAwareBadge status={run.status} waitOn={useWaitOn(run)} />;
+function RowStatus({ run, pollMs }: { run: RunSummary; pollMs: number }) {
+  // Asked again only while the row is in view, each wait longer than the last (oaf-ui#156): a page of
+  // waiting rows does not ask for all of them every 10 s.
+  const { ref, inView } = useInView<HTMLSpanElement>();
+  const waitOn = useWaitOn(run, [], { spaced: { inView, baseMs: pollMs } });
+  return (
+    <span ref={ref} className="inline-flex">
+      <WaitAwareBadge status={run.status} waitOn={waitOn} />
+    </span>
+  );
 }
 
 /**
@@ -34,7 +43,7 @@ function RowStatus({ run }: { run: RunSummary }) {
  * the agent page's tab sits in a panel already. The column names are for assistive tech only: the
  * mockup draws none, and each value says what it is.
  */
-export default function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
+export default function RunRows({ items, language, boxed, pollMs = OPEN_ACTION_REFRESH_MS }: { items: RunSummary[]; language: string; boxed: boolean; pollMs?: number }) {
   const t = useT();
   // A working run's duration counts up (F-024): the clock ticks each second while one is on the page.
   const ticking = items.some((run) => run.started_at !== null && run.ended_at === null && (run.status === "running" || run.status === "starting"));
@@ -116,7 +125,7 @@ export default function RunRows({ items, language, boxed }: { items: RunSummary[
                 )}
               </TableCell>
               <TableCell slot="status" className="whitespace-nowrap text-end">
-                <RowStatus run={run} />
+                <RowStatus run={run} pollMs={pollMs} />
               </TableCell>
               {/* The way back to what ran: the agent's page, the workflow's canvas. Assistant and system runs
                   are of neither, so their cell is empty. */}
