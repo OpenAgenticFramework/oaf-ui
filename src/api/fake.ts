@@ -1252,6 +1252,25 @@ export class FakeApi {
   readonly masterKeys: FakeMasterKeyInfo[] = [];
   private readonly sealedBackups = new Map<string, { bytes: string; passphraseDigest: string }>();
   private masterKeySeq = 0;
+  /**
+   * The master-key rotation re-wrapping in the background (`startMasterKeyRotation`), or `null`: the rows still on the
+   * key it retired, fewer by `rotationStep` at each `getMasterKeyRotation`, and `null` again once none is left.
+   */
+  masterRotation: { retired: string; rows_left: number; started_at: string } | null = null;
+  /** How many rows a new master-key rotation starts with, and how many each read of its progress finishes. */
+  rotationRows = 3100;
+  rotationStep = 1000;
+  /** Installation-key rotations answered (`rotateInstallationKey`, which finishes before it answers). */
+  installationRotations = 0;
+  /** Whether the active key's file can be read (`VaultHealth.key_file_ok`). */
+  vaultKeyFileOk = true;
+  /**
+   * Destruction conditions a retired key does not meet yet besides the two the fake works out itself (`zero_rows` from
+   * the running rotation, `new_backup_confirmed` from the active key): `retention_elapsed`, `grace_elapsed`.
+   */
+  readonly destroyWaits = new Map<string, string[]>();
+  /** Retired keys past the retention period (`VaultHealth.retired_backups_to_destroy`). */
+  readonly pastRetention = new Set<string>();
   /** Enrolments started but not yet confirmed, by `enrollment_id`. */
   private readonly enrolments = new Set<string>();
   private enrolmentSeq = 0;
@@ -2080,6 +2099,20 @@ export class FakeApi {
     this.enrolmentSeq = this.enrolments.size;
   }
 
+  /**
+   * A vault with a history, for the keys section: an active key (its backup confirmed or not), a retired one, and a
+   * destroyed one, oldest first, as `getVaultStatus` lists them.
+   */
+  seedVault({ backupConfirmed = true }: { backupConfirmed?: boolean } = {}): { active: string; retired: string; destroyed: string } {
+    const destroyed = this.createMasterKey();
+    Object.assign(destroyed, { state: "destroyed", retired_at: "2026-10-02T09:00:00.000Z", backup_confirmed_at: "2026-09-01T09:00:00.000Z" });
+    const retired = this.createMasterKey();
+    Object.assign(retired, { state: "retired", retired_at: "2026-12-02T09:00:00.000Z", backup_confirmed_at: "2026-10-02T09:00:00.000Z" });
+    const active = this.createMasterKey();
+    active.backup_confirmed_at = backupConfirmed ? "2026-12-12T09:00:00.000Z" : null;
+    return { active: active.key_id, retired: retired.key_id, destroyed: destroyed.key_id };
+  }
+
   /** `M03.create_initial_master_key`: the master key and its first installation key together. */
   private createMasterKey(): FakeMasterKeyInfo {
     this.masterKeySeq += 1;
@@ -2092,6 +2125,53 @@ export class FakeApi {
     };
     this.masterKeys.push(info);
     return info;
+  }
+
+  /**
+   * `startMasterKeyRotation`: refused with `vault.rotation_in_progress` while rows are still on a retired key; otherwise
+   * the active key is retired, a new one is active at once, and the rows are re-wrapped in the background.
+   */
+  private startMasterKeyRotation(): Response {
+    if (this.masterRotation !== null) return errorResponse(409, "vault.rotation_in_progress");
+    const old = this.masterKeys.find((k) => k.state === "active");
+    if (!old) return errorResponse(404, "vault.key_not_found");
+    const started_at = new Date().toISOString();
+    Object.assign(old, { state: "retired", retired_at: started_at });
+    this.createMasterKey();
+    this.masterRotation = { retired: old.key_id, rows_left: this.rotationRows, started_at };
+    return json({ kind: "master", rows_left: this.rotationRows, damaged_rows: 0, started_at });
+  }
+
+  /** `getMasterKeyRotation`: the rows still on the retired key, or `null` once none is left. */
+  private masterKeyRotationNow(): Response {
+    const now = this.masterRotation;
+    if (now === null) return json(null);
+    const rows_left = Math.max(0, now.rows_left - this.rotationStep);
+    if (rows_left === 0) {
+      this.masterRotation = null;
+      return json(null);
+    }
+    this.masterRotation = { ...now, rows_left };
+    return json({ kind: "master", rows_left, damaged_rows: 0, started_at: now.started_at });
+  }
+
+  /**
+   * `destroyRetiredMasterKey`: only a retired key; an unknown, pending or destroyed one is `vault.key_not_found`, and a
+   * key that does not meet every condition is `vault.destroy_condition_not_met` with `details.failing` (sorted), as
+   * oaf-api answers (`lifecycle.py`): the active key always fails the three it names for it.
+   */
+  private destroyMasterKey(keyId: string): Response {
+    const key = this.masterKeys.find((k) => k.key_id === keyId);
+    if (!key || key.state === "pending" || key.state === "destroyed") return errorResponse(404, "vault.key_not_found");
+    const refused = (failing: string[]) => errorResponse(409, "vault.destroy_condition_not_met", {}, { failing: [...failing].sort() });
+    if (key.state === "active") return refused(["grace_elapsed", "new_backup_confirmed", "retention_elapsed"]);
+    const active = this.masterKeys.find((k) => k.state === "active");
+    const failing = [...(this.destroyWaits.get(keyId) ?? [])];
+    if (this.masterRotation?.retired === keyId) failing.push("zero_rows");
+    if (active && active.backup_confirmed_at === null) failing.push("new_backup_confirmed");
+    if (failing.length > 0) return refused(failing);
+    key.state = "destroyed";
+    return json(key);
   }
 
   /** The `fetch` to hand to the client (`openapi-fetch` calls it with a `Request`). */
@@ -2860,11 +2940,12 @@ export class FakeApi {
       const active = this.masterKeys.find((k) => k.state === "active");
       return json({
         health: {
-          key_file_ok: true,
-          missing_key_id: null,
+          key_file_ok: this.vaultKeyFileOk && active !== undefined,
+          missing_key_id: this.vaultKeyFileOk ? null : (active?.key_id ?? null),
           backup_confirmed: active?.backup_confirmed_at !== null && active !== undefined,
+          // oaf-api does not fill this yet (`vault_health`); the progress is `getMasterKeyRotation`'s.
           rotation: null,
-          retired_backups_to_destroy: [],
+          retired_backups_to_destroy: this.masterKeys.filter((k) => k.state === "retired" && this.pastRetention.has(k.key_id)).map((k) => k.key_id),
           deletion_bound_days: 30,
           pending_signup_keys_over_5_min: 0,
         },
@@ -2874,7 +2955,8 @@ export class FakeApi {
     const sealed = /^\/v1\/operator\/vault\/master-keys\/([^/]+)\/sealed-backup$/.exec(path);
     if (req.method === "POST" && sealed) {
       const key = this.masterKeys.find((k) => k.key_id === sealed[1]);
-      if (!key) return errorResponse(404, "vault.key_not_found");
+      // A retired or destroyed key cannot be exported (oaf-api `lifecycle.py`): only the one in use, or about to be.
+      if (!key || (key.state !== "active" && key.state !== "pending")) return errorResponse(404, "vault.key_not_found");
       const passphrase = String((req.body as { passphrase?: unknown }).passphrase ?? "");
       if (!passphrase) return errorResponse(422, "request.validation");
       const bytes = sealedBytes(key.key_id);
@@ -2884,6 +2966,15 @@ export class FakeApi {
         headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${key.key_id}.sealed"` },
       });
     }
+    if (call === "POST /v1/operator/vault/master-key-rotations") return this.startMasterKeyRotation();
+    if (call === "GET /v1/operator/vault/master-key-rotations/current") return this.masterKeyRotationNow();
+    if (call === "POST /v1/operator/vault/installation-key-rotations") {
+      if (!this.masterKeys.some((k) => k.state === "active")) return errorResponse(404, "vault.key_not_found");
+      this.installationRotations += 1;
+      return json({ kind: "installation", rows_left: 0, damaged_rows: 0, started_at: new Date().toISOString() });
+    }
+    const destruction = /^\/v1\/operator\/vault\/master-keys\/([^/]+)\/destruction$/.exec(path);
+    if (req.method === "POST" && destruction) return this.destroyMasterKey(destruction[1]);
     if (call === "POST /v1/operator/vault/backup-confirmation") {
       const form = req.body as { sealed?: string; passphrase?: string };
       // The file that came back has to **be** the file that went out, and open with the passphrase

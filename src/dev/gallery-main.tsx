@@ -1114,6 +1114,18 @@ if (params.has("origins")) {
   const both = [window.location.origin, "http://oaf.lan:8080"];
   fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: params.has("lan-first") ? both.reverse() : both };
 }
+// `?vault`: master keys with a history (active, retired, destroyed) for Server, Keys (oaf-ui#61); `=unconfirmed`: the
+// active key's backup not confirmed. `&vault_waits`: the retired key still inside its retention and grace periods.
+// `&vault_rotating`: a master rotation running, with rows left on the key it retired.
+if (params.has("vault")) {
+  const keys = fake.seedVault({ backupConfirmed: params.get("vault") !== "unconfirmed" });
+  if (params.has("vault_waits")) fake.destroyWaits.set(keys.retired, ["grace_elapsed", "retention_elapsed"]);
+  else fake.pastRetention.add(keys.retired);
+  if (params.has("vault_rotating")) {
+    fake.rotationStep = 0;
+    fake.masterRotation = { retired: keys.retired, rows_left: 1240, started_at: "2026-12-31T09:00:00.000Z" };
+  }
+}
 // `?providers=google,microsoft`: those sign-in providers configured (oaf-ui#61).
 if (params.has("providers"))
   fake.signInProviders = (params.get("providers") ?? "").split(",").filter((k): k is "google" | "microsoft" | "oidc" => k === "google" || k === "microsoft" || k === "oidc");
