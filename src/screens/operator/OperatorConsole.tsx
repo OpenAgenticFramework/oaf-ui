@@ -23,6 +23,7 @@ import SignUpPolicy from "./SignUpPolicy";
 import Telemetry from "./Telemetry";
 import TrustPolicy from "./TrustPolicy";
 import Maintenance from "./UpgradeCheck";
+import VaultKeys from "./VaultKeys";
 
 export default function OperatorConsole({ path }: { path: string }) {
   switch (operatorSection(path) ?? "health") {
@@ -44,6 +45,8 @@ export default function OperatorConsole({ path }: { path: string }) {
       return <EmailDelivery />;
     case "egress":
       return <EgressAllowlist />;
+    case "keys":
+      return <VaultKeys />;
     case "workspaces":
       return <Directory key="workspaces" view="workspaces" />;
     case "users":

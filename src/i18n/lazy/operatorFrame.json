@@ -14,6 +14,7 @@
           "addresses": "Addresses",
           "email": "Email",
           "egress": "Egress",
+          "keys": "Keys",
           "workspaces": "Workspaces",
           "users": "Users"
         }
@@ -35,6 +36,7 @@
           "addresses": "Direcciones",
           "email": "Correo",
           "egress": "Salida",
+          "keys": "Claves",
           "workspaces": "Espacios de trabajo",
           "users": "Usuarios"
         }
