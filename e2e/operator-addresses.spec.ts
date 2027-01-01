@@ -79,6 +79,31 @@ test("typing the page's own address again stays an editable row with its error, 
   await expect(page.getByText("Addresses saved.")).toBeVisible();
 });
 
+test("with the page's own address second, typing it into the first row is flagged there and Save answers (review-439b)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitAddresses(page, "&theme=light&lan-first");
+  const here = new URL(page.url()).origin;
+  const first = page.getByRole("textbox", { name: "Interface address 1" });
+  await first.fill(here);
+  await first.press("Enter");
+  await expect(first).toBeFocused();
+  await expect(page.getByText("This address is already in the list.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Review before saving" })).toHaveCount(0);
+});
+
+test("putting another address first, with nothing removed, is reviewed before saving (review-439b)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitAddresses(page, "&theme=light&lan-first");
+  await page.getByRole("textbox", { name: "Interface address 1" }).fill("https://oaf.acme.example");
+  await page.getByRole("button", { name: "Add address" }).click();
+  await page.getByRole("textbox", { name: "Interface address 3" }).fill(LAN);
+  await page.getByRole("button", { name: "Save addresses" }).click();
+  const review = page.getByRole("group", { name: "Review before saving" });
+  await expect(review).toContainText("Sign-in with a provider and emailed links will use https://oaf.acme.example from now on.");
+  await review.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Addresses saved.")).toBeVisible();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (addresses with the review open, ${theme})`, async ({ page }) => {
     await visitAddresses(page, `&theme=${theme}`);
