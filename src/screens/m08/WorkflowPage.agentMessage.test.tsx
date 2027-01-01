@@ -88,10 +88,38 @@ test("the connection says what its step needs and adds the task field, its value
   const needs = screen.getByTestId("mapping-needs");
   expect(needs).toHaveTextContent('summarize needs its message: add a field named "task" with what the agent should read.');
   await user.click(within(needs).getByRole("button", { name: "Add the task field" }));
-  expect((onChange.mock.lastCall![0] as WorkflowGraph).edges[0].mapping).toEqual({ fields: { task: "" } });
   await waitFor(() => expect(screen.getByLabelText("Value of task")).toHaveFocus());
+  // Not written while empty (review of #435, F1): the service would refuse an empty expression. The row says why.
+  for (const [graph] of onChange.mock.calls as [WorkflowGraph][]) expect(graph.edges[0].mapping?.fields ?? {}).not.toHaveProperty("task");
+  expect(screen.getByTestId("mapping-value-needed")).toHaveTextContent("Give task a value: pick a field or write an expression. It is saved once it has one.");
   // Once a row has that name, the button goes; the words stay until the next save says otherwise.
   expect(within(needs).queryByRole("button", { name: "Add the task field" })).toBeNull();
+  await user.type(screen.getByLabelText("Value of task"), "item.slot");
+  expect((onChange.mock.lastCall![0] as WorkflowGraph).edges[0].mapping).toEqual({ fields: { task: "item.slot" } });
+  expect(screen.queryByTestId("mapping-value-needed")).toBeNull();
+});
+
+test("an agent with input fields is offered only the input field, even when the task reason comes too (review of #435, F5)", async () => {
+  const fake = new FakeApi();
+  const lead = fake.publishAgent({ name: "Lead triage" });
+  const wf = fake.workflows.draft("Daily digest", digest(lead.id));
+  const inputMissing: GraphProblem = { ...TASK_MISSING, reason: "agent_input_missing", message_key: "graph.agent_input_missing" };
+  await renderSignedIn(fake, () => (
+    <EdgeMappingPanel workflowId={wf.id} graph={digest(lead.id)} index={0} editable onChange={() => {}} onClose={() => {}} problems={[TASK_MISSING, inputMissing]} />
+  ));
+  const needs = screen.getByTestId("mapping-needs");
+  expect(needs).toHaveTextContent('summarize has input fields: add one field named "input" with them');
+  expect(within(needs).getByRole("button", { name: "Add the input field" })).toBeVisible();
+  expect(within(needs).queryByRole("button", { name: "Add the task field" })).toBeNull();
+});
+
+test("an empty task gives no message: the step does not claim one (review of #435, F1)", async () => {
+  const fake = new FakeApi();
+  const lead = fake.publishAgent({ name: "Lead triage" });
+  await renderSignedIn(fake, () => (
+    <NodePanel node={summarize(lead.id)} kind={AGENT} problems={[]} editable onChange={() => {}} onClose={() => {}} graph={digest(lead.id, { task: "  " })} onOpenConnection={() => {}} />
+  ));
+  expect(screen.queryByTestId("step-message-sources")).toBeNull();
 });
 
 test("on the workflow page: step → its connection → back to the step, in Spanish", async () => {
@@ -112,9 +140,17 @@ test("on the workflow page: step → its connection → back to the step, in Spa
     const connection = await screen.findByTestId("edit-connection");
     expect(within(connection).getByTestId("mapping-needs")).toHaveTextContent('summarize necesita su mensaje: añade un campo llamado "task"');
     expect(within(connection).getByRole("heading", { level: 2, name: /^Conexión daily/ })).toHaveFocus();
+    // Added and left empty (review of #435, F1): nothing is saved, so the step keeps its own words and button,
+    // never the service's answer to an empty expression.
+    await user.click(within(connection).getByRole("button", { name: "Añadir el campo task" }));
+    await waitFor(() => expect(screen.getByLabelText("Valor de task")).toHaveFocus());
     await user.click(within(connection).getByRole("button", { name: "Volver a summarize" }));
     const back = await screen.findByTestId("edit-step");
     expect(within(back).getByRole("heading", { level: 2, name: /^summarize/ })).toHaveFocus();
+    expect(within(back).getByText(/Este paso de agente aún no tiene mensaje/)).toBeVisible();
+    expect(within(back).getByRole("button", { name: "Abrir la conexión desde daily" })).toBeVisible();
+    expect(within(back).queryByText("La expresión tiene un error en la posición marcada.")).toBeNull();
+    expect((fake.workflows.row(wf.id)!.graph as unknown as WorkflowGraph).edges[0].mapping?.fields ?? {}).not.toHaveProperty("task");
   } finally {
     await i18n.changeLanguage("en");
   }

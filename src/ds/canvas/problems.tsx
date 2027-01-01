@@ -60,7 +60,7 @@ export function ProblemList({ problems, id, action }: { problems: readonly Graph
       {problems.map((p, i) => (
         <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-inline-sm gap-y-2">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{problemText(t, (k) => i18n.exists(k), p)}</span>
+          <span className="min-w-0 wrap-anywhere">{problemText(t, (k) => i18n.exists(k), p)}</span>
           {action && <ActionSlot>{action(p)}</ActionSlot>}
         </li>
       ))}
@@ -68,8 +68,17 @@ export function ProblemList({ problems, id, action }: { problems: readonly Graph
   );
 }
 
-/** A problem's action, under its text (the text's column), in the foreground colour, not the danger one. */
+/**
+ * A problem's action, under its text across the whole row (the icon's column too), in the foreground colour, not
+ * the danger one. The whole row, so a long label at 200 % text on a 320 px screen still fits (review of #435, F2).
+ */
 function ActionSlot({ children }: { children: ReactNode }) {
   if (children === null || children === undefined || children === false) return null;
-  return <div className="col-start-2 text-fg">{children}</div>;
+  return <div className="col-span-2 min-w-0 text-fg">{children}</div>;
 }
+
+/**
+ * The class of a problem's action button (`Button size="sm" variant="secondary"`): it grows to its words and wraps
+ * them, breaking a word longer than the row, never wider than the row.
+ */
+export const PROBLEM_ACTION = "h-auto min-h-control-sm max-w-full py-1 text-left whitespace-normal wrap-anywhere";

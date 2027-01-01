@@ -35,7 +35,7 @@ const WORDS = {
     value: "Value of task",
     back: "Back to summarize",
     connectionTitle: /^Connection daily/,
-    mark: "Problem on the connection daily → summarize: open it",
+    mark: "Problem on the connection from daily to summarize: open it",
   },
   es: {
     list: "Flujos de trabajo",
@@ -48,7 +48,7 @@ const WORDS = {
     value: "Valor de task",
     back: "Volver a summarize",
     connectionTitle: /^Conexión daily/,
-    mark: "Problema en la conexión daily → summarize: abrirla",
+    mark: "Problema en la conexión de daily a summarize: abrirla",
   },
 } as const;
 
@@ -70,6 +70,9 @@ for (const lang of ["en", "es"] as const) {
     await expect(connection.getByRole("heading", { level: 2, name: w.connectionTitle })).toBeFocused();
     await settled(page);
     expect(await axe(page, '[data-testid="edit-connection"]')).toEqual([]);
+    // Opened from the step, the connection is drawn selected on the canvas too (review of #435, F3).
+    await page.getByRole("switch", { name: w.viewAsList }).uncheck();
+    await expect(page.locator(".react-flow__edge.selected")).toHaveCount(1);
 
     await connection.getByRole("button", { name: w.add }).click();
     await expect(connection.getByLabel(w.value)).toBeFocused();
@@ -96,4 +99,38 @@ test("the canvas marks the connection with the problem, and the mark opens it", 
   await expect(page.getByTestId("edit-connection").getByTestId("mapping-needs")).toContainText(WORDS.en.needs);
   // Opened from the canvas, back is "Back to Edit", not to a step.
   await expect(page.getByTestId("edit-connection").getByRole("button", { name: "Back to Edit" })).toBeVisible();
+  // The keyboard opens it too (review of #435, F11).
+  await page.getByTestId("edit-connection").getByRole("button", { name: "Back to Edit" }).click();
+  await mark.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("edit-connection").getByTestId("mapping-needs")).toContainText(WORDS.en.needs);
 });
+
+// At 320 px with 200 % text the problem's buttons wrap inside the panel, in both languages (review of #435, F2).
+for (const lang of ["en", "es"] as const) {
+  const w = WORDS[lang];
+  test(`${lang}: at 320 px and 200 % text the step's and the connection's buttons stay inside the panel`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await openDigest(page, lang, w.list);
+    // The step is opened at the default size: at 200 % the sheet's head covers the list on this screen (a known,
+    // separate limit of the phone sheet), and what is checked here is the panel's own buttons.
+    await page.getByRole("switch", { name: w.viewAsList }).check();
+    await page.getByRole("button", { name: w.openStep }).first().click();
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    // Measured from the layout, not the screen: at this size the sheet's own head leaves the panel no visible
+    // room (a separate, older limit), but the panel's width is the one its content must fit.
+    const inside = async (button: ReturnType<Page["getByRole"]>, panel: string) => {
+      const fit = await button.evaluate((b, sel) => {
+        const p = b.closest(sel)!.getBoundingClientRect();
+        const r = b.getBoundingClientRect();
+        return { left: r.left >= p.left - 1, right: r.right <= p.right + 1, screen: r.right <= 320 + 1, wraps: b.scrollWidth <= b.clientWidth + 1 };
+      }, panel);
+      expect(fit).toEqual({ left: true, right: true, screen: true, wraps: true });
+    };
+    const step = page.getByTestId("edit-step");
+    await inside(step.getByRole("button", { name: w.open }), '[data-testid="edit-step"]');
+    await step.getByRole("button", { name: w.open }).dispatchEvent("click");
+    const connection = page.getByTestId("edit-connection");
+    await inside(connection.getByRole("button", { name: w.add }), '[data-testid="edit-connection"]');
+  });
+}

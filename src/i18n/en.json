@@ -2167,7 +2167,7 @@
     },
     "problem_count_one": "{count} problem",
     "problem_count_other": "{count} problems",
-    "edge_problem": "Problem on the connection {from} → {to}: open it",
+    "edge_problem": "Problem on the connection from {from} to {to}: open it",
     "node_label": "Step {name}, {kind}",
     "node_label_status": "Step {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) to {to} ({to_port})",
@@ -2778,6 +2778,7 @@
       "input_missing": "{step} has input fields: add one field named \"input\" with them, for example input = {\"title\": item.title}.",
       "add_task": "Add the task field",
       "add_input": "Add the input field",
+      "value_needed": "Give {name} a value: pick a field or write an expression. It is saved once it has one.",
       "previewing": "Working out the value…"
     },
     "samples": {

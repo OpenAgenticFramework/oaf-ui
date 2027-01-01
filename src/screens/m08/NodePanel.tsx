@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
-import { ProblemList, connectionOf } from "../../ds/canvas/problems";
+import { PROBLEM_ACTION, ProblemList, connectionOf } from "../../ds/canvas/problems";
 import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import { cn } from "../../ds/cn";
@@ -118,7 +118,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
           const at = graph && onOpenConnection ? connectionOf(p, graph) : null;
           if (at === null) return null;
           return (
-            <Button size="sm" variant="secondary" className="h-auto min-h-control-sm py-1 text-left whitespace-normal" onClick={() => onOpenConnection!(at)} data-testid="step-open-connection">
+            <Button size="sm" variant="secondary" className={PROBLEM_ACTION} onClick={() => onOpenConnection!(at)} data-testid="step-open-connection">
               {t("workflows.panel.open_connection", { from: graph!.edges[at].from_node })}
               <ArrowRight aria-hidden />
             </Button>
@@ -252,7 +252,8 @@ function MessageSources({ node, graph, problems, onOpen }: { node: WorkflowNode;
   const flagged = new Set(problems.map((p) => connectionOf(p, graph)));
   const sources = graph.edges.flatMap((e, index) => {
     if (e.to_node !== node.id || flagged.has(index)) return [];
-    const field = MESSAGE_FIELDS.find((f) => e.mapping?.fields && f in e.mapping.fields);
+    // A field with a value only: an empty one gives no message (review of #435, F1).
+    const field = MESSAGE_FIELDS.find((f) => (e.mapping?.fields[f] ?? "").trim() !== "");
     return field ? [{ index, from: e.from_node, field }] : [];
   });
   if (sources.length === 0) return null;

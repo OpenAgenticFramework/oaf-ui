@@ -731,7 +731,7 @@ animations". This replaced the earlier rule that every edge always shows a loopi
   canvas draws a circled alert at the middle of that edge (`oaf-edge-problem`, `canvas.css`): the icon in the
   danger colour on a neutral surface disc with the strong neutral border, never a coloured border or a coloured
   line. It is 28 px with a 44 px hit region and, where the page opens connections, a button named "Problem on the
-  connection a → b: open it" that opens the connection, a larger target than the line. Elsewhere it only marks the
+  connection from a to b: open it" (words, not an arrow a screen reader reads as "right arrow") that opens the connection, a larger target than the line. Elsewhere it only marks the
   line. It covers the reduced-motion chevron at that point; the arrowhead still gives the direction. Colour is not
   the only sign: the icon, its name, and the step's problem count and panel say it in words.
 

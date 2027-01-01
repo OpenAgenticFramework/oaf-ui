@@ -19,7 +19,8 @@
  *   than left to map `null`.
  * - **What the step it leads to needs** (oaf-ui#380): an agent step's message (`task`) or structured input
  *   (`input`) is mapped here. A save that found it missing (`problems`) is said at the top, with a button that
- *   adds the field by its name and puts the focus in its value.
+ *   adds the field by its name and puts the focus in its value. A field is written only once it has a value:
+ *   until then it says so, and the step's problem stays what it was.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CircleAlert, Plus, Trash2, X } from "lucide-react";
@@ -33,6 +34,7 @@ import { Input } from "../../ds/components/input";
 import { portText } from "../../ds/canvas/portText";
 import type { GraphProblem, WorkflowEdge, WorkflowGraph } from "../../ds/canvas/graph";
 import { useFocusOnMount } from "./focusOnMount";
+import { PROBLEM_ACTION } from "../../ds/canvas/problems";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT, type Translate } from "../../i18n";
@@ -157,7 +159,9 @@ export function EdgeMappingPanel({
     setRows(next);
     if (!onChange || !editable) return;
     if (next.some((r) => keyProblem(t, next, r) !== null) || next.length > MAX_MAPPING_FIELDS) return;
-    onChange(withMapping(graph, index, Object.fromEntries(next.map((r) => [r.key, r.value]))));
+    // A field with no value yet stays here and is not written (review of #435, F1): the service would refuse an
+    // empty expression, and the step it leads to would say so in words about an expression nobody wrote.
+    onChange(withMapping(graph, index, Object.fromEntries(next.filter((r) => r.value.trim() !== "").map((r) => [r.key, r.value]))));
   };
   const update = (rowId: number, patch: Partial<Row>) => commit(rows.map((r) => (r.id === rowId ? { ...r, ...patch } : r)));
   const add = (field: FieldInfo | null) => {
@@ -320,17 +324,20 @@ const NEEDED: Partial<Record<GraphProblem["reason"], { field: string; text: stri
  */
 function NeededFields({ problems, step, rows, editable, onAdd }: { problems: readonly GraphProblem[]; step: string; rows: readonly Row[]; editable: boolean; onAdd(key: string): void }) {
   const t = useT();
-  const needs = [...new Set(problems.map((p) => p.reason))].flatMap((r) => (NEEDED[r] ? [NEEDED[r]] : []));
+  const reasons = new Set(problems.map((p) => p.reason));
+  // An agent with input fields wants `input` and no `task` (the kernel's rule 12): only that is offered.
+  if (reasons.has("agent_input_missing")) reasons.delete("agent_task_missing");
+  const needs = [...reasons].flatMap((r) => (NEEDED[r] ? [NEEDED[r]] : []));
   if (needs.length === 0) return null;
   return (
     <ul className="grid gap-2 text-sm text-danger" data-testid="mapping-needs">
       {needs.map((n) => (
         <li key={n.field} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-inline-sm gap-y-2">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{t(n.text, { step })}</span>
+          <span className="min-w-0 wrap-anywhere">{t(n.text, { step })}</span>
           {editable && !rows.some((r) => r.key === n.field) && (
-            <div className="col-start-2 text-fg">
-              <Button size="sm" variant="secondary" className="h-auto min-h-control-sm py-1 text-left whitespace-normal" onClick={() => onAdd(n.field)}>
+            <div className="col-span-2 min-w-0 text-fg">
+              <Button size="sm" variant="secondary" className={PROBLEM_ACTION} onClick={() => onAdd(n.field)}>
                 <Plus aria-hidden />
                 {t(n.add)}
               </Button>
@@ -443,6 +450,11 @@ function MappingRow({
                 : first.code}
           </FieldError>
         </div>
+      )}
+      {editable && row.value.trim() === "" && (
+        <p className="text-sm text-fg-muted" data-testid="mapping-value-needed">
+          {t("workflows.mapping.value_needed", { name: row.key })}
+        </p>
       )}
       {checkError && <ApiErrorMessage error={checkError} />}
       {editable && (

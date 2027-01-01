@@ -2167,7 +2167,7 @@
     },
     "problem_count_one": "{count} problema",
     "problem_count_other": "{count} problemas",
-    "edge_problem": "Problema en la conexión {from} → {to}: abrirla",
+    "edge_problem": "Problema en la conexión de {from} a {to}: abrirla",
     "node_label": "Paso {name}, {kind}",
     "node_label_status": "Paso {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) a {to} ({to_port})",
@@ -2778,6 +2778,7 @@
       "input_missing": "{step} tiene campos de entrada: añade un solo campo llamado \"input\" con ellos, por ejemplo input = {\"title\": item.title}.",
       "add_task": "Añadir el campo task",
       "add_input": "Añadir el campo input",
+      "value_needed": "Dale un valor a {name}: elige un campo o escribe una expresión. Se guarda cuando tenga uno.",
       "previewing": "Calculando el valor…"
     },
     "samples": {

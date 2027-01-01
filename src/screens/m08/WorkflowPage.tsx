@@ -782,6 +782,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // ---- the stage ------------------------------------------------------------------------------------------
   // The step open in the panel: Edit's step, or Run's read-only details of one.
   const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
+  // The connection open in Edit, drawn as selected whichever way it was opened (oaf-ui#380).
+  const openEdge = tab === "edit" && editView.kind === "edge" ? editView.index : null;
   const triggerStates = published ? triggerStatesByNode(liveTriggers) : undefined;
   // "No run (design)" draws no run at all, Run's own latest included (as "No run" on the agent page).
   const traceShown = tab === "run" && trace && picked !== null ? traceStates(graph, trace) : undefined;
@@ -854,6 +856,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             onNodeClick={(id) => openTarget({ type: "node", id })}
             onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
             selected={open ? openStep : null}
+            selectedEdge={open ? openEdge : null}
             ref={canvasRef}
             startReadable
             attend={traceShown !== undefined}

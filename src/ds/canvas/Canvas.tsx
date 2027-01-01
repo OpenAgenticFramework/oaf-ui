@@ -566,6 +566,12 @@ function flaggedEdges(problems: readonly GraphProblem[] | undefined, graph: Work
   return out;
 }
 
+/** The flow ids selected for the host's `selectedEdge`: that connection's, or none. */
+function edgeSelection(graph: WorkflowGraph, index: number | null | undefined): ReadonlySet<string> {
+  const e = typeof index === "number" ? graph.edges[index] : undefined;
+  return new Set(e ? [`${index}:${edgeKey(e)}`] : []);
+}
+
 function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string, flagged: ReadonlySet<number>): Edge[] {
   return graph.edges.map((e, i) => ({
     id: `${i}:${edgeKey(e)}`,
@@ -727,7 +733,13 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     setSelectedFrom(props.selected);
     if (props.selected !== undefined) setSelected(selectionOf(props.selected));
   }
-  const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set());
+  const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => edgeSelection(graph, props.selectedEdge));
+  // A new `selectedEdge` from the host replaces the connections' selection, the same way.
+  const [selectedEdgeFrom, setSelectedEdgeFrom] = useState(props.selectedEdge);
+  if (props.selectedEdge !== selectedEdgeFrom) {
+    setSelectedEdgeFrom(props.selectedEdge);
+    if (props.selectedEdge !== undefined) setSelectedEdges(edgeSelection(graph, props.selectedEdge));
+  }
   // A drag in progress is drawn here and reported as one change when it ends, not one per frame.
   const [drag, setDrag] = useState<Readonly<Record<string, XYPosition>>>({});
   // React Flow measures each node and needs the size back in a controlled flow.

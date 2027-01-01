@@ -11,8 +11,9 @@
  * Rules 1, 2 and 4 to 9 follow the kernel's logic and order. Rule 3 (`settings_invalid`) checks the
  * node's mode and the kind's `required` settings only; the full JSON schema is the API's. Rule 10
  * (`expression_invalid`) is never checked here: the UI does not parse or evaluate expressions (ADR 0003).
- * Rule 11 (`agent_task_missing`) follows the kernel's logic; rules 12 and 13 need what only the API knows (an
- * agent's input fields, every trigger's reach) and 14 comes only from a publish, so none of them is checked here.
+ * Rule 11 (`agent_task_missing`) follows the kernel's logic. Rule 12 (`agent_input_missing`) needs an agent's
+ * input fields, which only the API knows; rule 13 (`node_unreachable`) is not ported yet; and 14
+ * (`connection_does_not_fit`) comes only from a publish. None of those is checked here.
  */
 import { GRAPH_REASONS, type GraphProblem, type GraphReason, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { kindOf, portsOf, type NodeKind, type NodeKindIndex } from "./nodeKinds";
