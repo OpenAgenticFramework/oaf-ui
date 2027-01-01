@@ -252,6 +252,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     if (!isEditing) setUnsaved(false);
   }
   const { lost } = lock;
+  // The notice takes the focus when it appears: the step it was pressed in is gone, and with it the focus.
+  const publishNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (publishLock !== null) publishNotice.current?.focus();
+  }, [publishLock]);
   const publishLockLost = useCallback(
     (code: string, holder: string | null) => {
       const lapsed = code === "workflow.lock_not_held";
@@ -703,6 +708,13 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     );
   }
 
+  // Outside Edit the lock is taken by choosing Edit (decision 23), so it is Edit's to keep and give back; taken here
+  // directly it would be held with nothing to release it. The notice stays mounted, so the focus stays on it.
+  const editAgain = () => {
+    if (tab === "edit") void takeLock();
+    else changeTab("edit");
+    publishNotice.current?.focus();
+  };
   // On every tab, in the head with Publish: the step it was said for is gone, and so may be the tab it opened on.
   const publishLockNotice = publishLock !== null && (
     <Banner
@@ -710,17 +722,19 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       tone="warning"
       urgent
       className="basis-full"
+      ref={publishNotice}
+      tabIndex={-1}
       data-testid="publish-lock-lost"
       title={t(publishLock === "lapsed" ? "workflowPage.publish.lock_lapsed" : "workflowPage.publish.lock_taken")}
       actions={
         freeToTake ? (
-          <Button size="sm" variant="ghost" onClick={() => void takeLock()}>
+          <Button size="sm" variant="ghost" onClick={editAgain}>
             {t("workflowPage.publish.edit_again")}
           </Button>
         ) : undefined
       }
     >
-      {isEditing ? t("workflowPage.publish.lock_again_hint") : publishLock === "lapsed" ? t("workflowPage.publish.lock_lapsed_hint") : undefined}
+      {isEditing ? t("workflowPage.publish.lock_again_hint") : t(publishLock === "lapsed" ? "workflowPage.publish.lock_lapsed_hint" : "workflowPage.publish.lock_taken_hint")}
     </Banner>
   );
 

@@ -21,9 +21,10 @@
         "blocked_count_one": "{count} problem stops it from running: {first}",
         "blocked_count_other": "{count} problems stop it from running: {first}",
         "lock_lapsed": "Nothing was published: your editing session ended.",
-        "lock_lapsed_hint": "Take editing again, then publish. Your saved changes are kept.",
+        "lock_lapsed_hint": "Choose Edit again, then publish. Your saved changes are kept.",
         "lock_again_hint": "You are editing again. Publish once more.",
         "lock_taken": "Nothing was published: someone else started editing.",
+        "lock_taken_hint": "Publish once they are done.",
         "edit_again": "Edit again"
       },
       "tests": {
@@ -79,9 +80,10 @@
         "blocked_count_one": "{count} problema impide que se ejecute: {first}",
         "blocked_count_other": "{count} problemas impiden que se ejecute: {first}",
         "lock_lapsed": "No se publicó nada: tu sesión de edición terminó.",
-        "lock_lapsed_hint": "Vuelve a tomar la edición y publica de nuevo. Tus cambios guardados se conservan.",
+        "lock_lapsed_hint": "Pulsa Editar de nuevo y vuelve a publicar. Tus cambios guardados se conservan.",
         "lock_again_hint": "Vuelves a editar. Publica una vez más.",
         "lock_taken": "No se publicó nada: otra persona empezó a editar.",
+        "lock_taken_hint": "Publica cuando termine.",
         "edit_again": "Editar de nuevo"
       },
       "tests": {

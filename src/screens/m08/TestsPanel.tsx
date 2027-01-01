@@ -628,6 +628,7 @@ export function PublishWithTests({
       if (!go) return;
     }
     askingNow.current = true;
+    lockRefused.current = false;
     onAsk?.();
     setError(null);
     setFailing(gate !== null || gated);
@@ -645,6 +646,8 @@ export function PublishWithTests({
   // Radix reports the step's focus trap letting go on any unmount, also the one StrictMode plays while it is
   // open: the focus is only given back once the step was really closed (set where it opens and closes).
   const askingNow = useRef(false);
+  // The step closed because the lock was refused: the page puts the focus on what it says, not back on Publish.
+  const lockRefused = useRef(false);
   // Publishing leaves nothing to publish, so the page may take this away while its button has the focus:
   // the focus goes to the page's heading then, not to the body (review P2-1). A layout effect: its cleanup
   // runs while the button is still in the page, so whether it had the focus can be read.
@@ -690,6 +693,7 @@ export function PublishWithTests({
       if (onLockLost && LOCK_CODES.has(body.error.code)) {
         // Not an error of this panel's: the step goes, and the page (which owns the lock) takes it from here.
         askingNow.current = false;
+        lockRefused.current = true;
         setAsking(false);
         setFailing(false);
         setGated(false);
@@ -765,7 +769,7 @@ export function PublishWithTests({
           onConfirm={() => publish.mutate(null)}
           onOverride={(reason) => publish.mutate(reason)}
           onClose={close}
-          onClosed={() => !askingNow.current && returnFocus(publishButton.current)}
+          onClosed={() => !askingNow.current && !lockRefused.current && returnFocus(publishButton.current)}
         />
       )}
       {blocked && (
