@@ -76,7 +76,7 @@ test("Details opens the failure's technical layer under the line", async ({ page
   await details.click();
   await expect(details).toHaveAttribute("aria-expanded", "true");
   await expect(failure.getByTestId("banner-technical")).toBeVisible();
-  await expect(failure.getByTestId("banner-technical")).toContainText(/reference\s+run_/);
+  await expect(failure.getByTestId("banner-technical")).toContainText(/ID\s+run_/);
 });
 
 test("Timeline and Logs are tabs with their tools; a chosen step opens in the same panel and Back returns to its tab", async ({ page }) => {

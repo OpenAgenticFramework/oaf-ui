@@ -123,7 +123,7 @@ describe("ApiErrorMessage next step for an unknown error", () => {
 
   test("setup: the person installing OAF looks in the service's logs, in both languages and without a reference", () => {
     wrap(<ApiErrorMessage error={unknown("req_9")} nextStep="setup" />);
-    expect(screen.getByTestId("unknown-error-next")).toHaveTextContent("Look for this reference in the OAF service's logs, then try again.");
+    expect(screen.getByTestId("unknown-error-next")).toHaveTextContent("Look for this ID in the OAF service's logs, then try again.");
     expect(screen.getByRole("alert")).not.toHaveTextContent(/whoever runs OAF/);
     wrap(<ApiErrorMessage error={unknown("")} nextStep="setup" />, "es");
     expect(screen.getAllByTestId("unknown-error-next")[1]).toHaveTextContent("Revisa en los registros del servicio de OAF qué falló y vuelve a intentarlo.");

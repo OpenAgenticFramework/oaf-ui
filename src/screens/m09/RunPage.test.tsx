@@ -123,7 +123,7 @@ test("a failure reason with no translation says so in words, the run named in th
   // The title says what went wrong in words; the reference (the run) is in the technical layer and the report.
   // DS-9: what is known, the run failed (at its step when the events name one), never "Something went wrong".
   expect(alert.querySelector("p.font-semibold")?.textContent).toMatch(/^This run failed( at step \S+)?\.$/);
-  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`ID\\s+${runId}`));
 });
 
 test("a failure with no words names the step it failed at, when the run says which (DS-9)", async () => {
@@ -140,7 +140,7 @@ test("a failure with no words names the step it failed at, when the run says whi
   expect(alert).not.toHaveTextContent("Something went wrong");
   // The title names the step, so the technical layer does not say it again; the code stays there for support.
   const technical = within(alert).getByTestId("banner-technical");
-  await waitFor(() => expect(technical).toHaveTextContent(new RegExp(`reference\\s+${runId}`)));
+  await waitFor(() => expect(technical).toHaveTextContent(new RegExp(`ID\\s+${runId}`)));
   expect(within(technical).queryByTestId("run-failed-step")).toBeNull();
 });
 
