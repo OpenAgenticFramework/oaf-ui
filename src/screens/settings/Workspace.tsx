@@ -38,6 +38,7 @@ import { Banner } from "../../ds/patterns/Banner";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 
 /** M02's grace, named so the screen and the confirmation cannot drift apart. */
@@ -94,8 +95,9 @@ export function About() {
 /**
  * Settings → Delete workspace, for whoever holds `tenancy.delete` (the section is not offered to
  * anybody else). Once deleted, the settings page shows `Deleted` instead, which closes the dialog.
+ * `mayExport`: whoever may also export the workspace is pointed to Export data before the button (oaf-ui#60).
  */
-export function DangerZone() {
+export function DangerZone({ mayExport = false }: { mayExport?: boolean } = {}) {
   const t = useT();
   const tenant = useCurrentTenant();
   const [confirming, setConfirming] = useState(false);
@@ -109,6 +111,15 @@ export function DangerZone() {
       <Banner tone="warning">
         <p>{t("settings.workspace.danger_permanent")}</p>
       </Banner>
+      {mayExport && (
+        <p className="text-sm text-fg">
+          {t("settings.workspace.danger_export")}{" "}
+          <Link href="/settings/export" className="text-accent underline underline-offset-4">
+            {t("settings.workspace.danger_export_link")}
+          </Link>
+          .
+        </p>
+      )}
       <Button variant="danger" className="w-fit" onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden />
         {t("settings.workspace.delete")}

@@ -39,9 +39,9 @@ test("the workspace is shown, and its name is not a field", async ({ page }) => 
   const main = page.locator("#main");
   await expect(main.getByText("Acme", { exact: true })).toBeVisible();
   // The raw id is under Details, not among the plain facts (oaf-ui#135).
-  await expect(main.getByText("ten_1")).toBeHidden();
+  await expect(main.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeHidden();
   await main.getByText("Details", { exact: true }).click();
-  await expect(main.getByText("ten_1")).toBeVisible();
+  await expect(main.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeVisible();
   // No rename operation exists, so there is no control that pretends to be one.
   await expect(page.getByLabel("Name")).toHaveCount(0);
   await expect(page.getByText("A workspace name cannot be changed here yet.")).toBeVisible();
@@ -120,13 +120,15 @@ const SECTIONS = [
   { name: "Usage", path: "/settings/usage", ready: "role=table[name='Usage by provider']" },
   { name: "Alerts", path: "/settings/alerts", ready: 'role=heading[name="Rules" s]' },
   { name: "Notifications", path: "/settings/notifications", ready: "role=heading[name='Mattermost']" },
+  { name: "Teams", path: "/settings/teams", ready: "role=table[name='Teams in this workspace']" },
   { name: "API keys", path: "/settings/api-keys", ready: "role=table[name='API keys in this workspace']" },
   { name: "Security", path: "/settings/security", ready: "role=heading[name='Acting without asking']" },
+  { name: "Export data", path: "/settings/export", ready: "role=button[name='Prepare export']" },
   { name: "Delete workspace", path: DANGER, ready: "role=button[name='Delete workspace']" },
 ] as const;
 
 test("each section is a link at its own address, and the open one is marked", async ({ page }) => {
-  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys");
+  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys&teams");
   const sections = page.getByRole("navigation", { name: "Settings sections" });
   await expect(sections.getByRole("link")).toHaveText(SECTIONS.map((s) => s.name));
   for (const section of SECTIONS) {
@@ -152,7 +154,7 @@ test("an address opens its own section", async ({ page }) => {
 test("on a phone the sections are one row that scrolls sideways, and the page does not", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const section of SECTIONS) {
-    await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys", section.path);
+    await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys&teams", section.path);
     await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
     expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
@@ -170,7 +172,7 @@ test("on a phone the sections are one row that scrolls sideways, and the page do
 
 test("from 960 px the sections are a list beside the section; a form keeps to 760", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys", "/settings/runs");
+  await visit(page, "&theme=light&usage&alert_rules&mattermost&api_keys&teams", "/settings/runs");
   const nav = page.getByRole("navigation", { name: "Settings sections" });
   const beside = async () => {
     const links = await nav.getByRole("link").evaluateAll((all) => all.map((l) => l.getBoundingClientRect()).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y) })));
@@ -210,7 +212,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (workspace settings, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
     for (const section of SECTIONS) {
-      await visit(page, `&theme=${theme}&usage&alert_rules&mattermost&api_keys`, section.path);
+      await visit(page, `&theme=${theme}&usage&alert_rules&mattermost&api_keys&teams`, section.path);
       await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
       await inTheme(page, theme);
       await settled(page);

@@ -12,6 +12,8 @@ import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
 import { FakeApiKeys } from "./fake.apiKeys";
+import { FakeExports } from "./fake.exports";
+import { FakeTeams } from "./fake.teams";
 import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
@@ -83,6 +85,7 @@ export type FakeHostGrant = Schemas["HostGrant"];
 export type FakeWebAccessMode = Schemas["WebAccessSettings"]["mode"];
 const WEB_ACCESS_MODES: readonly FakeWebAccessMode[] = ["any_public", "ask", "listed_only", "none"];
 export type FakeWorkspaceSummary = Schemas["WorkspaceSummary"];
+export type FakePublicOrigins = Schemas["PublicOrigins"];
 /** One account as the operator's directory knows it: the account and its memberships by tenant id. */
 export interface FakeDirectoryUser {
   id: string;
@@ -438,6 +441,11 @@ function invitationView(r: { invitation_id: string; email: string; role: string;
   return { invitation_id: r.invitation_id, email: r.email, role: r.role, team_ids: r.team_ids, state: r.state, expires_at: r.expires_at };
 }
 
+/** oaf-api's origin grammar (`m17_setup/origins.py`, `ORIGIN_PATTERN`, at most 300 characters). */
+function isFakeOrigin(value: string): boolean {
+  return value.length <= 300 && /^https?:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$/.test(value);
+}
+
 function pageOf<T>(items: T[], req: RecordedRequest, prefix: string): Response {
   const raw = req.query.get("limit");
   const limit = raw === null ? 50 : Number(raw);
@@ -643,6 +651,15 @@ function withoutCall(action: FakePendingAction): FakePendingAction {
 function approvalLinkCredential(req: RecordedRequest): string | null {
   const value = req.headers.get("authorization");
   return value?.startsWith("Bearer oafa_") ? value.slice("Bearer ".length) : null;
+}
+
+/**
+ * A workspace id as oaf-api's operator directory lists it: `str(uuid)`, the dashed plain UUID, not `ten_<hex>`
+ * (`operator_directory.py`; oaf-api#221). An id this fake made up in another shape is listed unchanged.
+ */
+function directoryId(tenantId: string): string {
+  const hex = /^ten_([0-9a-f]{32})$/.exec(tenantId)?.[1];
+  return hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : tenantId;
 }
 
 export class FakeApi {
@@ -852,14 +869,28 @@ export class FakeApi {
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
   });
+  /** The team writes (Settings → Teams, oaf-ui#60), over the same teams and shares as `access`. */
+  readonly teams: FakeTeams = new FakeTeams(this.access.teams, this.access.shares, {
+    isAdmin: () => this.isAdmin(),
+    memberships: () => [this.me.membership_id, ...this.members.map((m) => m.membership_id)],
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+  });
+  /** The workspace export (Settings → Export data, oaf-ui#60). */
+  readonly exports: FakeExports = new FakeExports({
+    isOwner: () => this.me.role === "owner",
+    origin: () => this.downloadOrigin ?? this.baseUrl,
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+  });
   me: FakeMe;
   memberships: FakeMembership[];
   tenants: Record<string, FakeTenant>;
   /** Every account of the installation, for the operator's directory (`listUserDirectory`). */
   directoryUsers: FakeDirectoryUser[] = [
-    { id: "usr_1", name: "Ana Pérez", email: "ana@example.test", state: "active", two_factor_enrolled: true, last_sign_in_at: "2026-12-08T15:30:00.000Z", memberships: [{ tenant_id: "ten_1", role: "owner" }, { tenant_id: "ten_2", role: "admin" }] },
-    { id: "usr_2", name: "Bruno Díaz", email: "bruno@example.test", state: "active", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "owner" }] },
-    { id: "usr_3", name: "Carla Soto", email: "carla@beta.test", state: "unverified", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "viewer" }] },
+    { id: "usr_1", name: "Ana Pérez", email: "ana@example.test", state: "active", two_factor_enrolled: true, last_sign_in_at: "2026-12-08T15:30:00.000Z", memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", role: "owner" }, { tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "admin" }] },
+    { id: "usr_2", name: "Bruno Díaz", email: "bruno@example.test", state: "active", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "owner" }] },
+    { id: "usr_3", name: "Carla Soto", email: "carla@beta.test", state: "unverified", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", role: "viewer" }] },
   ];
   /** Whether the browser holds a live refresh cookie. */
   refreshCookie: boolean;
@@ -1204,6 +1235,13 @@ export class FakeApi {
   recoveryToken: string | null = null;
   /** The UI origin `createFirstAdmin` recorded, so a test can assert it was written under the link. */
   recordedUiOrigin: string | null = null;
+  /**
+   * The public addresses (`getPublicOrigins`, `setPublicOrigins`, oaf-ui#61). `null` until set: then the API address is
+   * `baseUrl` and the one interface address is the one setup recorded, or this page's own.
+   */
+  publicOrigins: { api_public_origin: string; ui_origins: string[] } | null = null;
+  /** The sign-in providers set up on this server, as `getSignInSettings` lists them (configured ones only). */
+  signInProviders: ("google" | "microsoft" | "oidc")[] = [];
   /** Whether any user exists, which is what `auth.setup_already_done` is refused on (ruled 2026-10-31). */
   private anyUserExists = true;
   /**
@@ -1281,9 +1319,9 @@ export class FakeApi {
       { membership_id: "mem_3", workspace_name: "New Co", role: "owner", state: "setting_up" },
     ];
     this.tenants = {
-      mem_1: { id: "ten_1", name: "Acme", state: "active", kind: "standard", is_publisher: opts.publisher ?? false, has_parent: false, purge_after: null },
-      mem_2: { id: "ten_2", name: "Beta Labs", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
-      mem_3: { id: "ten_3", name: "New Co", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
+      mem_1: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61", name: "Acme", state: "active", kind: "standard", is_publisher: opts.publisher ?? false, has_parent: false, purge_after: null },
+      mem_2: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62", name: "Beta Labs", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
+      mem_3: { id: "ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a63", name: "New Co", state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null },
     };
     this.me = {
       user_id: "usr_1",
@@ -1993,6 +2031,7 @@ export class FakeApi {
       downBaseUrls: [...this.downBaseUrls],
       egressAllowlist: this.egressAllowlist,
       inboundMailDomain: this.inboundMailDomain,
+      publicOrigins: this.publicOrigins,
     });
   }
 
@@ -2031,6 +2070,7 @@ export class FakeApi {
     for (const url of (s.downBaseUrls ?? []) as string[]) this.downBaseUrls.add(url);
     this.egressAllowlist = s.egressAllowlist ?? [];
     this.inboundMailDomain = s.inboundMailDomain ?? null;
+    this.publicOrigins = s.publicOrigins ?? null;
     this.signInOptions = s.signInOptions;
     this.runnerProblems = s.runnerProblems ?? [];
     this.runnerUnavailable = s.runnerUnavailable ?? false;
@@ -2553,6 +2593,9 @@ export class FakeApi {
     const accessRoute = this.access.route(req, p);
     if (accessRoute) return accessRoute;
 
+    const teamRoute = this.teams.route(req, p) ?? this.exports.route(req, p);
+    if (teamRoute) return teamRoute;
+
     const apiKeyRoute = this.apiKeys.route(req, p);
     if (apiKeyRoute) return apiKeyRoute;
 
@@ -2566,6 +2609,37 @@ export class FakeApi {
     if (req.method === "GET" && stream) return this.streamEvents(stream[1], req, signal);
 
     return errorResponse(404, "request.not_found");
+  }
+
+  // ---- M17 public addresses (oaf-ui#61) ---------------------------------------------------------
+
+  private currentOrigins(): { api_public_origin: string; ui_origins: string[] } {
+    return this.publicOrigins ?? { api_public_origin: this.baseUrl, ui_origins: [this.recordedUiOrigin ?? globalThis.location?.origin ?? "http://localhost"] };
+  }
+
+  /** oaf-api's `warnings_for`: `cross_site` when an interface address is on another site (last two labels) than the API's, `not_https` when any address is plain http. */
+  private originsWithWarnings(): FakePublicOrigins {
+    const { api_public_origin, ui_origins } = this.currentOrigins();
+    const site = (origin: string) => {
+      const labels = origin.split("://")[1].split(":")[0].split(".");
+      return labels.slice(-2).join(".");
+    };
+    const warnings: FakePublicOrigins["warnings"] = [];
+    if (ui_origins.some((ui) => site(ui) !== site(api_public_origin))) warnings.push("cross_site");
+    if ([api_public_origin, ...ui_origins].some((o) => o.startsWith("http://"))) warnings.push("not_https");
+    return { api_public_origin, ui_origins: [...ui_origins], warnings };
+  }
+
+  /** `setPublicOrigins`: the whole pair replaced, with oaf-api's refusals (`check_origins`): more than 32 interface addresses, then any address outside the grammar. */
+  private setPublicOrigins(req: RecordedRequest): Response {
+    const body = req.body as { api_public_origin?: unknown; ui_origins?: unknown } | undefined;
+    if (typeof body?.api_public_origin !== "string" || !Array.isArray(body.ui_origins) || !body.ui_origins.every((o) => typeof o === "string"))
+      return errorResponse(422, "request.validation");
+    const ui = body.ui_origins as string[];
+    if (ui.length > 32) return errorResponse(400, "request.validation", {}, { field: "ui_origins", max: 32 });
+    if (![body.api_public_origin, ...ui].every(isFakeOrigin)) return errorResponse(400, "setup.origin_invalid");
+    this.publicOrigins = { api_public_origin: body.api_public_origin, ui_origins: [...ui] };
+    return json(this.originsWithWarnings());
   }
 
   // ---- M17 first run, M01 enrolment, M03 master key (the routes) ------------------------------
@@ -2814,6 +2888,9 @@ export class FakeApi {
       this.inboundMailDomain = normal as string | null;
       return json({ mail_domain: this.inboundMailDomain });
     }
+    if (call === "GET /v1/operator/origins") return json(this.originsWithWarnings());
+    if (call === "GET /v1/operator/sign-in-settings") return json({ providers: this.signInProviders.map((kind) => ({ kind, configured: true })) });
+    if (call === "PUT /v1/operator/origins") return this.setPublicOrigins(req);
     if (call === "GET /v1/operator/egress-allowlist") return json({ entries: this.egressAllowlist });
     if (call === "PUT /v1/operator/egress-allowlist") return this.updateEgressAllowlist(req);
     if (call === "GET /v1/operator/email-delivery") return json(this.emailDelivery);
@@ -4125,7 +4202,11 @@ export class FakeApi {
   private routeMembers(req: RecordedRequest, path: string): Response | null {
     if (req.method === "GET" && path === "/v1/members") {
       const me: FakeMember = { user_id: this.me.user_id, membership_id: this.me.membership_id, name: this.me.name, email: this.me.email, role: this.me.role, language: this.me.language };
-      return pageOf([me, ...this.members], req, "mbcur");
+      const team = req.query.get("team_id");
+      // An unknown team is refused, as the service does, not answered with nobody.
+      if (team !== null && !this.access.teams.some((t) => t.team_id === team)) return errorResponse(404, "auth.team_not_found");
+      const everybody = [me, ...this.members];
+      return pageOf(team === null ? everybody : everybody.filter((m) => this.teams.membersOf(team).includes(m.membership_id)), req, "mbcur");
     }
     const one = /^\/v1\/members\/([^/]+)$/.exec(path);
     if (!one || (req.method !== "PATCH" && req.method !== "DELETE")) return null;
@@ -4137,6 +4218,7 @@ export class FakeApi {
     if (order.indexOf(target.role) > order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
     if (req.method === "DELETE") {
       this.members.splice(this.members.indexOf(target), 1);
+      this.teams.forget(target.membership_id);
       for (const [token, membership] of [...this.liveTokens]) if (membership === target.membership_id) this.liveTokens.delete(token);
       return new Response(null, { status: 204 });
     }
@@ -5040,7 +5122,7 @@ export class FakeApi {
         .map((t) => {
           const members = this.directoryUsers.filter((u) => u.memberships.some((m) => m.tenant_id === t.id));
           const owners = members.filter((u) => u.memberships.some((m) => m.tenant_id === t.id && m.role === "owner"));
-          return { id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z", member_count: members.length, owners: owners.map((u) => ({ id: u.id, name: u.name, email: u.email })) };
+          return { id: directoryId(t.id), name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z", member_count: members.length, owners: owners.map((u) => ({ id: u.id, name: u.name, email: u.email })) };
         });
       return pageOf(rows, req, "dwcur");
     }
@@ -5057,7 +5139,7 @@ export class FakeApi {
           created_at: "2026-11-01T09:00:00.000Z",
           two_factor_enrolled: u.two_factor_enrolled,
           last_sign_in_at: u.last_sign_in_at,
-          workspaces: u.memberships.map((m) => ({ workspace_id: m.tenant_id, workspace_name: names.get(m.tenant_id) ?? null, role: m.role })),
+          workspaces: u.memberships.map((m) => ({ workspace_id: directoryId(m.tenant_id), workspace_name: names.get(m.tenant_id) ?? null, role: m.role })),
         }));
       return pageOf(rows, req, "ducur");
     }
@@ -5068,6 +5150,8 @@ export class FakeApi {
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z" }));
       return pageOf(rows, req, "wcur");
     }
+    const suspension = /^\/v1\/operator\/workspaces\/([^/]+)\/(suspension|reactivation)$/.exec(path);
+    if (suspension && req.method === "POST") return this.setWorkspaceSuspended(suspension[1], suspension[2] === "suspension", req);
     if (call === "PUT /v1/operator/run-cap") {
       const cap = (req.body as { cap?: unknown } | undefined)?.cap;
       if (!Number.isInteger(cap)) return errorResponse(422, "request.validation", {}, { field: "cap" });
@@ -5091,6 +5175,34 @@ export class FakeApi {
       return json({ cap });
     }
     return null;
+  }
+
+  /** Workspaces suspended by the operator, with the reason given: oaf-api keeps it in the audit log only, as here. */
+  readonly suspensionReasons = new Map<string, string | null>();
+
+  /**
+   * `suspendWorkspaceAsOperator` and `reactivateWorkspaceAsOperator`, with oaf-api's refusals: the operator's own
+   * workspace is `auth.forbidden` (`_not_own_workspace`), an unknown one `tenant.not_found`, and suspending a suspended
+   * or deleted one, or reactivating one that is not suspended, `tenant.invalid_state` (A64's definer).
+   */
+  private setWorkspaceSuspended(id: string, suspend: boolean, req: RecordedRequest): Response {
+    const reason = (req.body as { reason?: unknown } | undefined)?.reason;
+    // Characters, as pydantic counts them, not UTF-16 units.
+    if (suspend && reason !== undefined && reason !== null && (typeof reason !== "string" || [...reason].length > 500))
+      return errorResponse(422, "request.validation", {}, { field: "reason" });
+    // oaf-api parses the id with `to_uuid(id, "ten")` (`_target`): anything but `ten_` and 32 lowercase hex digits, the
+    // directory's plain UUID included, is `tenant.not_found`.
+    if (!/^ten_[0-9a-f]{32}$/.test(id)) return errorResponse(404, "tenant.not_found");
+    const entry = Object.entries(this.tenants).find(([, t]) => t.id === id);
+    if (entry && entry[0] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
+    if (!entry) return errorResponse(404, "tenant.not_found");
+    const [membership, tenant] = entry;
+    if (tenant.state === "deleted" || (suspend ? tenant.state === "suspended" : tenant.state !== "suspended")) return errorResponse(409, "tenant.invalid_state");
+    this.tenants = { ...this.tenants, [membership]: { ...tenant, state: suspend ? "suspended" : "active" } };
+    if (suspend) this.suspensionReasons.set(id, typeof reason === "string" ? reason : null);
+    else this.suspensionReasons.delete(id);
+    const summary: FakeWorkspaceSummary = { id, name: tenant.name, kind: tenant.kind, state: suspend ? "suspended" : "active", created_at: "2026-11-01T09:00:00.000Z" };
+    return json(summary);
   }
 
   // ---- M18 files (a run's outputs, and their download links) -----------------------------------
@@ -5540,10 +5652,10 @@ export class FakeApi {
   }
 
   /** A conversation as if `userId` had started it, with its turns, for a test of somebody else's. */
-  plantConversation(opts: { userId?: string; mode?: FakeConversation["mode"]; turns?: [FakeTurn["message"]["role"], string][]; state?: FakeConversation["state"] } = {}): FakeConversation {
+  plantConversation(opts: { userId?: string; mode?: FakeConversation["mode"]; turns?: [FakeTurn["message"]["role"], string | FakeTurn["message"]["parts"]][]; state?: FakeConversation["state"] } = {}): FakeConversation {
     const conversation = this.newConversation(opts.userId ?? this.me.user_id, opts.mode ?? "build_agent", null);
     conversation.state = opts.state ?? "open";
-    for (const [role, text] of opts.turns ?? []) this.appendTurn(conversation, { role, parts: [{ type: "text", text }] });
+    for (const [role, said] of opts.turns ?? []) this.appendTurn(conversation, { role, parts: typeof said === "string" ? [{ type: "text", text: said }] : said });
     return conversation;
   }
 

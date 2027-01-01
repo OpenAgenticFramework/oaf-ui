@@ -16,9 +16,9 @@ test("shows the workspace as the server has it", async () => {
   expect(screen.getByText("Acme")).toBeVisible();
   expect(screen.getByText("Active")).toBeVisible();
   // The raw id is under Details, not among the plain facts (mockup settings.html).
-  expect(screen.getByText("ten_1")).not.toBeVisible();
+  expect(screen.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).not.toBeVisible();
   await userEvent.setup().click(screen.getByText("Details"));
-  expect(screen.getByText("ten_1")).toBeVisible();
+  expect(screen.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeVisible();
 });
 
 test("the name is shown and not editable: no operation changes it", async () => {
@@ -127,8 +127,10 @@ test("settings has a section link per section, each at its own address, and no P
     ["Usage", "/settings/usage"],
     ["Alerts", "/settings/alerts"],
     ["Notifications", "/settings/notifications"],
+    ["Teams", "/settings/teams"],
     ["API keys", "/settings/api-keys"],
     ["Security", "/settings/security"],
+    ["Export data", "/settings/export"],
     ["Delete workspace", "/settings/danger"],
   ]);
   expect(within(sections).getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");

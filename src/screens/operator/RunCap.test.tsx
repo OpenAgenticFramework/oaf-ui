@@ -37,14 +37,14 @@ test("operator_sets_workspace_run_cap", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Change limit" }));
 
   expect(await within(section).findByRole("status")).toHaveTextContent("Beta Labs may now have 25 runs at once.");
-  expect(fake.workspaceRunCaps.get("ten_2")).toBe(25);
+  expect(fake.workspaceRunCaps.get("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62")).toBe(25);
 
   // And back on the default: the override is cleared with `{cap: null}`.
   await user.click(within(section).getByRole("button", { name: "Use the default" }));
   await user.click(within(await screen.findByRole("dialog", { name: "Put Beta Labs back on the default?" })).getByRole("button", { name: "Change limit" }));
   expect(await within(section).findByRole("status")).toHaveTextContent("Beta Labs now follows the default.");
-  expect(fake.workspaceRunCaps.has("ten_2")).toBe(false);
-  expect(fake.requestsTo("/v1/operator/workspaces/ten_2/run-cap", "PUT").at(-1)?.body).toEqual({ cap: null });
+  expect(fake.workspaceRunCaps.has("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62")).toBe(false);
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62/run-cap", "PUT").at(-1)?.body).toEqual({ cap: null });
 });
 
 test("the default cap is confirmed, and a refusal stays in the dialog", async () => {
