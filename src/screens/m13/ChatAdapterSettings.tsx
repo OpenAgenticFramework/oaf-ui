@@ -122,7 +122,7 @@ function MattermostForm({ stored }: { stored: MattermostAdapter }) {
   };
 
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="mattermost-title">
+    <section className="grid gap-4" aria-labelledby="mattermost-title">
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="mattermost-title" className="text-base font-semibold text-fg">
           {t("chat_adapters.mattermost.title")}

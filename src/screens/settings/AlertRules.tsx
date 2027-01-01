@@ -218,7 +218,7 @@ function CreateRule({ onDone }: { onDone(): void }) {
   };
 
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="alert-rule-new">
+    <section className="grid gap-4" aria-labelledby="alert-rule-new">
       <h3 id="alert-rule-new" className="text-base font-semibold text-fg">
         {t("settings.alerts.new_title")}
       </h3>

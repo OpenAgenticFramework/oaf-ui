@@ -36,7 +36,7 @@ export default function RequireTwoFactor() {
   // an owner may have changed it since. Never shown as "not required", which this would not know.
   const on = policy.isError ? undefined : policy.data?.require_two_factor;
   return (
-    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-two-factor">
+    <section className="grid gap-3" aria-labelledby="workspace-two-factor">
       <h2 id="workspace-two-factor" className="text-base font-semibold">
         {t("two_factor.workspace.title")}
       </h2>
