@@ -5876,9 +5876,16 @@ export class FakeApi {
     const created = [...this.agentAssistant.list({ conversationId: conversation.id, targetId: null }), ...this.workflowAssistant.list({ conversationId: conversation.id, targetId: null })].filter((c) =>
       ["createAgent", "createWorkflow"].includes(c.operation_id),
     );
-    const agent = this.agents.find((a) => !a.first_published_at && created.some((c) => c.target_id === a.id && c.state !== "undone"));
-    if (agent) return { conversation, draft: { kind: "agent", id: agent.id, name: agent.name, updated_at: agent.updated_at }, waiting: false };
-    if (created.length > 0) return null;
+    // The service's `_draft_of`: of what the build made and did not undo, the never-published drafts, the one touched last.
+    const live = created.filter((c) => c.state !== "undone");
+    const drafts: NonNullable<Schemas["AssistantBuild"]["draft"]>[] = [
+      ...this.agents.filter((a) => !a.first_published_at && live.some((c) => c.target_id === a.id)).map((a) => ({ kind: "agent" as const, id: a.id, name: a.name, updated_at: a.updated_at })),
+      ...this.workflows.rows.filter((w) => !w.first_published_at && live.some((c) => c.target_id === w.id)).map((w) => ({ kind: "workflow" as const, id: w.id, name: w.name, updated_at: w.updated_at })),
+    ];
+    if (created.length > 0) {
+      const draft = drafts.reduce<(typeof drafts)[number] | null>((latest, d) => (latest && latest.updated_at >= d.updated_at ? latest : d), null);
+      return draft ? { conversation, draft, waiting: false } : null;
+    }
     const last = this.turnsOf(conversation.id).at(-1)?.message;
     const asks = last?.role === "assistant" && !last.parts.some((p) => p.type === "tool_call") && /\?\s*$/.test(last.parts.map((p) => (p.type === "text" ? p.text : "")).join(""));
     const card = this.pendingActions.some((a) => a.status === "open" && a.run_id === conversation.run_id);
