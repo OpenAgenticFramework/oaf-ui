@@ -168,17 +168,22 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
   const list = new Intl.ListFormat(i18n.language, { type: "conjunction" });
   const uiValues = rows.map((r) => r.value.trim());
   const apiValue = api.trim();
+  // A repeated address is the editable row's problem, never the kept row's (which is text and cannot be fixed), in
+  // whichever order they come; otherwise the later of two repeats (review-439b, P2-A).
+  const keptIndex = rows.findIndex((r) => r.key === hereKey);
+  const repeats = (i: number) =>
+    i !== keptIndex && (uiValues.indexOf(uiValues[i]) !== i || (keptIndex >= 0 && uiValues[keptIndex] === uiValues[i]));
   const problemOf = (name: string, value: string, index?: number): string | undefined => {
     if (!submitted && !touched.has(name)) return undefined;
     const problem = originProblem(value);
     if (problem) return t(`operator.origins.problem.${problem}`);
-    if (index !== undefined && uiValues.findIndex((v) => v === value) !== index) return t("operator.origins.problem.duplicate");
+    if (index !== undefined && repeats(index)) return t("operator.origins.problem.duplicate");
     if (index !== undefined && index >= MAX_UI_ORIGINS) return t("operator.origins.problem.too_many", { max: MAX_UI_ORIGINS });
     return undefined;
   };
   const firstInvalid = (): string | null => {
     if (originProblem(apiValue)) return "api";
-    const bad = uiValues.findIndex((v, i) => originProblem(v) !== null || uiValues.indexOf(v) !== i || i >= MAX_UI_ORIGINS);
+    const bad = uiValues.findIndex((v, i) => originProblem(v) !== null || repeats(i) || i >= MAX_UI_ORIGINS);
     return bad < 0 ? null : `ui-${rows[bad].key}`;
   };
   const dropped = initial.ui_origins.filter((o) => !uiValues.includes(o));
@@ -227,7 +232,8 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
       inputs.current.get(bad)?.focus();
       return;
     }
-    if ((apiChanged || dropped.length > 0) && !reviewing) {
+    // Also when only the first address changes: sign-in and emailed links move with it (review-439b, P2-B).
+    if ((apiChanged || dropped.length > 0 || firstChanged) && !reviewing) {
       setReviewing(true);
       return;
     }

@@ -221,6 +221,54 @@ test("typing the page's own address in a new row keeps it editable and says it i
   expect(await screen.findByText("Addresses saved.")).toBeVisible();
 });
 
+test("the page's own address typed into a row above the kept row is flagged there, and Save focuses it (review-439b)", async () => {
+  const fake = operatorFake();
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [LAN, HERE] };
+  const user = await open(fake);
+  const first = screen.getByRole("textbox", { name: "Interface address 1" });
+  await user.clear(first);
+  await user.type(first, HERE);
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  // The kept row is text and cannot be fixed, so the editable row carries the repeat, whatever the order.
+  expect(first).toHaveFocus();
+  expect(first).toHaveAccessibleDescription(expect.stringContaining("This address is already in the list."));
+  expect(screen.queryByTestId("origins-review")).not.toBeInTheDocument();
+  expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
+});
+
+test("putting another address first is reviewed, because sign-in and emailed links move with it (review-439b)", async () => {
+  const fake = operatorFake();
+  // Opened from an address that is not listed, so every row is editable.
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [LAN, "https://b.acme.example"] };
+  const user = await open(fake);
+  const first = screen.getByRole("textbox", { name: "Interface address 1" });
+  await user.clear(first);
+  await user.type(first, "https://c.acme.example");
+  await user.click(screen.getByRole("button", { name: "Add address" }));
+  await user.type(screen.getByRole("textbox", { name: "Interface address 3" }), LAN);
+  // Nothing is dropped, only the first address changed: still reviewed.
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  const review = screen.getByRole("group", { name: "Review before saving" });
+  expect(review).toHaveTextContent("Sign-in with a provider and emailed links will use https://c.acme.example from now on.");
+  expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
+  await user.click(within(review).getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Addresses saved.")).toBeVisible();
+  expect(fake.publicOrigins?.ui_origins).toEqual(["https://c.acme.example", "https://b.acme.example", LAN]);
+});
+
+test("a list past the 32-address limit points at the first row that does not fit (review-439b)", async () => {
+  const fake = operatorFake();
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: Array.from({ length: 33 }, (_, i) => `https://oaf${i + 1}.acme.example`) };
+  const user = await open(fake);
+  expect(screen.getByRole("button", { name: "Add address" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  const extra = screen.getByRole("textbox", { name: "Interface address 33" });
+  expect(extra).toHaveFocus();
+  expect(extra).toHaveAccessibleDescription(expect.stringContaining("Only 32 addresses fit. Remove this one or another."));
+  expect(screen.getByRole("textbox", { name: "Interface address 32" })).not.toHaveAccessibleDescription(expect.stringContaining("Only 32"));
+  expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
+});
+
 test("a refusal from the server is shown, and the form keeps what was typed (oaf-ui#61)", async () => {
   const fake = operatorFake();
   fake.failNext("PUT", "/v1/operator/origins", 400, "setup.origin_invalid");
