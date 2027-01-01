@@ -54,7 +54,7 @@ async function answer(card: HTMLElement, decision: "Approve" | "Reject") {
   expect(screen.queryByRole("dialog")).toBeNull();
 }
 /** The last-step line has caught up with every call the assistant made. */
-const caughtUp = (fake: FakeApi) => waitFor(() => expect(screen.getByTestId("builder-last-step")).toHaveTextContent(`${fake.workflowAssistant.calls.length} steps`));
+const caughtUp = (fake: FakeApi) => waitFor(() => expect(screen.getByTestId("builder-last-step")).toHaveTextContent(`${fake.workflowAssistant.calls.length} actions`));
 /**
  * Every call the log accounts for, in order: a line of repeated calls stands for each of them.
  * By path, because no event on the stream names the operation (oaf-ui#57).

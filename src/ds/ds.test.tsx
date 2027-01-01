@@ -108,15 +108,15 @@ describe("design system", () => {
         "en",
         "You do not have permission to do this.",
         "This could not be completed.",
-        "Try again. If it keeps failing, tell whoever runs OAF and give them the reference below.",
-        "Reference: req_42",
+        "Try again. If it keeps failing, tell whoever runs OAF and give them the ID below.",
+        "ID: req_42",
       ],
       [
         "es",
         "No tienes permiso para hacer esto.",
         "No se pudo completar.",
-        "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale la referencia de abajo.",
-        "Referencia: req_42",
+        "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale el ID de abajo.",
+        "ID: req_42",
       ],
     ] as const) {
       const i18n = createI18n(lang);
@@ -145,7 +145,7 @@ describe("design system", () => {
   test("test_api_error_without_a_request_id_says_so_instead_of_a_placeholder", () => {
     // oaf-ui#110: a failure inside the page (here, the TypeError a missing `crypto.randomUUID`
     // throws) reaches the screen through `asErrorBody` with no request id at all. It showed the
-    // literal "Reference: {request_id}".
+    // literal "ID: {request_id}".
     const thrown = asErrorBody(new TypeError("crypto.randomUUID is not a function"));
     expect(thrown.error.request_id).toBe("");
     const emptyKnown = { error: { ...thrown.error, message_key: "errors.auth.forbidden" } };

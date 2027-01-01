@@ -399,10 +399,10 @@ test("a tool-using turn reads as the message, one steps line and the reply, with
   await expect(chat(page).getByTestId("assistant-tool-call")).toHaveCount(0);
   await expect(chat(page).getByText(/Took a step/)).toHaveCount(0);
   const n = (await calls(page)).length;
-  await expect(entries.nth(1)).toContainText(`${n} steps`);
+  await expect(entries.nth(1)).toContainText(`${n} actions`);
 
   // "Show" opens the Steps tab, where every step is, its heading focused.
-  await entries.nth(1).getByRole("button", { name: `Show the ${n} steps in the log` }).click();
+  await entries.nth(1).getByRole("button", { name: `Show the ${n} actions in the log` }).click();
   await expect(steps(page).getByRole("heading", { name: "What the assistant did" })).toBeFocused();
 });
 
