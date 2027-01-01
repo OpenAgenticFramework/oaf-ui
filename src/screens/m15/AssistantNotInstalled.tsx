@@ -39,7 +39,14 @@ export type AssistantPackage = "installed" | "absent" | "unreadable" | "loading"
 
 export function useAssistantPackage(): AssistantPackage {
   const client = useApi();
-  const { data, isError } = useQuery({ ...extensionPackagesQuery(client), retry: false });
+  // The key is the Extensions screen's too, so a visit there can leave an answer in the cache that
+  // the server no longer gives: a `[]` from before the package was installed, or a list that still
+  // has it after it was removed. `refetchOnMount: "always"` asks again whatever the cache holds, and
+  // nothing is decided until that read has landed (`isFetchedAfterMount`), failed or not. Only that
+  // first read: a later refetch (an invalidation, a reconnect) keeps the verdict, so an onboarding
+  // conversation already under way is not swapped for the holding line.
+  const { data, isError, isFetchedAfterMount } = useQuery({ ...extensionPackagesQuery(client), retry: false, refetchOnMount: "always" });
+  if (!isFetchedAfterMount) return "loading";
   if (isError) return "unreadable";
   if (!data) return "loading";
   if (data.items.some((p) => p.package === ASSISTANT_PACKAGE)) return "installed";
