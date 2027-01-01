@@ -108,6 +108,18 @@ if (params.has("providers")) {
   fake.addProvider({ kind: "openai", name: "OpenAI spare", status: "failing", last_tested_at: new Date("2026-11-03T09:00:00Z").toISOString(), last_test_error: "provider.key_rejected" });
   fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);
 }
+// `?long_providers` adds a provider whose name and address are several words and a long host, with a refused
+// key: the row with the most to fit (oaf-ui#452, the rows at 200 % text).
+if (params.has("long_providers")) {
+  fake.addProvider({
+    kind: "openai",
+    name: "Production workspace for the research team",
+    base_url: "https://llm.example.org/v1",
+    status: "failing",
+    last_tested_at: new Date("2026-11-02T08:00:00Z").toISOString(),
+    last_test_error: "provider.key_rejected",
+  });
+}
 for (const value of params.getAll("reject")) fake.rejectedKeys.add(value);
 // ---- the slice: try an agent, and its run ------------------------------------------------------
 // `?run_fails` makes every run this fake starts end in failure, which is the only way to drive the
