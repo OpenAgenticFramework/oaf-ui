@@ -51,18 +51,53 @@ export function connectionPage(connectionId: string): string {
 }
 const MAX_PAGES = 10;
 
-/** Every page of a list, up to the cap. A refusal is thrown as the error body. */
-export async function readAll<T>(read: (cursor: string | undefined) => Promise<{ data?: { items: T[]; next_cursor?: string | null }; error?: unknown }>): Promise<T[]> {
+/** What a paged read returned, and whether the walk stopped at the cap with pages still to read. */
+export type PagedRead<T> = { items: T[]; truncated: boolean };
+
+/**
+ * Every page of a list, up to the cap, saying whether the cap cut it short. A refusal is thrown as
+ * the error body. `keep` drops what is not an item the screens can use (a `null`, or an object
+ * missing a field they read) before it is counted, so one bad entry cannot throw during a render.
+ */
+export async function readPages<T>(
+  read: (cursor: string | undefined) => Promise<{ data?: { items: T[]; next_cursor?: string | null }; error?: unknown }>,
+  keep: (item: unknown) => boolean = () => true,
+): Promise<PagedRead<T>> {
   const items: T[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await read(cursor);
     if (!data) throw error;
-    items.push(...data.items);
+    items.push(...data.items.filter(keep));
     cursor = data.next_cursor ?? undefined;
-    if (!cursor) break;
+    if (!cursor) return { items, truncated: false };
   }
-  return items;
+  return { items, truncated: true };
+}
+
+/**
+ * Every page of a list, up to the cap. A refusal is thrown as the error body. A list that hit the
+ * cap comes back as read so far: a caller that draws a verdict from the absence of an item reads
+ * `readPages` instead.
+ */
+export async function readAll<T>(read: (cursor: string | undefined) => Promise<{ data?: { items: T[]; next_cursor?: string | null }; error?: unknown }>): Promise<T[]> {
+  return (await readPages(read)).items;
+}
+
+/** An item of the packages list the screens can use: an object that names its package. */
+function namesAPackage(item: unknown): boolean {
+  return typeof item === "object" && item !== null && typeof (item as { package?: unknown }).package === "string" && (item as { package: string }).package !== "";
+}
+
+/**
+ * The installed extension packages, in full, and whether the read stopped at the cap. The one read
+ * behind the Extensions list and the assistant gate, which share `PACKAGES_KEY` and so share its shape.
+ */
+export function extensionPackagesQuery(client: ReturnType<typeof useApi>) {
+  return queryOptions({
+    queryKey: PACKAGES_KEY,
+    queryFn: () => readPages<ExtensionPackage>((cursor) => client.GET("/v1/extension-packages", { params: { query: { limit: PAGE, cursor } } }), namesAPackage),
+  });
 }
 
 /** The secret fields the API takes. A kind's OAuth token fields are the service's, never typed. */

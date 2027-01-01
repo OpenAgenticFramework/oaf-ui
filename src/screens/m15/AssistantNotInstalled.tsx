@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
 import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
-import { PAGE, PACKAGES_KEY, readAll } from "../m05/data";
+import { extensionPackagesQuery } from "../m05/data";
 import SkipLink from "./SkipLink";
 
 /** The platform package an assistant run pins its tools from (M05 section 2, publisher `oaf`). */
@@ -39,14 +39,13 @@ export type AssistantPackage = "installed" | "absent" | "unreadable" | "loading"
 
 export function useAssistantPackage(): AssistantPackage {
   const client = useApi();
-  const { data, isError } = useQuery({
-    queryKey: PACKAGES_KEY,
-    queryFn: () => readAll((cursor) => client.GET("/v1/extension-packages", { params: { query: { limit: PAGE, cursor } } })),
-    retry: false,
-  });
+  const { data, isError } = useQuery({ ...extensionPackagesQuery(client), retry: false });
   if (isError) return "unreadable";
   if (!data) return "loading";
-  return data.some((p) => p.package === ASSISTANT_PACKAGE) ? "installed" : "absent";
+  if (data.items.some((p) => p.package === ASSISTANT_PACKAGE)) return "installed";
+  // A list the read cut short cannot show that the package is missing: it may be on a later page.
+  // Finding it is a verdict either way; not finding it is one only when the whole list was read.
+  return data.truncated ? "unreadable" : "absent";
 }
 
 export default function AssistantNotInstalled() {
