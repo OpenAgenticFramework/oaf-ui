@@ -53,7 +53,9 @@ test("a workflow build in progress is reported with its unpublished workflow as 
 test("a workflow build whose workflow has been published is no longer in progress", async () => {
   const fake = readyFake();
   const conversationId = await build(fake, "build_workflow", "Sort new support mail");
-  fake.workflows.publishAsSomebody(fake.workflowAssistant.workflowOf(conversationId)!);
+  const workflowId = fake.workflowAssistant.workflowOf(conversationId)!;
+  expect((await builds(fake, "build_workflow")).map((b) => b.draft?.id)).toEqual([workflowId]);
+  fake.workflows.publishAsSomebody(workflowId);
   expect(await builds(fake, "build_workflow")).toEqual([]);
 });
 
@@ -68,4 +70,18 @@ test("the agent path stays as it was: an agent build reports its unpublished age
   const workflowConversation = await build(fake, "build_workflow", "Sort new support mail");
   const all = await builds(fake);
   expect(all.map((b) => [b.conversation.id, b.draft?.kind])).toEqual([[workflowConversation, "workflow"], [conversationId, "agent"]]);
+});
+
+test("a create of the other kind is no draft of a build, and does not hide that it waits on the person", async () => {
+  const fake = readyFake();
+  // An agent made in an agent build, and the same create recorded against a workflow conversation that asked a question.
+  const agentConversation = await build(fake, "build_agent", "Answer refund questions");
+  const foreign = fake.agentAssistant.changes.find((c) => c.conversation_id === agentConversation && c.operation_id === "createAgent")!;
+  const asking = fake.plantConversation({ mode: "build_workflow", turns: [["assistant", "Which inbox should it read?"]] });
+  fake.agentAssistant.changes.push({ ...foreign, id: `${foreign.id}x`, conversation_id: asking.id });
+
+  const items = await builds(fake, "build_workflow");
+  expect(items.map((b) => [b.conversation.id, b.draft ?? null, b.waiting])).toEqual([[asking.id, null, true]]);
+  // The agent build keeps its own draft.
+  expect((await builds(fake, "build_agent")).map((b) => b.draft?.kind)).toEqual(["agent"]);
 });
