@@ -86,10 +86,10 @@ import { gzipSync } from "node:zlib";
  * | | first load |
  * |---|---|
  * | before, both languages in the static graph | **293.5 KB** |
- * | after, static graph alone | **216.0 KB** |
- * | after, static graph plus the larger catalogue (`es`, 41.0 KB) | **257.0 KB** (English, 37.2 KB: 253.2 KB) |
+ * | after, static graph alone | **216.3 KB** |
+ * | after, static graph plus the larger catalogue (`es`, 41.0 KB) | **257.3 KB** (English, 37.2 KB: 253.5 KB) |
  *
- * 264 KB leaves 7.0 KB of headroom, about what the 300 KB cap left when it was set (6.7 KB). The rest of the way to
+ * 264 KB leaves 6.7 KB of headroom, what the 300 KB cap left when it was set. The rest of the way to
  * 250 KB is screen words that still sit in `en.json` and `es.json` and can move to `i18n/lazy/`.
  */
 export const BUDGET_BYTES = 264 * 1024;

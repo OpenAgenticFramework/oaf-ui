@@ -7,7 +7,7 @@ import "./index.css";
 import { App } from "./App";
 import { InsecureApiOrigin, loadConfig } from "./api/config";
 import { CircleX, RotateCw, WifiOff } from "lucide-react";
-import { i18n, loadLanguage, translate, pickLanguage, type Language } from "./i18n";
+import { i18n, loadLanguage, translate, type Language } from "./i18n";
 import { addCatalogue } from "./i18n/lazy";
 import bootWords from "./i18n/lazy/bootFailure.json";
 
@@ -20,19 +20,22 @@ const root = createRoot(document.getElementById("root")!);
 // so no screen paints a key (oaf-ui#13).
 const words = loadLanguage(i18n.language as Language);
 
-Promise.all([loadConfig(), words]).then(
-  ([{ apiBaseUrl }]) =>
-    root.render(
-      <StrictMode>
-        <App apiBaseUrl={apiBaseUrl} />
-      </StrictMode>,
-    ),
-  (err: unknown) => {
+void Promise.allSettled([loadConfig(), words]).then(([config, loaded]) => {
+  // The config's refusal comes first: an API address the browser must not use is what the person (or the
+  // operator) has to act on, whatever else failed.
+  if (config.status === "rejected" || loaded.status === "rejected") {
     // The reason goes to the console for whoever is looking; the page says what a person can act on.
+    const err: unknown = config.status === "rejected" ? config.reason : (loaded as PromiseRejectedResult).reason;
     console.error(err);
     root.render(<BootFailure insecure={err instanceof InsecureApiOrigin} />);
-  },
-);
+    return;
+  }
+  root.render(
+    <StrictMode>
+      <App apiBaseUrl={config.value.apiBaseUrl} />
+    </StrictMode>,
+  );
+});
 
 /**
  * The page when the app cannot start (feedback states, F-051): a banner in the right tone, never bare text.
@@ -41,7 +44,7 @@ Promise.all([loadConfig(), words]).then(
  * Plain markup with the notice classes: no provider is mounted yet.
  */
 function BootFailure({ insecure }: { insecure: boolean }) {
-  const lang = pickLanguage(navigator.language);
+  const lang = i18n.language as Language;
   const Icon = insecure ? CircleX : WifiOff;
   return (
     <main lang={lang} className="min-h-dvh p-gutter text-fg">

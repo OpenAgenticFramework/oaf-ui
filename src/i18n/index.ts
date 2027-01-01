@@ -10,6 +10,10 @@
  * first render, so no screen ever paints a key; the app-wide instance's `changeLanguage` fetches the
  * new language before it switches, so the words change in one step. Both languages still keep the same
  * keys (`i18n.test.ts`), which is why the English fallback is never needed and may be absent.
+ *
+ * The page starts in the language last shown on this device (`KEPT_KEY`), and in the browser's only when
+ * there is none: a person whose saved language is not the browser's gets their own from the first paint,
+ * and the page fetches that one catalogue alone.
  */
 import i18next, { type Callback, type i18n as I18n, type TFunction } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
@@ -46,6 +50,26 @@ export function pickLanguage(locale: string | undefined): Language {
   return locale?.toLowerCase().startsWith("es") ? "es" : "en";
 }
 
+/** Where the language last shown on this device is kept, for the next page load to start in. */
+export const KEPT_KEY = "oaf.language";
+
+function keptLanguage(): Language | null {
+  try {
+    const kept = globalThis.localStorage?.getItem(KEPT_KEY);
+    return isLanguage(kept) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepLanguage(language: string): void {
+  try {
+    if (isLanguage(language)) globalThis.localStorage?.setItem(KEPT_KEY, language);
+  } catch {
+    // Storage refused (private mode): the next load starts in the browser's language.
+  }
+}
+
 let appWide: I18n | undefined;
 
 /**
@@ -71,22 +95,28 @@ export function createI18n(language: Language = pickLanguage(globalThis.navigato
  * The app-wide instance. Tests may create their own with `createI18n`, once the languages they use are
  * loaded (`test-setup.ts` loads both).
  */
-export const i18n = (appWide = createI18n(undefined, { isDefault: true }));
+export const i18n = (appWide = createI18n(keptLanguage() ?? undefined, { isDefault: true }));
 
 // Switching language fetches the new catalogue first, whoever asks for the switch. If the fetch fails the
-// page keeps the language it has, whole, rather than showing keys.
+// page keeps the language it has, whole, rather than showing keys, and the returned promise rejects so the
+// caller can say so. When a second switch is asked for while the first one's words load, the last one asked
+// for wins, whichever catalogue arrives first.
 const switchTo = i18n.changeLanguage.bind(i18n);
+let latestSwitch = 0;
 i18n.changeLanguage = async (language?: string, callback?: Callback): Promise<TFunction> => {
+  const call = ++latestSwitch;
   if (isLanguage(language)) {
     try {
       await loadLanguage(language);
     } catch (error) {
-      console.error(error);
-      return i18n.t;
+      callback?.(error, i18n.t);
+      throw error;
     }
+    if (call !== latestSwitch) return i18n.t;
   }
   return switchTo(language, callback);
 };
+i18n.on("languageChanged", keepLanguage);
 if (typeof document !== "undefined") {
   document.documentElement.lang = i18n.language;
   i18n.on("languageChanged", (lng) => {

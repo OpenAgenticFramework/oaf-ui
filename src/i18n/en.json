@@ -146,6 +146,7 @@
     "your_role_summary": "What you can do here",
     "loading": "Loading…",
     "switch_failed": "Could not switch workspace.",
+    "language_failed": "Could not change the language. Check your connection and try again.",
     "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",
     "set_up_two_factor": "Set it up, then switch again",
     "create_workspace": "Create workspace…",
