@@ -46,7 +46,7 @@ test("chat_target_is_published_or_draft_remembered_and_a_draft_message_is_one_li
   await openAgent(page, "Triage bot");
   await expect(target(page).getByRole("radio", { name: "Draft" })).toBeChecked();
 
-  // ⌘/Ctrl+Enter sends; the turn shows the run live until its answer.
+  // Enter (or ⌘/Ctrl+Enter) sends; the turn shows the run live until its answer.
   const box = page.getByRole("form", { name: "Message the Triage bot draft" }).getByLabel("Your message");
   await box.fill("Sort this request.");
   await box.press("ControlOrMeta+Enter");

@@ -225,7 +225,7 @@ other state block carries `hidden`. mock.js only switches between them.
 - [ ] Targets are ≥ 24 px (44 px on mobile, handled by the tokens if you use the components). Checkboxes,
       radios and switches are wrapped in their row label (`.oaf-check`, `.oaf-switch-row`), so the row is the
       hit area.
-- [ ] Shortcuts are shown where relevant (⌘K, ⌘⏎, Esc), with `aria-keyshortcuts`.
+- [ ] Shortcuts are shown where relevant (⌘K, ⌘⏎ on a page's main action, ⏎ to send in a chat box on desktop with ⇧⏎ for a new line (on a phone Return adds a line), Esc), with `aria-keyshortcuts`.
 - [ ] The page works at **390 px** with no horizontal overflow. R1 (`agent-use.html`) and C5 (`builder.html`)
       must be fully usable there, with a pending approval in the approval dock above the composer
       (`.oaf-approval-dock`). On the phone's sheet the request comes first (oaf-ui#326): its title, first lines

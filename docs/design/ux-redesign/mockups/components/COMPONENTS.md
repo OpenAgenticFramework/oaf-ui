@@ -333,7 +333,7 @@ agent has tools with `side_effect: external`, the card lists them under the effe
 The same component for Chat (to Published or to Draft) and the builder's assistant. v1.11: `[data-target="draft"]`
 gives the Draft composer its own frame (`--oaf-composer-border-draft`), never alone: its context says "To: Draft".
 `__input` (textarea, body size, grows to 8 lines),
-`__bar`: attach (`--ghost --icon`) · `__context` ("To: Published v3" / "To: Draft" / "Assistant") · `__hint` (`⌘⏎ Send`,
+`__bar`: attach (`--ghost --icon`) · `__context` ("To: Published v3" / "To: Draft" / "Assistant") · `__hint` (`⏎ Send · ⇧⏎ New line`,
 hidden on mobile) · send: `.oaf-btn.oaf-btn--icon.oaf-btn--sm.oaf-composer__send`, `aria-label="Send"`,
 ink-filled, **never `--primary`**, so the screen keeps one primary (Publish, Approve…). Wrap it in
 `.oaf-composer-dock` to keep it sticky at the bottom (with the ApprovalDock above it while a run waits).
@@ -347,7 +347,9 @@ ink-filled, **never `--primary`**, so the screen keeps one primary (Publish, App
 | structured input | the agent declares a schema, so the textarea is replaced by fields (`.oaf-field`) in the same frame |
 
 - **a11y:** a `<form>` with `aria-label="Message <agent>"` and a visually hidden label on the textarea.
-  ⌘/Ctrl+⏎ sends and ⏎ adds a new line, shown in the hint and in `aria-keyshortcuts`. After sending,
+  With a fine pointer and hover, ⏎ sends and ⇧⏎ adds a new line, shown in the hint and in `aria-keyshortcuts`;
+  on a phone or tablet (no physical keyboard) Return adds a line, the hint is not shown and the button sends. ⌘/Ctrl+⏎
+  sends everywhere. An ⏎ that confirms an IME composition belongs to the input method and never sends (oaf-ui#381). After sending,
   focus stays in the textarea.
 
 ## User message · `.oaf-msg-user` and Answer · `.oaf-answer`

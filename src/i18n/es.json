@@ -2349,6 +2349,7 @@
       "assistant": "Asistente",
       "message": "Escríbele al asistente",
       "send": "Enviar",
+      "send_hint": "Enter para enviar, Mayús+Enter para una línea nueva",
       "sending": "Enviando…",
       "empty": "Cuéntale al asistente qué quieres construir.",
       "read_only": "Estás leyendo la conversación de otra persona. Solo esa persona puede escribir en ella.",

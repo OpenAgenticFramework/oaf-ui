@@ -11,6 +11,9 @@ import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
 // Width queries answer for jsdom's own viewport (1024 px wide: the shell docks its drawer, no phone
 // sheet); every other query is false.
 function widthMatches(query: string): boolean {
+  // A desktop by default (a fine pointer with hover): plain Enter sends in a chat box. A test of a phone or
+  // tablet stubs this query as false.
+  if (query === "(hover: hover) and (pointer: fine)") return true;
   const min = /^\(min-width:\s*(\d+)px\)$/.exec(query);
   if (min) return window.innerWidth >= Number(min[1]);
   const max = /^\(max-width:\s*(\d+)px\)$/.exec(query);

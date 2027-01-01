@@ -975,11 +975,11 @@ const FLAGS = {
                     </section>
                     <form class="oaf-composer" aria-label="Message the assistant">
                       <label class="oaf-sr-only" for="${P}-msg">Message the assistant</label>
-                      <textarea class="oaf-composer__input" id="${P}-msg" rows="2" placeholder="Ask for a change: “send it on Fridays”, “also post it in the team channel”…" aria-keyshortcuts="Meta+Enter Control+Enter"></textarea>
+                      <textarea class="oaf-composer__input" id="${P}-msg" rows="2" placeholder="Ask for a change: “send it on Fridays”, “also post it in the team channel”…" aria-keyshortcuts="Enter Meta+Enter Control+Enter"></textarea>
                       <div class="oaf-composer__bar">
                         <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Attach file">${ic("paperclip")}</button>
                         <span class="oaf-composer__context">Assistant</span>
-                        <span class="oaf-composer__hint"><kbd class="oaf-kbd">⌘⏎</kbd> Send</span>
+                        <span class="oaf-composer__hint"><kbd class="oaf-kbd">⏎</kbd> Send · <kbd class="oaf-kbd">⇧⏎</kbd> New line</span>
                         <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Send" aria-disabled="true" aria-describedby="${P}-msg-why">${ic("arrow-up")}</button>
                         <span class="oaf-sr-only" id="${P}-msg-why">Write a message to send it.</span>
                       </div>
