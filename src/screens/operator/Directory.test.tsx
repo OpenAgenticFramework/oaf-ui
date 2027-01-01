@@ -163,17 +163,44 @@ test("the operator's own workspace offers neither, because the server refuses it
   expect(screen.getByText(/You cannot suspend the workspace you are working in/)).toBeVisible();
 });
 
-test("a refusal is said in the question, which stays open (oaf-ui#61)", async () => {
+test("when someone else suspended it first, the question closes and says so, and the row offers Reactivate (review of #438)", async () => {
   const fake = operator();
-  fake.failNext("POST", "/v1/operator/workspaces/ten_2/suspension", 409, "tenant.invalid_state");
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  await screen.findByText("Beta Labs");
+  const user = userEvent.setup();
+  await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
+  // Another operator suspends it while the question is open.
+  fake.tenants = { ...fake.tenants, mem_2: { ...fake.tenants.mem_2, state: "suspended" } };
+  await user.click(within(screen.getByRole("group", { name: "Suspend Beta Labs?" })).getByRole("button", { name: "Suspend" }));
+  expect(await screen.findByText("Beta Labs was already suspended or deleted by someone else, so nothing was changed. The list shows its state now.")).toBeVisible();
+  expect(screen.queryByRole("group", { name: "Suspend Beta Labs?" })).not.toBeInTheDocument();
+  expect(screen.queryByText("The workspace is not in a state that allows this.")).not.toBeInTheDocument();
+  await waitFor(() => expect(within(rowOf("Beta Labs")).getByRole("button", { name: "Reactivate Beta Labs" })).toHaveFocus());
+});
+
+test("any other refusal is said in the question, which stays open (oaf-ui#61)", async () => {
+  const fake = operator();
+  fake.failNext("POST", "/v1/operator/workspaces/ten_2/suspension", 403, "auth.forbidden");
   await renderSignedIn(fake, () => <Directory view="workspaces" />);
   await screen.findByText("Beta Labs");
   const user = userEvent.setup();
   await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
   const question = screen.getByRole("group", { name: "Suspend Beta Labs?" });
   await user.click(within(question).getByRole("button", { name: "Suspend" }));
-  expect(await within(question).findByText("The workspace is not in a state that allows this.")).toBeVisible();
+  expect(await within(question).findByText("You do not have permission to do this.")).toBeVisible();
   expect(screen.queryByText("Beta Labs is suspended.")).not.toBeInTheDocument();
+});
+
+test("a refused Reactivate is said above the table and the row keeps its button (review of #438)", async () => {
+  const fake = operator();
+  fake.tenants = { ...fake.tenants, mem_3: { ...fake.tenants.mem_3, state: "suspended" } };
+  fake.failNext("POST", "/v1/operator/workspaces/ten_3/reactivation", 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  const reactivate = await within(await waitFor(() => rowOf("New Co"))).findByRole("button", { name: "Reactivate New Co" });
+  await userEvent.setup().click(reactivate);
+  expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
+  expect(within(rowOf("New Co")).getByRole("button", { name: "Reactivate New Co" })).toBeEnabled();
+  expect(within(rowOf("New Co")).getByText("Suspended")).toBeVisible();
 });
 
 test("suspending reads in Spanish (oaf-ui#61)", async () => {

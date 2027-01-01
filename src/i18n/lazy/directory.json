@@ -58,12 +58,14 @@
         "cancel": "Cancel",
         "go": "Suspend",
         "done": "{name} is suspended.",
-        "note": "You cannot suspend the workspace you are working in. A workspace a publisher suspended can also be reactivated here."
+        "note": "You cannot suspend the workspace you are working in. A workspace a publisher suspended can also be reactivated here.",
+        "changed": "{name} was already suspended or deleted by someone else, so nothing was changed. The list shows its state now."
       },
       "reactivate": {
         "go": "Reactivate",
         "label": "Reactivate {name}",
-        "done": "{name} is active again."
+        "done": "{name} is active again.",
+        "changed": "{name} was no longer suspended, so nothing was changed. The list shows its state now."
       }
     }
   },
@@ -126,12 +128,14 @@
         "cancel": "Cancelar",
         "go": "Suspender",
         "done": "{name} quedó suspendido.",
-        "note": "No puedes suspender el espacio de trabajo en el que estás trabajando. Un espacio que suspendió un publicador también se puede reactivar aquí."
+        "note": "No puedes suspender el espacio de trabajo en el que estás trabajando. Un espacio que suspendió un publicador también se puede reactivar aquí.",
+        "changed": "Alguien más ya suspendió o eliminó {name}, así que no se cambió nada. La lista muestra su estado actual."
       },
       "reactivate": {
         "go": "Reactivar",
         "label": "Reactivar {name}",
-        "done": "{name} está activo de nuevo."
+        "done": "{name} está activo de nuevo.",
+        "changed": "{name} ya no estaba suspendido, así que no se cambió nada. La lista muestra su estado actual."
       }
     }
   }

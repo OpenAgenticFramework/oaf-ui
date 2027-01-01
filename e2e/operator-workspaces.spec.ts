@@ -76,7 +76,7 @@ test.describe("in Spanish on a 390 px phone (oaf-ui#61)", () => {
     const question = page.getByRole("group", { name: "¿Suspender Beta Labs?" });
     await expect(question).toContainText("Solo sus propietarios podrán seguir entrando");
     for (const control of [question.getByLabel("Motivo"), question.getByRole("button", { name: "Cancelar" }), question.getByRole("button", { name: "Suspender" })])
-      expect(Math.round((await control.boundingBox())!.height)).toBeGreaterThanOrEqual(32);
+      expect(Math.round((await control.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(await axe(page)).toEqual([]);
     await question.getByRole("button", { name: "Suspender" }).click();

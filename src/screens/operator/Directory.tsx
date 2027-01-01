@@ -17,7 +17,7 @@
  * it reaches past the first page. More rows load on request.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Search } from "lucide-react";
+import { CircleCheck, Info, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -26,7 +26,7 @@ import { useApi, useCurrentTenant } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
-import { Input } from "../../ds/components/input";
+import { Input, Textarea } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
@@ -161,7 +161,8 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState("");
+  /** What the last write did, or that the workspace had already changed under the question (`changed`). */
+  const [notice, setNotice] = useState<{ text: string; tone: "done" | "changed" } | null>(null);
   const [error, setError] = useState<{ id: string; body: ApiErrorBody } | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const focusOn = useRef<string | null>(null);
@@ -175,14 +176,22 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
   const change = async (w: WorkspaceEntry, suspend: boolean) => {
     setBusy(w.id);
     setError(null);
-    setNotice("");
+    setNotice(null);
     const params = { params: { path: { workspace_id: w.id } } };
     const { error: refused } = suspend
       ? await client.POST("/v1/operator/workspaces/{workspace_id}/suspension", { ...params, body: { reason: reason.trim() || null } })
       : await client.POST("/v1/operator/workspaces/{workspace_id}/reactivation", params);
-    if (refused) setError({ id: w.id, body: asErrorBody(refused) });
+    const body = refused ? asErrorBody(refused) : null;
+    if (body?.error.code === "tenant.invalid_state") {
+      // Someone else (another operator, a publisher) changed it first: the question no longer fits the row. Close it,
+      // say what happened and that the list now shows the state, and give the focus to the row's action for that state.
+      setNotice({ text: t(suspend ? "directory.suspend.changed" : "directory.reactivate.changed", { name: w.name }), tone: "changed" });
+      setAsking(null);
+      setReason("");
+      focusOn.current = w.id;
+    } else if (body) setError({ id: w.id, body });
     else {
-      setNotice(t(suspend ? "directory.suspend.done" : "directory.reactivate.done", { name: w.name }));
+      setNotice({ text: t(suspend ? "directory.suspend.done" : "directory.reactivate.done", { name: w.name }), tone: "done" });
       setAsking(null);
       setReason("");
       focusOn.current = w.id;
@@ -201,11 +210,11 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
 
   return (
     <>
-      <p role="status" className="oaf-plate inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden">
+      <p role="status" className={`oaf-plate inline-flex w-fit items-center gap-inline-xs text-sm empty:hidden ${notice?.tone === "changed" ? "text-fg" : "text-success"}`}>
         {notice && (
           <>
-            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
-            {notice}
+            {notice.tone === "done" ? <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" /> : <Info aria-hidden className="size-icon-sm shrink-0" />}
+            {notice.text}
           </>
         )}
       </p>
@@ -239,7 +248,7 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
               }}
               onAsk={() => {
                 setError(null);
-                setNotice("");
+                setNotice(null);
                 setAsking(w.id);
               }}
               onReason={setReason}
@@ -356,7 +365,7 @@ function WorkspaceRows({
                 <p className="text-sm text-fg-muted">{t("directory.suspend.body")}</p>
               </div>
               <Field label={t("directory.suspend.reason")} mark={t("directory.suspend.optional")} description={t("directory.suspend.reason_hint", { max: REASON_MAX })}>
-                {(p) => <Input {...p} maxLength={REASON_MAX} autoComplete="off" value={reason} onChange={(e) => onReason(e.target.value)} />}
+                {(p) => <Textarea {...p} rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => onReason(e.target.value)} />}
               </Field>
               {error && <ApiErrorMessage error={error} />}
               <div className="flex flex-wrap justify-end gap-inline-sm">

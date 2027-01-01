@@ -5084,8 +5084,12 @@ export class FakeApi {
    */
   private setWorkspaceSuspended(id: string, suspend: boolean, req: RecordedRequest): Response {
     const reason = (req.body as { reason?: unknown } | undefined)?.reason;
-    if (suspend && reason !== undefined && reason !== null && (typeof reason !== "string" || reason.length > 500))
+    // Characters, as pydantic counts them, not UTF-16 units.
+    if (suspend && reason !== undefined && reason !== null && (typeof reason !== "string" || [...reason].length > 500))
       return errorResponse(422, "request.validation", {}, { field: "reason" });
+    // oaf-api parses the id with `to_uuid(id, "ten")` (`_target`): anything without the `ten_` prefix, a plain UUID
+    // included, is `tenant.not_found`.
+    if (!id.startsWith("ten_")) return errorResponse(404, "tenant.not_found");
     const entry = Object.entries(this.tenants).find(([, t]) => t.id === id);
     if (entry && entry[0] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
     if (!entry) return errorResponse(404, "tenant.not_found");
