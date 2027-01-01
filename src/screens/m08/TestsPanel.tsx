@@ -52,6 +52,7 @@ import { useT } from "../../i18n";
 import type { Assertion } from "../m06/agentTests";
 import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, type AssertionDraft } from "../m06/AssertionEditor";
 import { SELECT_CLASS } from "./selectClass";
+import { holderOf, LOCK_CODES } from "./editLock";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest, type WorkflowTestResult } from "./samples";
 import { revisionTag, TEST_REREAD_MS, testGateOf, workflowKey, type Workflow } from "./workflows";
@@ -568,6 +569,8 @@ export function PublishWithTests({
   graph = workflow.graph as unknown as WorkflowGraph,
   beforeAsk,
   onDismiss,
+  onLockLost,
+  onAsk,
 }: {
   workflow: Workflow;
   sync: DraftSync;
@@ -592,6 +595,14 @@ export function PublishWithTests({
   beforeAsk?: () => Promise<boolean>;
   /** The publish step was closed without publishing (Cancel, Esc, close): the page gives back what `beforeAsk` took. */
   onDismiss?: () => void;
+  /**
+   * The service refused the publish because this person no longer holds the edit lock (it lapsed, or somebody else
+   * took it; oaf-ui#55). The step closes and the page says what happened and what to do, in its lost-lock state:
+   * `holder` is who holds it now (`null` when nobody does). Without it the refusal is shown like any other.
+   */
+  onLockLost?: (code: string, holder: string | null) => void;
+  /** The publish step opens (after `beforeAsk`): the page drops what it said about an earlier refusal. */
+  onAsk?: () => void;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -617,6 +628,8 @@ export function PublishWithTests({
       if (!go) return;
     }
     askingNow.current = true;
+    lockRefused.current = false;
+    onAsk?.();
     setError(null);
     setFailing(gate !== null || gated);
     setAsking(true);
@@ -633,6 +646,8 @@ export function PublishWithTests({
   // Radix reports the step's focus trap letting go on any unmount, also the one StrictMode plays while it is
   // open: the focus is only given back once the step was really closed (set where it opens and closes).
   const askingNow = useRef(false);
+  // The step closed because the lock was refused: the page puts the focus on what it says, not back on Publish.
+  const lockRefused = useRef(false);
   // Publishing leaves nothing to publish, so the page may take this away while its button has the focus:
   // the focus goes to the page's heading then, not to the body (review P2-1). A layout effect: its cleanup
   // runs while the button is still in the page, so whether it had the focus can be read.
@@ -675,6 +690,16 @@ export function PublishWithTests({
     },
     onError: (thrown) => {
       const body = asErrorBody(thrown);
+      if (onLockLost && LOCK_CODES.has(body.error.code)) {
+        // Not an error of this panel's: the step goes, and the page (which owns the lock) takes it from here.
+        askingNow.current = false;
+        lockRefused.current = true;
+        setAsking(false);
+        setFailing(false);
+        setGated(false);
+        onLockLost(body.error.code, holderOf(body));
+        return;
+      }
       if (body.error.code === "workflow.tests_failed") setFailing(true);
       if (body.error.code === "workflow.test_not_passed") {
         // The reason the step asks for says why; the refusal itself is not shown as an error too.
@@ -744,7 +769,7 @@ export function PublishWithTests({
           onConfirm={() => publish.mutate(null)}
           onOverride={(reason) => publish.mutate(reason)}
           onClose={close}
-          onClosed={() => !askingNow.current && returnFocus(publishButton.current)}
+          onClosed={() => !askingNow.current && !lockRefused.current && returnFocus(publishButton.current)}
         />
       )}
       {blocked && (

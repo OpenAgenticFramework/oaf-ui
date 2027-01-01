@@ -256,3 +256,109 @@ test("on the canvas the step's meta is its description, so Agent not published i
   expect(node.getAttribute("aria-describedby")).toMatch(/^react-flow__node-desc-/);
   expect(document.getElementById(node.getAttribute("aria-describedby")!.split(" ")[0])).not.toBeNull();
 });
+
+/** A draft open for editing, with the lock renewing slowly so the page only learns it lapsed from the publish itself. */
+async function editingDraft(fake: FakeApi) {
+  fake.me.role = "owner";
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+  const wf = fake.workflows.draft("Order sync", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
+  await heading();
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  return wf;
+}
+
+/** The focus is on the notice, and stays there: nothing that closes the step takes it back (oaf-ui#55, review P1-1). */
+async function noticeHasFocus() {
+  const notice = await screen.findByTestId("publish-lock-lost");
+  await waitFor(() => expect(notice).toHaveFocus());
+  // The dialog's own close and the page's fallbacks run a turn later: they must leave it alone.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(notice).toHaveFocus();
+  return notice;
+}
+
+async function confirmPublish(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await waitFor(headPublish));
+  const step = await screen.findByRole("dialog", { name: "Publish Order sync" });
+  await user.click(within(step).getByRole("button", { name: "Publish" }));
+}
+
+test("a publish refused because the lock lapsed closes the step and says what happened, instead of 'Something went wrong' (oaf-ui#55)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = await editingDraft(fake);
+  // The lease ran out while the editor sat open: nobody holds the lock, and the service refuses the publish.
+  fake.workflows.locks.delete(wf.id);
+  fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => errorResponse(409, "workflow.lock_not_held"));
+  await confirmPublish(user);
+
+  const notice = await noticeHasFocus();
+  expect(notice).toHaveTextContent("Nothing was published: your editing session ended.");
+  expect(notice).toHaveAttribute("role", "alert");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  expect(screen.queryByText("Open the workflow for editing first.")).toBeNull();
+  // Nobody holds it: never a "someone is editing" line.
+  expect(screen.queryByTestId("workflow-lock")).toBeNull();
+
+  // The Edit tab takes the lock again by itself; the notice stays, so the person knows the publish did not happen.
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id), { timeout: 5_000 });
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  expect(screen.getByTestId("publish-lock-lost")).toHaveTextContent("You are editing again. Publish once more.");
+
+  // Publishing again drops the notice and sends the request.
+  fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => errorResponse(409, "workflow.reference_not_published"));
+  await confirmPublish(user);
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST")).toHaveLength(2));
+  expect(screen.queryByTestId("publish-lock-lost")).toBeNull();
+});
+
+test("a publish refused for a lapsed lock outside Edit offers Edit again, which takes the lock (oaf-ui#55)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = publishedWithChanges(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
+  await heading();
+  fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => {
+    // The lease lapsed between the take and the publish.
+    fake.workflows.locks.delete(wf.id);
+    return errorResponse(409, "workflow.lock_not_held");
+  });
+  await user.click(await waitFor(headPublish));
+  const step = await screen.findByRole("dialog", { name: "Publish Order sync" });
+  await user.click(within(step).getByRole("button", { name: "Publish" }));
+
+  const notice = await noticeHasFocus();
+  expect(notice).toHaveTextContent("Nothing was published: your editing session ended.");
+  expect(notice).toHaveTextContent("Choose Edit again, then publish.");
+  expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  expect(screen.queryByTestId("workflow-lock")).toBeNull();
+  expect(screen.getByRole("tab", { name: "Run", selected: true })).toBeVisible();
+  // Nothing holds the lock yet: Edit again goes to the Edit tab, which takes it and is the one to give it back.
+  expect(fake.workflows.locks.get(wf.id)).toBeUndefined();
+  await user.click(within(notice).getByRole("button", { name: "Edit again" }));
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Edit", selected: true })).toBeVisible());
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id);
+  expect(screen.getByTestId("publish-lock-lost")).toHaveTextContent("You are editing again. Publish once more.");
+  // The focus stays on the notice, which is still there.
+  expect(screen.getByTestId("publish-lock-lost")).toHaveFocus();
+});
+
+test("a publish refused because somebody else took the lock says so and names who (oaf-ui#55)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = await editingDraft(fake);
+  fake.workflows.plantLock(wf.id, "usr_2");
+  fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => errorResponse(409, "workflow.locked", {}, { holder: "usr_2" }));
+  await confirmPublish(user);
+
+  const notice = await noticeHasFocus();
+  expect(notice).toHaveTextContent("Nothing was published: someone else started editing.");
+  expect(notice).toHaveTextContent("Publish once they are done.");
+  expect(within(notice).queryByRole("button", { name: "Edit again" })).toBeNull();
+  await waitFor(() => expect(screen.getByTestId("workflow-lock")).toHaveTextContent("Bruno Díaz is editing"), { timeout: 5_000 });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/Something went wrong/)).toBeNull();
+});

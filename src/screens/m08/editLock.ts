@@ -59,7 +59,8 @@ export interface WorkflowEditLock {
   state: LockState;
   /** Bumped each time this person starts holding the lock: a new edit session, read fresh. */
   session: number;
-  lost(holder: string | null): void;
+  /** The lock is no longer this person's: `free` when the service said nobody holds it (it lapsed), else the holder. */
+  lost(holder: string | null, free?: boolean): void;
   /** Takes the lock; `true` once this person holds it, `false` when it was refused (somebody else got it first). */
   edit(): Promise<boolean>;
   /**
@@ -108,7 +109,7 @@ async function released(workflowId: string): Promise<void> {
   clearTimeout(timer);
 }
 
-const holderOf = (error: ApiErrorBody): string | null => {
+export const holderOf = (error: ApiErrorBody): string | null => {
   const holder = error.error.details?.holder;
   return typeof holder === "string" ? holder : null;
 };
@@ -266,10 +267,10 @@ export function useWorkflowEditLock(
     return () => clearInterval(timer);
   }, [readOnly, client, workflowId, pollMs, store]);
 
-  const lost = useCallback((holder: string | null) => {
+  const lost = useCallback((holder: string | null, free?: boolean) => {
     generation.current += 1;
     readInFull.current = true;
-    setState({ kind: "read_only", holder, error: null });
+    setState({ kind: "read_only", holder, error: null, ...(free === undefined ? {} : { free }) });
   }, []);
 
   const edit = useCallback(async () => {
