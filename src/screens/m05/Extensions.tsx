@@ -16,17 +16,14 @@ import { Disclosure } from "../../ds/patterns/Disclosure";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
-import { PACKAGES_KEY, PAGE, readAll } from "./data";
+import { extensionPackagesQuery } from "./data";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 
 export default function Extensions() {
   const t = useT();
   const client = useApi();
-  const packages = useSuspenseQuery({
-    queryKey: PACKAGES_KEY,
-    queryFn: () => readAll((cursor) => client.GET("/v1/extension-packages", { params: { query: { limit: PAGE, cursor } } })),
-  }).data;
+  const packages = useSuspenseQuery(extensionPackagesQuery(client)).data.items;
   return (
     <>
       <SectionHead title={t("connections.section.extensions")} intro={t("connections.extensions.body")} />
