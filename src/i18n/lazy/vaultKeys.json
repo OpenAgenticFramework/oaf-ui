@@ -86,7 +86,9 @@
         "rotation_wait_unread": "Whether a rotation is running cannot be read right now.",
         "no_active": "There is no active key.",
         "rotated_master_unnamed": "The master key is rotated. Back up the new key below.",
-        "backup_no_file": "This server cannot hand out a backup file of {key}. On a server whose master key lives in a key service, the key never leaves it, so there is no file to keep."
+        "backup_no_file": "This server cannot hand out a backup file of {key}. On a server whose master key lives in a key service, the key never leaves it, so there is no file to keep.",
+        "damaged_so_far_one": "{n} secret could not be re-encrypted so far. The rotation carries on with the rest.",
+        "damaged_so_far_other": "{n} secrets could not be re-encrypted so far. The rotation carries on with the rest."
       }
     }
   },
@@ -177,7 +179,9 @@
         "rotation_wait_unread": "Ahora no se puede saber si hay una rotación en curso.",
         "no_active": "No hay una clave activa.",
         "rotated_master_unnamed": "La clave maestra quedó rotada. Respalda la clave nueva abajo.",
-        "backup_no_file": "Este servidor no puede entregar un archivo de respaldo de {key}. En un servidor cuya clave maestra vive en un servicio de claves, la clave nunca sale de él, así que no hay archivo que guardar."
+        "backup_no_file": "Este servidor no puede entregar un archivo de respaldo de {key}. En un servidor cuya clave maestra vive en un servicio de claves, la clave nunca sale de él, así que no hay archivo que guardar.",
+        "damaged_so_far_one": "Hasta ahora {n} secreto no se pudo volver a cifrar. La rotación sigue con el resto.",
+        "damaged_so_far_other": "Hasta ahora {n} secretos no se pudieron volver a cifrar. La rotación sigue con el resto."
       }
     }
   }

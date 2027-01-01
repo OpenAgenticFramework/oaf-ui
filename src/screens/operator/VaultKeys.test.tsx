@@ -8,7 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import OperatorConsole from "./OperatorConsole";
-import { refusalWords } from "./VaultKeys";
+import { passStopped, refusalWords } from "./VaultKeys";
 
 afterEach(async () => {
   await act(() => i18n.changeLanguage("en"));
@@ -274,4 +274,53 @@ test("with no active key both rotations say why they cannot be used (review-443 
   await open(fake);
   for (const name of ["Rotate master key…", "Rotate installation key"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   expect(screen.getAllByText("There is no active key.")).toHaveLength(2);
+});
+
+test("damage found while the pass runs is a note, and the rows left keep being read (review-443b P2-1)", async () => {
+  const { fake, keys } = operatorFake();
+  fake.rotationStep = 1000;
+  // oaf-api's shape mid-pass: the live stats count a damaged row while most rows are still to do (`rotation.py`).
+  fake.masterRotation = { retired: keys.retired, rows_left: 4100, started_at: "2026-12-31T09:00:00.000Z", damaged_rows: 1 };
+  await open(fake);
+  const health = screen.getByRole("region", { name: "Health" });
+  expect(await within(health).findByText("Re-encrypting: 3,100 secrets left")).toBeVisible();
+  expect(within(health).queryByText(/Stopped/)).not.toBeInTheDocument();
+  expect(screen.getByTestId("damaged-so-far")).toHaveTextContent("1 secret could not be re-encrypted so far. The rotation carries on with the rest.");
+  expect(screen.getByText(/carries on in the background/)).toBeVisible();
+  // Still read every few seconds: the count goes down.
+  expect(await within(health).findByText("Re-encrypting: 2,100 secrets left", {}, { timeout: 5000 })).toBeVisible();
+}, 10_000);
+
+test("a pass has stopped only when every row left is a damaged one", () => {
+  const at = "2026-12-31T09:00:00.000Z";
+  expect(passStopped({ kind: "master", rows_left: 2000, damaged_rows: 1, started_at: at })).toBe(false);
+  expect(passStopped({ kind: "master", rows_left: 2000, damaged_rows: 0, started_at: at })).toBe(false);
+  expect(passStopped({ kind: "master", rows_left: 3, damaged_rows: 3, started_at: at })).toBe(true);
+});
+
+test("a key rotated by another session is not called a key service's: the page shows the new key (review-443b P3-1)", async () => {
+  const { fake, keys } = operatorFake({ backupConfirmed: false });
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Back up new key" }));
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "a long backup passphrase");
+  // Another operator session rotates meanwhile: this key is retired, so its download is `vault.key_not_found`.
+  const old = fake.masterKeys.find((k) => k.key_id === keys.active)!;
+  Object.assign(old, { state: "retired", retired_at: "2027-01-01T09:00:00.000Z" });
+  fake.masterKeys.push({ key_id: "mk-0000000000ff", state: "active", backup_confirmed_at: null, retired_at: null });
+  await user.click(screen.getByRole("button", { name: "Download backup" }));
+  expect(await screen.findByTestId("backup-needed")).toHaveTextContent("Back up mk-0000000000ff now");
+  expect(screen.queryByTestId("backup-no-file")).not.toBeInTheDocument();
+  expect(screen.getByTestId("master-key-mk-0000000000ff")).toBeInTheDocument();
+});
+
+test("the no-file words take the focus from the Download button they replace (review-443b P3-1)", async () => {
+  const { fake, keys } = operatorFake({ backupConfirmed: false });
+  fake.failNext("POST", `/v1/operator/vault/master-keys/${keys.active}/sealed-backup`, 404, "vault.key_not_found");
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Back up new key" }));
+  await user.type(screen.getByLabelText("Passphrase for the backup"), "a long backup passphrase");
+  await user.click(screen.getByRole("button", { name: "Download backup" }));
+  const words = await screen.findByTestId("backup-no-file");
+  expect(words).toHaveAttribute("role", "status");
+  await waitFor(() => expect(words).toHaveFocus());
 });

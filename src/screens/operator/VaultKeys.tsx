@@ -59,6 +59,15 @@ export const ROTATION_KEY = ["operator", "vault", "rotation"] as const;
 /** How often the master rotation's progress is read again while rows are left. */
 export const ROTATION_POLL_MS = 3000;
 
+/**
+ * Whether the pass has ended with only damaged rows left. oaf-api counts damaged rows **while** a pass runs (they are
+ * the live stats of that pass, `rotation.py`), so damage alone does not mean it stopped: only when every row still on
+ * the old key is a damaged one has the pass nothing more it can do.
+ */
+export function passStopped(progress: Rotation): boolean {
+  return progress.damaged_rows > 0 && progress.rows_left <= progress.damaged_rows;
+}
+
 /** The refusal words this screen has text for; any other is shown as the server sent it. */
 const FAILING = ["zero_rows", "new_backup_confirmed", "retention_elapsed", "grace_elapsed", "new_key_usable"] as const;
 
@@ -83,8 +92,8 @@ export default function VaultKeys() {
       if (error) throw error;
       return data ?? null;
     },
-    // A pass that left damaged rows has ended: they stay on the old key until repaired, so reading again changes nothing.
-    refetchInterval: (query) => (query.state.data && query.state.data.damaged_rows === 0 ? ROTATION_POLL_MS : false),
+    // Read again while rows are left, until only damaged rows are: those stay on the old key until repaired.
+    refetchInterval: (query) => (query.state.data && !passStopped(query.state.data) ? ROTATION_POLL_MS : false),
   });
   /** The row count a rotation started on this page began with: the bar's total. */
   const [startRows, setStartRows] = useState<number | null>(null);
@@ -194,7 +203,9 @@ function Keys({
   // Newest first: the active key on top, then the retired ones, the destroyed at the end (the server lists oldest first).
   const keys = [...status.master_keys].reverse();
   const retiredOld = new Set(status.health.retired_backups_to_destroy);
-  const damaged = running !== null && running.damaged_rows > 0;
+  const damaged = running !== null && passStopped(running);
+  /** Rows the running pass could not re-encrypt so far; it carries on with the rest. */
+  const damagedSoFar = running !== null && !damaged ? running.damaged_rows : 0;
   const count = (n: number) => ({ count: n, n: number.format(n) });
   /** Why Rotate master key cannot be used now, or `undefined` when it can. */
   const rotateBlocked = !active
@@ -265,6 +276,12 @@ function Keys({
           </h3>
           <p className="text-sm text-fg-muted">{damaged ? t("operator.keys.damaged_body", count(running.damaged_rows)) : t("operator.keys.rotating_body", count(running.rows_left))}</p>
           {!damaged && startRows !== null && startRows > 0 && <RowsBar left={running.rows_left} total={startRows} label={t("operator.keys.rotation")} />}
+          {damagedSoFar > 0 && (
+            <p data-testid="damaged-so-far" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+              <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+              {t("operator.keys.damaged_so_far", count(damagedSoFar))}
+            </p>
+          )}
         </section>
       )}
       {/* One backup, always at this place in the page and keyed by the key it backs up: a rotation ending while the
@@ -328,7 +345,7 @@ function Keys({
 }
 
 /** Long labels wrap inside the button rather than push the page wider at 200 % text. */
-const WRAP = "h-auto min-h-control-md max-w-full whitespace-normal py-2 text-start";
+const WRAP = "h-auto min-h-control-md max-w-full whitespace-normal py-2 text-start hyphens-auto [overflow-wrap:anywhere]";
 
 function HealthRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -553,6 +570,7 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
   const [changedSinceDownload, setChangedSinceDownload] = useState(false);
   /** The server has no file to hand out for this key (a key service holds it): the form gives way to why. */
   const [noFile, setNoFile] = useState(false);
+  const noFileRef = useRef<HTMLParagraphElement>(null);
   const [acting, setActing] = useState<"download" | "confirm" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
@@ -571,12 +589,27 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
       setChangedSinceDownload(false);
     } catch (thrown) {
       const body = asErrorBody(thrown);
-      // The active key exists, so "not found" here means the server cannot export it: on a key service the key never
-      // leaves it (oaf-api `lifecycle.py`). The API has no field that says so before the attempt.
-      if (body.error.code === "vault.key_not_found") setNoFile(true);
-      else setError(body);
+      if (body.error.code === "vault.key_not_found" && (await stillActive())) {
+        // Still the active key, so "not found" means the server cannot export it: on a key service the key never leaves
+        // it (oaf-api `lifecycle.py`). The API has no field that says so before the attempt.
+        setNoFile(true);
+        requestAnimationFrame(() => noFileRef.current?.focus());
+      } else if (body.error.code !== "vault.key_not_found") setError(body);
+      // Otherwise the key is no longer active (another session rotated it): the vault just read is on the page, and
+      // this form gives way to the one for the new key.
     } finally {
       setActing(null);
+    }
+  };
+  /** Reads the vault again, puts it on the page, and says whether this form's key is still the active one. */
+  const stillActive = async (): Promise<boolean> => {
+    try {
+      const { data } = await client.GET("/v1/operator/vault");
+      if (!data) return false;
+      queryClient.setQueryData(VAULT_KEY, data);
+      return data.master_keys.some((k) => k.key_id === keyId && k.state === "active");
+    } catch {
+      return false;
     }
   };
   const confirm = async (file: File) => {
@@ -614,7 +647,12 @@ function Backup({ keyId, afterRotation, onConfirmed }: { keyId: string; afterRot
         )
       }
     >
-      {open && noFile && <p data-testid="backup-no-file">{t("operator.keys.backup_no_file", { key: keyId })}</p>}
+      {/* The Download button it replaces had the focus: the focus moves to the words, which are read out. */}
+      {open && noFile && (
+        <p ref={noFileRef} role="status" tabIndex={-1} data-testid="backup-no-file" className="outline-none">
+          {t("operator.keys.backup_no_file", { key: keyId })}
+        </p>
+      )}
       {open && !noFile && (
         <div className="grid gap-stack-sm">
           <Form

@@ -133,7 +133,7 @@ test("at 200 % text on a 640 px screen, Health stacks its answers and the rotati
 
 test("a rotation whose pass left damaged rows says so, and axe is clean (review-443 P2-1)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await visitKeys(page, "&theme=dark&vault&vault_rotating&vault_damaged");
+  await visitKeys(page, "&theme=dark&vault&vault_rotating&vault_damaged=stopped");
   await expect(page.getByRole("region", { name: "Health" })).toContainText("Stopped: 3 secrets could not be re-encrypted");
   await expect(page.getByText("Secrets are still on the old key. Rotate again once they are repaired.")).toBeVisible();
   await settled(page);
@@ -155,7 +155,8 @@ test.describe("in Spanish on a 390 px phone (oaf-ui#61)", () => {
     const dialog = page.getByRole("dialog", { name: `¿Destruir la clave ${RETIRED}?` });
     await dialog.getByRole("button", { name: "Destruir clave" }).click();
     await expect(dialog.getByTestId("destroy-refused")).toContainText("Todavía no se puede destruir esta clave antigua.");
-    await expect(dialog.getByRole("button", { name: "Entendido" })).toBeFocused();
+    // The focus moves a frame after the refusal is drawn; give it room on a loaded runner (review-443b P3-3).
+    await expect(dialog.getByRole("button", { name: "Entendido" })).toBeFocused({ timeout: 10_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(await axe(page)).toEqual([]);
   });
