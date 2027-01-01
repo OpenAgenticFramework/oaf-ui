@@ -127,7 +127,21 @@ export function useTurns(conversationId: string, keepPolling: (turns: readonly T
 /** The text a person reads in a stored message: its text parts, joined. */
 export function textOf(turn: Turn): string {
   const text = turn.message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-  return turn.message.role === "user" ? messageText(text) : text;
+  if (turn.message.role === "user") return messageText(text);
+  // A reply that is only a tool call's arguments says nothing to the person (oaf-ui#379).
+  return rawCallOf(turn) === null ? text : "";
+}
+
+/**
+ * **A reply that is only the arguments of a tool call** (oaf-ui#379). A small model sometimes writes
+ * the call it means to make as its message, and the chat drew that JSON as the assistant's words.
+ * These are the objects when the assistant's whole text is one or more JSON objects and nothing
+ * else, else `null`. The chat folds them into its tool-call line, behind "show details", and counts
+ * the turn as saying nothing.
+ */
+export function rawCallOf(turn: Turn): Record<string, unknown>[] | null {
+  if (turn.message.role !== "assistant") return null;
+  return jsonObjects(turn.message.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim());
 }
 
 /**
@@ -184,6 +198,15 @@ export function approvalRulesOf(events: readonly { type: string; payload?: unkno
     if (typeof payload.pending_action_id === "string" && typeof payload.approval === "string") rules.set(payload.pending_action_id, payload.approval);
   }
   return rules;
+}
+
+/**
+ * **A reply that meant to make a call and made none** (oaf-ui#379): `rawCallOf`'s objects, when the
+ * turn holds no real tool call. With one, the turn did something and the same arguments written
+ * as text add nothing.
+ */
+export function rawRequestOf(turn: Turn): Record<string, unknown>[] | null {
+  return turn.message.parts.some((p) => p.type === "tool_call") ? null : rawCallOf(turn);
 }
 
 /** `text` as one or more JSON objects written back to back, or `null` when it is anything else. */

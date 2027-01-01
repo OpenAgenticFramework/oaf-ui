@@ -43,6 +43,7 @@ import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { useT } from "../../i18n";
 import { HomeStart } from "./HomeStart";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
+import { NoReply } from "./AssistantChat";
 import { AssistantWorking } from "./AssistantWorking";
 import SkipLink from "./SkipLink";
 import {
@@ -50,6 +51,7 @@ import {
   MAX_QUESTIONS,
   PROFILE_KEY,
   isSpoken,
+  rawRequestOf,
   textOf,
   turnsKey,
   isStored,
@@ -85,6 +87,11 @@ export interface WizardView {
   questions: number;
   /** The last thing shown is a question waiting for its answer. */
   awaitingAnswer: boolean;
+  /**
+   * The turn ended on a request written as text and nothing after it, with no question waiting
+   * (oaf-ui#379): the assistant did not reply, and no question will come. The chat's rule.
+   */
+  noReply: boolean;
   /** The fifth question has been answered: nothing more is asked, the profile save is awaited. */
   finished: boolean;
   /** The wizard is over: the profile says completed or skipped. */
@@ -113,10 +120,14 @@ export function wizardView(turns: readonly Turn[], profile: Pick<OnboardingProfi
     }
   }
   const last = shown[shown.length - 1];
+  const awaitingAnswer = !fifthAnswered && last !== undefined && last.message.role === "assistant";
+  // The last thing said by either side, spoken or not: a JSON-only reply is not spoken, so it is not in `shown`.
+  const latest = [...turns].filter((turn) => turn.message.role === "user" || turn.message.role === "assistant").sort((a, b) => a.seq - b.seq).at(-1);
   return {
     shown,
     questions,
-    awaitingAnswer: !fifthAnswered && last !== undefined && last.message.role === "assistant",
+    awaitingAnswer,
+    noReply: !fifthAnswered && !awaitingAnswer && latest !== undefined && rawRequestOf(latest) !== null,
     finished: fifthAnswered,
     done: profile.completed || profile.skipped,
   };
@@ -240,7 +251,7 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
     // An answer the service accepted is read back before anything else is decided from the turns.
     if (!isStored(held, sentAfter)) return true;
     const v = wizardView(held ?? [], { completed: false, skipped: false });
-    return !v.finished && !v.awaitingAnswer;
+    return !v.finished && !v.awaitingAnswer && !v.noReply;
   });
   const stored = isStored(turns.data, sentAfter);
   // The profile is read again while the wizard is on screen, so a completion the onboarding tool
@@ -249,7 +260,12 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
   const profile = profileQuery.data;
   const view = wizardView(turns.data ?? [], profile);
   const saveTimedOut = view.finished && !view.done && profileQuery.dataUpdatedAt > profileUntil;
-  const slow = !view.finished && !view.awaitingAnswer && turns.dataUpdatedAt > turnsUntil;
+  // Only once the person's last answer is stored: until then the reply is still due.
+  const noReply = view.noReply && stored;
+  const slow = !view.finished && !view.awaitingAnswer && !noReply && turns.dataUpdatedAt > turnsUntil;
+  // The person's last answer, for Retry: what they wrote, in the envelope the run stored it as.
+  const lastAnswer = [...(turns.data ?? [])].filter((turn) => turn.message.role === "user").sort((a, b) => b.seq - a.seq).map(textOf).find((said) => said.trim() !== "") ?? "";
+  const historyRef = useRef<HTMLOListElement>(null);
   // Read while the wizard waits on the run, under the turns' bound: a closed one is a run that ended.
   const end = useConversationEnd(conversation, (readAt) => readAt <= Math.max(turnsUntil, profileUntil));
   const phase: WizardPhase = view.done || saveTimedOut ? "done" : "ask";
@@ -271,9 +287,10 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
       <AssistantWorking gerund={false}>{t("assistant.onboarding.saving")}</AssistantWorking>
     );
 
-  const send = async () => {
-    const text = answer.trim();
-    if (text === "" || busy) return;
+  /** Whether the answer was taken; a refusal, or nothing to send, is `false`. */
+  const send = async (said = answer): Promise<boolean> => {
+    const text = said.trim();
+    if (text === "" || busy) return false;
     setBusy(true);
     setError(null);
     // Read before sending: the baseline is what the screen held when the answer left.
@@ -289,8 +306,10 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
       setTurnsUntil(Date.now() + WIZARD_WAIT.turnsMs);
       setProfileUntil(Date.now() + WIZARD_WAIT.profileMs);
       await Promise.all([queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) }), queryClient.invalidateQueries({ queryKey: PROFILE_KEY })]);
+      return true;
     } catch (thrown) {
       setError(asErrorBody(thrown));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -304,7 +323,11 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
         </p>
       )}
       {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
-      <ol aria-label={t("assistant.chat.history")} className="grid gap-3">
+      {/* Always present, so the words are announced as they appear (the chat's pattern). */}
+      <span role="status" data-testid="wizard-status" className="sr-only">
+        {noReply ? t("assistant.chat.no_reply") : ""}
+      </span>
+      <ol ref={historyRef} tabIndex={-1} aria-label={t("assistant.chat.history")} className="grid gap-3 focus:outline-none">
         {view.shown.map((turn) => (
           <li key={turn.seq} data-role={turn.message.role} className={turn.message.role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
             <span className="text-xs font-medium text-fg-muted">{turn.message.role === "user" ? t("assistant.chat.you") : t("assistant.chat.assistant")}</span>
@@ -317,8 +340,18 @@ function Questions({ conversation, onRestart, onPhase }: { conversation: Convers
             )}
           </li>
         ))}
+        {noReply && (
+          // The chat's line and rule. Retry sends the last answer again; with none to send (the first question never
+          // came) the way on is a new conversation. Focus goes to the conversation: this line goes away with it.
+          <NoReply
+            onRetry={lastAnswer === "" ? null : () => void send(lastAnswer).then((taken) => taken && historyRef.current?.focus())}
+            busy={busy}
+          >
+            {lastAnswer === "" && <Button variant="secondary" size="sm" onClick={onRestart}>{t("assistant.stopped.restart")}</Button>}
+          </NoReply>
+        )}
       </ol>
-      {(!view.awaitingAnswer || !stored) && !slow && (
+      {(!view.awaitingAnswer || !stored) && !slow && !noReply && (
         // The one look for the assistant at work (gerund and dots), as in the chat and the builders.
         <AssistantWorking />
       )}

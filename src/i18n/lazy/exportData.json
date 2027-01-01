@@ -1,0 +1,78 @@
+{
+  "en": {
+    "exportData": {
+      "title": "Export data",
+      "intro": "Download a copy of this workspace as a file, to keep or to take to another system. Only the owner can do this.",
+      "includes": "What it includes",
+      "include": {
+        "settings": "The settings: name, kind and language",
+        "people": "Each person: name, email, language and role",
+        "definitions": "Agents and workflows, with their published versions and the draft",
+        "runs": "Runs; summary-only runs without their input or output"
+      },
+      "leaves_out": "What it leaves out",
+      "leave_out": {
+        "secrets": "Connection keys and secrets: only their id",
+        "teams": "Teams, shares and API keys",
+        "files": "Uploaded files"
+      },
+      "format": "A JSON Lines file (.jsonl), one object per line, up to 256 MB. OAF cannot import it yet.",
+      "prepare": "Prepare export",
+      "preparing": "Starting…",
+      "running_title": "Preparing the export",
+      "running_body": "You can leave this page: it carries on on the server and you will find it here when you come back to this browser.",
+      "started_at": "Started {when}",
+      "done_title": "The export is ready",
+      "done_note": "It holds every person's email. Keep it where only the right people can see it.",
+      "download": "Download (.jsonl)",
+      "downloading": "Getting the link…",
+      "link_refused": "The download link points somewhere other than OAF, so it was not opened. Trying again will not help: tell whoever runs OAF.",
+      "again": "Prepare another",
+      "failed_title": "The export could not be prepared",
+      "failed_limit": "The limit is 256 MB.",
+      "failed_again": "If it happens again, tell whoever runs this installation.",
+      "retry": "Try again",
+      "busy_next": "You may have started it in another window or browser. When it ends you can prepare another; this page cannot show that one.",
+      "lost": "The export this browser started can no longer be read. You can prepare another.",
+      "footnote": "Each download asks for a new link that lasts 15 minutes."
+    }
+  },
+  "es": {
+    "exportData": {
+      "title": "Exportar datos",
+      "intro": "Descarga una copia de este espacio de trabajo en un archivo, para guardarla o llevarla a otro sistema. Solo la persona propietaria puede hacerlo.",
+      "includes": "Qué incluye",
+      "include": {
+        "settings": "La configuración: nombre, tipo e idioma",
+        "people": "Cada persona: nombre, correo, idioma y rol",
+        "definitions": "Agentes y flujos de trabajo, con sus versiones publicadas y el borrador",
+        "runs": "Ejecuciones; las de solo resumen, sin su entrada ni su salida"
+      },
+      "leaves_out": "Qué no incluye",
+      "leave_out": {
+        "secrets": "Claves y secretos de las conexiones: solo su identificador",
+        "teams": "Equipos, lo compartido y las claves de API",
+        "files": "Archivos subidos"
+      },
+      "format": "Un archivo JSON Lines (.jsonl), un objeto por línea, de hasta 256 MB. OAF todavía no puede importarlo.",
+      "prepare": "Preparar exportación",
+      "preparing": "Empezando…",
+      "running_title": "Preparando la exportación",
+      "running_body": "Puedes salir de esta página: sigue en el servidor y aquí la encontrarás al volver en este navegador.",
+      "started_at": "Empezó el {when}",
+      "done_title": "La exportación está lista",
+      "done_note": "Contiene el correo de cada persona. Guárdala donde solo la vea quien deba.",
+      "download": "Descargar (.jsonl)",
+      "downloading": "Pidiendo el enlace…",
+      "link_refused": "El enlace de descarga apunta a otro sitio que no es OAF, así que no se abrió. Intentarlo de nuevo no ayudará: avisa a quien administra OAF.",
+      "again": "Preparar otra",
+      "failed_title": "No se pudo preparar la exportación",
+      "failed_limit": "El límite es 256 MB.",
+      "failed_again": "Si vuelve a pasar, avisa a quien administra esta instalación.",
+      "retry": "Intentar de nuevo",
+      "busy_next": "Quizá la empezaste en otra ventana o en otro navegador. Cuando termine podrás preparar otra; esta página no puede mostrar esa.",
+      "lost": "Ya no se puede leer la exportación que empezó este navegador. Puedes preparar otra.",
+      "footnote": "Cada descarga pide un enlace nuevo que dura 15 minutos."
+    }
+  }
+}
