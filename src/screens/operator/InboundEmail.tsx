@@ -173,7 +173,11 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
             {t(stored ? "email_delivery.inbound.save" : "email_delivery.inbound.turn_on")}
           </Button>
           {stored && (
-            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => setAsking(true)}>
+            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => {
+                onDone("");
+                setAsking(true);
+              }}
+            >
               {t("email_delivery.inbound.turn_off")}
             </Button>
           )}
