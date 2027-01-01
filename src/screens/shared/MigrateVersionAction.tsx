@@ -61,6 +61,16 @@ export function isOnCurrentRelease(releaseGeneration: string | null | undefined,
   return typeof releaseGeneration === "string" && releaseGeneration !== "" && releaseGeneration === currentGeneration;
 }
 
+/**
+ * "On the current release", beside a version's name, for a version the move would refuse: the reason
+ * there is no **Move to the current release** on its row. Nothing for any other version.
+ */
+export function OnCurrentRelease({ releaseGeneration, currentGeneration }: { releaseGeneration?: string | null; currentGeneration?: string | null }) {
+  const t = useT();
+  if (!isOnCurrentRelease(releaseGeneration, currentGeneration)) return null;
+  return <span className="text-xs font-normal text-fg-muted">{t("versions.on_current_release")}</span>;
+}
+
 /** The first 12 hex digits of a generation digest, for a person to tell two apart. */
 export function shortGeneration(generation: string): string {
   return generation.replace(/^sha256:/, "").slice(0, 12);
@@ -97,8 +107,8 @@ export function MigrateVersionAction({
   const [open, setOpen] = useState(false);
   const moving = useMigration(target);
   const busy = moving !== null && ACTIVE_PHASES.has(moving.phase);
-  // Nothing to move: the button would only be refused (`target_generation`). The words say why it is not there.
-  if (isOnCurrentRelease(releaseGeneration, currentGeneration)) return <span className="self-center text-xs text-fg-muted">{t("versions.on_current_release")}</span>;
+  // Nothing to move: the button would only be refused (`target_generation`). `OnCurrentRelease` says why, by the version's name.
+  if (isOnCurrentRelease(releaseGeneration, currentGeneration)) return null;
   return (
     <>
       <Button

@@ -38,7 +38,7 @@ import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
-import { isOnCurrentRelease, MigrateVersionAction, MoveToCurrentHint } from "../shared/MigrateVersionAction";
+import { isOnCurrentRelease, MigrateVersionAction, MoveToCurrentHint, OnCurrentRelease } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationProgress } from "../shared/MigrationProgress";
 import type { MigrationTestLine } from "../shared/migrationStore";
@@ -202,6 +202,7 @@ export function WorkflowVersions({
               <span className="inline-flex flex-wrap items-center gap-2 font-medium text-fg">
                 {t("versions.version_n", { version: row.version })}
                 {row.version === live && <LiveBadge />}
+                <OnCurrentRelease releaseGeneration={row.release_generation} currentGeneration={versions.data?.current_release_generation} />
               </span>
               <span className="text-fg-muted">
                 {by(row)} · <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
@@ -230,6 +231,7 @@ export function WorkflowVersions({
                   <span className="inline-flex flex-wrap items-center gap-2">
                     {t("versions.version_n", { version: row.version })}
                     {row.version === live && <LiveBadge />}
+                    <OnCurrentRelease releaseGeneration={row.release_generation} currentGeneration={versions.data?.current_release_generation} />
                   </span>
                 </TableCell>
                 <TableCell label={t("versions.published_by")}>{by(row)}</TableCell>

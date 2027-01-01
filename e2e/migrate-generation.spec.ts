@@ -115,11 +115,12 @@ for (const c of cases) {
       await confirmMoveWithoutTests(page);
 
       // Version 2 is on the current release: the words, no button. Version 1 keeps its button.
-      const table = page.getByRole("table", { name: "Versions" });
-      const made = table.getByRole("row", { name: /^Version 2(?!\d)/ });
-      await expect(made.getByText("On the current release")).toBeVisible();
-      await expect(made.getByRole("button", { name: MOVE })).toHaveCount(0);
-      await expect(table.getByRole("row", { name: /^Version 1(?!\d)/ }).getByRole("button", { name: MOVE })).toBeVisible();
+      // An agent's versions are a table; the workflow's panel lists them: a row either way.
+      const versions = page.getByRole("table", { name: "Versions" }).or(page.getByRole("list", { name: "Versions" }));
+      const version = (n: number) => versions.getByRole("row").or(versions.getByRole("listitem")).filter({ hasText: new RegExp(`^Version ${n}(?!\\d)`) });
+      await expect(version(2).getByText("On the current release")).toBeVisible();
+      await expect(version(2).getByRole("button", { name: MOVE })).toHaveCount(0);
+      await expect(version(1).getByRole("button", { name: MOVE })).toBeVisible();
       await settled(page);
       expect(await axe(page), `${c.name} current release, ${theme}`).toEqual([]);
       await page.screenshot({ path: test.info().outputPath(`on-current-release-${c.what.replace(" ", "-")}-${theme}.png`) });
