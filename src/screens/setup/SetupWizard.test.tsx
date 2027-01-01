@@ -1539,7 +1539,7 @@ test("the link as oaf-admin prints it, a bare fragment, is read and leaves the a
 
 /** A refusal this build has no words for: the unknown error, with its reference. */
 const unknownRefusal = () => errorResponse(500, "made.up_failure");
-const SETUP_NEXT_STEP = "Look for this reference in the OAF service's logs, then try again.";
+const SETUP_NEXT_STEP = "Look for this ID in the OAF service's logs, then try again.";
 
 test("an unknown error creating the first account points at the service's logs, not at an admin who does not exist yet", async () => {
   const fake = new FakeApi({ signedIn: false });

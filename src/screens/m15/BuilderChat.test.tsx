@@ -65,10 +65,10 @@ test("a tool-using turn reads as the message, one steps line, and the reply: no 
   expect(shown).toHaveLength(3);
   expect(shown[0]).toHaveTextContent(SENTENCE);
   expect(shown[1]).toHaveAttribute("data-testid", "assistant-steps");
-  expect(shown[1]).toHaveTextContent(`${calls} steps`);
+  expect(shown[1]).toHaveTextContent(`${calls} actions`);
   expect(shown[2]).toHaveTextContent(/^Assistant\s*I built "/);
   // "Show" goes to the log, where every step is.
-  expect(within(shown[1]).getByRole("button", { name: `Show the ${calls} steps in the log` })).toBeVisible();
+  expect(within(shown[1]).getByRole("button", { name: `Show the ${calls} actions in the log` })).toBeVisible();
 });
 
 test("an approval reads as a line saying what was approved, not a 'You' message holding JSON", async () => {

@@ -157,7 +157,7 @@ test("nothing ticked offers no export, and the filter narrows the lists", async 
   expect(screen.getByText("No name here matches that.")).toBeVisible();
 });
 
-test("a refusal is said in plain words, with the reference one click away", async () => {
+test("a refusal is said in plain words, with the ID one click away", async () => {
   const user = userEvent.setup();
   const { fake } = workspace();
   await renderSignedIn(fake, () => <ExportScreen area="agents" />);
@@ -168,7 +168,7 @@ test("a refusal is said in plain words, with the reference one click away", asyn
   const alert = await screen.findByRole("alert", {}, SLOW);
   expect(alert).toHaveTextContent("The file holds more agents or workflows than one import takes.");
   expect(alert).not.toHaveTextContent("The request is not valid");
-  await user.click(within(alert).getByRole("button", { name: "Show reference" }));
+  await user.click(within(alert).getByRole("button", { name: "Show ID" }));
   expect(alert).toHaveTextContent("req_7");
 });
 

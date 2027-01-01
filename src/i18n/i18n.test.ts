@@ -70,10 +70,35 @@ test("picks Spanish for es-* locales and English otherwise", () => {
 
 test("the M16 client error codes carry the contract's exact text", () => {
   // DS-9 replaced the contract's "Something went wrong" for the unknown error (writing.md › Best practices).
-  expect(translate("en", "ui.unknown_error_key", { request_id: "req_1" })).toBe("This could not be completed. Reference: req_1");
-  expect(translate("es", "ui.unknown_error_key", { request_id: "req_1" })).toBe("No se pudo completar. Referencia: req_1");
+  expect(translate("en", "ui.unknown_error_key", { request_id: "req_1" })).toBe("This could not be completed. ID: req_1");
+  expect(translate("es", "ui.unknown_error_key", { request_id: "req_1" })).toBe("No se pudo completar. ID: req_1");
   expect(translate("en", "ui.session_expired")).toBe("Your session has ended. Sign in again to continue.");
   expect(translate("es", "ui.stream_interrupted")).toBe("Las actualizaciones en vivo se interrumpieron. Reconectando…");
+});
+
+test("an id is called an ID, and the assistant's own actions are counted as actions, not steps (oaf-ui#382)", () => {
+  // "Reference" reads as an explanation and gives only an id; "3 steps" beside a reply reads as three workflow steps.
+  const flat = { en: flatten(en as Record<string, unknown>), es: flatten(es as Record<string, unknown>) };
+  expect(flat.en["ds.error.show_reference"]).toBe("Show ID");
+  expect(flat.es["ds.error.show_reference"]).toBe("Mostrar ID");
+  expect(flat.en["ds.error.reference"]).toBe("ID: {request_id}");
+  expect(flat.es["ds.error.reference"]).toBe("ID: {request_id}");
+  for (const key of ["ui.unknown_error_next", "ui.unknown_error_next_restart", "ui.unknown_error_next_setup"]) {
+    expect(flat.en[key]).not.toMatch(/reference/i);
+    expect(flat.es[key]).not.toMatch(/referencia/i);
+  }
+  expect(translate("en", "assistant.chat.steps", { count: 1 })).toBe("1 action");
+  expect(translate("en", "assistant.chat.steps", { count: 3 })).toBe("3 actions");
+  expect(translate("es", "assistant.chat.steps", { count: 1 })).toBe("1 acción");
+  expect(translate("es", "assistant.chat.steps", { count: 3 })).toBe("3 acciones");
+  expect(translate("en", "assistant.chat.steps_show_label", { count: 3 })).toBe("Show the 3 actions in the log");
+  expect(translate("es", "assistant.chat.steps_show_label", { count: 3 })).toBe("Ver las 3 acciones en el registro");
+  const canvas = Object.values(lazy).map((m) => m.default).find((c) => "builder_canvas" in c.en);
+  const words = (lang: "en" | "es", key: string) => flatten(canvas![lang] as Record<string, unknown>)[key];
+  expect(words("en", "builder_canvas.steps_other")).toBe("{count} actions");
+  expect(words("es", "builder_canvas.steps_other")).toBe("{count} acciones");
+  expect(words("en", "builder_canvas.steps_one")).toBe("{count} action");
+  expect(words("es", "builder_canvas.steps_one")).toBe("{count} acción");
 });
 
 test("interpolates parameters", () => {

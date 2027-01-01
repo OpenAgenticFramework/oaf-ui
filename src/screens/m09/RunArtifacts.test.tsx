@@ -72,8 +72,8 @@ test("a link pointing anywhere but the API is refused, with the file named", asy
   const alert = await within(files).findByRole("alert");
   expect(alert).toHaveTextContent("points somewhere other than OAF, so it was not opened");
   expect(alert).not.toHaveTextContent(/Try again\./);
-  await user.click(within(alert).getByRole("button", { name: "Show reference" }));
-  expect(within(files).getByText(`Reference: ${file}`)).toBeVisible();
+  await user.click(within(alert).getByRole("button", { name: "Show ID" }));
+  expect(within(files).getByText(`ID: ${file}`)).toBeVisible();
   expect(followed).toEqual([]);
 });
 

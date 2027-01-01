@@ -77,7 +77,7 @@ test("test_api_error_banner_shows_the_message_the_next_step_and_the_reference_as
   await user.click(screen.getByText("Show technical details"));
   expect(details).toHaveAttribute("open");
   expect(details).toHaveTextContent(/code\s+auth\.forbidden/);
-  expect(details).toHaveTextContent(/reference\s+req_42/);
+  expect(details).toHaveTextContent(/ID\s+req_42/);
 });
 
 // oaf-ui#140: a run id is one long word; it ran past the banner's right edge, in the title.
@@ -90,7 +90,7 @@ test("test_api_error_banner_keeps_an_unknown_errors_reference_out_of_the_title_a
   expect(banner.querySelector("p.font-semibold")?.textContent).toBe("This could not be completed.");
   expect(banner.querySelector("p.font-semibold")?.textContent).not.toContain(LONG_REFERENCE);
   await user.click(screen.getByText("Show technical details"));
-  expect(screen.getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${LONG_REFERENCE}`));
+  expect(screen.getByTestId("banner-technical")).toHaveTextContent(new RegExp(`ID\\s+${LONG_REFERENCE}`));
 });
 
 test("test_banner_wraps_long_unbroken_words_in_its_title_body_and_technical_layer", () => {
