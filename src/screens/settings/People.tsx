@@ -61,6 +61,7 @@ import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
 import RolesTable, { RoleAbilities } from "./RolesTable";
+import { Link } from "../../shell/router";
 
 addCatalogue(words);
 addCatalogue(workspaceWords);
@@ -104,6 +105,14 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <div className="grid gap-stack-xs">
         <PageHeader title={title} />
         <p className="oaf-plate w-fit text-sm text-fg-muted">{t("settings.people.intro")}</p>
+        {/* Teams are a settings section (oaf-ui#60); this is where somebody looking for them among people is sent. */}
+        <p className="oaf-plate w-fit text-sm text-fg-muted">
+          {t("settings.people.teams_link")}{" "}
+          <Link href="/settings/teams" className="text-accent underline underline-offset-4">
+            {t("settings.people.teams_link_words")}
+          </Link>
+          .
+        </p>
       </div>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />

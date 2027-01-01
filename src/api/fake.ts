@@ -12,6 +12,8 @@ import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
 import { FakeApiKeys } from "./fake.apiKeys";
+import { FakeExports } from "./fake.exports";
+import { FakeTeams } from "./fake.teams";
 import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
@@ -851,6 +853,20 @@ export class FakeApi {
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
+  });
+  /** The team writes (Settings → Teams, oaf-ui#60), over the same teams and shares as `access`. */
+  readonly teams: FakeTeams = new FakeTeams(this.access.teams, this.access.shares, {
+    isAdmin: () => this.isAdmin(),
+    memberships: () => [this.me.membership_id, ...this.members.map((m) => m.membership_id)],
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+  });
+  /** The workspace export (Settings → Export data, oaf-ui#60). */
+  readonly exports: FakeExports = new FakeExports({
+    isOwner: () => this.me.role === "owner",
+    origin: () => this.downloadOrigin ?? this.baseUrl,
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
   });
   me: FakeMe;
   memberships: FakeMembership[];
@@ -2547,6 +2563,9 @@ export class FakeApi {
     const accessRoute = this.access.route(req, p);
     if (accessRoute) return accessRoute;
 
+    const teamRoute = this.teams.route(req, p) ?? this.exports.route(req, p);
+    if (teamRoute) return teamRoute;
+
     const apiKeyRoute = this.apiKeys.route(req, p);
     if (apiKeyRoute) return apiKeyRoute;
 
@@ -4104,7 +4123,9 @@ export class FakeApi {
   private routeMembers(req: RecordedRequest, path: string): Response | null {
     if (req.method === "GET" && path === "/v1/members") {
       const me: FakeMember = { user_id: this.me.user_id, membership_id: this.me.membership_id, name: this.me.name, email: this.me.email, role: this.me.role, language: this.me.language };
-      return pageOf([me, ...this.members], req, "mbcur");
+      const team = req.query.get("team_id");
+      const everybody = [me, ...this.members];
+      return pageOf(team === null ? everybody : everybody.filter((m) => this.teams.membersOf(team).includes(m.membership_id)), req, "mbcur");
     }
     const one = /^\/v1\/members\/([^/]+)$/.exec(path);
     if (!one || (req.method !== "PATCH" && req.method !== "DELETE")) return null;
@@ -4116,6 +4137,7 @@ export class FakeApi {
     if (order.indexOf(target.role) > order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
     if (req.method === "DELETE") {
       this.members.splice(this.members.indexOf(target), 1);
+      this.teams.forget(target.membership_id);
       for (const [token, membership] of [...this.liveTokens]) if (membership === target.membership_id) this.liveTokens.delete(token);
       return new Response(null, { status: 204 });
     }

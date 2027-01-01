@@ -127,8 +127,10 @@ test("settings has a section link per section, each at its own address, and no P
     ["Usage", "/settings/usage"],
     ["Alerts", "/settings/alerts"],
     ["Notifications", "/settings/notifications"],
+    ["Teams", "/settings/teams"],
     ["API keys", "/settings/api-keys"],
     ["Security", "/settings/security"],
+    ["Export data", "/settings/export"],
     ["Delete workspace", "/settings/danger"],
   ]);
   expect(within(sections).getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
