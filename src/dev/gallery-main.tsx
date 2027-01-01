@@ -624,6 +624,19 @@ if (params.has("mapping")) {
     graph: fake.workflows.row(planted.leads)!.graph,
   });
 }
+// `?agent_message` (oaf-ui#380): the draft workflow "Daily digest", a schedule `daily` into the agent step
+// `summarize` (agent "Lead triage"), whose connection maps nothing: the save reports `agent_task_missing` on the
+// step and on that connection.
+if (params.has("agent_message")) {
+  const triage = fake.publishAgent({ name: "Lead triage" });
+  fake.workflows.draft("Daily digest", {
+    nodes: [
+      { id: "daily", kind: { slug: "trigger.schedule", version: 1 }, settings: { cron: "0 9 * * *", time_zone: "UTC" }, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "summarize", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: triage.id }, position: { x: 300, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "daily", from_port: "main", to_node: "summarize", to_port: "main" }],
+  });
+}
 // `?unpublished_agent` (oaf-ui#142, A3): the draft workflow "Website to CSV", whose `read` step calls the
 // agent "Page reader", never published.
 if (params.has("unpublished_agent")) {

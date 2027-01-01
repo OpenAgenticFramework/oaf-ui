@@ -51,7 +51,11 @@ export interface WorkflowGraph {
   edges: WorkflowEdge[];
 }
 
-/** Section 2 *Graph rules*: the ten reasons, in the order the contract checks them (P4S-22). */
+/**
+ * Section 2 *Graph rules*: the reasons, in the order the contract checks them (P4S-22; oaf-kernel
+ * `contracts/m08_workflows.py`). The last four were added to the contract later (OpenAgenticFramework#534,
+ * #645, #649, #671); `connection_does_not_fit` comes only from a publish or a test freeze, never a draft save.
+ */
 export const GRAPH_REASONS = [
   "duplicate_node_id",
   "unknown_node_kind",
@@ -63,6 +67,10 @@ export const GRAPH_REASONS = [
   "respond_paths_conflict",
   "deadline_outcome_not_allowed",
   "expression_invalid",
+  "agent_task_missing",
+  "agent_input_missing",
+  "node_unreachable",
+  "connection_does_not_fit",
 ] as const;
 export type GraphReason = (typeof GRAPH_REASONS)[number];
 

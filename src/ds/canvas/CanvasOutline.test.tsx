@@ -150,7 +150,26 @@ test("the graph and expression texts are oaf-kernel's, word for word (oaf-kernel
   expect(translate("en", "errors.graph.respond_paths_conflict")).toBe('Two "respond to webhook" steps are on the same path.');
   expect(translate("es", "errors.graph.deadline_outcome_not_allowed")).toBe("Al vencer el plazo, una solicitud solo puede rechazarse o hacer fallar la ejecución.");
   expect(translate("es", "errors.workflow.stale_draft")).toBe("El flujo de trabajo cambió desde que lo abriste. Vuelve a cargarlo.");
-  const reasons = ["duplicate_node_id", "unknown_node_kind", "settings_invalid", "no_entry_trigger", "trigger_has_input", "port_not_found", "cycle_outside_loop", "respond_paths_conflict", "deadline_outcome_not_allowed", "expression_invalid"];
+  expect(translate("en", "errors.graph.node_unreachable")).toBe("This step is not connected to a trigger, so it never runs. Connect it to the step before it.");
+  expect(translate("es", "errors.graph.node_unreachable")).toBe("Este paso no está conectado a un disparador, así que nunca se ejecuta. Conéctalo al paso anterior.");
+  // The two agent reasons are the UI's own, shorter than the kernel's and without its JSON example (oaf-ui#380,
+  // the user's decision of 2026-12-31): the step's panel and the connection say where the fix is.
+  // `connection_does_not_fit` is in the lazy `stepConnection` catalogue, in the kernel's words.
+  const reasons = [
+    "duplicate_node_id",
+    "unknown_node_kind",
+    "settings_invalid",
+    "no_entry_trigger",
+    "trigger_has_input",
+    "port_not_found",
+    "cycle_outside_loop",
+    "respond_paths_conflict",
+    "deadline_outcome_not_allowed",
+    "expression_invalid",
+    "agent_task_missing",
+    "agent_input_missing",
+    "node_unreachable",
+  ];
   for (const lang of [en, es]) expect(Object.keys(lang.errors.graph).sort()).toEqual([...reasons].sort());
 });
 

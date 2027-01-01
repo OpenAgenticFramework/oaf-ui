@@ -16,6 +16,8 @@ import {
   Background,
   BezierEdge,
   ControlButton,
+  EdgeLabelRenderer,
+  getBezierPath,
   Controls,
   Handle,
   MarkerType,
@@ -34,7 +36,7 @@ import {
   type NodeProps,
   type XYPosition,
 } from "@xyflow/react";
-import { ScanText, TriangleAlert } from "lucide-react";
+import { CircleAlert, ScanText, TriangleAlert } from "lucide-react";
 import {
   createContext,
   createElement,
@@ -64,7 +66,7 @@ import { newFollow, openedOn, personMoved, shouldReveal, startRun, type Follow }
 import { connect, disconnectKey, edgeKey, moveNode, readingOrder, removeNode, type EditResult, type WorkflowGraph } from "./graph";
 import { indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { portText } from "./portText";
-import { problemsFor } from "./problems";
+import { connectionOf, problemsFor } from "./problems";
 import type { CanvasMode, CanvasNodeContentProps, CanvasProps } from "./types";
 import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
@@ -109,6 +111,8 @@ const MetaContext = createContext<CanvasProps["nodeMeta"]>(undefined);
  * is tied to it as its description (`aria-describedby`): a keyboard on the canvas hears what the drawing shows.
  */
 const MetaIdContext = createContext<string | null>(null);
+/** What opens a connection from its problem mark (`EdgeProblemMark`): the host's edge click, when it has one. */
+const EdgeOpenContext = createContext<((index: number) => void) | undefined>(undefined);
 const metaIdOf = (prefix: string, step: string) => `${prefix}meta-${step}`;
 /** React Flow's description of the keys on a node, `<this>-<flow id>` (`ARIA_NODE_DESC_KEY`); the flow id is the prefix. */
 const NODE_KEYS_DESC = "react-flow__node-desc";
@@ -552,7 +556,17 @@ function toFlowNodes(
   return out;
 }
 
-function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string): Edge[] {
+/** The connections a problem is fixed on (`CONNECTION_REASONS`, oaf-ui#380), by index. */
+function flaggedEdges(problems: readonly GraphProblem[] | undefined, graph: WorkflowGraph): ReadonlySet<number> {
+  const out = new Set<number>();
+  for (const p of problems ?? []) {
+    const at = connectionOf(p, graph);
+    if (at !== null) out.add(at);
+  }
+  return out;
+}
+
+function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string, flagged: ReadonlySet<number>): Edge[] {
   return graph.edges.map((e, i) => ({
     id: `${i}:${edgeKey(e)}`,
     source: e.from_node,
@@ -560,7 +574,7 @@ function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string): Edge
     target: e.to_node,
     targetHandle: e.to_port,
     type: edgeType,
-    data: { index: i },
+    data: flagged.has(i) ? { index: i, problem: true } : { index: i },
     ariaLabel: t("canvas.edge_label", { from: e.from_node, from_port: portText(t, e.from_port), to: e.to_node, to_port: portText(t, e.to_port) }),
   }));
 }
@@ -610,10 +624,48 @@ export function withMidChevron(Edge: EdgeComponent): EdgeComponent {
       <>
         <Edge {...props} />
         <EdgeMidChevron />
+        {props.data?.problem === true && <EdgeProblemMark {...props} />}
       </>
     );
   });
   return WithMid;
+}
+
+/**
+ * A problem mark on a connection the last save found a problem on (oaf-ui#380): a circled alert at the middle of
+ * the line, in the danger colour on a neutral disc (no coloured border). With a host that opens connections, it
+ * is a button named for the connection, which opens it: a larger target than the line itself. Otherwise it only
+ * marks the line; the step's own problem count and panel say the rest.
+ */
+function EdgeProblemMark(props: ComponentProps<EdgeComponent>) {
+  const t = useT();
+  const open = useContext(EdgeOpenContext);
+  const [, x, y] = getBezierPath(props);
+  const index = (props.data as { index?: number } | undefined)?.index;
+  const style = { transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` };
+  if (!open || typeof index !== "number")
+    return (
+      <EdgeLabelRenderer>
+        <span aria-hidden className="oaf-edge-problem" style={style} data-testid="edge-problem">
+          <CircleAlert aria-hidden />
+        </span>
+      </EdgeLabelRenderer>
+    );
+  return (
+    <EdgeLabelRenderer>
+      <button
+        type="button"
+        className="oaf-edge-problem absolute hit-target nodrag nopan"
+        style={style}
+        aria-label={t("canvas.edge_problem", { from: props.source, to: props.target })}
+        title={t("canvas.edge_problem", { from: props.source, to: props.target })}
+        onClick={() => open(index)}
+        data-testid="edge-problem"
+      >
+        <CircleAlert aria-hidden />
+      </button>
+    </EdgeLabelRenderer>
+  );
 }
 
 /** The canvas's own edge: React Flow's bezier, with the mid-edge chevron. */
@@ -714,9 +766,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     if (!(e.relatedTarget instanceof Element && e.currentTarget.contains(e.relatedTarget))) setFocused(null);
   }, []);
 
+  const flagged = useMemo(() => flaggedEdges(props.problems, graph), [props.problems, graph]);
   const flowEdges = useMemo(
-    () => toFlowEdges(graph, t, edgeComponent ? "caller" : "oaf").map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
-    [graph, t, edgeComponent, selectedEdges, states],
+    () => toFlowEdges(graph, t, edgeComponent ? "caller" : "oaf", flagged).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
+    [graph, t, edgeComponent, selectedEdges, states, flagged],
   );
   // Only the edges touching the lit step get a new object, so React Flow redraws just those.
   const edges = useMemo(
@@ -909,6 +962,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
         <ContentContext.Provider value={nodeComponent}>
           <MetaContext.Provider value={nodeMeta}>
             <MetaIdContext.Provider value={metaPrefix}>
+            <EdgeOpenContext.Provider value={onEdgeClick}>
             <ReactFlow<FlowNode>
               // The flow's id names React Flow's own descriptions, which a step's description joins (`NODE_KEYS_DESC`).
               id={metaIds}
@@ -962,6 +1016,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
                   </Panel>
                 ))}
             </ReactFlow>
+            </EdgeOpenContext.Provider>
             </MetaIdContext.Provider>
           </MetaContext.Provider>
         </ContentContext.Provider>

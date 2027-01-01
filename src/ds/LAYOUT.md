@@ -726,6 +726,14 @@ animations". This replaced the earlier rule that every edge always shows a loopi
   agent diagram), or none, and it measures the sibling `.react-flow__edge-path` (the canvas wraps every edge type, a
   caller's `edgeComponent` too, with `withMidChevron`). `oaf-edge-mid` on the canvas (`canvas.css`), `oaf-ad__mid`
   on the agent diagram (`agentPage.css`).
+- **A connection with a problem** (oaf-ui#380): when the last save reports a problem fixed on the connection
+  itself (`CONNECTION_REASONS` in `src/ds/canvas/problems.tsx`: an agent step's missing `task` or `input`), the
+  canvas draws a circled alert at the middle of that edge (`oaf-edge-problem`, `canvas.css`): the icon in the
+  danger colour on a neutral surface disc with the strong neutral border, never a coloured border or a coloured
+  line. It is 28 px with a 44 px hit region and, where the page opens connections, a button named "Problem on the
+  connection a → b: open it" that opens the connection, a larger target than the line. Elsewhere it only marks the
+  line. It covers the reduced-motion chevron at that point; the arrowhead still gives the direction. Colour is not
+  the only sign: the icon, its name, and the step's problem count and panel say it in words.
 
 - **Stacked stages** (DS-8; the agent diagram below 960 px, where its four stages stack top to bottom): **one
   directed connector between each pair of stacked stages** (inputs → agent → capabilities → output), a straight

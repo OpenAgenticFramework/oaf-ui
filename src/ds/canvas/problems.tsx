@@ -2,9 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { CircleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useT, type Translate } from "../../i18n";
-import type { GraphProblem, WorkflowGraph } from "./graph";
+import type { GraphProblem, GraphReason, WorkflowGraph } from "./graph";
 
 /**
  * A problem's text is M08's, by its `message_key` (`graph.<reason>` or an `expression.*` code), from
@@ -21,6 +22,25 @@ export function problemsFor(problems: readonly GraphProblem[] | undefined, nodeI
   return (problems ?? []).filter((p) => p.node_id === nodeId);
 }
 
+/**
+ * The reasons fixed on a connection, not on the step they are reported for (oaf-ui#380): an agent step's
+ * message (`task`) or structured input (`input`) is mapped on the connection that leads to it. The kernel
+ * names both the step (`node_id`) and that connection (`edge_index`).
+ */
+export const CONNECTION_REASONS: ReadonlySet<GraphReason> = new Set(["agent_task_missing", "agent_input_missing"]);
+
+/** The connection a problem is fixed on, when it is one of `CONNECTION_REASONS` and names one; else `null`. */
+export function connectionOf(problem: GraphProblem, graph: WorkflowGraph): number | null {
+  const at = problem.edge_index;
+  if (!CONNECTION_REASONS.has(problem.reason) || typeof at !== "number" || !graph.edges[at]) return null;
+  return at;
+}
+
+/** The problems fixed on connection `index` (`CONNECTION_REASONS`). */
+export function connectionProblems(problems: readonly GraphProblem[] | undefined, graph: WorkflowGraph, index: number): GraphProblem[] {
+  return (problems ?? []).filter((p) => connectionOf(p, graph) === index);
+}
+
 /** The problems no step of the graph owns: about no step, or about a step the graph does not hold. */
 export function generalProblems(problems: readonly GraphProblem[] | undefined, graph: WorkflowGraph): GraphProblem[] {
   const names = new Set(graph.nodes.map((n) => n.id));
@@ -31,18 +51,25 @@ export function generalProblems(problems: readonly GraphProblem[] | undefined, g
  * A list of problems with an error icon and text: never colour alone. The circle is the DS's error
  * mark (the triangle is a warning's), matching the danger colour these problems are shown in.
  */
-export function ProblemList({ problems, id }: { problems: readonly GraphProblem[]; id?: string }) {
+export function ProblemList({ problems, id, action }: { problems: readonly GraphProblem[]; id?: string; action?(problem: GraphProblem): ReactNode }) {
   const t = useT();
   const { i18n } = useTranslation();
   if (problems.length === 0) return null;
   return (
     <ul id={id} className="grid gap-1 text-sm text-danger">
       {problems.map((p, i) => (
-        <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="flex items-start gap-inline-sm">
+        <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-inline-sm gap-y-2">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{problemText(t, (k) => i18n.exists(k), p)}</span>
+          {action && <ActionSlot>{action(p)}</ActionSlot>}
         </li>
       ))}
     </ul>
   );
+}
+
+/** A problem's action, under its text (the text's column), in the foreground colour, not the danger one. */
+function ActionSlot({ children }: { children: ReactNode }) {
+  if (children === null || children === undefined || children === false) return null;
+  return <div className="col-start-2 text-fg">{children}</div>;
 }

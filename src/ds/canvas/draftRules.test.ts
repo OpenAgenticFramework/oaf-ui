@@ -55,3 +55,20 @@ test("problems come in the contract's check order", () => {
   const g: WorkflowGraph = { nodes: [node("cond", "logic.if"), node("cond", "logic.if")], edges: [] };
   expect(checkDraft(g, kinds).map((p) => p.reason)).toEqual(["duplicate_node_id", "settings_invalid", "no_entry_trigger"]);
 });
+
+test("an agent step's connection that gives it no message is agent_task_missing, on the step and the connection (oaf-ui#380)", () => {
+  const agent = node("ask", "agent.published", { agent_id: "agt_1" });
+  const at = (from: WorkflowNode, mapping?: Record<string, string>) => {
+    const edge = { ...e(from.id, "main", "ask"), ...(mapping ? { mapping: { fields: mapping } } : {}) };
+    return checkDraft({ nodes: [from, agent], edges: [edge] }, kinds).filter((p) => p.reason === "agent_task_missing");
+  };
+  // A schedule's items carry no message: unmapped, the connection is flagged, with the step and its index.
+  const schedule = node("daily", "trigger.schedule");
+  expect(at(schedule).map((p) => [p.node_id, p.edge_index, p.message_key])).toEqual([["ask", 0, "graph.agent_task_missing"]]);
+  // A mapping without task is flagged; with task, or a published agent's input, it is not.
+  expect(at(schedule, { other: "{{ item.slot }}" })).toHaveLength(1);
+  expect(at(schedule, { task: "{{ item.slot }}" })).toEqual([]);
+  expect(at(schedule, { input: "{}" })).toEqual([]);
+  // A manual trigger carries the caller's input, which may hold task: left to the run, as the kernel does.
+  expect(at(node("start", "trigger.manual"))).toEqual([]);
+});

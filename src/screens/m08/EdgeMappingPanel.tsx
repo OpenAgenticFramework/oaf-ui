@@ -17,6 +17,9 @@
  *   sample (`checkExpression`, by reference too) when the panel opens and whenever the sample
  *   changes; a field the sample no longer has is marked with its position (Review Focus 4) rather
  *   than left to map `null`.
+ * - **What the step it leads to needs** (oaf-ui#380): an agent step's message (`task`) or structured input
+ *   (`input`) is mapped here. A save that found it missing (`problems`) is said at the top, with a button that
+ *   adds the field by its name and puts the focus in its value.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CircleAlert, Plus, Trash2, X } from "lucide-react";
@@ -28,7 +31,8 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { portText } from "../../ds/canvas/portText";
-import type { WorkflowEdge, WorkflowGraph } from "../../ds/canvas/graph";
+import type { GraphProblem, WorkflowEdge, WorkflowGraph } from "../../ds/canvas/graph";
+import { useFocusOnMount } from "./focusOnMount";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT, type Translate } from "../../i18n";
@@ -94,6 +98,8 @@ export function EdgeMappingPanel({
   onClose,
   previewDelayMs = PREVIEW_DEBOUNCE_MS,
   back,
+  problems = [],
+  focusTitle = false,
 }: {
   workflowId: string;
   graph: WorkflowGraph;
@@ -104,9 +110,14 @@ export function EdgeMappingPanel({
   previewDelayMs?: number;
   /** A view of the workflow page's Edit tab: no box, and a back arrow named by this text instead of ×. */
   back?: string;
+  /** The last save's problems fixed on this connection (`connectionProblems`). */
+  problems?: readonly GraphProblem[];
+  /** Put the focus on the title when shown (opened from a step's panel). */
+  focusTitle?: boolean;
 }) {
   const t = useT();
   const id = useId();
+  const title = useFocusOnMount<HTMLHeadingElement>(focusTitle);
   const edge = graph.edges[index] as WorkflowEdge | undefined;
   const samples = useSamples(workflowId);
   const lastRun = useLastRun(workflowId);
@@ -156,6 +167,15 @@ export function EdgeMappingPanel({
     setActiveRow(row.id);
     commit([...rows, row]);
   };
+  // The field a problem names, added empty, its value focused to be filled in.
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  const addNamed = (key: string) => {
+    const row = { id: nextId, key, value: "" };
+    setNextId((n) => n + 1);
+    setActiveRow(row.id);
+    setFocusRow(row.id);
+    commit([...rows, row]);
+  };
 
   // ---- checks against the current sample, on open and whenever the sample changes ---------------
   const client = useApi();
@@ -189,7 +209,7 @@ export function EdgeMappingPanel({
             <ArrowLeft aria-hidden />
           </Button>
         )}
-        <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
+        <h2 ref={title} tabIndex={focusTitle ? -1 : undefined} id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
           {t("workflows.mapping.title", { from: edge.from_node, from_port: portText(t, edge.from_port), to: edge.to_node, to_port: portText(t, edge.to_port) })}
         </h2>
         {!back && (
@@ -198,6 +218,7 @@ export function EdgeMappingPanel({
           </Button>
         )}
       </div>
+      <NeededFields problems={problems} step={edge.to_node} rows={shown} editable={editable && rows.length < MAX_MAPPING_FIELDS} onAdd={addNamed} />
       <p className="text-sm text-fg-muted">{t("workflows.mapping.intro")}</p>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
@@ -248,6 +269,7 @@ export function EdgeMappingPanel({
             fields={fields}
             editable={editable}
             onActive={() => setActiveRow(row.id)}
+            focusValue={row.id === focusRow}
             onChange={(patch) => update(row.id, patch)}
             onRemove={() => commit(rows.filter((r) => r.id !== row.id))}
           />
@@ -286,6 +308,40 @@ export function EdgeMappingPanel({
   );
 }
 
+/** The field each connection reason asks for, with its words (`CONNECTION_REASONS`). */
+const NEEDED: Partial<Record<GraphProblem["reason"], { field: string; text: string; add: string }>> = {
+  agent_task_missing: { field: "task", text: "workflows.mapping.task_missing", add: "workflows.mapping.add_task" },
+  agent_input_missing: { field: "input", text: "workflows.mapping.input_missing", add: "workflows.mapping.add_input" },
+};
+
+/**
+ * What the step this connection leads to still needs, from the last save, in the problem look (icon and text,
+ * never colour alone). Each says the field by name and offers to add it, until a row has that name.
+ */
+function NeededFields({ problems, step, rows, editable, onAdd }: { problems: readonly GraphProblem[]; step: string; rows: readonly Row[]; editable: boolean; onAdd(key: string): void }) {
+  const t = useT();
+  const needs = [...new Set(problems.map((p) => p.reason))].flatMap((r) => (NEEDED[r] ? [NEEDED[r]] : []));
+  if (needs.length === 0) return null;
+  return (
+    <ul className="grid gap-2 text-sm text-danger" data-testid="mapping-needs">
+      {needs.map((n) => (
+        <li key={n.field} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-inline-sm gap-y-2">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{t(n.text, { step })}</span>
+          {editable && !rows.some((r) => r.key === n.field) && (
+            <div className="col-start-2 text-fg">
+              <Button size="sm" variant="secondary" className="h-auto min-h-control-sm py-1 text-left whitespace-normal" onClick={() => onAdd(n.field)}>
+                <Plus aria-hidden />
+                {t(n.add)}
+              </Button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function sampleLabel(t: Translate, s: PinnedSample): string {
   return t("workflows.mapping.source_sample", { count: s.item_count, id: s.id.slice(-6) });
 }
@@ -303,6 +359,7 @@ function MappingRow({
   fields,
   editable,
   onActive,
+  focusValue = false,
   onChange,
   onRemove,
 }: {
@@ -315,6 +372,8 @@ function MappingRow({
   fields: readonly FieldInfo[];
   editable: boolean;
   onActive(): void;
+  /** Focus the value when the row is first shown (a field added by its problem's button). */
+  focusValue?: boolean;
   onChange(patch: Partial<Row>): void;
   onRemove(): void;
 }) {
@@ -371,6 +430,7 @@ function MappingRow({
         disabled={!editable}
         describedBy={first ? `${id}-problem` : undefined}
         onFocus={onActive}
+        focusOnMount={focusValue}
       />
       {first && (
         // The service's check, not the person's typing: said politely, in the field error's look.

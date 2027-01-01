@@ -19,7 +19,7 @@ import { useId, type ReactNode } from "react";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { kindOf, indexKinds, problemsFor } from "../../ds/canvas";
+import { connectionProblems, kindOf, indexKinds, problemsFor } from "../../ds/canvas";
 import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { Badge } from "../../ds/patterns/Badge";
@@ -37,7 +37,15 @@ import { WorkflowWebhook, workflowTriggersQuery } from "./WorkflowWebhook";
 import type { Workflow } from "./workflows";
 
 export type EditSection = "tests" | "triggers" | "settings" | "memory";
-export type EditView = { kind: "root" } | { kind: "node"; id: string; part?: "webhook" } | { kind: "edge"; index: number } | { kind: "section"; section: EditSection };
+/**
+ * What Edit shows. A connection opened from a step's panel (oaf-ui#380) remembers that step (`from`): its back
+ * arrow returns there, and the step's title takes the focus (`focus`), as the connection's did on the way in.
+ */
+export type EditView =
+  | { kind: "root" }
+  | { kind: "node"; id: string; part?: "webhook"; focus?: boolean }
+  | { kind: "edge"; index: number; from?: string }
+  | { kind: "section"; section: EditSection };
 export const EDIT_ROOT: EditView = { kind: "root" };
 
 const PAGE = 200;
@@ -152,7 +160,19 @@ export function EditTab(props: EditTabProps) {
       return (
         <div className="grid content-start gap-4" data-testid="edit-step">
           {top}
-          <NodePanel key={node.id} node={node} kind={kindOf(index, node)} problems={problemsFor(props.problems, node.id)} editable={editable} onChange={change} onClose={toRoot} back={back} />
+          <NodePanel
+            key={node.id}
+            node={node}
+            kind={kindOf(index, node)}
+            problems={problemsFor(props.problems, node.id)}
+            editable={editable}
+            onChange={change}
+            onClose={toRoot}
+            back={back}
+            graph={graph}
+            onOpenConnection={(at) => onView({ kind: "edge", index: at, from: node.id })}
+            focusTitle={view.focus}
+          />
           {published && ROW_KINDS.has(node.kind.slug) && (
             // Starting and stopping a trigger is in one place, Triggers (oaf-ui#125): the step only points there.
             <p className="text-sm text-fg-muted" data-testid="step-trigger-link">
@@ -168,10 +188,23 @@ export function EditTab(props: EditTabProps) {
     }
   }
   if (view.kind === "edge" && view.index < graph.edges.length) {
+    // Opened from a step's panel: back returns to that step, if it is still in the graph.
+    const from = view.from !== undefined && graph.nodes.some((n) => n.id === view.from) ? view.from : undefined;
     return (
       <div className="grid content-start gap-4" data-testid="edit-connection">
         {top}
-        <EdgeMappingPanel key={`${view.index}:${editable}`} workflowId={workflow.id} graph={graph} index={view.index} editable={editable} onChange={props.onChange} onClose={toRoot} back={back} />
+        <EdgeMappingPanel
+          key={`${view.index}:${editable}`}
+          workflowId={workflow.id}
+          graph={graph}
+          index={view.index}
+          editable={editable}
+          onChange={props.onChange}
+          onClose={from !== undefined ? () => onView({ kind: "node", id: from, focus: true }) : toRoot}
+          back={from !== undefined ? t("workflowCanvas.edit.back_to_step", { name: from }) : back}
+          problems={connectionProblems(props.problems, graph, view.index)}
+          focusTitle={from !== undefined}
+        />
       </div>
     );
   }
