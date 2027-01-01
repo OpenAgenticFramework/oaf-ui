@@ -20,7 +20,8 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Info, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { asErrorBody, uiError, type ApiErrorBody } from "../../api/errors";
+import { workspaceId } from "../../api/ids";
 import { readPage } from "../../api/paging";
 import { useApi, useCurrentTenant } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -177,7 +178,14 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
     setBusy(w.id);
     setError(null);
     setNotice(null);
-    const params = { params: { path: { workspace_id: w.id } } };
+    // The directory lists the plain UUID; the workspace routes take `ten_<hex>`. An id in neither form is not sent.
+    const id = workspaceId(w.id);
+    if (id === null) {
+      setError({ id: w.id, body: uiError("ui.workspace_id_unusable") });
+      setBusy(null);
+      return;
+    }
+    const params = { params: { path: { workspace_id: id } } };
     const { error: refused } = suspend
       ? await client.POST("/v1/operator/workspaces/{workspace_id}/suspension", { ...params, body: { reason: reason.trim() || null } })
       : await client.POST("/v1/operator/workspaces/{workspace_id}/reactivation", params);
@@ -236,7 +244,7 @@ function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: strin
               key={w.id}
               w={w}
               date={date}
-              own={w.id === current}
+              own={workspaceId(w.id) === current}
               asking={asking === w.id}
               locked={busy !== null || asking !== null}
               busy={busy === w.id}

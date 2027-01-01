@@ -11,7 +11,7 @@ import type { EgressEntry } from "./egress";
 import { FakeApi } from "./fake";
 import { SessionHolder } from "./session";
 
-const GOOD: EgressEntry = { target: "ollama.internal", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab" };
+const GOOD: EgressEntry = { target: "ollama.internal", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"], reason: "Lab" };
 
 async function put(entries: unknown[]) {
   const fake = new FakeApi();

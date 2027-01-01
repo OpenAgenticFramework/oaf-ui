@@ -613,7 +613,8 @@
     "unknown_error_next_setup_no_reference": "Look in the OAF service's logs for what failed, then try again.",
     "download_link_refused": "This file's download link points somewhere other than OAF, so it was not opened. Trying again will not help: whoever runs OAF can get the file from this run for you.",
     "cookie_unavailable": "You will need to sign in again after reloading this page.",
-    "step_up_unanswered": "The code was not checked in time. Try again with a new code."
+    "step_up_unanswered": "The code was not checked in time. Try again with a new code.",
+    "workspace_id_unusable": "This workspace's id is not in a form the server accepts, so nothing was sent."
   },
   "errors": {
     "agent": {

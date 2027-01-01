@@ -1099,7 +1099,7 @@ if (params.has("operator")) fake.me = { ...fake.me, is_operator: true };
 // `?egress`: two egress allowlist entries, one for this workspace's Ollama and one for every workspace (oaf-ui#377).
 if (params.has("egress"))
   fake.egressAllowlist = [
-    { target: "10.0.0.20", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
+    { target: "10.0.0.20", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" },
     { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" },
   ];
 const upgradeCheck = params.get("upgrade_check");

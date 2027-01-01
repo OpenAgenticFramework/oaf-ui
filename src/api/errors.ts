@@ -13,7 +13,8 @@ export type UiErrorCode =
   | "ui.stream_interrupted"
   | "ui.unknown_error_key"
   | "ui.cookie_unavailable"
-  | "ui.step_up_unanswered";
+  | "ui.step_up_unanswered"
+  | "ui.workspace_id_unusable";
 
 /** A client-side error in the API's shape, so `ApiErrorMessage` shows both the same way. */
 export function uiError(code: UiErrorCode): ApiErrorBody {

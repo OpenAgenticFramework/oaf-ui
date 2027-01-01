@@ -613,7 +613,8 @@
     "unknown_error_next_setup_no_reference": "Revisa en los registros del servicio de OAF qué falló y vuelve a intentarlo.",
     "download_link_refused": "El enlace de descarga de este archivo apunta a un lugar que no es OAF, así que no se abrió. Volver a intentarlo no servirá: quien administra OAF puede sacarte el archivo de esta ejecución.",
     "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página.",
-    "step_up_unanswered": "El código no se comprobó a tiempo. Inténtalo de nuevo con un código nuevo."
+    "step_up_unanswered": "El código no se comprobó a tiempo. Inténtalo de nuevo con un código nuevo.",
+    "workspace_id_unusable": "El identificador de este espacio no tiene una forma que el servidor acepte, así que no se envió nada."
   },
   "errors": {
     "agent": {

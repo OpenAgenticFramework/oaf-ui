@@ -10,7 +10,7 @@ import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import OperatorConsole from "./OperatorConsole";
 
-const LAB: EgressEntry = { target: "10.0.0.20", port: 11434, tenants: ["ten_1"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" };
+const LAB: EgressEntry = { target: "10.0.0.20", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61"], route_kinds: ["provider", "key_test"], reason: "Lab Ollama" };
 const OFFICE: EgressEntry = { target: "10.0.8.0/24", port: 443, tenants: "all", route_kinds: ["connection", "mcp"], reason: "Office services" };
 
 function operatorFake(entries: EgressEntry[] = [LAB, OFFICE]): FakeApi {
@@ -41,7 +41,7 @@ test("Server, Egress lists each entry: address and port, what for, which workspa
   expect(rows[0]).toHaveTextContent("Key test");
   // A workspace id is shown by its name, from the operator directory.
   expect(rows[0]).toHaveTextContent("Acme");
-  expect(rows[0]).not.toHaveTextContent("ten_1");
+  expect(rows[0]).not.toHaveTextContent("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61");
   expect(rows[1]).toHaveTextContent("All workspaces");
   expect(rows[1]).toHaveTextContent("Office services");
   expect(screen.getByText("2 entries")).toBeVisible();
@@ -71,7 +71,7 @@ test("adding an entry writes the whole list back with the new entry at its end (
 
   expect(await screen.findByText("ollama.internal:11434 was added.")).toBeVisible();
   expect(fake.requestsTo("/v1/operator/egress-allowlist", "PUT")).toHaveLength(1);
-  expect(fake.egressAllowlist).toEqual([LAB, OFFICE, { target: "ollama.internal", port: 11434, tenants: ["ten_2"], route_kinds: ["provider", "key_test"], reason: "Second lab" }]);
+  expect(fake.egressAllowlist).toEqual([LAB, OFFICE, { target: "ollama.internal", port: 11434, tenants: ["ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62"], route_kinds: ["provider", "key_test"], reason: "Second lab" }]);
   // The list on screen is the one the server holds now, and the form is empty again.
   await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4));
   expect(screen.getByLabelText("Address")).toHaveValue("");

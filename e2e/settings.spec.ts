@@ -39,9 +39,9 @@ test("the workspace is shown, and its name is not a field", async ({ page }) => 
   const main = page.locator("#main");
   await expect(main.getByText("Acme", { exact: true })).toBeVisible();
   // The raw id is under Details, not among the plain facts (oaf-ui#135).
-  await expect(main.getByText("ten_1")).toBeHidden();
+  await expect(main.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeHidden();
   await main.getByText("Details", { exact: true }).click();
-  await expect(main.getByText("ten_1")).toBeVisible();
+  await expect(main.getByText("ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a61")).toBeVisible();
   // No rename operation exists, so there is no control that pretends to be one.
   await expect(page.getByLabel("Name")).toHaveCount(0);
   await expect(page.getByText("A workspace name cannot be changed here yet.")).toBeVisible();

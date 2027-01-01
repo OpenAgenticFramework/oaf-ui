@@ -118,7 +118,7 @@ test("operator_sets_workspace_run_cap", async ({ page }) => {
   await dialog.getByRole("button", { name: "Change limit" }).click();
   await expect(section.getByRole("status")).toHaveText("Beta Labs may now have 25 runs at once.");
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
-  expect(calls).toContain("PUT /v1/operator/workspaces/ten_2/run-cap");
+  expect(calls).toContain("PUT /v1/operator/workspaces/ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62/run-cap");
 });
 
 test("test_every_screen_passes_axe (pending actions, run settings, run limits)", async ({ page }) => {

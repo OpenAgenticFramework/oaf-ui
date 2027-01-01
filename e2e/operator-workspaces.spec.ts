@@ -43,6 +43,10 @@ test("a workspace is suspended after a question in its row, and reactivated with
   await expect(page.getByText("Beta Labs is suspended.")).toBeVisible();
   await expect(question).toBeHidden();
   await expect(row(page, "Beta Labs")).toContainText("Suspended");
+  // The directory lists the plain dashed UUID, as oaf-api's does; the call goes out in the `ten_` form (oaf-api#221).
+  const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
+  expect(calls).toContain("POST /v1/operator/workspaces/ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62/suspension");
+  expect(calls.filter((c) => c.includes("/v1/operator/workspaces/0193f1a0-"))).toEqual([]);
   const reactivate = row(page, "Beta Labs").getByRole("button", { name: "Reactivate Beta Labs" });
   await expect(reactivate).toBeFocused();
 
