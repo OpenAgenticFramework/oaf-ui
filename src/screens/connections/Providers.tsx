@@ -15,7 +15,7 @@
  * refusal is still shown by its `message_key`.
  */
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleDashed, CircleCheck, KeyRound, Lock, MoreHorizontal, Pencil, Plus, TestTube, Trash2, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleDashed, CircleCheck, KeyRound, Lock, MoreHorizontal, Pencil, Plus, RefreshCw, TestTube, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
@@ -122,6 +122,30 @@ export default function Providers() {
     }
   };
 
+  /**
+   * "Refresh the models": the provider is asked again what it offers (`refreshProviderModels`), so a
+   * model it added since shows without anything else having to happen. The service tests the stored
+   * key on the way and stores what it learns, so the row's state is read again whether it answers or
+   * refuses; a refusal is shown by its `message_key`, like every other.
+   */
+  const refresh = async (provider: Provider) => {
+    setError(null);
+    setNotice({ key: "ds.busy.refreshing", vars: {}, tone: "activity" });
+    try {
+      const { data, error: refused } = await client.POST("/v1/providers/{provider_id}/models/refresh", {
+        params: { path: { provider_id: provider.id } },
+      });
+      if (!data) throw refused;
+      setNotice({ key: "connections.providers.refreshed", vars: { name: provider.name } });
+    } catch (thrown) {
+      setNotice(null);
+      setError(asErrorBody(thrown));
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      void queryClient.invalidateQueries({ queryKey: modelsKey(provider.id) });
+    }
+  };
+
   return (
     <ConnectionsFrame current="providers">
       {/* The page is the navigation's "Connections"; AI providers are one section of it. */}
@@ -191,6 +215,10 @@ export default function Providers() {
                         <MenuItem onSelect={() => void test(provider)}>
                           <TestTube aria-hidden />
                           {t(provider.has_key ? "connections.providers.test" : "connections.list.test_connection")}
+                        </MenuItem>
+                        <MenuItem onSelect={() => void refresh(provider)}>
+                          <RefreshCw aria-hidden />
+                          {t("connections.providers.refresh")}
                         </MenuItem>
                         {provider.has_key && (
                           <MenuItem onSelect={() => setOpen({ kind: "key", provider })}>

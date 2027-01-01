@@ -3480,7 +3480,8 @@ export class FakeApi {
     const key = /^\/v1\/providers\/([^/]+)\/key$/.exec(path);
     const test = /^\/v1\/providers\/([^/]+)\/test$/.exec(path);
     const models = /^\/v1\/providers\/([^/]+)\/models$/.exec(path);
-    const id = one?.[1] ?? key?.[1] ?? test?.[1] ?? models?.[1];
+    const refresh = /^\/v1\/providers\/([^/]+)\/models\/refresh$/.exec(path);
+    const id = one?.[1] ?? key?.[1] ?? test?.[1] ?? models?.[1] ?? refresh?.[1];
     if (id === undefined) return null;
     const found = this.providers.find((x) => x.id === id);
     if (!found) return errorResponse(404, "provider.not_found");
@@ -3500,6 +3501,18 @@ export class FakeApi {
       // Paged as the service pages it (1-200 a page, `next_cursor` until the last), so a reader that
       // counts them has to follow the cursor (oaf-ui#138).
       return pageOf(items, req, "pmcur");
+    }
+    // `refreshProviderModels`: the key is tested again and the outcome stored either way; a refusal is
+    // then answered as an error, and otherwise the catalogue is (page one of) what `listProviderModels` gives.
+    if (refresh && req.method === "POST") {
+      const failure = this.testFailure(found, this.providerKeys.get(id));
+      this.withTest(found, failure);
+      if (failure !== null) return errorResponse(400, failure);
+      return pageOf(
+        this.listedModelNames().map((model_name) => ({ model_name, provider_id: id })),
+        req,
+        "pmcur",
+      );
     }
     if (one && req.method === "PATCH") {
       const changes = req.body as Partial<Pick<FakeProvider, "name" | "base_url" | "region">>;
