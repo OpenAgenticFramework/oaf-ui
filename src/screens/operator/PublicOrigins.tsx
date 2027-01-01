@@ -51,12 +51,16 @@ const PROVIDER_NAMES: Record<string, string> = { google: "Google", microsoft: "M
 /** oaf-api's `ORIGIN_PATTERN`, anchored, with its 300-character limit. */
 const ORIGIN = /^https?:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$/;
 
-export type OriginProblem = "blank" | "scheme" | "upper" | "path" | "invalid";
+export type OriginProblem = "blank" | "scheme" | "upper" | "path" | "default_port" | "invalid";
 
 /** What is wrong with an address, in the order a person fixes it, or `null` when oaf-api will record it. */
 export function originProblem(value: string): OriginProblem | null {
   if (value === "") return "blank";
-  if (value.length <= 300 && ORIGIN.test(value)) return null;
+  if (value.length <= 300 && ORIGIN.test(value)) {
+    // oaf-api records it, but a browser leaves the default port out of `Origin`, so it would never match (oaf-api
+    // `routes_auth.py` says the same).
+    return /^https:\/\/.*:443$|^http:\/\/.*:80$/.test(value) ? "default_port" : null;
+  }
   if (!/^https?:\/\//i.test(value)) return "scheme";
   if (value !== value.toLowerCase()) return "upper";
   if (/^https?:\/\/[^/]+\/./i.test(value) || value.endsWith("/")) return "path";
@@ -127,6 +131,10 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
   const [api, setApi] = useState(first.api_public_origin);
   const nextKey = useRef(first.ui_origins.length);
   const [rows, setRows] = useState<Row[]>(first.ui_origins.map((value, key) => ({ key, value })));
+  // The saved row this page is open from, by key: only it is shown as text and kept. A new row with the same address
+  // stays an input, so it can be fixed or removed (review P1-2).
+  const hereOf = (saved: Row[]) => saved.find((r) => r.value === here)?.key ?? null;
+  const [hereKey, setHereKey] = useState<number | null>(() => hereOf(first.ui_origins.map((value, key) => ({ key, value }))));
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [submitted, setSubmitted] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -136,7 +144,8 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
   const inputs = useRef(new Map<string, HTMLElement>());
   const focusNext = useRef<string | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
-  // The providers that send people back to the API address, for the review; a refused read only leaves them unnamed.
+  // The providers that send people back to the API address, for the review; while loading or refused, the review says
+  // it without naming them.
   const providers = useQuery({
     queryKey: PROVIDERS_KEY,
     queryFn: async () => {
@@ -145,13 +154,13 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
       return data;
     },
   });
-  const configured = (providers.data?.providers ?? []).filter((p) => p.configured).map((p) => PROVIDER_NAMES[p.kind] ?? p.kind);
+  const configured = providers.data ? providers.data.providers.filter((p) => p.configured).map((p) => PROVIDER_NAMES[p.kind] ?? p.kind) : null;
 
   useEffect(() => {
     if (focusNext.current === null) return;
     inputs.current.get(focusNext.current)?.focus();
     focusNext.current = null;
-  }, [rows]);
+  }, [rows, reviewing]);
   useEffect(() => {
     if (reviewing) reviewHeading.current?.focus();
   }, [reviewing]);
@@ -164,15 +173,21 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
     const problem = originProblem(value);
     if (problem) return t(`operator.origins.problem.${problem}`);
     if (index !== undefined && uiValues.findIndex((v) => v === value) !== index) return t("operator.origins.problem.duplicate");
+    if (index !== undefined && index >= MAX_UI_ORIGINS) return t("operator.origins.problem.too_many", { max: MAX_UI_ORIGINS });
     return undefined;
   };
   const firstInvalid = (): string | null => {
     if (originProblem(apiValue)) return "api";
-    const bad = uiValues.findIndex((v, i) => originProblem(v) !== null || uiValues.indexOf(v) !== i);
+    const bad = uiValues.findIndex((v, i) => originProblem(v) !== null || uiValues.indexOf(v) !== i || i >= MAX_UI_ORIGINS);
     return bad < 0 ? null : `ui-${rows[bad].key}`;
   };
   const dropped = initial.ui_origins.filter((o) => !uiValues.includes(o));
   const apiChanged = apiValue !== initial.api_public_origin;
+  // oaf-api sends provider sign-in back to the first interface address and builds emailed links on it
+  // (`oidc.py`, `sessions.py`); with none, provider sign-in answers `platform.unavailable` (review P1-1).
+  const firstBefore = initial.ui_origins[0] ?? null;
+  const firstAfter = uiValues[0] ?? null;
+  const firstChanged = firstBefore !== null && firstAfter !== firstBefore;
 
   const edited = () => {
     setSaved(false);
@@ -189,7 +204,10 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
       queryClient.setQueryData(ORIGINS_KEY, data);
       setInitial(data);
       setApi(data.api_public_origin);
-      setRows(data.ui_origins.map((value) => ({ key: nextKey.current++, value })));
+      const savedRows = data.ui_origins.map((value) => ({ key: nextKey.current++, value }));
+      setRows(savedRows);
+      setHereKey(hereOf(savedRows));
+      focusNext.current = "save";
       setTouched(new Set());
       setSubmitted(false);
       setReviewing(false);
@@ -256,15 +274,22 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
             <ul className="grid gap-stack-sm">
               {rows.map((row, i) => {
                 const name = `ui-${row.key}`;
-                const isHere = row.value === here && initial.ui_origins.includes(here);
-                if (isHere)
+                const firstNote = i === 0 && (
+                  <p id={`${name}-first`} className="text-sm text-fg-muted">
+                    {t("operator.origins.first")}
+                  </p>
+                );
+                if (row.key === hereKey)
                   return (
-                    <li key={row.key} className="flex min-h-control flex-wrap items-center justify-between gap-x-inline-md gap-y-stack-xs" data-testid="origin-here">
-                      <span className="font-mono text-sm break-all text-fg">{row.value}</span>
-                      <span className="inline-flex items-center gap-inline-xs text-sm text-fg-muted">
-                        <CircleCheck aria-hidden className="size-icon-sm shrink-0" />
-                        {t("operator.origins.here")}
-                      </span>
+                    <li key={row.key} className="grid gap-stack-xs">
+                      <div className="flex min-h-control flex-wrap items-center justify-between gap-x-inline-md gap-y-stack-xs" data-testid="origin-here">
+                        <span className="font-mono text-sm break-all text-fg">{row.value}</span>
+                        <span className="inline-flex items-center gap-inline-xs text-sm text-fg-muted">
+                          <CircleCheck aria-hidden className="size-icon-sm shrink-0" />
+                          {t("operator.origins.here")}
+                        </span>
+                      </div>
+                      {firstNote}
                     </li>
                   );
                 const problem = problemOf(name, uiValues[i], i);
@@ -278,7 +303,7 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
                         }}
                         aria-label={t("operator.origins.ui_n", { n: i + 1 })}
                         aria-invalid={problem ? true : undefined}
-                        aria-describedby={problem ? `${name}-err` : undefined}
+                        aria-describedby={[problem && `${name}-err`, i === 0 && `${name}-first`].filter(Boolean).join(" ") || undefined}
                         type="url"
                         inputMode="url"
                         autoComplete="off"
@@ -300,7 +325,7 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
                         onClick={() => {
                           const next = rows[i + 1] ?? rows[i - 1];
                           setRows((rs) => rs.filter((r) => r.key !== row.key));
-                          focusNext.current = next && !(next.value === here && initial.ui_origins.includes(here)) ? `ui-${next.key}` : "add";
+                          focusNext.current = next && next.key !== hereKey ? `ui-${next.key}` : "add";
                           edited();
                         }}
                       >
@@ -313,13 +338,14 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
                         {problem}
                       </FieldError>
                     )}
+                    {firstNote}
                   </li>
                 );
               })}
             </ul>
             <div id="origins-ui-hint" className="grid gap-stack-xs text-sm text-fg-muted">
               <p>{t("operator.origins.ui_hint", { max: MAX_UI_ORIGINS })}</p>
-              {initial.ui_origins.includes(here) && <p>{t("operator.origins.here_why")}</p>}
+              {hereKey !== null && <p>{t("operator.origins.here_why")}</p>}
             </div>
             <Button
               ref={(el) => {
@@ -346,9 +372,14 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
           {error && <ApiErrorMessage error={error} />}
           {reviewing ? (
             <div className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md" role="group" aria-labelledby="origins-review" data-testid="origins-review">
-              <h4 id="origins-review" ref={reviewHeading} tabIndex={-1} className="font-semibold text-fg outline-none">
+              <h3
+                id="origins-review"
+                ref={reviewHeading}
+                tabIndex={-1}
+                className="font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
                 {t("operator.origins.review_title")}
-              </h4>
+              </h3>
               <dl className="grid gap-stack-xs text-sm">
                 {apiChanged && (
                   <div className="grid gap-x-inline-md sm:grid-cols-[8rem_minmax(0,1fr)]">
@@ -371,7 +402,17 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
               </dl>
               {apiChanged && (
                 <p className="text-sm text-fg">
-                  {configured.length > 0 ? t("operator.origins.review_api_providers", { providers: list.format(configured) }) : t("operator.origins.review_api_none")}
+                  {configured === null
+                    ? t("operator.origins.review_api_unknown")
+                    : configured.length > 0
+                      ? t("operator.origins.review_api_providers", { providers: list.format(configured), count: configured.length })
+                      : t("operator.origins.review_api_none")}{" "}
+                  {t("operator.origins.review_api_connections")}
+                </p>
+              )}
+              {firstChanged && (
+                <p className="text-sm text-fg">
+                  {firstAfter === null ? t("operator.origins.review_first_none") : t("operator.origins.review_first", { address: firstAfter })}
                 </p>
               )}
               {dropped.length > 0 && <p className="text-sm text-fg">{t("operator.origins.review_removed_body", { addresses: list.format(dropped) })}</p>}
@@ -379,13 +420,30 @@ function OriginsForm({ initial: first }: { initial: Origins }) {
                 <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
                   {t("operator.origins.save_changes")}
                 </Button>
-                <Button type="button" variant="secondary" disabled={busy} onClick={() => setReviewing(false)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    focusNext.current = "save";
+                    setReviewing(false);
+                  }}
+                >
                   {t("operator.origins.keep_editing")}
                 </Button>
               </div>
             </div>
           ) : (
-            <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")}>
+            <Button
+              ref={(el) => {
+                if (el) inputs.current.set("save", el);
+                else inputs.current.delete("save");
+              }}
+              type="submit"
+              className="w-fit"
+              busy={busy}
+              busyLabel={t("ds.busy.saving")}
+            >
               {t("operator.origins.save")}
             </Button>
           )}

@@ -55,6 +55,30 @@ test("removing an address is reviewed in the page, then saved; the page's own ad
   await expect(page.getByRole("textbox", { name: "Interface address 2" })).toHaveValue("https://oaf.acme.example");
 });
 
+test("typing the page's own address again stays an editable row with its error, and Save answers (oaf-ui#61)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitAddresses(page);
+  const here = new URL(page.url()).origin;
+  // The first address is what provider sign-in and emailed links use, and says so.
+  await expect(page.getByTestId("origin-here").locator("..")).toContainText("emailed links");
+  await page.getByRole("button", { name: "Add address" }).click();
+  const added = page.getByRole("textbox", { name: "Interface address 3" });
+  await added.fill(here);
+  await expect(added).toBeFocused();
+  await expect(page.getByTestId("origin-here")).toHaveCount(1);
+  // Enter saves from the field: the duplicate is said there and the field keeps the focus.
+  await added.press("Enter");
+  await expect(page.getByText("This address is already in the list.")).toBeVisible();
+  await expect(added).toBeFocused();
+  // Save by pointer answers the same way.
+  await page.getByRole("button", { name: "Save addresses" }).click();
+  await expect(added).toBeFocused();
+  await expect(page.getByRole("group", { name: "Review before saving" })).toHaveCount(0);
+  await page.getByRole("button", { name: `Remove ${here}` }).click();
+  await page.getByRole("button", { name: "Save addresses" }).click();
+  await expect(page.getByText("Addresses saved.")).toBeVisible();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (addresses with the review open, ${theme})`, async ({ page }) => {
     await visitAddresses(page, `&theme=${theme}`);

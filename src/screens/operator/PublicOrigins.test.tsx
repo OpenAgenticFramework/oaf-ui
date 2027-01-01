@@ -39,6 +39,10 @@ test("oaf-api's origin grammar, with the first thing to fix named", () => {
   expect(originProblem("https://*.acme.example")).toBe("invalid");
   expect(originProblem("http://[::1]:8000")).toBe("invalid");
   expect(originProblem("https://oaf.acme.example:70000")).toBe("invalid");
+  // Recorded by oaf-api, but a browser never sends the default port, so it would never match.
+  expect(originProblem("https://oaf.acme.example:443")).toBe("default_port");
+  expect(originProblem("http://oaf.lan:80")).toBe("default_port");
+  expect(originProblem("https://oaf.acme.example:8443")).toBeNull();
 });
 
 test("Server, Addresses shows the API address, the interface addresses and the standing warnings (oaf-ui#61)", async () => {
@@ -115,6 +119,8 @@ test("removing an address is reviewed in the page before it is saved, and Keep e
   expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
   await user.click(within(review).getByRole("button", { name: "Keep editing" }));
   expect(screen.queryByTestId("origins-review")).not.toBeInTheDocument();
+  // The keyboard stays where the review was, on Save addresses, not at the top of the page (review P2-1).
+  expect(screen.getByRole("button", { name: "Save addresses" })).toHaveFocus();
   expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
 
   await user.click(screen.getByRole("button", { name: "Save addresses" }));
@@ -125,6 +131,7 @@ test("removing an address is reviewed in the page before it is saved, and Keep e
   expect(screen.queryByTestId("origins-review")).not.toBeInTheDocument();
   expect(screen.queryByDisplayValue(LAN)).not.toBeInTheDocument();
   expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Save addresses" })).toHaveFocus();
 });
 
 test("changing the API address names the sign-in providers that need the new return address (oaf-ui#61)", async () => {
@@ -138,9 +145,80 @@ test("changing the API address names the sign-in providers that need the new ret
   const review = screen.getByRole("group", { name: "Review before saving" });
   expect(review).toHaveTextContent("https://api.acme.example → https://api.oaf.acme.example");
   expect(review).toHaveTextContent("Google and Microsoft send people back to the API address. Register the new return address with each of them");
+  // OAuth connections return to the API address too (oaf-api `m05_tools/oauth.py`).
+  expect(review).toHaveTextContent("Connections that sign in with OAuth need the new return address too.");
   // Editing again closes the review: it described a change that is no longer the one on screen.
   await user.type(api, "x");
   expect(screen.queryByTestId("origins-review")).not.toBeInTheDocument();
+});
+
+test("one provider is named with a singular verb, and an unread provider list is not said to be empty (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  fake.signInProviders = ["google"];
+  const user = await open(fake);
+  const api = screen.getByRole("textbox", { name: "API address" });
+  await user.clear(api);
+  await user.type(api, "https://api.oaf.acme.example");
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  expect(screen.getByTestId("origins-review")).toHaveTextContent("Google sends people back to the API address. Register the new return address with it");
+});
+
+test("when the providers cannot be read, the review does not say none are set up (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  fake.signInProviders = ["google"];
+  fake.failNext("GET", "/v1/operator/sign-in-settings", 500, "platform.internal");
+  const user = await open(fake);
+  const api = screen.getByRole("textbox", { name: "API address" });
+  await user.clear(api);
+  await user.type(api, "https://api.oaf.acme.example");
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  const review = screen.getByTestId("origins-review");
+  expect(review).toHaveTextContent("Sign-in providers that are set up send people back to the API address");
+  expect(review).not.toHaveTextContent("you set up later");
+});
+
+test("the first interface address is marked, and the review says where sign-in and emailed links move to (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [LAN, HERE] };
+  const user = await open(fake);
+  const first = "Sign-in with a provider and emailed links (invitations, password resets) use the first address.";
+  expect(screen.getByRole("textbox", { name: "Interface address 1" })).toHaveAccessibleDescription(first);
+  await user.click(screen.getByRole("button", { name: `Remove ${LAN}` }));
+  // The page's own address is now first, and carries the note.
+  expect(screen.getByTestId("origin-here").parentElement).toHaveTextContent(first);
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  expect(screen.getByTestId("origins-review")).toHaveTextContent(`Sign-in with a provider and emailed links will use ${HERE} from now on.`);
+});
+
+test("removing every interface address says that provider sign-in and emailed links stop working (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  // Opened from an address that is not listed, so no row is kept.
+  fake.publicOrigins = { api_public_origin: "https://api.acme.example", ui_origins: [LAN] };
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: `Remove ${LAN}` }));
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  expect(screen.getByTestId("origins-review")).toHaveTextContent("With no interface address, signing in with a provider stops working and emailed links have no address to open.");
+  expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
+});
+
+test("typing the page's own address in a new row keeps it editable and says it is already listed (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  const user = await open(fake);
+  await user.click(screen.getByRole("button", { name: "Add address" }));
+  const row = screen.getByRole("textbox", { name: "Interface address 3" });
+  await user.type(row, HERE);
+  // Still an input with Remove, and focus did not fall out of the page (review P1-2).
+  expect(row).toBeInTheDocument();
+  expect(row).toHaveFocus();
+  expect(screen.getAllByTestId("origin-here")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: `Remove ${HERE}` })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  expect(row).toHaveFocus();
+  expect(row).toHaveAccessibleDescription(expect.stringContaining("This address is already in the list."));
+  expect(fake.requestsTo("/v1/operator/origins", "PUT")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: `Remove ${HERE}` }));
+  await user.click(screen.getByRole("button", { name: "Save addresses" }));
+  expect(await screen.findByText("Addresses saved.")).toBeVisible();
 });
 
 test("a refusal from the server is shown, and the form keeps what was typed (oaf-ui#61)", async () => {
