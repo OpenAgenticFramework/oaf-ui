@@ -2,7 +2,7 @@
   "en": {
     "directory": {
       "workspaces": {
-        "intro": "Every workspace on this server, with how many people are in it and who owns it.",
+        "intro": "Every workspace on this server, with how many people are in it and who owns it. You can suspend a workspace and reactivate it.",
         "search": "Search workspaces by name",
         "empty": "There are no workspaces yet.",
         "empty_body": "Workspaces appear here as people create them.",
@@ -11,7 +11,9 @@
         "members": "Members",
         "owners": "Owners",
         "created": "Created",
-        "no_owner": "No owner"
+        "no_owner": "No owner",
+        "actions": "Actions",
+        "yours": "Your current workspace"
       },
       "users": {
         "intro": "Every account on this server, the workspaces each person is in and their role there.",
@@ -44,13 +46,31 @@
         "viewer": "Viewer"
       },
       "no_match": "Nothing matches that search.",
-      "more": "Show more"
+      "more": "Show more",
+      "suspend": {
+        "open": "Suspend…",
+        "label": "Suspend {name}…",
+        "question": "Suspend {name}?",
+        "body": "Only its owners can still sign in, to read and export its data. Its other members and its API keys are refused, and nobody can change anything or start a run in it until you reactivate it.",
+        "reason": "Reason",
+        "optional": "(optional)",
+        "reason_hint": "Kept in this server's audit log. Up to {max} characters.",
+        "cancel": "Cancel",
+        "go": "Suspend",
+        "done": "{name} is suspended.",
+        "note": "You cannot suspend the workspace you are working in. A workspace a publisher suspended can also be reactivated here."
+      },
+      "reactivate": {
+        "go": "Reactivate",
+        "label": "Reactivate {name}",
+        "done": "{name} is active again."
+      }
     }
   },
   "es": {
     "directory": {
       "workspaces": {
-        "intro": "Todos los espacios de trabajo de este servidor, cuántas personas tiene cada uno y quién es su propietario.",
+        "intro": "Todos los espacios de trabajo de este servidor, cuántas personas tiene cada uno y quién es su propietario. Puedes suspender un espacio y reactivarlo.",
         "search": "Buscar espacios de trabajo por nombre",
         "empty": "Todavía no hay espacios de trabajo.",
         "empty_body": "Los espacios de trabajo aparecen aquí a medida que las personas los crean.",
@@ -59,7 +79,9 @@
         "members": "Miembros",
         "owners": "Propietarios",
         "created": "Creado",
-        "no_owner": "Sin propietario"
+        "no_owner": "Sin propietario",
+        "actions": "Acciones",
+        "yours": "Tu espacio de trabajo actual"
       },
       "users": {
         "intro": "Todas las cuentas de este servidor, los espacios de trabajo de cada persona y su rol en ellos.",
@@ -92,7 +114,25 @@
         "viewer": "Lector"
       },
       "no_match": "Nada coincide con esa búsqueda.",
-      "more": "Mostrar más"
+      "more": "Mostrar más",
+      "suspend": {
+        "open": "Suspender…",
+        "label": "Suspender {name}…",
+        "question": "¿Suspender {name}?",
+        "body": "Solo sus propietarios podrán seguir entrando, para leer y exportar sus datos. Sus demás miembros y sus claves de API quedan fuera, y nadie podrá cambiar nada ni iniciar ejecuciones en él hasta que lo reactives.",
+        "reason": "Motivo",
+        "optional": "(opcional)",
+        "reason_hint": "Queda en el registro de auditoría de este servidor. Hasta {max} caracteres.",
+        "cancel": "Cancelar",
+        "go": "Suspender",
+        "done": "{name} quedó suspendido.",
+        "note": "No puedes suspender el espacio de trabajo en el que estás trabajando. Un espacio que suspendió un publicador también se puede reactivar aquí."
+      },
+      "reactivate": {
+        "go": "Reactivar",
+        "label": "Reactivar {name}",
+        "done": "{name} está activo de nuevo."
+      }
     }
   }
 }

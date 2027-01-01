@@ -3,26 +3,34 @@
 
 /**
  * **Operator console → Workspaces and Users** (`listWorkspaceDirectory`, `listUserDirectory`): every
- * workspace and every account on this server, for the installation operator only. Read only.
+ * workspace and every account on this server, for the installation operator only.
+ *
+ * **Suspend and reactivate** (oaf-ui#61, `suspendWorkspaceAsOperator`, `reactivateWorkspaceAsOperator`): an active
+ * workspace offers Suspend, which asks in its row, as Remove does in Egress: it is reversible, so no dialog (HIG
+ * `alerts.md`, "Avoid displaying alerts for common, undoable actions"), but it locks people out, so it says who and
+ * takes an optional reason for the audit log. Reactivate does not ask. The operator's own workspace offers neither:
+ * oaf-api refuses it (`auth.forbidden`, `_not_own_workspace`). The reason cannot be read back yet (oaf-api#220).
  *
  * A workspace row is its name, state, member count and owners; a user row is the account, its state,
  * whether two-factor is on, the last sign-in the server still has on record, and each workspace with
  * the person's role in it. The search box filters by name (and, for users, email) on the server, so
  * it reaches past the first page. More rows load on request.
  */
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import { useId, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, Search } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { asErrorBody } from "../../api/errors";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
-import { useApi } from "../../api/react";
+import { useApi, useCurrentTenant } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
+import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { Loading } from "../../ds/patterns/Loading";
 import { NothingHereYet } from "../shared/Pager";
@@ -39,6 +47,8 @@ type UserEntry = components["schemas"]["UserDirectoryEntry"];
 export type DirectoryView = "workspaces" | "users";
 
 const PAGE_SIZE = 50;
+/** `SuspensionReason.reason` in oaf-api: up to 500 characters. */
+const REASON_MAX = 500;
 const TONES: Record<string, BadgeTone> = { active: "ok", suspended: "danger", deleted: "danger", disabled: "danger", unverified: "neutral" };
 
 export default function Directory({ view }: { view: DirectoryView }) {
@@ -132,6 +142,74 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
   return (
     <>
       <NoMatchStatus query={search} matches={rows.length} />
+      <Suspensions rows={rows} date={date} />
+      <More query={query} />
+    </>
+  );
+}
+
+/**
+ * The workspace table with its Actions column. Suspend opens a question in a row under the workspace's own, with the
+ * reason field and Cancel / Suspend; the outcome is said once above the table, and the keyboard focus goes back to the
+ * row's action button (Reactivate after a suspension), so it does not fall to the page when the question row goes.
+ */
+function Suspensions({ rows, date }: { rows: WorkspaceEntry[]; date: (iso: string) => string }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const current = useCurrentTenant().id;
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<{ id: string; body: ApiErrorBody } | null>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const focusOn = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusOn.current;
+    if (id === null || asking !== null || busy !== null) return;
+    focusOn.current = null;
+    buttons.current.get(id)?.focus();
+  }, [asking, busy, rows]);
+
+  const change = async (w: WorkspaceEntry, suspend: boolean) => {
+    setBusy(w.id);
+    setError(null);
+    setNotice("");
+    const params = { params: { path: { workspace_id: w.id } } };
+    const { error: refused } = suspend
+      ? await client.POST("/v1/operator/workspaces/{workspace_id}/suspension", { ...params, body: { reason: reason.trim() || null } })
+      : await client.POST("/v1/operator/workspaces/{workspace_id}/reactivation", params);
+    if (refused) setError({ id: w.id, body: asErrorBody(refused) });
+    else {
+      setNotice(t(suspend ? "directory.suspend.done" : "directory.reactivate.done", { name: w.name }));
+      setAsking(null);
+      setReason("");
+      focusOn.current = w.id;
+    }
+    // Read again, refused or not: another operator may have changed it, and a refusal leaves it as the server has it.
+    await queryClient.invalidateQueries({ queryKey: ["operator", "directory", "workspaces"] });
+    setBusy(null);
+  };
+
+  const cancel = (id: string) => {
+    setAsking(null);
+    setReason("");
+    setError(null);
+    focusOn.current = id;
+  };
+
+  return (
+    <>
+      <p role="status" className="oaf-plate inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden">
+        {notice && (
+          <>
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+            {notice}
+          </>
+        )}
+      </p>
+      {error && error.id !== asking && <ApiErrorMessage error={error.body} />}
       <Table stack aria-label={t("operator.frame.section.workspaces")}>
         <TableHeader>
           <TableRow>
@@ -140,35 +218,159 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
             <TableHead>{t("directory.workspaces.members")}</TableHead>
             <TableHead>{t("directory.workspaces.owners")}</TableHead>
             <TableHead>{t("directory.workspaces.created")}</TableHead>
+            <TableHead className="sr-only">{t("directory.workspaces.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((w) => (
-            <TableRow key={w.id}>
-              <TableCell slot="title" className="font-medium">{w.name}</TableCell>
-              <TableCell slot="status">
-                <State state={w.state} />
-              </TableCell>
-              <TableCell label={t("directory.workspaces.members")}>{w.member_count}</TableCell>
-              <TableCell label={t("directory.workspaces.owners")}>
-                {w.owners.length === 0 ? (
-                  <span className="text-fg-muted">{t("directory.workspaces.no_owner")}</span>
-                ) : (
-                  <ul className="grid gap-stack-xs">
-                    {w.owners.map((o) => (
-                      <li key={o.id}>
-                        {o.name} <span className="text-fg-muted">{o.email}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </TableCell>
-              <TableCell label={t("directory.workspaces.created")} className="whitespace-nowrap">{date(w.created_at)}</TableCell>
-            </TableRow>
+            <WorkspaceRows
+              key={w.id}
+              w={w}
+              date={date}
+              own={w.id === current}
+              asking={asking === w.id}
+              locked={busy !== null || asking !== null}
+              busy={busy === w.id}
+              reason={reason}
+              error={error?.id === w.id && asking === w.id ? error.body : null}
+              button={(el) => {
+                if (el) buttons.current.set(w.id, el);
+                else buttons.current.delete(w.id);
+              }}
+              onAsk={() => {
+                setError(null);
+                setNotice("");
+                setAsking(w.id);
+              }}
+              onReason={setReason}
+              onCancel={() => cancel(w.id)}
+              onSuspend={() => void change(w, true)}
+              onReactivate={() => void change(w, false)}
+            />
           ))}
         </TableBody>
       </Table>
-      <More query={query} />
+      <p className="text-xs text-fg-muted">{t("directory.suspend.note")}</p>
+    </>
+  );
+}
+
+function WorkspaceRows({
+  w,
+  date,
+  own,
+  asking,
+  locked,
+  busy,
+  reason,
+  error,
+  button,
+  onAsk,
+  onReason,
+  onCancel,
+  onSuspend,
+  onReactivate,
+}: {
+  w: WorkspaceEntry;
+  date: (iso: string) => string;
+  own: boolean;
+  asking: boolean;
+  locked: boolean;
+  busy: boolean;
+  reason: string;
+  error: ApiErrorBody | null;
+  button: (el: HTMLButtonElement | null) => void;
+  onAsk(): void;
+  onReason(reason: string): void;
+  onCancel(): void;
+  onSuspend(): void;
+  onReactivate(): void;
+}) {
+  const t = useT();
+  const questionId = `suspend-${w.id}`;
+  let action: ReactNode = null;
+  if (own) action = <span className="text-sm text-fg-muted">{t("directory.workspaces.yours")}</span>;
+  else if (asking) action = null;
+  else if (w.state === "active")
+    action = (
+      <Button ref={button} size="sm" variant="secondary" aria-label={t("directory.suspend.label", { name: w.name })} disabled={locked} onClick={onAsk}>
+        {t("directory.suspend.open")}
+      </Button>
+    );
+  else if (w.state === "suspended")
+    action = (
+      <Button
+        ref={button}
+        size="sm"
+        variant="secondary"
+        aria-label={t("directory.reactivate.label", { name: w.name })}
+        busy={busy}
+        busyLabel={t("ds.busy.working")}
+        disabled={locked && !busy}
+        onClick={onReactivate}
+      >
+        {t("directory.reactivate.go")}
+      </Button>
+    );
+  return (
+    <>
+      <TableRow>
+        <TableCell slot="title" className="font-medium">{w.name}</TableCell>
+        <TableCell slot="status">
+          <State state={w.state} />
+        </TableCell>
+        <TableCell label={t("directory.workspaces.members")}>{w.member_count}</TableCell>
+        <TableCell label={t("directory.workspaces.owners")}>
+          {w.owners.length === 0 ? (
+            <span className="text-fg-muted">{t("directory.workspaces.no_owner")}</span>
+          ) : (
+            <ul className="grid gap-stack-xs">
+              {w.owners.map((o) => (
+                <li key={o.id}>
+                  {o.name} <span className="text-fg-muted">{o.email}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TableCell>
+        <TableCell label={t("directory.workspaces.created")} className="whitespace-nowrap">{date(w.created_at)}</TableCell>
+        <TableCell slot="actions" className="text-right">{action}</TableCell>
+      </TableRow>
+      {asking && (
+        <TableRow className="bg-surface-muted">
+          <TableCell slot="title" colSpan={6}>
+            <form
+              role="group"
+              aria-labelledby={questionId}
+              className="grid max-w-content gap-stack-md"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSuspend();
+              }}
+            >
+              <div className="grid gap-stack-xs">
+                <p id={questionId} className="font-semibold text-fg">
+                  {t("directory.suspend.question", { name: w.name })}
+                </p>
+                <p className="text-sm text-fg-muted">{t("directory.suspend.body")}</p>
+              </div>
+              <Field label={t("directory.suspend.reason")} mark={t("directory.suspend.optional")} description={t("directory.suspend.reason_hint", { max: REASON_MAX })}>
+                {(p) => <Input {...p} maxLength={REASON_MAX} autoComplete="off" value={reason} onChange={(e) => onReason(e.target.value)} />}
+              </Field>
+              {error && <ApiErrorMessage error={error} />}
+              <div className="flex flex-wrap justify-end gap-inline-sm">
+                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+                  {t("directory.suspend.cancel")}
+                </Button>
+                <Button type="submit" size="sm" variant="danger" autoFocus busy={busy} busyLabel={t("ds.busy.working")}>
+                  {t("directory.suspend.go")}
+                </Button>
+              </div>
+            </form>
+          </TableCell>
+        </TableRow>
+      )}
     </>
   );
 }

@@ -104,3 +104,93 @@ test("the pages read in Spanish", async () => {
     await i18n.changeLanguage("en");
   }
 });
+
+test("an active workspace offers Suspend, which asks in the list who is locked out, and sends the reason (oaf-ui#61)", async () => {
+  const fake = operator();
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  await screen.findByText("Beta Labs");
+  const user = userEvent.setup();
+  await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
+  const question = screen.getByRole("group", { name: "Suspend Beta Labs?" });
+  expect(within(question).getByText(/Only its owners can still sign in/)).toBeVisible();
+  // Nothing sent yet: the question is the confirmation, and its Suspend has the focus, not Cancel.
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_2/suspension", "POST")).toHaveLength(0);
+  expect(within(question).getByRole("button", { name: "Suspend" })).toHaveFocus();
+  await user.type(within(question).getByRole("textbox", { name: "Reason (optional)" }), "Unpaid invoice");
+  await user.click(within(question).getByRole("button", { name: "Suspend" }));
+  expect(await screen.findByText("Beta Labs is suspended.")).toBeVisible();
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_2/suspension", "POST").at(-1)?.body).toEqual({ reason: "Unpaid invoice" });
+  expect(fake.suspensionReasons.get("ten_2")).toBe("Unpaid invoice");
+  expect(screen.queryByRole("group", { name: "Suspend Beta Labs?" })).not.toBeInTheDocument();
+  await waitFor(() => expect(within(rowOf("Beta Labs")).getByText("Suspended")).toBeVisible());
+  // The focus stays in the row, on what it offers now.
+  await waitFor(() => expect(within(rowOf("Beta Labs")).getByRole("button", { name: "Reactivate Beta Labs" })).toHaveFocus());
+});
+
+test("Cancel sends nothing and gives the focus back to the row's Suspend (oaf-ui#61)", async () => {
+  const fake = operator();
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  await screen.findByText("Beta Labs");
+  const user = userEvent.setup();
+  await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
+  await user.click(within(screen.getByRole("group", { name: "Suspend Beta Labs?" })).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("group", { name: "Suspend Beta Labs?" })).not.toBeInTheDocument();
+  await waitFor(() => expect(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" })).toHaveFocus());
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_2/suspension", "POST")).toHaveLength(0);
+});
+
+test("a suspension with no reason sends null, and Reactivate does not ask (oaf-ui#61)", async () => {
+  const fake = operator();
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  await screen.findByText("New Co");
+  const user = userEvent.setup();
+  await user.click(within(rowOf("New Co")).getByRole("button", { name: "Suspend New Co…" }));
+  await user.click(within(screen.getByRole("group", { name: "Suspend New Co?" })).getByRole("button", { name: "Suspend" }));
+  expect(await screen.findByText("New Co is suspended.")).toBeVisible();
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_3/suspension", "POST").at(-1)?.body).toEqual({ reason: null });
+  await user.click(await within(rowOf("New Co")).findByRole("button", { name: "Reactivate New Co" }));
+  expect(await screen.findByText("New Co is active again.")).toBeVisible();
+  expect(fake.requestsTo("/v1/operator/workspaces/ten_3/reactivation", "POST")).toHaveLength(1);
+  await waitFor(() => expect(within(rowOf("New Co")).getByText("Active")).toBeVisible());
+});
+
+test("the operator's own workspace offers neither, because the server refuses it (oaf-ui#61)", async () => {
+  await renderSignedIn(operator(), () => <Directory view="workspaces" />);
+  await screen.findByText("Beta Labs");
+  const acme = rowOf("Acme");
+  expect(within(acme).getByText("Your current workspace")).toBeVisible();
+  expect(within(acme).queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByText(/You cannot suspend the workspace you are working in/)).toBeVisible();
+});
+
+test("a refusal is said in the question, which stays open (oaf-ui#61)", async () => {
+  const fake = operator();
+  fake.failNext("POST", "/v1/operator/workspaces/ten_2/suspension", 409, "tenant.invalid_state");
+  await renderSignedIn(fake, () => <Directory view="workspaces" />);
+  await screen.findByText("Beta Labs");
+  const user = userEvent.setup();
+  await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
+  const question = screen.getByRole("group", { name: "Suspend Beta Labs?" });
+  await user.click(within(question).getByRole("button", { name: "Suspend" }));
+  expect(await within(question).findByText("The workspace is not in a state that allows this.")).toBeVisible();
+  expect(screen.queryByText("Beta Labs is suspended.")).not.toBeInTheDocument();
+});
+
+test("suspending reads in Spanish (oaf-ui#61)", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(operator(), () => <Directory view="workspaces" />);
+    await screen.findByText("Beta Labs");
+    expect(within(rowOf("Acme")).getByText("Tu espacio de trabajo actual")).toBeVisible();
+    const user = userEvent.setup();
+    await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspender Beta Labs…" }));
+    const question = screen.getByRole("group", { name: "¿Suspender Beta Labs?" });
+    expect(within(question).getByText(/Solo sus propietarios podrán seguir entrando/)).toBeVisible();
+    expect(within(question).getByRole("textbox", { name: "Motivo (opcional)" })).toBeVisible();
+    await user.click(within(question).getByRole("button", { name: "Suspender" }));
+    expect(await screen.findByText("Beta Labs quedó suspendido.")).toBeVisible();
+    expect(await within(rowOf("Beta Labs")).findByRole("button", { name: "Reactivar Beta Labs" })).toBeVisible();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});

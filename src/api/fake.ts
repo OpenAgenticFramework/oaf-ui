@@ -5047,6 +5047,8 @@ export class FakeApi {
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z" }));
       return pageOf(rows, req, "wcur");
     }
+    const suspension = /^\/v1\/operator\/workspaces\/([^/]+)\/(suspension|reactivation)$/.exec(path);
+    if (suspension && req.method === "POST") return this.setWorkspaceSuspended(suspension[1], suspension[2] === "suspension", req);
     if (call === "PUT /v1/operator/run-cap") {
       const cap = (req.body as { cap?: unknown } | undefined)?.cap;
       if (!Number.isInteger(cap)) return errorResponse(422, "request.validation", {}, { field: "cap" });
@@ -5070,6 +5072,30 @@ export class FakeApi {
       return json({ cap });
     }
     return null;
+  }
+
+  /** Workspaces suspended by the operator, with the reason given: oaf-api keeps it in the audit log only, as here. */
+  readonly suspensionReasons = new Map<string, string | null>();
+
+  /**
+   * `suspendWorkspaceAsOperator` and `reactivateWorkspaceAsOperator`, with oaf-api's refusals: the operator's own
+   * workspace is `auth.forbidden` (`_not_own_workspace`), an unknown one `tenant.not_found`, and suspending a suspended
+   * or deleted one, or reactivating one that is not suspended, `tenant.invalid_state` (A64's definer).
+   */
+  private setWorkspaceSuspended(id: string, suspend: boolean, req: RecordedRequest): Response {
+    const reason = (req.body as { reason?: unknown } | undefined)?.reason;
+    if (suspend && reason !== undefined && reason !== null && (typeof reason !== "string" || reason.length > 500))
+      return errorResponse(422, "request.validation", {}, { field: "reason" });
+    const entry = Object.entries(this.tenants).find(([, t]) => t.id === id);
+    if (entry && entry[0] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
+    if (!entry) return errorResponse(404, "tenant.not_found");
+    const [membership, tenant] = entry;
+    if (tenant.state === "deleted" || (suspend ? tenant.state === "suspended" : tenant.state !== "suspended")) return errorResponse(409, "tenant.invalid_state");
+    this.tenants = { ...this.tenants, [membership]: { ...tenant, state: suspend ? "suspended" : "active" } };
+    if (suspend) this.suspensionReasons.set(id, typeof reason === "string" ? reason : null);
+    else this.suspensionReasons.delete(id);
+    const summary: FakeWorkspaceSummary = { id, name: tenant.name, kind: tenant.kind, state: suspend ? "suspended" : "active", created_at: "2026-11-01T09:00:00.000Z" };
+    return json(summary);
   }
 
   // ---- M18 files (a run's outputs, and their download links) -----------------------------------
