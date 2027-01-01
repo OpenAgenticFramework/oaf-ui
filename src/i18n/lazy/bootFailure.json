@@ -1,0 +1,16 @@
+{
+  "en": {
+    "boot_failure": {
+      "network_unreachable": "The service cannot be reached. Check your connection and try again.",
+      "api_origin_cleartext": "This installation's API address uses http:// on a public address, so the page will not send your session over it. The operator must set an https:// address.",
+      "retry": "Try again"
+    }
+  },
+  "es": {
+    "boot_failure": {
+      "network_unreachable": "No se puede contactar al servicio. Revisa tu conexión e inténtalo de nuevo.",
+      "api_origin_cleartext": "La dirección de la API de esta instalación usa http:// en una dirección pública, así que la página no enviará tu sesión por ella. Quien opera la instalación debe configurar una dirección https://.",
+      "retry": "Intentar de nuevo"
+    }
+  }
+}

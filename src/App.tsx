@@ -95,7 +95,7 @@ const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequire
  * (oaf-ui#107's shape). Measured: it takes the initial JavaScript from **299.7 KB to 295.7 KB
  * gzip**, which is what pays for the two screens above rather than spending the budget's last
  * kilobyte. Seven step screens and the operator recovery leave the first load with it; the setup
- * words stay, because `en.json` and `es.json` are in the first load whatever imports them.
+ * words stay in `en.json` and `es.json`, which load by language rather than by screen (oaf-ui#13).
  */
 const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"), keepSetupTokenForReload);
 // The operator console (oaf-ui#127): every section of Server, opened by one person per installation,

@@ -23,6 +23,7 @@ import { SAMPLE_ANSWER } from "./sampleAnswer";
 import { emptyPagesFirst } from "../screens/shortPages.testing";
 import { SAMPLE_EXPLAIN, SAMPLE_NOTE, SAMPLE_REASON } from "./sampleExplain";
 import { neverReloadOnFailedImport } from "../lazyRoute";
+import { i18n, loadLanguage, type Language } from "../i18n";
 
 /** An 8 x 8 PNG of one colour: the gallery's uploaded agent picture (`?agent_picture`). */
 const AGENT_PICTURE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mO4Ga+NFTEMLQkA2UZYwclwBUYAAAAASUVORK5CYII=";
@@ -1560,6 +1561,8 @@ const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, ch
 const root = createRoot(document.getElementById("root")!);
 
 async function start(): Promise<void> {
+  // As `main.tsx` does: the page's language catalogue is in before the first render (oaf-ui#13).
+  await loadLanguage(i18n.language as Language);
   // Each load is a new fake, and a signed-in one stands for a browser holding a refresh cookie,
   // which in a real browser only a sign-in that left the session hint can have set. localStorage
   // outlives the load, so without this a signed-out page visited earlier in the same test would

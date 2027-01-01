@@ -6,6 +6,7 @@ import { configure, getConfig } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { afterTest } from "./testing/afterTest";
 import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
+import { LANGUAGES, loadLanguage } from "./i18n";
 
 // jsdom has no matchMedia; the theme and reduced-motion hooks read it. Tests override per case.
 // Width queries answer for jsdom's own viewport (1024 px wide: the shell docks its drawer, no phone
@@ -72,5 +73,9 @@ configure({
     }
   },
 });
+
+// Both languages' catalogues, before any test file is imported: tests render in either, switch between them and
+// create their own instances (`createI18n`), all without waiting for a fetch as the app does (oaf-ui#13).
+await Promise.all(LANGUAGES.map(loadLanguage));
 
 afterEach(afterTest);

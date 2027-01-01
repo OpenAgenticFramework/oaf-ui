@@ -42,7 +42,9 @@ export function AppShell(props: { children: ReactNode }) {
       {/* A read the shell needs failed (network, refusal): say why by message key and offer a retry. */}
       <ReadErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
-          <ShellFrame>{props.children}</ShellFrame>
+          <SavedLanguage>
+            <ShellFrame>{props.children}</ShellFrame>
+          </SavedLanguage>
         </Suspense>
       </ReadErrorBoundary>
       {/* Outside the suspending frame, so a refusal while the shell loads can still ask for a code. */}
@@ -51,10 +53,39 @@ export function AppShell(props: { children: ReactNode }) {
   );
 }
 
+/**
+ * The shell's first paint is in the person's saved language (oaf-ui#13). The page starts in the language last
+ * shown on this device, or the browser's; when the account's differs (a new device, a choice made elsewhere),
+ * the shell waits on the loading look for that catalogue rather than painting in one language and switching to
+ * the other. Only the first paint waits: a later change of language switches in place once its words are in.
+ * If the catalogue cannot be fetched, the shell draws in the language it has, whole.
+ */
+function SavedLanguage({ children }: { children: ReactNode }) {
+  const { me } = useSession();
+  const { i18n } = useTranslation();
+  const [settled, setSettled] = useState(() => i18n.language === me.language);
+  useEffect(() => {
+    if (settled) return;
+    let live = true;
+    i18n
+      .changeLanguage(me.language)
+      .catch((error: unknown) => console.error(error))
+      .finally(() => {
+        if (live) setSettled(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [settled, i18n, me.language]);
+  return settled ? children : <RouteFallback />;
+}
+
 function usePersistedPreferences(me: Me) {
   const client = useApi();
   const queryClient = useQueryClient();
   const { i18n } = useTranslation();
+  const t = useT();
+  const toast = useToast();
   const store = useCallback(
     async (patch: { theme?: ThemeChoice; language?: Language }) => {
       const { data } = await client.PATCH("/v1/me", { body: patch });
@@ -65,12 +96,16 @@ function usePersistedPreferences(me: Me) {
   const storeTheme = useCallback((theme: ThemeChoice) => store({ theme }), [store]);
   useStoredTheme(me.theme, storeTheme);
   useEffect(() => {
-    if (i18n.language !== me.language) void i18n.changeLanguage(me.language);
+    if (i18n.language !== me.language) i18n.changeLanguage(me.language).catch((error: unknown) => console.error(error));
   }, [i18n, me.language]);
   return {
+    // Saved only once its words are in: a switch that could not load them leaves the page, and the account, as
+    // they were, and says so.
     setLanguage: (language: Language) => {
-      void i18n.changeLanguage(language);
-      void store({ language });
+      i18n.changeLanguage(language).then(
+        () => void store({ language }),
+        () => toast({ title: t("shell.language_failed"), tone: "danger" }),
+      );
     },
   };
 }
