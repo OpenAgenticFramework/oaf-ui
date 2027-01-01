@@ -46,11 +46,15 @@ import { describe, expect, test } from "vitest";
  * both earlier versions let a command through.
  */
 export function mentionsTsScript(command: string): boolean {
-  return /\bscripts\b/.test(command) && /\.[cm]?ts\b/.test(command);
+  return /\bscripts\b/.test(command) && /\.(?:[cm]?ts|tsx)\b/.test(command);
 }
 
-/** The only invocation permitted. Widen this deliberately, never the selector. */
-export const ALLOWED = /^tsx scripts\/[\w.-]+\.[cm]?ts$/;
+/**
+ * The only invocation permitted: `tsx` and one file directly under `scripts/`. `.tsx` is a TypeScript
+ * extension like the others (a future `.tsx` script must not escape the check). Widen this
+ * deliberately, never the selector, and not to arguments or nested paths without a decision.
+ */
+export const ALLOWED = /^tsx scripts\/[\w.-]+\.(?:[cm]?ts|tsx)$/;
 
 /** One readable line per offending script, so a failure says what to do. */
 export function offenders(scripts: Record<string, string>): string[] {
@@ -81,6 +85,7 @@ describe("mentionsTsScript", () => {
       "node scripts/a.ts>out.log",
       "node scripts/a.ts&&echo",
       "node scripts/a.mts",
+      "node scripts/a.tsx",
       "cd scripts && node x.ts",
       'tsx scripts/a.ts "$(node scripts/b.ts)"',
     ]) {
@@ -109,6 +114,7 @@ describe("offenders", () => {
   test("the permitted form passes", () => {
     expect(offenders(ok)).toEqual([]);
     expect(offenders({ "check:a": "tsx scripts/sub-dir.name.ts" })).toEqual([]);
+    expect(offenders({ "check:a": "tsx scripts/a.tsx" })).toEqual([]);
   });
 
   /**
@@ -124,6 +130,9 @@ describe("offenders", () => {
     ["round 2: command substitution after tsx", 'tsx scripts/a.ts "$(node scripts/b.ts)"'],
     ["round 2: cd out of the path shape", "cd scripts && node x.ts"],
     ["round 2: a .mts extension", "node scripts/a.mts"],
+    ["a .tsx path run by node", "node scripts/a.tsx"],
+    ["a .tsx path with a flag, not widened", "tsx --tsconfig x.json scripts/a.tsx"],
+    ["a .tsx path in a nested directory, not widened", "tsx scripts/sub/a.tsx"],
     ["a wrapper hiding node", "npx node scripts/a.ts"],
     ["a wrapper hiding tsx, rejected on purpose", "npx tsx scripts/a.ts"],
     ["an env prefix, rejected on purpose", "NODE_ENV=production tsx scripts/a.ts"],
