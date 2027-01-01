@@ -4,7 +4,8 @@
 /**
  * What an agent's and a workflow's card say (oaf-ui#104, `src/screens/shared/cardFacts.tsx`): Created by, Last run
  * and Last changed, in that order and the same words on both lists, in English and Spanish, on a desktop and a
- * phone. Last run's date opens that run with the pointer, while the card stays one link and one Tab stop.
+ * phone. With a mouse, Last run's date opens that run while the card stays one link and one Tab stop; on a touch
+ * screen the date is text and a tap anywhere on the card, the date included, opens the card.
  */
 import { expect, test, type Page } from "./fixtures";
 
@@ -21,49 +22,70 @@ const WORDS = {
   es: { facts: ["Creado por", "Última ejecución", "Último cambio"], you: "Tú", none: "Aún sin ejecuciones", agents: "Agentes", workflows: "Flujos de trabajo", lang: "&lang=es" },
 };
 
-for (const [lang, w] of Object.entries(WORDS)) {
-  for (const [width, height] of [
-    [1440, 900],
-    [390, 844],
-  ]) {
-    test(`agents (${lang}, ${width} px): who made each one and its last run, the date a shortcut to the run`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await visit(page, "/agents", `&chat_agent${w.lang}`, "Support bot");
-      const bot = card(page, w.agents, "Support bot");
-      await expect(bot.locator("dt")).toHaveText(w.facts);
-      await expect(bot.locator("dd").first()).toHaveText(w.you);
-      await expect(card(page, w.agents, "Draft helper").getByText(w.none)).toBeVisible();
-      // The card is still one link (the date is out of the accessibility tree) and nothing scrolls sideways.
-      await expect(bot.getByRole("link")).toHaveCount(1);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      const date = bot.getByTestId("last-run-link");
-      await expect(date).toBeVisible();
-      await date.click();
-      await expect(page).toHaveURL(/\/runs\/[^/?]+$/);
-    });
+const LISTS = [
+  { kind: "agents", path: "/agents", seed: "&chat_agent", name: "Support bot", opens: /\/agents\/agt_[^/?]+/ },
+  { kind: "workflows", path: "/workflows", seed: "&mapping", name: "Lead routing", opens: /\/workflows\/wf_[^/?]+/ },
+] as const;
 
-    test(`workflows (${lang}, ${width} px): who made each one and its last run, the date a shortcut to the run`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await visit(page, "/workflows", `&mapping${w.lang}`, "Lead routing");
-      const leads = card(page, w.workflows, "Lead routing");
-      await expect(leads.locator("dt")).toHaveText(w.facts);
-      await expect(leads.locator("dd").first()).toHaveText(w.you);
-      await expect(leads.getByRole("link")).toHaveCount(1);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      const date = leads.getByTestId("last-run-link");
-      await expect(date).toBeVisible();
-      await date.click();
+const listName = (w: (typeof WORDS)["en"], kind: "agents" | "workflows") => (kind === "agents" ? w.agents : w.workflows);
+
+for (const [lang, w] of Object.entries(WORDS)) {
+  for (const l of LISTS) {
+    test(`${l.kind} (${lang}, 1440 px, mouse): who made each one and its last run, the date a shortcut to the run`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await visit(page, l.path, `${l.seed}${w.lang}`, l.name);
+      const item = card(page, listName(w, l.kind), l.name);
+      await expect(item.locator("dt")).toHaveText(w.facts);
+      await expect(item.locator("dd").first()).toHaveText(w.you);
+      if (l.kind === "agents") await expect(card(page, w.agents, "Draft helper").getByText(w.none)).toBeVisible();
+      // The card is still one link: the date is out of the accessibility tree.
+      await expect(item.getByRole("link")).toHaveCount(1);
+      await item.getByTestId("last-run-link").click();
       await expect(page).toHaveURL(/\/runs\/[^/?]+$/);
     });
   }
 }
 
-test("Tab goes from one card to the next: the date shortcut takes no focus", async ({ page }) => {
+test.describe("on a phone's touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  for (const [lang, w] of Object.entries(WORDS)) {
+    for (const l of LISTS) {
+      test(`${l.kind} (${lang}, 390 px, touch): the same facts, the date is text, and a tap on it opens the card`, async ({ page }) => {
+        await visit(page, l.path, `${l.seed}${w.lang}`, l.name);
+        const item = card(page, listName(w, l.kind), l.name);
+        await expect(item.locator("dt")).toHaveText(w.facts);
+        await expect(item.locator("dd").first()).toHaveText(w.you);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+        const date = item.locator("dd").nth(1).locator("time");
+        await expect(date).toBeVisible();
+        // No shortcut on touch: the date is plain text under the card's stretched link, so the card's own link is
+        // what sits at the date's spot, and a tap there opens the card.
+        await expect(item.getByTestId("last-run-link")).toHaveCount(0);
+        const box = (await date.boundingBox())!;
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const top = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("a")?.getAttribute("href") ?? "", [x, y]);
+        expect(top).toMatch(l.opens);
+        await page.touchscreen.tap(x, y);
+        await expect(page).toHaveURL(l.opens);
+      });
+    }
+  }
+});
+
+test("Tab goes from one card to the next and never stops on the date shortcut", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await visit(page, "/agents", "&chat_agent", "Support bot");
   const cards = page.locator("#main").getByRole("list", { name: "Agents" }).getByRole("listitem");
-  await expect(cards.nth(0).getByTestId("last-run-link").or(cards.nth(1).getByTestId("last-run-link"))).toBeVisible();
+  await expect(cards.getByTestId("last-run-link")).toHaveCount(1);
   await cards.nth(0).getByRole("link").focus();
   await page.keyboard.press("Tab");
   await expect(cards.nth(1).getByRole("link")).toBeFocused();
+  // Shift+Tab back, then on past the last card: the date is never the focused element.
+  await page.keyboard.press("Shift+Tab");
+  await expect(cards.nth(0).getByRole("link")).toBeFocused();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "")).not.toBe("last-run-link");
+  }
 });

@@ -4,7 +4,7 @@
 /** The workflows list (oaf-ui#24, oaf-ui#121) over `FakeApi`. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, expectTypeOf, test } from "vitest";
+import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { ROLES_KEY, createQueryClient } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -12,11 +12,24 @@ import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { i18n } from "../../i18n";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import WorkflowList, { trioOf } from "./WorkflowList";
+import { FINE_POINTER_QUERY } from "../shared/cardFacts";
 import type { WorkflowSummary } from "./workflows";
 
 type WorkflowTrio = components["schemas"]["WorkflowTrio"];
 
-afterEach(() => window.history.pushState(null, "", "/"));
+afterEach(() => {
+  window.history.pushState(null, "", "/");
+  vi.restoreAllMocks();
+});
+
+/** A mouse (`FINE_POINTER_QUERY` matches) or not: jsdom answers every pointer query false, as a touch screen would. */
+function mouse(on: boolean) {
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+    query === FINE_POINTER_QUERY ? ({ ...real(query), matches: on, media: query } as MediaQueryList) : real(query),
+  );
+}
+
 
 test("no workflows at all is the teaching empty state; its Ask the assistant opens New workflow on the assistant", async () => {
   const user = userEvent.setup();
@@ -93,6 +106,7 @@ test("lists workflows with their state, and the search is the service's", async 
 });
 
 test("each card is one link to its workflow and shows its last run, read once with a page of one", async () => {
+  mouse(true);
   const fake = new FakeApi();
   const ran = fake.workflows.draft("Order sync");
   const intake = fake.workflows.draft("Support intake");
@@ -103,8 +117,8 @@ test("each card is one link to its workflow and shows its last run, read once wi
   const sync = card("Order sync");
   expect(within(sync).getByText("Last run")).toBeVisible();
   expect(await within(sync).findByText("Failed")).toBeVisible();
-  // The workflow's link is the card's one control: the last run's date is a pointer shortcut to that run, out
-  // of the Tab order and the accessibility tree (oaf-ui#104).
+  // The workflow's link is the card's one control: with a mouse, the last run's date is a pointer shortcut to that
+  // run, out of the Tab order and the accessibility tree (oaf-ui#104).
   expect(within(sync).getAllByRole("link")).toHaveLength(1);
   expect(within(sync).getByRole("link")).toHaveAttribute("href", `/workflows/${ran.id}`);
   const shortcut = within(sync).getByTestId("last-run-link");
@@ -118,6 +132,22 @@ test("each card is one link to its workflow and shows its last run, read once wi
   expect(reads).toHaveLength(2);
   expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
   expect(reads.map((r) => r.query.get("workflow_id")).sort()).toEqual([ran.id, intake.id].sort());
+});
+
+test("oaf-ui#104: on a touch screen the last run's date is text, so nothing but the card takes a tap", async () => {
+  mouse(false);
+  const fake = new FakeApi();
+  const ran = fake.workflows.draft("Order sync");
+  fake.plantWorkflowRun({ workflowId: ran.id, version: null, script: [{ status: "failed", events: [{ type: "run.run.failed", payload: {} }] }], advance: true });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const sync = within(list).getAllByRole("listitem")[0];
+  expect(await within(sync).findByText("Failed")).toBeVisible();
+  expect(within(sync).queryByTestId("last-run-link")).toBeNull();
+  const dates = (within(sync).getByText("Last run").nextElementSibling as HTMLElement).querySelectorAll("time");
+  expect(dates).toHaveLength(1);
+  expect(dates[0].closest("a")).toBeNull();
+  // jsdom lays out no stretched link: that a tap there opens the card is e2e/card-facts.spec.ts.
 });
 
 test("oaf-ui#104: each card says who made it: You, the member's name, or A member", async () => {

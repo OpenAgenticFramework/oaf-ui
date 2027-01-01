@@ -3,13 +3,26 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import AgentsList, { AGENTS_PAGE } from "./AgentsList";
+import { FINE_POINTER_QUERY } from "../shared/cardFacts";
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
+});
+
+/** A mouse (`FINE_POINTER_QUERY` matches) or not: jsdom answers every pointer query false, as a touch screen would. */
+function mouse(on: boolean) {
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+    query === FINE_POINTER_QUERY ? ({ ...real(query), matches: on, media: query } as MediaQueryList) : real(query),
+  );
+}
+
 
 /** The agent list's rows, top to bottom. */
 function rows(): HTMLElement[] {
@@ -278,6 +291,7 @@ test("the empty state's Ask the assistant opens the New agent modal on the assis
 });
 
 test("oaf-ui#104: each card says who made it, its last run and when it last changed, in that order", async () => {
+  mouse(true);
   const fake = new FakeApi();
   const ran = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: ran.id, outcome: "failed", ended: true });
@@ -297,7 +311,7 @@ test("oaf-ui#104: each card says who made it, its last run and when it last chan
   expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
   expect(reads.map((r) => [...r.query.keys()].sort().join(","))).toEqual(["agent_id,limit", "agent_id,limit"]);
   expect(reads.map((r) => r.query.get("agent_id"))).toContain(ran.id);
-  // The date opens that run: a pointer shortcut, out of the Tab order and the accessibility tree, so the card
+  // With a mouse, the date opens that run: a pointer shortcut, out of the Tab order and the accessibility tree, so the card
   // stays one link to the agent; the same date is said once more as text.
   const shortcut = within(bot).getByTestId("last-run-link");
   expect(shortcut).toHaveAttribute("href", `/runs/${runId}`);
@@ -306,6 +320,24 @@ test("oaf-ui#104: each card says who made it, its last run and when it last chan
   expect(within(bot).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([`/agents/${ran.id}`]);
   await userEvent.setup().click(shortcut);
   expect(window.location.pathname).toBe(`/runs/${runId}`);
+});
+
+test("oaf-ui#104: on a touch screen the date is text, said once, so nothing but the card takes a tap", async () => {
+  mouse(false);
+  const fake = new FakeApi();
+  const ran = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: ran.id, outcome: "failed", ended: true });
+  await renderSignedIn(fake, () => <AgentsList />);
+  await waitFor(() => expect(names()).toEqual(["Support bot"]));
+  const bot = rows()[0];
+  expect(await within(bot).findByText("Failed")).toBeVisible();
+  // No shortcut: no second target under the card's own, and the date is read once, as visible text.
+  expect(within(bot).queryByTestId("last-run-link")).toBeNull();
+  const lastRun = within(bot).getByText("Last run").nextElementSibling as HTMLElement;
+  const dates = lastRun.querySelectorAll("time");
+  expect(dates).toHaveLength(1);
+  expect(dates[0].closest("a")).toBeNull();
+  // jsdom lays out no stretched link: that a tap there opens the card is e2e/card-facts.spec.ts.
 });
 
 test("oaf-ui#104: the facts read in Spanish", async () => {

@@ -206,9 +206,10 @@ Agents, workflows and templates use it.
   to say, rather than an empty line.
   An agent's and a workflow's card show the same three facts, in this order and these words: Created by, Last run,
   Last changed (oaf-ui#104, `screens/shared/cardFacts.tsx`). The one interactive thing a fact may hold is a pointer
-  shortcut, as `action` is: Last run's date opens that run (user, 2026-12-31), above the stretched link, out of the Tab
-  order and `aria-hidden`, its words said once more as text for a screen reader; by keyboard the run is a step away on
-  the item's page.
+  shortcut, as `action` is: Last run's date opens that run with a mouse (user, 2026-12-31), above the stretched link,
+  out of the Tab order and `aria-hidden`, its words said once more as text for a screen reader; by keyboard the run is
+  a step away on the item's page. Mouse only (`(hover: hover) and (pointer: fine)`): on a touch screen the date is
+  plain text and a tap anywhere opens the card, so no target under 44 px sits inside the card's own.
 - **At a large text size a card reflows, it does not squeeze** (oaf-ui#361, `typography.md` › Supporting Dynamic
   Type: "Keep text truncation to a minimum as font size increases", "consider using a stacked layout"). `LinkCard` is
   its own container, measured in rem, so it narrows as the text grows: below 14rem inside (a 320 px phone at 200%;
