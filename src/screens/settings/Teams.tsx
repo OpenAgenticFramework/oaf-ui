@@ -48,6 +48,7 @@ import { Link, navigate } from "../../shell/router";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/teams.json";
+import { LiveSentence } from "./LiveSentence";
 
 addCatalogue(words);
 
@@ -101,11 +102,14 @@ function useTeamMembers(teamId: string) {
   });
 }
 
-/** A short note of what just happened, for somebody who cannot see the row change, with an optional action. */
+/**
+ * A short note of what just happened, with an optional action. Drawn, not live: the section's `LiveSentence` says the
+ * same sentence to a screen reader, without the action in it.
+ */
 function Done({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+      <p className="inline-flex items-center gap-inline-xs text-sm text-success">
         <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
         <span className="text-fg">{children}</span>
       </p>
@@ -153,6 +157,7 @@ function TeamList() {
         )}
       </div>
       <p className="max-w-prose text-sm text-fg-muted">{t("teams.intro")}</p>
+      <LiveSentence text={deleted ? t("teams.deleted", { name: deleted.name }) : null} testId="teams-said" />
       {deleted && <Done>{t("teams.deleted", { name: deleted.name })}</Done>}
       {query.isRefetchError && (
         <>
@@ -202,7 +207,12 @@ function TeamRow({ team }: { team: Team }) {
         <TableRowLink href={teamPath(team.team_id)}>{team.name}</TableRowLink>
       </TableCell>
       <TableCell label={t("teams.column.people")} className="text-sm">
-        {members.data ? <PeopleLine members={members.data} /> : members.isPending ? <span className="text-fg-muted">…</span> : null}
+        {members.data ? <PeopleLine members={members.data} /> : members.isPending ? (
+          <span className="text-fg-muted">
+            <span aria-hidden>…</span>
+            <span className="sr-only">{t("teams.people_loading")}</span>
+          </span>
+        ) : null}
       </TableCell>
     </TableRow>
   );
@@ -371,6 +381,7 @@ function TeamDetail({ team, back }: { team: Team; back: ReactNode }) {
   const [working, setWorking] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLButtonElement>(null);
 
   // A team just made: the next thing to do is to add somebody, so the choice takes the focus once it can (it waits
@@ -448,13 +459,14 @@ function TeamDetail({ team, back }: { team: Team; back: ReactNode }) {
               <Pencil aria-hidden />
               {t("teams.rename")}
             </Button>
-            <Button variant="secondary" onClick={() => setDeleting(true)}>
+            <Button ref={deleteButton} variant="secondary" onClick={() => setDeleting(true)}>
               <Trash2 aria-hidden />
               {t("teams.delete")}
             </Button>
           </span>
         </div>
       )}
+      <LiveSentence text={note ? noteText(note) : null} testId="team-said" />
       {note && (
         <Done
           action={
@@ -464,7 +476,10 @@ function TeamDetail({ team, back }: { team: Team; back: ReactNode }) {
                 variant="ghost"
                 busy={working === note.person.membership_id}
                 onClick={async () => {
-                  if (await change(note.person, true)) setNote({ kind: "added", person: note.person });
+                  if (!(await change(note.person, true))) return;
+                  setNote({ kind: "added", person: note.person });
+                  // Undo is gone with the note it was in: the focus goes to the heading, not to the page.
+                  requestAnimationFrame(() => heading.current?.focus());
                 }}
               >
                 {t("teams.undo")}
@@ -545,7 +560,17 @@ function TeamDetail({ team, back }: { team: Team; back: ReactNode }) {
         </>
       )}
       <p className="text-sm text-fg-muted">{t("teams.team_footnote")}</p>
-      {deleting && <DeleteTeam team={team} count={members.data?.length ?? null} onClose={() => setDeleting(false)} />}
+      {deleting && (
+        <DeleteTeam
+          team={team}
+          count={members.data?.length ?? null}
+          onClose={(deleted) => {
+            setDeleting(false);
+            // Kept: back to the button that opened it. Deleted: the list takes it (its heading).
+            if (!deleted) requestAnimationFrame(() => deleteButton.current?.focus());
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -569,7 +594,7 @@ function AddPerson({
   const [pick, setPick] = useState("");
   const chosen = candidates.find((m) => m.membership_id === pick);
   return (
-    <div className="grid max-w-content gap-stack-sm">
+    <div className="grid min-w-0 max-w-content gap-stack-sm">
       <span id="team-add-label" className="text-sm font-medium text-fg">
         {t("teams.add_label")}
       </span>
@@ -577,7 +602,7 @@ function AddPerson({
         <p className="text-sm text-fg-muted">{t("teams.everyone_in")}</p>
       ) : (
         <form
-          className="flex flex-wrap gap-2 max-sm:flex-col max-sm:[&>button]:w-full"
+          className="flex min-w-0 flex-wrap gap-2 max-sm:flex-col max-sm:[&>button]:w-full"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!chosen || busy) return;
@@ -586,7 +611,7 @@ function AddPerson({
           }}
         >
           <Select value={pick} onValueChange={setPick} disabled={loading}>
-            <SelectTrigger ref={pickerRef} aria-labelledby="team-add-label" aria-describedby="team-add-help" className="w-full sm:w-80">
+            <SelectTrigger ref={pickerRef} aria-labelledby="team-add-label" aria-describedby="team-add-help" className="w-full min-w-0 max-w-full sm:w-80 [&>span]:truncate">
               <SelectValue placeholder={t("teams.add_placeholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -670,7 +695,7 @@ function Rename({ team, onDone }: { team: Team; onDone(renamed: boolean): void }
   );
 }
 
-function DeleteTeam({ team, count, onClose }: { team: Team; count: number | null; onClose(): void }) {
+function DeleteTeam({ team, count, onClose }: { team: Team; count: number | null; onClose(deleted: boolean): void }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -688,7 +713,7 @@ function DeleteTeam({ team, count, onClose }: { team: Team; count: number | null
       // Shares to it are gone too: every access list read before is out of date.
       await queryClient.invalidateQueries({ queryKey: ["access"] });
       handOver = { kind: "deleted", teamId: team.team_id, name: team.name };
-      onClose();
+      onClose(true);
       navigate(TEAMS_PATH);
     } catch (thrown) {
       setError(asErrorBody(thrown));
@@ -697,13 +722,13 @@ function DeleteTeam({ team, count, onClose }: { team: Team; count: number | null
   };
 
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose(false)}>
       <DialogContent>
         <DialogTitle>{t("teams.delete_dialog.title", { name: team.name })}</DialogTitle>
         <DialogDescription>{count === null ? t("teams.delete_dialog.body_unknown") : count === 0 ? t("teams.delete_dialog.body_empty") : t("teams.delete_dialog.body", { count })}</DialogDescription>
         {error && <ApiErrorMessage error={error} />}
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose} autoFocus>
+          <Button variant="secondary" onClick={() => onClose(false)} autoFocus>
             {t("ds.cancel")}
           </Button>
           <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>

@@ -34,7 +34,7 @@ test("teams_make_fill_rename_delete", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 2, name: "Sales" })).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/teams\/team_\d+$/);
-  await expect(page.getByText("You created the team “Sales”.")).toBeVisible();
+  await expect(page.locator("#main p:not([role=status])").getByText("You created the team “Sales”.")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Add a person" })).toBeFocused();
 
   await page.getByRole("combobox", { name: "Add a person" }).click();
@@ -44,7 +44,7 @@ test("teams_make_fill_rename_delete", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remove Nina Soto from the team" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("You removed Nina Soto from Sales.")).toBeVisible();
+  await expect(page.locator("#main p:not([role=status])").getByText("You removed Nina Soto from Sales.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("heading", { level: 3, name: "In this team (1)" })).toBeVisible();
 
@@ -55,11 +55,11 @@ test("teams_make_fill_rename_delete", async ({ page }) => {
 
   await page.getByRole("button", { name: "Delete team" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Its 1 person stays in the workspace.");
+  await expect(dialog).toContainText("The one person in it stays in the workspace.");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await dialog.getByRole("button", { name: "Delete team" }).click();
   await expect(page).toHaveURL(/\/settings\/teams$/);
-  await expect(page.getByText("You deleted the team “Sales and partners”.")).toBeVisible();
+  await expect(page.locator("#main p:not([role=status])").getByText("You deleted the team “Sales and partners”.")).toBeVisible();
   await expect(teamRow(page, "Sales")).toHaveCount(0);
 });
 
@@ -94,12 +94,12 @@ test("export_prepare_wait_download", async ({ page }) => {
   await expect(page.getByRole("list", { name: "What it includes" })).toContainText("Each person: name, email, language and role");
   await expect(page.getByRole("list", { name: "What it leaves out" })).toContainText("Uploaded files");
   await page.getByRole("button", { name: "Prepare export" }).click();
-  await expect(page.getByText("Preparing the export")).toBeVisible();
+  await expect(page.locator("[data-export-state]").getByText("Preparing the export")).toBeVisible();
 
   // Kept in this browser for this workspace, so the section finds it again (the harness's fake does not survive a
   // reload, so the finding itself is the unit test's).
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("oaf.tenantExport.ten_1") ?? "null")?.id)).toMatch(/^exp_/);
-  await expect(page.getByText("The export is ready")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-export-state]").getByText("The export is ready")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("It holds every person's email.", { exact: false })).toBeVisible();
 
   const downloads: string[] = [];
@@ -119,7 +119,7 @@ test("export_started_elsewhere_and_failed", async ({ page }) => {
 
   await visit(page, "/settings/export", "&export=fails&lang=es");
   await page.getByRole("button", { name: "Preparar exportación" }).click();
-  const failed = page.getByRole("alert").filter({ hasText: "No se pudo preparar la exportación" });
+  const failed = page.locator("[data-export-state=failed]");
   await expect(failed).toContainText("El archivo es más grande de lo permitido.", { timeout: 15_000 });
   await expect(failed).toContainText("El límite es 256 MB.");
   await expect(failed.getByRole("button", { name: "Intentar de nuevo" })).toBeVisible();
@@ -140,6 +140,33 @@ test("on a phone each team is a card and neither section scrolls sideways", asyn
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
+test("at 320 px with text at 200% no section scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of ["/settings/teams", "/settings/teams/team_1", "/settings/export"]) {
+    await visit(page, path, "&teams");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await settled(page);
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+    expect(widths.page, path).toBeLessThanOrEqual(widths.screen);
+  }
+});
+
+test("focus stays on the page after closing the delete dialog and after Undo", async ({ page }) => {
+  await visit(page, "/settings/teams/team_1", "&teams");
+  const del = page.getByRole("button", { name: "Delete team" });
+  await del.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(del).toBeFocused();
+  await del.click();
+  await page.keyboard.press("Escape");
+  await expect(del).toBeFocused();
+  await page.getByRole("button", { name: "Remove Carla Ruiz from the team" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Support" })).toBeFocused();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`teams_and_export_axe_${theme}`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
@@ -151,7 +178,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(await axe(page), `${theme} ${path}`).toEqual([]);
     }
     await page.getByRole("button", { name: "Prepare export" }).click();
-    await expect(page.getByText("The export is ready")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-export-state]").getByText("The export is ready")).toBeVisible({ timeout: 15_000 });
     await settled(page);
     expect(await axe(page), `${theme} export ready`).toEqual([]);
     await visit(page, "/settings/teams/team_1", "&teams", theme);

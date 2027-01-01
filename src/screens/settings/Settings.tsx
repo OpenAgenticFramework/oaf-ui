@@ -149,6 +149,7 @@ function teamOf(path: string): string | null {
 function Section({ id, teamId }: { id: SettingsSection; teamId: string | null }) {
   const actions = useMyActions();
   const me = useMe();
+  const tenant = useCurrentTenant();
   switch (id) {
     case "general":
       return <About />;
@@ -191,7 +192,8 @@ function Section({ id, teamId }: { id: SettingsSection; teamId: string | null })
     case "export":
       return (
         <Suspense fallback={<RouteFallback />}>
-          <ExportData />
+          {/* Keyed on the workspace, so what one workspace's browser storage holds is not read in another. */}
+          <ExportData key={tenant.id} />
         </Suspense>
       );
     case "danger":

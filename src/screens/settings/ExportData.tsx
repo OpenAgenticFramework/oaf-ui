@@ -12,7 +12,9 @@
  *   and no secret value (HIG `privacy.md`; `writing.md`). The list follows `export.py`'s docstring.
  * - **`createTenantExport` answers the export's id and nothing reads it back by any other way**: there is no list
  *   and no "current" read (oaf-api#216). So the id is kept in this browser, per workspace, and read again when the
- *   section opens (the user's answer to the mockup's question, 2027-01-01). Another browser cannot see it.
+ *   section opens (the user's answer to the mockup's question, 2027-01-01). Another browser cannot see it. It is
+ *   kept only while the export is unfinished: once it is done or failed it is shown on that visit and forgotten, so
+ *   an old result is not brought back on every visit (review-440 P1-1).
  * - **One export at a time**: a second start is `tenant.export_in_progress`, said by its own words with what it most
  *   likely means (one started elsewhere) and that this page cannot show it.
  * - **No progress figure**: the export is `queued`, `running`, `done` or `failed`, so the wait is an indeterminate
@@ -39,6 +41,7 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/exportData.json";
+import { LiveSentence } from "./LiveSentence";
 
 addCatalogue(words);
 
@@ -79,6 +82,8 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
   const [stored, setStored] = useState<Kept | null>(() => readKept(storageKey));
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<ApiErrorBody | null>(null);
+  // The export started on this visit: until its first read answers, it is said to be preparing.
+  const [startedHere, setStartedHere] = useState<string | null>(null);
 
   const current = useQuery({
     queryKey: ["tenant-export", stored?.id ?? ""],
@@ -86,7 +91,11 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
     retry: false,
     queryFn: async (): Promise<TenantExport | null> => {
       const { data, error, response } = await client.GET("/v1/tenant/exports/{export_id}", { params: { path: { export_id: stored!.id } } });
-      if (data) return data;
+      if (data) {
+        // Finished: shown on this visit (Download reads it by the id in hand), not on the next one.
+        if (data.state === "done" || data.state === "failed") keep(storageKey, null);
+        return data;
+      }
       // The export this browser kept is not there any more: it is forgotten, and the page says so.
       if (response.status === 404) {
         keep(storageKey, null);
@@ -111,6 +120,7 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
       if (!data) throw error;
       const next = { id: data.id, started_at: new Date().toISOString() };
       keep(storageKey, next);
+      setStartedHere(next.id);
       setStored(next);
     } catch (thrown) {
       setStartError(asErrorBody(thrown));
@@ -120,7 +130,17 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
   };
 
   const exp = kept ? current.data : undefined;
-  const unfinished = kept !== null && (exp === undefined || exp?.state === "queued" || exp?.state === "running");
+  const unfinished = kept !== null && (exp?.state === "queued" || exp?.state === "running" || (exp === undefined && startedHere === kept.id));
+  const said =
+    current.isError || !kept
+      ? null
+      : unfinished
+        ? t("exportData.running_title")
+        : exp?.state === "done"
+          ? t("exportData.done_title")
+          : exp?.state === "failed"
+            ? t("exportData.failed_title")
+            : null;
   const prepare = (
     <Button className="w-fit max-sm:w-full" busy={starting} busyLabel={t("exportData.preparing")} onClick={() => void start()}>
       {t("exportData.prepare")}
@@ -138,6 +158,7 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
         <WhatList title={t("exportData.leaves_out")} items={LEFT_OUT.map((k) => t(`exportData.leave_out.${k}`))} included={false} />
       </div>
       <p className="max-w-prose text-sm text-fg-muted">{t("exportData.format")}</p>
+      <LiveSentence text={said} testId="export-said" />
       {lost && <p className="text-sm text-fg">{t("exportData.lost")}</p>}
       {current.isError && <ApiErrorBanner error={asErrorBody(current.error)} onRetry={() => void current.refetch()} />}
       {kept && unfinished && !current.isError && <Running startedAt={kept.started_at} />}
@@ -149,7 +170,8 @@ export default function ExportData({ pollMs = EXPORT_POLL_MS }: { pollMs?: numbe
           {startError.error.code === "tenant.export_in_progress" && <p className="max-w-prose text-sm text-fg-muted">{t("exportData.busy_next")}</p>}
         </div>
       )}
-      {!kept && prepare}
+      {/* A read that fails for another reason than "not found" still leaves a way to start a new one. */}
+      {(!kept || current.isError) && prepare}
     </section>
   );
 }
@@ -189,7 +211,7 @@ function Running({ startedAt }: { startedAt: string }) {
   const t = useT();
   const when = useWhen();
   return (
-    <div role="status" className={STATE_BOX} data-export-state="running">
+    <div className={STATE_BOX} data-export-state="running">
       <p className="inline-flex items-center gap-inline-xs text-sm font-semibold text-fg">
         <LoaderCircle aria-hidden className="size-icon-sm shrink-0 animate-spin text-fg-muted motion-reduce:animate-none" />
         {t("exportData.running_title")}
@@ -229,7 +251,7 @@ function Ready({ exportId, onAgain, starting }: { exportId: string; onAgain(): v
   };
 
   return (
-    <div role="status" className={STATE_BOX} data-export-state="done">
+    <div className={STATE_BOX} data-export-state="done">
       <p className="inline-flex items-center gap-inline-xs text-sm font-semibold text-fg">
         <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0 text-success" />
         {t("exportData.done_title")}
@@ -260,7 +282,7 @@ function Failed({ errorKey, onRetry, starting }: { errorKey: string | null; onRe
   const { i18n } = useTranslation();
   const key = errorKey ? `errors.${errorKey}` : null;
   return (
-    <div role="alert" className={STATE_BOX} data-export-state="failed">
+    <div className={STATE_BOX} data-export-state="failed">
       <p className="inline-flex items-center gap-inline-xs text-sm font-semibold text-fg">
         <CircleAlert aria-hidden className="size-icon-sm shrink-0 text-danger" />
         {t("exportData.failed_title")}

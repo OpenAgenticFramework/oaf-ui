@@ -32,6 +32,11 @@ async function openAt(fake: FakeApi, path: string) {
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
+/** The section's live region says `sentence` (it is mounted empty and filled a moment later). */
+async function said(testId: string, sentence: string) {
+  await waitFor(() => expect(screen.getByTestId(testId)).toHaveTextContent(sentence));
+}
+
 test("Teams is a section for admins and owners, after Notifications; for anybody else it is left out and its address opens General", async () => {
   const admin = await openAt(fakeAs("admin"), "/settings/teams");
   const sections = await screen.findByRole("navigation", { name: "Settings sections" });
@@ -77,7 +82,7 @@ test("a team is made with a name; a taken name is said under the field; the new 
   expect(await screen.findByRole("heading", { level: 2, name: "Sales" })).toBeVisible();
   const made = fake.access.teams.find((t) => t.name === "Sales")!;
   expect(window.location.pathname).toBe(`/settings/teams/${made.team_id}`);
-  expect(screen.getByRole("status")).toHaveTextContent("You created the team “Sales”.");
+  await said("team-said", "You created the team “Sales”.");
   expect(screen.getByRole("heading", { name: "Nobody in “Sales” yet" })).toBeVisible();
   // The next thing to do is to add somebody: the choice has the focus.
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Add a person" })).toHaveFocus());
@@ -123,17 +128,19 @@ test("on a team's page a person is added from the workspace's people, and remove
 
   expect(await screen.findByRole("heading", { level: 3, name: "In this team (2)" })).toBeVisible();
   expect(fake.requestsTo(`/v1/teams/${team.team_id}/members/mem_olga`, "PUT")).toHaveLength(1);
-  expect(screen.getByRole("status")).toHaveTextContent("You added Olga Ruiz to Support.");
+  await said("team-said", "You added Olga Ruiz to Support.");
 
   await user.click(screen.getByRole("button", { name: "Remove Nina Ortiz from the team" }));
   expect(await screen.findByRole("heading", { level: 3, name: "In this team (1)" })).toBeVisible();
   // No dialog: it is said, with the way back.
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("status")).toHaveTextContent("You removed Nina Ortiz from Support.");
+  await said("team-said", "You removed Nina Ortiz from Support.");
   expect(fake.teams.membersOf(team.team_id)).toEqual(["mem_olga"]);
 
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(await screen.findByRole("heading", { level: 3, name: "In this team (2)" })).toBeVisible();
+  // Undo is gone with its note: the focus is on the team's heading, not on the page.
+  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Support" })).toHaveFocus());
   expect(fake.teams.membersOf(team.team_id)).toEqual(["mem_olga", "mem_nina"]);
 });
 
@@ -156,7 +163,7 @@ test("a rename to a taken name is said under the field; a new name is saved and 
   await user.type(screen.getByLabelText("Team name"), "Customer care");
   await user.click(screen.getByRole("button", { name: "Save name" }));
   expect(await screen.findByRole("heading", { level: 2, name: "Customer care" })).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("The team is now called “Customer care”.");
+  await said("team-said", "The team is now called “Customer care”.");
   expect(fake.access.teams.find((t) => t.team_id === team.team_id)!.name).toBe("Customer care");
 });
 
@@ -179,11 +186,21 @@ test("deleting a team asks first, says what happens to its shares, and lands on 
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  // Back on the button that opened it, after Cancel and after Escape alike.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Delete team" })).toHaveFocus());
+  await user.click(screen.getByRole("button", { name: "Delete team" }));
+  await screen.findByRole("dialog");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Delete team" })).toHaveFocus());
   expect(fake.requestsTo(`/v1/teams/${team.team_id}`, "DELETE")).toEqual([]);
 
   await user.click(screen.getByRole("button", { name: "Delete team" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete team" }));
-  expect(await screen.findByText("You deleted the team “Support”.")).toBeVisible();
+  expect(await screen.findByText("You deleted the team “Support”.", { selector: "span" })).toBeVisible();
+  await said("teams-said", "You deleted the team “Support”.");
+  // The list's heading has the focus, so it is not lost to the page.
+  expect(screen.getByRole("heading", { level: 2, name: "Teams" })).toHaveFocus();
   expect(window.location.pathname).toBe("/settings/teams");
   expect(screen.getByRole("heading", { name: "No teams yet" })).toBeVisible();
   expect(fake.access.shares.get("agent:agt_1")).toEqual([{ user_id: "usr_nina", actions: ["agent.read"] }]);
@@ -196,11 +213,17 @@ test("a team that no longer exists says so, with the way back to the list", asyn
   expect(screen.getByRole("link", { name: "All teams" })).toBeVisible();
 });
 
-test("People points to Teams", async () => {
-  const fake = fakeAs("admin");
+test("People points admins and owners to Teams, and nobody else", async () => {
   const People = (await import("./People")).default;
-  await renderSignedIn(fake, () => <People />);
+  const admin = await renderSignedIn(fakeAs("admin"), () => <People />);
   expect(await screen.findByRole("link", { name: "Settings, Teams" })).toHaveAttribute("href", "/settings/teams");
+  admin.unmount();
+  for (const role of ["builder", "operator", "viewer"] as const) {
+    const view = await renderSignedIn(fakeAs(role), () => <People />);
+    expect(await screen.findByText("Only admins and owners can invite people.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Settings, Teams" }), role).toBeNull();
+    view.unmount();
+  }
 });
 
 test("in Spanish: the list, the team's page and the delete dialog", async () => {
@@ -220,7 +243,7 @@ test("in Spanish: the list, the team's page and the delete dialog", async () => 
     expect(screen.getByRole("button", { name: "Quitar a Nina Ortiz del equipo" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Eliminar equipo" }));
     const dialog = await screen.findByRole("dialog", { name: "¿Eliminar el equipo «Soporte»?" });
-    expect(dialog).toHaveTextContent("Su 1 persona sigue en el espacio de trabajo.");
+    expect(dialog).toHaveTextContent("La persona del equipo sigue en el espacio de trabajo.");
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(team.team_id).toBe("team_1");
   } finally {

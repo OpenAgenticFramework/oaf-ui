@@ -59,7 +59,7 @@
       "preparing": "Empezando…",
       "running_title": "Preparando la exportación",
       "running_body": "Puedes salir de esta página: sigue en el servidor y aquí la encontrarás al volver en este navegador.",
-      "started_at": "Empezó {when}",
+      "started_at": "Empezó el {when}",
       "done_title": "La exportación está lista",
       "done_note": "Contiene el correo de cada persona. Guárdala donde solo la vea quien deba.",
       "download": "Descargar (.jsonl)",

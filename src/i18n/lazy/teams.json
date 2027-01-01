@@ -19,11 +19,11 @@
       "count_one": "{count} person",
       "count_other": "{count} people",
       "nobody_yet": "Nobody yet",
+      "people_loading": "Reading who is in it",
       "names_single": "{first}",
       "names_pair": "{first} and {second}",
       "names_more_one": "{first}, {second} and {count} more",
       "names_more_other": "{first}, {second} and {count} more",
-      "open": "Open {name}",
       "form": {
         "title": "New team",
         "name": "Name",
@@ -56,7 +56,7 @@
       "team_footnote": "A person can be in several teams. Their role does not change when they join or leave one.",
       "delete_dialog": {
         "title": "Delete the team “{name}”?",
-        "body_one": "Its {count} person stays in the workspace. What was shared with the team is no longer shared with them, except what they have through their role or shared with each of them. This cannot be undone.",
+        "body_one": "The one person in it stays in the workspace. What was shared with the team is no longer shared with them, except what they have through their role or shared with each of them. This cannot be undone.",
         "body_other": "Its {count} people stay in the workspace. What was shared with the team is no longer shared with them, except what they have through their role or shared with each of them. This cannot be undone.",
         "body_empty": "Nobody is in it. What was shared with the team is no longer shared. This cannot be undone.",
         "body_unknown": "Its people stay in the workspace. What was shared with the team is no longer shared with them, except what they have through their role or shared with each of them. This cannot be undone.",
@@ -85,11 +85,11 @@
       "count_one": "{count} persona",
       "count_other": "{count} personas",
       "nobody_yet": "Nadie todavía",
+      "people_loading": "Leyendo quién está en él",
       "names_single": "{first}",
       "names_pair": "{first} y {second}",
       "names_more_one": "{first}, {second} y {count} más",
       "names_more_other": "{first}, {second} y {count} más",
-      "open": "Abrir {name}",
       "form": {
         "title": "Nuevo equipo",
         "name": "Nombre",
@@ -122,7 +122,7 @@
       "team_footnote": "Una persona puede estar en varios equipos. Su rol no cambia al entrar o salir de uno.",
       "delete_dialog": {
         "title": "¿Eliminar el equipo «{name}»?",
-        "body_one": "Su {count} persona sigue en el espacio de trabajo. Lo que se compartió con el equipo deja de estar compartido con ella, salvo lo que tenga por su rol o compartido con ella. No se puede deshacer.",
+        "body_one": "La persona del equipo sigue en el espacio de trabajo. Lo que se compartió con el equipo deja de estar compartido con ella, salvo lo que tenga por su rol o compartido con ella. No se puede deshacer.",
         "body_other": "Sus {count} personas siguen en el espacio de trabajo. Lo que se compartió con el equipo deja de estar compartido con ellas, salvo lo que tengan por su rol o compartido con cada una. No se puede deshacer.",
         "body_empty": "No hay nadie en él. Lo que se compartió con el equipo deja de estar compartido. No se puede deshacer.",
         "body_unknown": "Sus personas siguen en el espacio de trabajo. Lo que se compartió con el equipo deja de estar compartido con ellas, salvo lo que tengan por su rol o compartido con cada una. No se puede deshacer.",

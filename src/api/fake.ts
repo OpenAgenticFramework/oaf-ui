@@ -4124,6 +4124,8 @@ export class FakeApi {
     if (req.method === "GET" && path === "/v1/members") {
       const me: FakeMember = { user_id: this.me.user_id, membership_id: this.me.membership_id, name: this.me.name, email: this.me.email, role: this.me.role, language: this.me.language };
       const team = req.query.get("team_id");
+      // An unknown team is refused, as the service does, not answered with nobody.
+      if (team !== null && !this.access.teams.some((t) => t.team_id === team)) return errorResponse(404, "auth.team_not_found");
       const everybody = [me, ...this.members];
       return pageOf(team === null ? everybody : everybody.filter((m) => this.teams.membersOf(team).includes(m.membership_id)), req, "mbcur");
     }
