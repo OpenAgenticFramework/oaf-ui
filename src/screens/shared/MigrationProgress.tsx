@@ -165,7 +165,7 @@ function Progress({
 
   return (
     <section aria-labelledby={migrationTitleId(target)} className="grid gap-3 border-b border-border pb-4 text-sm" data-testid="migration-progress" data-phase={phase}>
-      <h3 id={migrationTitleId(target)} tabIndex={-1} className="text-base font-semibold outline-none">
+      <h3 id={migrationTitleId(target)} tabIndex={-1} className="text-base font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         {title}
       </h3>
       <p id={migrationNoteId(target)} className="sr-only">

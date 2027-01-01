@@ -83,6 +83,9 @@ test("a_move_that_takes_its_button_away_leaves_the_focus_on_the_status_line_not_
   const fake = new FakeApi();
   fake.currentReleaseGeneration = FAKE_CURRENT_GENERATION;
   const target = "agent:focus-test";
+  // The move is held until the dialog has closed and the focus is back on the button: only then does the list drop it.
+  let finish: (outcome: { version: number }) => void = () => {};
+  const made = new Promise<{ version: number }>((resolve) => (finish = resolve));
 
   function List() {
     // The list learns, once the move is made, that the version is on the current release: its button goes.
@@ -96,7 +99,7 @@ test("a_move_that_takes_its_button_away_leaves_the_focus_on_the_status_line_not_
           version={1}
           releaseGeneration={generation}
           currentGeneration={FAKE_CURRENT_GENERATION}
-          migrate={async () => ({ version: 2 })}
+          migrate={() => made}
           onMade={() => setGeneration(FAKE_CURRENT_GENERATION)}
         />
       </div>
@@ -104,10 +107,14 @@ test("a_move_that_takes_its_button_away_leaves_the_focus_on_the_status_line_not_
   }
   await renderSignedIn(fake, () => <List />);
 
-  await user.click(await opener());
+  const button = await opener();
+  await user.click(button);
   await user.click(within(await dialog()).getByRole("button", { name: MOVE }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(button).toHaveFocus());
+
+  finish({ version: 2 });
   await waitFor(() => expect(screen.queryByRole("button", { name: MOVE })).toBeNull());
-  const status = await screen.findByRole("heading", { name: /Version 2 was made|Moved to the current release|current release/i });
-  await waitFor(() => expect(status).toHaveFocus());
+  await waitFor(() => expect(document.getElementById("migration-title-agent-focus-test")).toHaveFocus());
   expect(document.body).not.toHaveFocus();
 });
