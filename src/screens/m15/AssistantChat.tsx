@@ -701,7 +701,7 @@ function RawRequest({ role, raw }: { role: "user" | "assistant"; raw: Record<str
  * box once it is taken, since this line goes away. No Retry when that message is not theirs to resend:
  * an approval, or nothing typed.
  */
-function NoReply({ onRetry, busy }: { onRetry: (() => void) | null; busy: boolean }) {
+export function NoReply({ onRetry, busy, children }: { onRetry: (() => void) | null; busy: boolean; children?: ReactNode }) {
   const t = useT();
   return (
     <li data-testid="assistant-no-reply" className="grid justify-items-start gap-2">
@@ -712,6 +712,7 @@ function NoReply({ onRetry, busy }: { onRetry: (() => void) | null; busy: boolea
           {t("assistant.chat.no_reply_retry")}
         </Button>
       )}
+      {children}
     </li>
   );
 }

@@ -787,6 +787,51 @@ test("an onboarding reply that is only a tool call's arguments is not one of the
   expect(view.shown.map((t) => textOf(t))).toEqual(["What do you do?"]);
 });
 
+test("the wizard reads a JSON-only last reply as the end of the turn: the chat's no-reply line, and Retry sends the last answer again (oaf-ui#379)", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake();
+  const open = fake.plantConversation({ mode: "onboarding", turns: [["assistant", "What do you do?"], ["user", "I run a shop"], ["assistant", RAW_CALL]] });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  const none = await screen.findByTestId("assistant-no-reply");
+  expect(none).toHaveTextContent("The assistant did not reply");
+  expect(screen.getByTestId("wizard-status")).toHaveTextContent("The assistant did not reply");
+  // Not waiting, not slow, and the JSON is not a question.
+  expect(screen.queryByText("The assistant is working")).toBeNull();
+  expect(screen.queryByText(/hacker news api/)).toBeNull();
+  expect(screen.getByText("Question 1 of at most 5")).toBeVisible();
+  const path = `/v1/assistant/conversations/${open.id}/messages`;
+  expect(fake.requestsTo(path, "POST")).toHaveLength(0);
+  await user.click(within(none).getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(fake.requestsTo(path, "POST")).toHaveLength(1));
+  expect(fake.requestsTo(path, "POST")[0].body).toEqual({ text: "I run a shop" });
+  await waitFor(() => expect(screen.queryByTestId("assistant-no-reply")).toBeNull());
+  // The line went with the button: focus is in the conversation, never the page's body.
+  await waitFor(() => expect(screen.getByRole("list", { name: "Conversation with the assistant" })).toHaveFocus());
+});
+
+test("a wizard whose first reply is only JSON has nothing to retry, so it offers Start again (oaf-ui#379)", async () => {
+  const fake = readyFake();
+  fake.plantConversation({ mode: "onboarding", turns: [["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <Home />);
+  const none = await screen.findByTestId("assistant-no-reply");
+  expect(within(none).queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(within(none).getByRole("button", { name: "Start again" })).toBeVisible();
+});
+
+test("a question followed by JSON is still a question waiting: no no-reply line (oaf-ui#379)", async () => {
+  const fake = readyFake();
+  fake.plantConversation({ mode: "onboarding", turns: [["assistant", "What do you do?"], ["assistant", RAW_CALL]] });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("What do you do?")).toBeVisible();
+  expect(screen.queryByTestId("assistant-no-reply")).toBeNull();
+  const turn = (seq: number, role: "user" | "assistant", text: string) => ({ seq, message: { role, parts: [{ type: "text", text }] } }) as Turn;
+  const none = { completed: false, skipped: false };
+  expect(wizardView([turn(1, "assistant", "Q1"), turn(2, "user", "A1"), turn(3, "assistant", RAW_CALL)], none).noReply).toBe(true);
+  expect(wizardView([turn(1, "assistant", "Q1"), turn(2, "assistant", RAW_CALL)], none).noReply).toBe(false);
+  expect(wizardView([turn(1, "assistant", "Q1"), turn(2, "user", "A1")], none).noReply).toBe(false);
+});
+
 test("a closed conversation says so and offers a new one", async () => {
   const fake = readyFake({ onboarded: true });
   const closed = fake.plantConversation({ state: "closed", turns: [["user", "Hi"]] });
