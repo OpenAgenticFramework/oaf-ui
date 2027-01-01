@@ -13,6 +13,12 @@
  * - **Under 600 px:** each row stacks: the name and the action on the first line, the state under them,
  *   so nothing is cut at the right edge (the table this replaces cut "Last tested" at 390 px).
  *
+ * **Text size (oaf-ui#452, WCAG 1.4.4 and 1.4.10).** The columns also need room measured in text, not only
+ * in pixels: the three columns need the list to be 33rem wide and the four need 45rem (at the default size
+ * that is 528 and 720 px, under the narrowest list the two widths above give, so nothing moves). At 200 % text the
+ * list would be 1056 and 1440 px, so the row stacks instead of squeezing the name between columns that keep
+ * their width; in the stack the action goes under the name as soon as the name would have less than 7rem.
+ *
  * A list, not a table: there are no column headings to read across, and each row reads as one sentence
  * to a screen reader ("Main provider, OpenAI, Key works, tested 2 hours ago, Actions for Main provider").
  */
@@ -26,12 +32,15 @@ import { useT } from "../../i18n";
 
 export function ConnectionList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul
-      aria-label={label}
-      className="grid overflow-hidden rounded-lg border border-border bg-surface tablet:grid-cols-[minmax(0,1fr)_auto_auto] desktop:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
-    >
-      {children}
-    </ul>
+    // The wrapper is what the columns measure: a grid cannot ask about its own width.
+    <div className="@container/list">
+      <ul
+        aria-label={label}
+        className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-surface tablet:@min-[33rem]/list:grid-cols-[minmax(0,1fr)_auto_auto] desktop:@min-[45rem]/list:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+      >
+        {children}
+      </ul>
+    </div>
   );
 }
 
@@ -52,17 +61,15 @@ export function ConnectionRow({
   below?: ReactNode;
 }) {
   return (
-    <li
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 border-border px-4 py-3 not-first:border-t focus-within:bg-surface-hover hover:bg-surface-hover tablet:col-span-full tablet:grid-cols-subgrid"
-    >
-      <div className="col-start-1 row-start-1 grid min-w-0 gap-stack-xs">
+    <li className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-border px-4 py-3 not-first:border-t focus-within:bg-surface-hover hover:bg-surface-hover tablet:col-span-full tablet:@min-[33rem]/list:grid tablet:@min-[33rem]/list:grid-cols-subgrid">
+      <div className="order-1 col-start-1 row-start-1 grid min-w-0 flex-[1_1_7rem] gap-stack-xs">
         <div className="min-w-0 font-medium wrap-anywhere text-fg">{title}</div>
         {meta && <p className="text-sm wrap-anywhere text-fg-muted">{meta}</p>}
       </div>
-      <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 tablet:col-span-1 tablet:col-start-2 tablet:row-start-1">{state}</div>
-      {when && <p className="hidden text-sm whitespace-nowrap text-fg-muted desktop:col-start-3 desktop:row-start-1 desktop:block">{when}</p>}
-      <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 tablet:col-start-3 desktop:col-start-4">{side}</div>
-      {below && <div className="col-span-full row-start-3 min-w-0 tablet:row-start-2">{below}</div>}
+      <div className="order-3 col-span-2 row-start-2 flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 tablet:col-span-1 tablet:col-start-2 tablet:row-start-1">{state}</div>
+      {when && <p className="hidden text-sm whitespace-nowrap text-fg-muted desktop:@min-[45rem]/list:col-start-3 desktop:@min-[45rem]/list:row-start-1 desktop:@min-[45rem]/list:block">{when}</p>}
+      <div className="order-2 col-start-2 row-start-1 ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 tablet:@min-[33rem]/list:col-start-3 tablet:@min-[33rem]/list:ml-0 desktop:@min-[45rem]/list:col-start-4">{side}</div>
+      {below && <div className="order-4 col-span-full row-start-3 min-w-0 basis-full tablet:row-start-2">{below}</div>}
     </li>
   );
 }
