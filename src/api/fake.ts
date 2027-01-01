@@ -2803,9 +2803,15 @@ export class FakeApi {
     if (call === "GET /v1/operator/inbound-email") return json({ mail_domain: this.inboundMailDomain });
     if (call === "PUT /v1/operator/inbound-email") {
       const domain = (req.body as { mail_domain?: unknown } | undefined)?.mail_domain ?? null;
-      if (domain !== null && (typeof domain !== "string" || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(domain)))
+      // oaf-triggers: trimmed, no trailing dot, lower case; two labels or more, the last one two characters or longer,
+      // 4 to 240 characters.
+      const normal = typeof domain === "string" ? domain.trim().replace(/\.$/, "").toLowerCase() : domain;
+      if (
+        normal !== null &&
+        (typeof normal !== "string" || normal.length < 4 || normal.length > 240 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(normal))
+      )
         return errorResponse(400, "inbound_email.domain_invalid");
-      this.inboundMailDomain = domain as string | null;
+      this.inboundMailDomain = normal as string | null;
       return json({ mail_domain: this.inboundMailDomain });
     }
     if (call === "GET /v1/operator/egress-allowlist") return json({ entries: this.egressAllowlist });

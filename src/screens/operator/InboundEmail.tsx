@@ -16,7 +16,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Circle, CircleCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -34,12 +34,19 @@ type Settings = components["schemas"]["InboundEmailSettings"];
 type Done = "" | "on" | "saved" | "off";
 export const INBOUND_EMAIL_KEY = ["operator", "inbound-email"] as const;
 
-/** A lower-case DNS name with at least two labels, or what to fix first. The service has the last word. */
-export function domainProblem(value: string): "blank" | "scheme" | "upper" | "invalid" | null {
+/** What the service stores for what was typed: trimmed, no trailing dot, lower case (oaf-triggers does the same). */
+export function normalDomain(typed: string): string {
+  return typed.trim().replace(/\.$/, "").toLowerCase();
+}
+
+/**
+ * What to fix first in a normalised domain, or `null`: a DNS name with two labels or more, the last one two characters
+ * or longer, 4 to 240 characters in all (the service's rule). The service has the last word.
+ */
+export function domainProblem(value: string): "blank" | "scheme" | "invalid" | null {
   if (value === "") return "blank";
   if (/^[a-z]+:\/\//i.test(value) || value.includes("@") || value.includes("/")) return "scheme";
-  if (value !== value.toLowerCase()) return "upper";
-  if (value.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(value)) return "invalid";
+  if (value.length < 4 || value.length > 240 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(value)) return "invalid";
   return null;
 }
 
@@ -58,6 +65,15 @@ export function InboundEmail() {
   });
   /** What the last save did, kept here because the form starts again (new key) from the server's answer. */
   const [done, setDone] = useState<Done>("");
+  // The result line lives here, outside the keyed form, so it is the same live region before and after a save, and
+  // the keyboard lands on it when the form starts again (review P1-1).
+  const status = useRef<HTMLParagraphElement>(null);
+  const focusStatus = useRef(false);
+  useEffect(() => {
+    if (!done || !focusStatus.current) return;
+    focusStatus.current = false;
+    status.current?.focus();
+  }, [done, query.data]);
   const unavailable = query.isError && asErrorBody(query.error).error.code === "platform.unavailable";
   const on = !!query.data?.mail_domain;
   return (
@@ -84,13 +100,31 @@ export function InboundEmail() {
       ) : query.isError ? (
         <ApiErrorMessage error={asErrorBody(query.error)} />
       ) : (
-        <DomainForm key={query.data.mail_domain ?? ""} stored={query.data.mail_domain ?? null} done={done} onDone={setDone} />
+        <DomainForm
+          key={query.data.mail_domain ?? ""}
+          stored={query.data.mail_domain ?? null}
+          onDone={(next) => {
+            setDone(next);
+            focusStatus.current = next !== "";
+          }}
+        />
       )}
+      {query.data && (
+        <p ref={status} tabIndex={-1} role="status" className="inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          {done && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+              {t(`email_delivery.inbound.done_${done}`, { domain: query.data.mail_domain ?? "" })}
+            </>
+          )}
+        </p>
+      )}
+      {query.data && <p className="text-xs text-fg-muted">{t("email_delivery.inbound.step_up_note")}</p>}
     </section>
   );
 }
 
-function DomainForm({ stored, done, onDone }: { stored: string | null; done: Done; onDone(done: Done): void }) {
+function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Done): void }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -99,8 +133,17 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<"save" | "off" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const value = domain.trim();
-  const problem = checked ? domainProblem(value) : null;
+  const value = normalDomain(domain);
+  // The service's refusal of the domain is said at the field, like the field's own checks (review P2-2).
+  const refused = error?.error.code === "inbound_email.domain_invalid";
+  const problem = checked && domainProblem(value) ? t(`email_delivery.inbound.problem.${domainProblem(value)}`) : refused ? t("errors.inbound_email.domain_invalid") : undefined;
+  const turnOff = useRef<HTMLButtonElement>(null);
+  const backToTurnOff = useRef(false);
+  useEffect(() => {
+    if (asking || !backToTurnOff.current) return;
+    backToTurnOff.current = false;
+    turnOff.current?.focus();
+  }, [asking]);
 
   const put = async (mail_domain: string | null, kind: "save" | "off") => {
     setBusy(kind);
@@ -130,7 +173,7 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
       <Field
         label={t("email_delivery.inbound.domain")}
         description={value && !domainProblem(value) ? t("email_delivery.inbound.domain_shape", { domain: value }) : t("email_delivery.inbound.domain_hint")}
-        error={problem ? t(`email_delivery.inbound.problem.${problem}`) : undefined}
+        error={problem}
         announceError
       >
         {(p) => (
@@ -144,6 +187,7 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
             value={domain}
             onChange={(e) => {
               setDomain(e.target.value);
+              setError(null);
               onDone("");
               setAsking(false);
             }}
@@ -151,7 +195,7 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
           />
         )}
       </Field>
-      {error && <ApiErrorMessage error={error} />}
+      {error && !refused && <ApiErrorMessage error={error} />}
       {asking ? (
         <div role="group" aria-labelledby="inbound-off-question" className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md">
           <p id="inbound-off-question" className="font-semibold text-fg">
@@ -159,7 +203,15 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
           </p>
           <p className="text-sm text-fg-muted">{t("email_delivery.inbound.off_body", { domain: stored ?? "" })}</p>
           <div className="flex flex-wrap gap-inline-sm">
-            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => setAsking(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => {
+                backToTurnOff.current = true;
+                setAsking(false);
+              }}
+            >
               {t("email_delivery.inbound.cancel")}
             </Button>
             <Button type="button" variant="danger" autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
@@ -173,7 +225,12 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
             {t(stored ? "email_delivery.inbound.save" : "email_delivery.inbound.turn_on")}
           </Button>
           {stored && (
-            <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => {
+            <Button
+              ref={turnOff}
+              type="button"
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => {
                 onDone("");
                 setAsking(true);
               }}
@@ -183,15 +240,6 @@ function DomainForm({ stored, done, onDone }: { stored: string | null; done: Don
           )}
         </div>
       )}
-      <p role="status" className="inline-flex w-fit items-center gap-inline-xs text-sm text-success empty:hidden">
-        {done && (
-          <>
-            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
-            {t(`email_delivery.inbound.done_${done}`, { domain: stored ?? "" })}
-          </>
-        )}
-      </p>
-      <p className="text-xs text-fg-muted">{t("email_delivery.inbound.step_up_note")}</p>
     </Form>
   );
 }

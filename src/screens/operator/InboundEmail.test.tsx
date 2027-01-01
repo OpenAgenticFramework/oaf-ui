@@ -8,7 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import OperatorConsole from "./OperatorConsole";
-import { domainProblem } from "./InboundEmail";
+import { domainProblem, normalDomain } from "./InboundEmail";
 
 function operatorFake(domain: string | null = null): FakeApi {
   const fake = new FakeApi();
@@ -24,12 +24,15 @@ async function open(fake: FakeApi) {
   return { user: userEvent.setup(), group };
 }
 
-test("a mail domain is a lower-case DNS name", () => {
+test("a mail domain follows the service's rule, after the service's own normalising", () => {
+  expect(normalDomain("  Mail.Acme.example. ")).toBe("mail.acme.example");
   expect(domainProblem("mail.acme.example")).toBeNull();
   expect(domainProblem("")).toBe("blank");
   expect(domainProblem("https://mail.acme.example")).toBe("scheme");
   expect(domainProblem("bot@acme.example")).toBe("scheme");
-  expect(domainProblem("Mail.Acme.example")).toBe("upper");
+  // The last label needs two characters, and the whole 4 to 240 (oaf-triggers).
+  expect(domainProblem("mail.x")).toBe("invalid");
+  expect(domainProblem(`${"a".repeat(60)}.${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.example`)).toBe("invalid");
   expect(domainProblem("localhost")).toBe("invalid");
   expect(domainProblem("acme..example")).toBe("invalid");
 });
@@ -40,19 +43,31 @@ test("off until a domain is set; Turn on saves it and shows the address shape (o
   expect(await within(group).findByText("Off")).toBeVisible();
   expect(within(group).queryByRole("button", { name: "Turn off" })).not.toBeInTheDocument();
   await user.type(within(group).getByRole("textbox", { name: "Mail domain" }), "mail.acme.example");
-  expect(within(group).getByText("Trigger addresses will look like a7k2…@in.mail.acme.example. Mail for in.mail.acme.example has to reach this server.")).toBeVisible();
-  await user.click(within(group).getByRole("button", { name: "Turn on" }));
-  expect(await within(group).findByText("Inbound email is on for mail.acme.example.")).toBeVisible();
+  expect(within(group).getByText("Trigger addresses will look like a7k2…@in.mail.acme.example. The MX record of in.mail.acme.example must point to this server, and the server must run with the inbound-email profile, which receives the mail.")).toBeVisible();
+  await user.click(within(group).getByRole("button", { name: "Turn on inbound email" }));
+  const status = await within(group).findByRole("status");
+  await within(group).findByText("Inbound email is on for mail.acme.example.");
+  // The form starts again from the answer; the keyboard lands on the result, not at the top of the page (review P1-1).
+  expect(status).toHaveFocus();
   expect(fake.requestsTo("/v1/operator/inbound-email", "PUT").at(-1)?.body).toEqual({ mail_domain: "mail.acme.example" });
   expect(within(group).getByText("On")).toBeVisible();
-  expect(within(group).getByRole("button", { name: "Turn off" })).toBeVisible();
+  expect(within(group).getByRole("button", { name: "Turn off inbound email" })).toBeVisible();
+});
+
+test("upper case and a trailing dot are saved as the service stores them, with no error (oaf-ui#61)", async () => {
+  const fake = operatorFake();
+  const { user, group } = await open(fake);
+  await user.type(await within(group).findByRole("textbox", { name: "Mail domain" }), "Mail.Acme.example.");
+  await user.click(within(group).getByRole("button", { name: "Turn on inbound email" }));
+  expect(await within(group).findByText("Inbound email is on for mail.acme.example.")).toBeVisible();
+  expect(fake.requestsTo("/v1/operator/inbound-email", "PUT").at(-1)?.body).toEqual({ mail_domain: "mail.acme.example" });
 });
 
 test("a domain the service would refuse is said at the field and not sent (oaf-ui#61)", async () => {
   const fake = operatorFake();
   const { user, group } = await open(fake);
   await user.type(await within(group).findByRole("textbox", { name: "Mail domain" }), "https://mail.acme.example");
-  await user.click(within(group).getByRole("button", { name: "Turn on" }));
+  await user.click(within(group).getByRole("button", { name: "Turn on inbound email" }));
   expect(within(group).getByText("Type only the domain, with no https:// or @.")).toBeVisible();
   expect(fake.requestsTo("/v1/operator/inbound-email", "PUT")).toHaveLength(0);
 });
@@ -60,16 +75,19 @@ test("a domain the service would refuse is said at the field and not sent (oaf-u
 test("Turn off asks in place, Cancel keeps it on, and Turn off sends null (oaf-ui#61)", async () => {
   const fake = operatorFake("mail.acme.example");
   const { user, group } = await open(fake);
-  await user.click(await within(group).findByRole("button", { name: "Turn off" }));
+  await user.click(await within(group).findByRole("button", { name: "Turn off inbound email" }));
   const question = within(group).getByRole("group", { name: "Turn off inbound email?" });
-  expect(question).toHaveTextContent("Mail sent to trigger addresses at in.mail.acme.example will be refused until you turn it on again.");
+  expect(question).toHaveTextContent("Email triggers will stop starting runs: mail to their addresses at in.mail.acme.example is refused.");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(within(question).getByRole("button", { name: "Turn off" })).toHaveFocus();
+  expect(within(question).getByRole("button", { name: "Turn off inbound email" })).toHaveFocus();
   await user.click(within(question).getByRole("button", { name: "Cancel" }));
   expect(fake.requestsTo("/v1/operator/inbound-email", "PUT")).toHaveLength(0);
-  await user.click(within(group).getByRole("button", { name: "Turn off" }));
-  await user.click(within(within(group).getByRole("group", { name: "Turn off inbound email?" })).getByRole("button", { name: "Turn off" }));
+  // Cancel returns the keyboard to the button that opened the question (review P1-1).
+  expect(within(group).getByRole("button", { name: "Turn off inbound email" })).toHaveFocus();
+  await user.click(within(group).getByRole("button", { name: "Turn off inbound email" }));
+  await user.click(within(within(group).getByRole("group", { name: "Turn off inbound email?" })).getByRole("button", { name: "Turn off inbound email" }));
   expect(await within(group).findByText("Inbound email is off.")).toBeVisible();
+  expect(within(group).getByRole("status")).toHaveFocus();
   expect(fake.requestsTo("/v1/operator/inbound-email", "PUT").at(-1)?.body).toEqual({ mail_domain: null });
   expect(fake.inboundMailDomain).toBeNull();
   expect(within(group).getByText("Off")).toBeVisible();
@@ -85,22 +103,31 @@ test("a changed domain is saved with Save domain; an unchanged one cannot be sav
   await user.type(field, "in-mail.acme.example");
   await user.click(save);
   expect(await within(group).findByText("The mail domain is now in-mail.acme.example.")).toBeVisible();
+  expect(within(group).getByRole("status")).toHaveFocus();
 });
 
-test("the service's refusal is said in its words (oaf-ui#61)", async () => {
+test("the service's refusal is said at the field, in its words (oaf-ui#61)", async () => {
   const fake = operatorFake();
   fake.failNext("PUT", "/v1/operator/inbound-email", 400, "inbound_email.domain_invalid");
   const { user, group } = await open(fake);
-  await user.type(await within(group).findByRole("textbox", { name: "Mail domain" }), "mail.acme.example");
-  await user.click(within(group).getByRole("button", { name: "Turn on" }));
+  const field = await within(group).findByRole("textbox", { name: "Mail domain" });
+  await user.type(field, "mail.acme.example");
+  await user.click(within(group).getByRole("button", { name: "Turn on inbound email" }));
   expect(await within(group).findByText("The mail domain is not valid.")).toBeVisible();
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  expect(field).toHaveAccessibleDescription(expect.stringContaining("The mail domain is not valid."));
+  expect(within(group).queryByRole("alert", { name: /not valid/ })).not.toBeInTheDocument();
+  // Typing again clears it.
+  await user.type(field, "x");
+  expect(field).not.toHaveAttribute("aria-invalid");
 });
 
-test("when the service is not running the group says so instead of a form, and SMTP still shows (oaf-ui#61)", async () => {
+test("when the trigger service does not answer the group says so instead of a form, and SMTP still shows (oaf-ui#61)", async () => {
   const fake = operatorFake();
   fake.inboundEmailDown = true;
   const { group } = await open(fake);
-  expect(await within(group).findByText("Inbound email is not available on this server")).toBeVisible();
+  expect(await within(group).findByText("Inbound email cannot be read right now")).toBeVisible();
+  expect(within(group).getByText(/trigger service is not answering/)).toBeVisible();
   expect(within(group).queryByRole("textbox")).not.toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Mail server" })).toBeVisible();
 });
@@ -113,8 +140,8 @@ test("inbound email reads in Spanish (oaf-ui#61)", async () => {
     await renderSignedIn(fake, () => <OperatorConsole path="/operator/email" />);
     const group = await screen.findByRole("region", { name: "Correo entrante" });
     expect(await within(group).findByText("Encendido")).toBeVisible();
-    await userEvent.setup().click(within(group).getByRole("button", { name: "Apagar" }));
-    expect(within(group).getByRole("group", { name: "¿Apagar el correo entrante?" })).toHaveTextContent("Los disparadores se conservan.");
+    await userEvent.setup().click(within(group).getByRole("button", { name: "Apagar correo entrante" }));
+    expect(within(group).getByRole("group", { name: "¿Apagar el correo entrante?" })).toHaveTextContent("Puedes volver a encenderlo con el mismo dominio.");
   } finally {
     await i18n.changeLanguage("en");
   }
