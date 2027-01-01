@@ -77,7 +77,7 @@ export function InboundEmail() {
   const unavailable = query.isError && asErrorBody(query.error).error.code === "platform.unavailable";
   const on = !!query.data?.mail_domain;
   return (
-    <section aria-labelledby="inbound-email" className="grid gap-4 rounded-lg border border-border bg-surface p-4">
+    <section aria-labelledby="inbound-email" className="grid min-w-0 gap-4 rounded-lg border border-border bg-surface p-4 [overflow-wrap:anywhere]">
       <div className="grid gap-stack-xs">
         <div className="flex flex-wrap items-center justify-between gap-inline-sm">
           <h2 id="inbound-email" className="text-base font-semibold">
@@ -124,6 +124,9 @@ export function InboundEmail() {
   );
 }
 
+/** The full labels wrap at 200 % text on a narrow screen instead of widening the page (review-441b P3-1). */
+const WRAP = "h-auto min-h-control-md max-w-full whitespace-normal py-2 text-center";
+
 function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Done): void }) {
   const t = useT();
   const client = useApi();
@@ -138,12 +141,22 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
   const refused = error?.error.code === "inbound_email.domain_invalid";
   const problem = checked && domainProblem(value) ? t(`email_delivery.inbound.problem.${domainProblem(value)}`) : refused ? t("errors.inbound_email.domain_invalid") : undefined;
   const turnOff = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
   const backToTurnOff = useRef(false);
   useEffect(() => {
     if (asking || !backToTurnOff.current) return;
     backToTurnOff.current = false;
     turnOff.current?.focus();
   }, [asking]);
+
+  const focusAfterFailure = useRef<"field" | "alert" | null>(null);
+  useEffect(() => {
+    const where = focusAfterFailure.current;
+    if (!error || where === null) return;
+    focusAfterFailure.current = null;
+    (where === "field" ? field.current : failure.current)?.focus();
+  }, [error]);
 
   const put = async (mail_domain: string | null, kind: "save" | "off") => {
     setBusy(kind);
@@ -152,7 +165,11 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
     const { data, error: refused } = await client.PUT("/v1/operator/inbound-email", { body: { mail_domain } });
     setBusy(null);
     if (!data) {
-      setError(asErrorBody(refused));
+      const body = asErrorBody(refused);
+      setError(body);
+      // The keyboard goes where the problem is said: the field for the service's refusal of the domain, the alert
+      // for anything else (review-441b P1-1). A failed Turn off keeps the focus on its own button.
+      if (kind === "save") focusAfterFailure.current = body.error.code === "inbound_email.domain_invalid" ? "field" : "alert";
       return;
     }
     setAsking(false);
@@ -179,6 +196,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
         {(p) => (
           <Input
             {...p}
+            ref={field}
             autoComplete="off"
             spellCheck={false}
             inputMode="url"
@@ -195,7 +213,11 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
           />
         )}
       </Field>
-      {error && !refused && <ApiErrorMessage error={error} />}
+      {error && !refused && (
+        <div ref={failure} tabIndex={-1} className="rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <ApiErrorMessage error={error} />
+        </div>
+      )}
       {asking ? (
         <div role="group" aria-labelledby="inbound-off-question" className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md">
           <p id="inbound-off-question" className="font-semibold text-fg">
@@ -206,6 +228,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
             <Button
               type="button"
               variant="secondary"
+              className={WRAP}
               disabled={busy !== null}
               onClick={() => {
                 backToTurnOff.current = true;
@@ -214,14 +237,14 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
             >
               {t("email_delivery.inbound.cancel")}
             </Button>
-            <Button type="button" variant="danger" autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
+            <Button type="button" variant="danger" className={WRAP} autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
               {t("email_delivery.inbound.turn_off")}
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-inline-sm">
-          <Button type="submit" busy={busy === "save"} busyLabel={t("ds.busy.saving")} disabled={busy !== null || (stored !== null && value === stored)}>
+          <Button type="submit" className={WRAP} busy={busy === "save"} busyLabel={t("ds.busy.saving")} disabled={stored !== null && value === stored}>
             {t(stored ? "email_delivery.inbound.save" : "email_delivery.inbound.turn_on")}
           </Button>
           {stored && (
@@ -229,6 +252,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
               ref={turnOff}
               type="button"
               variant="secondary"
+              className={WRAP}
               disabled={busy !== null}
               onClick={() => {
                 onDone("");

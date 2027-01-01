@@ -117,9 +117,40 @@ test("the service's refusal is said at the field, in its words (oaf-ui#61)", asy
   expect(field).toHaveAttribute("aria-invalid", "true");
   expect(field).toHaveAccessibleDescription(expect.stringContaining("The mail domain is not valid."));
   expect(within(group).queryByRole("alert", { name: /not valid/ })).not.toBeInTheDocument();
+  // The keyboard goes to the field where the refusal is said, not to the page (review-441b P1-1).
+  expect(field).toHaveFocus();
   // Typing again clears it.
   await user.type(field, "x");
   expect(field).not.toHaveAttribute("aria-invalid");
+});
+
+test("a failed save says so in an alert, which takes the focus, and the button stays usable (review-441b)", async () => {
+  const fake = operatorFake();
+  fake.failNext("PUT", "/v1/operator/inbound-email", 500, "platform.internal");
+  const { user, group } = await open(fake);
+  await user.type(await within(group).findByRole("textbox", { name: "Mail domain" }), "mail.acme.example");
+  const turnOn = within(group).getByRole("button", { name: "Turn on inbound email" });
+  await user.click(turnOn);
+  const alert = await within(group).findByRole("alert");
+  expect(alert.parentElement).toHaveFocus();
+  expect(turnOn).not.toBeDisabled();
+  await user.click(turnOn);
+  expect(await within(group).findByText("Inbound email is on for mail.acme.example.")).toBeVisible();
+});
+
+test("the result line is the same node before and after a save, so it is one live region (review-441b)", async () => {
+  const fake = operatorFake();
+  const { user, group } = await open(fake);
+  const before = within(group).getByRole("status");
+  await user.type(await within(group).findByRole("textbox", { name: "Mail domain" }), "mail.acme.example");
+  await user.click(within(group).getByRole("button", { name: "Turn on inbound email" }));
+  await within(group).findByText("Inbound email is on for mail.acme.example.");
+  expect(within(group).getByRole("status")).toBe(before);
+  await user.clear(within(group).getByRole("textbox", { name: "Mail domain" }));
+  await user.type(within(group).getByRole("textbox", { name: "Mail domain" }), "in2.acme.example");
+  await user.click(within(group).getByRole("button", { name: "Save domain" }));
+  await within(group).findByText(/in2\.acme\.example/, { selector: "[role=status]" });
+  expect(within(group).getByRole("status")).toBe(before);
 });
 
 test("when the trigger service does not answer the group says so instead of a form, and SMTP still shows (oaf-ui#61)", async () => {

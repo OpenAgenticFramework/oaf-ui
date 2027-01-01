@@ -62,6 +62,49 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("a refused save puts the keyboard on the field, and a failed one on the alert (review-441b)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visitEmail(page, "&theme=light&inbound_refused");
+  const group = page.getByRole("region", { name: "Inbound email" });
+  const field = group.getByLabel("Mail domain");
+  await field.fill("mail.acme.example");
+  await field.press("Enter");
+  await expect(group.getByText("The mail domain is not valid.")).toBeVisible();
+  await expect(field).toBeFocused();
+
+  await visitEmail(page, "&theme=light&inbound_failed");
+  await group.getByLabel("Mail domain").fill("mail.acme.example");
+  await group.getByRole("button", { name: "Turn on inbound email" }).press("Enter");
+  const alert = group.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert.locator("..")).toBeFocused();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+});
+
+test("at 200 % text on a 320 px screen the group adds no sideways scroll: full labels and the address shape wrap (review-441b)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await visitEmail(page, "&theme=light&inbound=mail.acme.example");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const group = page.getByRole("region", { name: "Inbound email" });
+  await expect(group.getByText("On", { exact: true })).toBeVisible();
+  // The page may be wider than the screen for reasons outside this group; this group must not add to it.
+  const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
+  const withoutGroup = async () => {
+    const element = await group.elementHandle();
+    await element!.evaluate((g) => ((g as HTMLElement).style.display = "none"));
+    const width = await pageWidth();
+    await element!.evaluate((g) => ((g as HTMLElement).style.display = ""));
+    return width;
+  };
+  const baseline = await withoutGroup();
+  expect(await pageWidth()).toBeLessThanOrEqual(baseline);
+  for (const name of ["Save domain", "Turn off inbound email"]) expect((await group.getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+  await group.getByRole("button", { name: "Turn off inbound email" }).click();
+  await expect(group.getByRole("group", { name: "Turn off inbound email?" })).toBeVisible();
+  expect(await pageWidth()).toBeLessThanOrEqual(baseline);
+});
+
 test.describe("in Spanish on a 390 px phone (oaf-ui#61)", () => {
   test.use({ locale: "es-ES", viewport: { width: 390, height: 844 } });
 
