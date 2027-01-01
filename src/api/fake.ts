@@ -5886,12 +5886,23 @@ export class FakeApi {
 
   /** `listAssistantBuilds`' row for one open build: its never-published draft, or that it waits on the person. */
   private buildInProgress(conversation: FakeConversation): Schemas["AssistantBuild"] | null {
-    const created = [...this.agentAssistant.list({ conversationId: conversation.id, targetId: null }), ...this.workflowAssistant.list({ conversationId: conversation.id, targetId: null })].filter((c) =>
-      ["createAgent", "createWorkflow"].includes(c.operation_id),
-    );
-    const agent = this.agents.find((a) => !a.first_published_at && created.some((c) => c.target_id === a.id && c.state !== "undone"));
-    if (agent) return { conversation, draft: { kind: "agent", id: agent.id, name: agent.name, updated_at: agent.updated_at }, waiting: false };
-    if (created.length > 0) return null;
+    // The service's `_OWN_CREATES`: only the create of the kind the mode builds; another kind's is no draft of it.
+    const own = conversation.mode === "build_agent" ? "createAgent" : "createWorkflow";
+    // Oldest first, as the service orders a build's creates, so a tie on `updated_at` keeps the earliest made.
+    const created = [...this.agentAssistant.list({ conversationId: conversation.id, targetId: null }), ...this.workflowAssistant.list({ conversationId: conversation.id, targetId: null })]
+      .filter((c) => c.operation_id === own)
+      .reverse();
+    // The service's `_draft_of`: of what the build made and did not undo, the never-published drafts, the one touched last.
+    const drafts: NonNullable<Schemas["AssistantBuild"]["draft"]>[] = [];
+    for (const c of created) {
+      if (c.state === "undone") continue;
+      const row = own === "createAgent" ? this.agents.find((a) => a.id === c.target_id) : this.workflows.rows.find((w) => w.id === c.target_id);
+      if (row && !row.first_published_at) drafts.push({ kind: own === "createAgent" ? "agent" : "workflow", id: row.id, name: row.name, updated_at: row.updated_at });
+    }
+    if (created.length > 0) {
+      const draft = drafts.reduce<(typeof drafts)[number] | null>((latest, d) => (latest && Date.parse(latest.updated_at) >= Date.parse(d.updated_at) ? latest : d), null);
+      return draft ? { conversation, draft, waiting: false } : null;
+    }
     const last = this.turnsOf(conversation.id).at(-1)?.message;
     const asks = last?.role === "assistant" && !last.parts.some((p) => p.type === "tool_call") && /\?\s*$/.test(last.parts.map((p) => (p.type === "text" ? p.text : "")).join(""));
     const card = this.pendingActions.some((a) => a.status === "open" && a.run_id === conversation.run_id);
