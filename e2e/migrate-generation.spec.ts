@@ -38,6 +38,13 @@ async function confirmMove(page: Page, tests: string[]) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+/** Confirms the move of version 1 of a list with no tests: it is made as soon as it is confirmed. */
+async function confirmMoveWithoutTests(page: Page) {
+  await page.getByRole("button", { name: MOVE }).first().click();
+  await page.getByRole("dialog", { name: "Move version 1 to the current release?" }).getByRole("button", { name: MOVE }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
 const cases = [
   { what: "an agent", gallery: "providers&profile", list: "/agents", name: "Triage bot", tests: ["Greets the customer", "Routes billing questions"] },
   { what: "a workflow", gallery: "workflows", list: "/workflows", name: "Order sync", tests: ["Quiet week", "Busy week"] },
@@ -96,6 +103,27 @@ for (const c of cases) {
       await page.screenshot({ path: test.info().outputPath(`already-current-${c.what.replace(" ", "-")}-${theme}.png`) });
       await progress.getByRole("button", { name: "Close" }).click();
       await expect(progress).toHaveCount(0);
+    });
+  }
+}
+
+for (const c of cases) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`${c.what}: the version a move makes is on the current release and is not offered the move (${theme})`, async ({ page }) => {
+      await open(page, c.gallery, c.list, c.name, theme, "current_release");
+      await expect(page.getByRole("button", { name: MOVE })).toHaveCount(1);
+      await confirmMoveWithoutTests(page);
+
+      // Version 2 is on the current release: the words, no button. Version 1 keeps its button.
+      // An agent's versions are a table; the workflow's panel lists them: a row either way.
+      const versions = page.getByRole("table", { name: "Versions" }).or(page.getByRole("list", { name: "Versions" }));
+      const version = (n: number) => versions.getByRole("row").or(versions.getByRole("listitem")).filter({ hasText: new RegExp(`^Version ${n}(?!\\d)`) });
+      await expect(version(2).getByText("On the current release")).toBeVisible();
+      await expect(version(2).getByRole("button", { name: MOVE })).toHaveCount(0);
+      await expect(version(1).getByRole("button", { name: MOVE })).toBeVisible();
+      await settled(page);
+      expect(await axe(page), `${c.name} current release, ${theme}`).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`on-current-release-${c.what.replace(" ", "-")}-${theme}.png`) });
     });
   }
 }

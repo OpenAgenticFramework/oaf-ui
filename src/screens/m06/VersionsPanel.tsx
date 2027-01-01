@@ -40,7 +40,7 @@ import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
-import { MigrateVersionAction, MoveToCurrentHint, shortGeneration } from "../shared/MigrateVersionAction";
+import { isOnCurrentRelease, MigrateVersionAction, MoveToCurrentHint, OnCurrentRelease, shortGeneration } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationCandidateLine } from "../shared/MigrationCandidateLine";
 import { MigrationProgress } from "../shared/MigrationProgress";
@@ -191,6 +191,7 @@ export default function VersionsPanel({
                     <span className="inline-flex flex-wrap items-center gap-2">
                       {t("agents.profile.version_n", { version: row.version })}
                       {row.version === live && <LiveBadge />}
+                      <OnCurrentRelease releaseGeneration={row.release_generation} currentGeneration={versions.data?.current_release_generation} />
                     </span>
                     {/* A space, so the row reads "Version 1, 1 test failed…" and not "Version 11 test…". */}
                     {row.migration_candidate && (
@@ -222,6 +223,8 @@ export default function VersionsPanel({
                       <MigrateVersionAction
                         target={`agent:${agentId}`}
                         version={row.version}
+                        releaseGeneration={row.release_generation}
+                        currentGeneration={versions.data?.current_release_generation}
                         migrate={(reason) => migrate(row.version, reason)}
                         testNames={testNames}
                         status={candidateStatus(row.version)}
@@ -235,7 +238,9 @@ export default function VersionsPanel({
           </TableBody>
         </Table>
       )}
-      {items && items.length > 0 && mayPublish && <MoveToCurrentHint target={`agent:${agentId}`} />}
+      {items && mayPublish && items.some((row) => !isOnCurrentRelease(row.release_generation, versions.data?.current_release_generation)) && (
+        <MoveToCurrentHint target={`agent:${agentId}`} />
+      )}
       <PagerControls pager={pager} nextCursor={versions.data?.next_cursor} busy={versions.isFetching} />
       {open !== null && <VersionDetail agentId={agentId} version={open} />}
     </div>

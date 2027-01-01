@@ -38,7 +38,7 @@ import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
-import { MigrateVersionAction, MoveToCurrentHint } from "../shared/MigrateVersionAction";
+import { isOnCurrentRelease, MigrateVersionAction, MoveToCurrentHint, OnCurrentRelease } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationProgress } from "../shared/MigrationProgress";
 import type { MigrationTestLine } from "../shared/migrationStore";
@@ -140,7 +140,7 @@ export function WorkflowVersions({
   // In the workflow page's panel (oaf-ui#114) the versions are always a list: a table does not fit 440 px.
   const phone = useMediaQuery(MOBILE_QUERY) || list;
   const by = (row: { published_by: string }) => names.data?.get(row.published_by) ?? t("versions.a_member");
-  const actionsOf = (version: number) => (
+  const actionsOf = (version: number, releaseGeneration: string | null | undefined) => (
     <div className="flex flex-wrap items-start gap-2">
       {onView && (
         <Button
@@ -162,6 +162,8 @@ export function WorkflowVersions({
         <MigrateVersionAction
           target={`workflow:${workflow.id}`}
           version={version}
+          releaseGeneration={releaseGeneration}
+          currentGeneration={versions.data?.current_release_generation}
           migrate={(reason) => migrate(version, reason)}
           testNames={testNames}
           onMade={afterMigrate}
@@ -200,11 +202,12 @@ export function WorkflowVersions({
               <span className="inline-flex flex-wrap items-center gap-2 font-medium text-fg">
                 {t("versions.version_n", { version: row.version })}
                 {row.version === live && <LiveBadge />}
+                <OnCurrentRelease releaseGeneration={row.release_generation} currentGeneration={versions.data?.current_release_generation} />
               </span>
               <span className="text-fg-muted">
                 {by(row)} · <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
               </span>
-              {(onView || mayRollBack || mayPublish) && actionsOf(row.version)}
+              {(onView || mayRollBack || mayPublish) && actionsOf(row.version, row.release_generation)}
             </li>
           ))}
         </ul>
@@ -228,19 +231,22 @@ export function WorkflowVersions({
                   <span className="inline-flex flex-wrap items-center gap-2">
                     {t("versions.version_n", { version: row.version })}
                     {row.version === live && <LiveBadge />}
+                    <OnCurrentRelease releaseGeneration={row.release_generation} currentGeneration={versions.data?.current_release_generation} />
                   </span>
                 </TableCell>
                 <TableCell label={t("versions.published_by")}>{by(row)}</TableCell>
                 <TableCell label={t("versions.published_at")}>
                   <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
                 </TableCell>
-                <TableCell slot="actions">{actionsOf(row.version)}</TableCell>
+                <TableCell slot="actions">{actionsOf(row.version, row.release_generation)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
-      {items && items.length > 0 && mayPublish && <MoveToCurrentHint target={`workflow:${workflow.id}`} />}
+      {items && mayPublish && items.some((row) => !isOnCurrentRelease(row.release_generation, versions.data?.current_release_generation)) && (
+        <MoveToCurrentHint target={`workflow:${workflow.id}`} />
+      )}
       <PagerControls pager={pager} nextCursor={versions.data?.next_cursor} busy={versions.isFetching} />
     </section>
   );

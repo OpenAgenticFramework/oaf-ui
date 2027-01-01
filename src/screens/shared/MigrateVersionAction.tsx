@@ -51,6 +51,26 @@ export function MoveToCurrentHint({ target, className }: { target: string; class
   );
 }
 
+/**
+ * Whether a version is already on the release the server runs now: its `release_generation` is the
+ * list's `current_release_generation` (oaf-api#210). Any unknown side (a version with none recorded, a
+ * server that records no current release, or one from before the field) says no, so the button is
+ * offered as it always was (oaf-ui#358).
+ */
+export function isOnCurrentRelease(releaseGeneration: string | null | undefined, currentGeneration: string | null | undefined): boolean {
+  return typeof releaseGeneration === "string" && releaseGeneration !== "" && releaseGeneration === currentGeneration;
+}
+
+/**
+ * "On the current release", beside a version's name, for a version the move would refuse: the reason
+ * there is no **Move to the current release** on its row. Nothing for any other version.
+ */
+export function OnCurrentRelease({ releaseGeneration, currentGeneration }: { releaseGeneration?: string | null; currentGeneration?: string | null }) {
+  const t = useT();
+  if (!isOnCurrentRelease(releaseGeneration, currentGeneration)) return null;
+  return <span className="text-xs font-normal text-fg-muted">{t("versions.on_current_release")}</span>;
+}
+
 /** The first 12 hex digits of a generation digest, for a person to tell two apart. */
 export function shortGeneration(generation: string): string {
   return generation.replace(/^sha256:/, "").slice(0, 12);
@@ -64,6 +84,8 @@ export function shortGeneration(generation: string): string {
 export function MigrateVersionAction({
   target,
   version,
+  releaseGeneration,
+  currentGeneration,
   migrate,
   testNames,
   status,
@@ -71,6 +93,9 @@ export function MigrateVersionAction({
 }: {
   target: string;
   version: number;
+  /** This version's release generation and the current one, as the versions list answers them. */
+  releaseGeneration?: string | null;
+  currentGeneration?: string | null;
   migrate(reason: string | null): Promise<MigrateOutcome>;
   testNames?(): Promise<ReadonlyMap<string, string>>;
   /** Reads this version's candidate status while its tests run (an agent's, oaf-ui#138). */
@@ -82,6 +107,8 @@ export function MigrateVersionAction({
   const [open, setOpen] = useState(false);
   const moving = useMigration(target);
   const busy = moving !== null && ACTIVE_PHASES.has(moving.phase);
+  // Nothing to move: the button would only be refused (`target_generation`). `OnCurrentRelease` says why, by the version's name.
+  if (isOnCurrentRelease(releaseGeneration, currentGeneration)) return null;
   return (
     <>
       <Button

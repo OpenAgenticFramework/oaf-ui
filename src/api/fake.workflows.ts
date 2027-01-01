@@ -42,7 +42,9 @@ export interface WorkflowHost {
   clock(): string;
   json(body: unknown, status?: number, headers?: Record<string, string>): Response;
   error(status: number, code: string, details?: Record<string, unknown>): Response;
-  page<T>(items: T[], prefix: string): Response;
+  page<T>(items: T[], prefix: string, extra?: Record<string, unknown>): Response;
+  /** The release the server runs now (`current_release_generation` of the version lists); `undefined` leaves it out. */
+  currentGeneration?(): string | null | undefined;
   /** A publish arms the workflow's triggers (M11): one webhook per webhook step, with no secret. */
   published?(id: string, version: number, nodes: readonly Schemas["Node"][]): void;
 }
@@ -479,11 +481,9 @@ export class FakeWorkflows {
       return new Response(null, { status: 204 });
     }
     if (sub === "versions" && req.method === "GET") {
-      const rows = [...(this.versions.get(id) ?? [])].reverse().map(({ frozen: _frozen, ...summary }) => {
-        void _frozen;
-        return summary;
-      });
-      return h.page(rows, "wvcur");
+      const rows = [...(this.versions.get(id) ?? [])].reverse().map(({ frozen, ...summary }) => ({ ...summary, release_generation: frozen.release_generation ?? null }));
+      const current = h.currentGeneration?.();
+      return h.page(rows, "wvcur", current === undefined ? {} : { current_release_generation: current });
     }
     if (sub === "version" && req.method === "GET") {
       const found = this.versions.get(id)?.find((v) => v.version === Number(m[4]));
@@ -517,7 +517,7 @@ export class FakeWorkflows {
       published_by: h.userId(),
       published_at: h.clock(),
       tests_overridden: reason !== null,
-      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, release_generation: `sha256:${"b".repeat(64)}` },
+      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, release_generation: h.currentGeneration?.() ?? `sha256:${"b".repeat(64)}` },
     };
     this.versions.set(id, [...(this.versions.get(id) ?? []), made]);
     const from = `${id}@${version}`;

@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "../index.css";
 import { Providers, Routes, ShellRoutes } from "../App";
 import { usePath } from "../shell/router";
-import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode, type FakeRunOutcome } from "../api/fake";
+import { FAKE_APPROVAL_LINK, FAKE_CURRENT_GENERATION, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode, type FakeRunOutcome } from "../api/fake";
 import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY } from "../api/session";
 import { AppShell } from "../shell/AppShell";
 import { keptTheme } from "../ds/theme";
@@ -1490,6 +1490,12 @@ if (params.has("already_current")) {
   fake.agentMigrationRefusal = refusal;
   fake.workflows.migrationRefusal = refusal;
 }
+
+// `?current_release` (oaf-ui#358): the versions lists say which release the server runs now
+// (`current_release_generation`), as a server from oaf-api#210 does. Version 1 of the first agent and
+// workflow has none recorded, so it is offered the move; the version a move makes is on the current
+// release and is not.
+if (params.has("current_release")) fake.currentReleaseGeneration = FAKE_CURRENT_GENERATION;
 
 // `?hold_version_read` (oaf-ui#340): every read of a published version waits for
 // `window.__oafReleaseVersionRead()`, so a spec can type and press Send before the agent page knows
