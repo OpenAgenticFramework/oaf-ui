@@ -11,7 +11,8 @@
  * and ArrowUp move, Enter or Tab accept, Escape closes. It opens while typing after `item.` and only
  * when there is something to offer.
  */
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useFocusOnMount } from "./focusOnMount";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { acceptCompletion, completionAt, MAX_EXPRESSION_LENGTH, tokenize, type Completion, type FieldInfo, type TokenKind } from "./mapping";
@@ -68,6 +69,7 @@ export function ExpressionBox({
   disabled,
   describedBy,
   onFocus,
+  focusOnMount = false,
 }: {
   label: string;
   value: string;
@@ -77,10 +79,12 @@ export function ExpressionBox({
   disabled?: boolean;
   describedBy?: string;
   onFocus?(): void;
+  /** Take the focus when first shown (a mapped field just added for the person to fill in). */
+  focusOnMount?: boolean;
 }) {
   const t = useT();
   const id = useId();
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = useFocusOnMount<HTMLTextAreaElement>(focusOnMount);
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [active, setActive] = useState(0);
 

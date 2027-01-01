@@ -76,6 +76,12 @@ export interface CanvasProps {
    */
   selected?: string | null;
   /**
+   * The connection drawn as selected (the graph's index): the one open in the panel, however it was opened, from
+   * the canvas or from a step's panel (oaf-ui#380). As `selected`: a new value replaces the connections' selection,
+   * `null` clears it, left out it is the canvas's own. `Canvas` only.
+   */
+  selectedEdge?: number | null;
+  /**
    * The step the page shows in its panel (the run page's chosen step, `?step=`): marked `aria-current` on its node
    * and on its row in the outline, so every place that names the step says which one is shown.
    */

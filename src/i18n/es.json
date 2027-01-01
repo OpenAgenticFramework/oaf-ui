@@ -821,7 +821,10 @@
       "cycle_outside_loop": "Los pasos solo pueden repetirse dentro de un bucle.",
       "respond_paths_conflict": "Hay dos pasos \"responder al webhook\" en el mismo camino.",
       "deadline_outcome_not_allowed": "Al vencer el plazo, una solicitud solo puede rechazarse o hacer fallar la ejecución.",
-      "expression_invalid": "Una expresión de este paso tiene un problema."
+      "expression_invalid": "Una expresión de este paso tiene un problema.",
+      "agent_task_missing": "Este paso de agente aún no tiene mensaje. Llega por la conexión que entra a él: asigna ahí un campo llamado \"task\".",
+      "agent_input_missing": "Este agente tiene campos de entrada. En la conexión que entra a él, asigna un solo campo llamado \"input\" con ellos, y ningún \"task\".",
+      "node_unreachable": "Este paso no está conectado a un disparador, así que nunca se ejecuta. Conéctalo al paso anterior."
     },
     "expression": {
       "syntax": "La expresión tiene un error en la posición marcada.",
@@ -2162,6 +2165,7 @@
     },
     "problem_count_one": "{count} problema",
     "problem_count_other": "{count} problemas",
+    "edge_problem": "Problema en la conexión de {from} a {to}: abrirla",
     "node_label": "Paso {name}, {kind}",
     "node_label_status": "Paso {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) a {to} ({to_port})",
@@ -2592,6 +2596,9 @@
       "json_hint": "Escrito en JSON.",
       "json_invalid": "Todavía no es JSON válido. Se guarda cuando lo sea.",
       "raw_show": "Editar la configuración como JSON",
+      "open_connection": "Abrir la conexión desde {from}",
+      "open_connection_short": "Abrir la conexión",
+      "message_from": "Su mensaje llega por la conexión desde {from} ({field}).",
       "raw_hide": "Ocultar el JSON",
       "raw_label": "Configuración en JSON",
       "raw_invalid": "Escribe un objeto JSON. Se guarda cuando sea válido.",
@@ -2766,6 +2773,11 @@
       "completions": "Nombres de campo",
       "preview_of": "Vista previa de {name} para el elemento {item}",
       "preview_empty": "Escribe una expresión para ver su valor.",
+      "task_missing": "{step} necesita su mensaje: añade un campo llamado \"task\" con lo que el agente debe leer.",
+      "input_missing": "{step} tiene campos de entrada: añade un solo campo llamado \"input\" con ellos, por ejemplo input = {\"title\": item.title}.",
+      "add_task": "Añadir el campo task",
+      "add_input": "Añadir el campo input",
+      "value_needed": "Dale un valor a {name}: elige un campo o escribe una expresión. Se guarda cuando tenga uno.",
       "previewing": "Calculando el valor…"
     },
     "samples": {

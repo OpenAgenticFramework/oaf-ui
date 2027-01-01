@@ -730,6 +730,7 @@ function BuilderCanvas({
 
   // ---- the stage ------------------------------------------------------------------------------------------
   const openStep = tab === "edit" && editView.kind === "node" ? editView.id : shown;
+  const openEdge = tab === "edit" && editView.kind === "edge" ? editView.index : null;
   let stage;
   if (loaded.isError || kinds.isError) {
     stage = (
@@ -767,6 +768,7 @@ function BuilderCanvas({
                 onNodeClick={(id) => openTarget({ type: "node", id })}
                 onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
                 selected={panelOpen || shown ? openStep : null}
+                selectedEdge={panelOpen ? openEdge : null}
               />
             </div>
           )}

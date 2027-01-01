@@ -821,7 +821,10 @@
       "cycle_outside_loop": "Steps can only repeat inside a loop.",
       "respond_paths_conflict": "Two \"respond to webhook\" steps are on the same path.",
       "deadline_outcome_not_allowed": "When the deadline passes, a request can only be rejected or fail the run.",
-      "expression_invalid": "An expression in this step has a problem."
+      "expression_invalid": "An expression in this step has a problem.",
+      "agent_task_missing": "This agent step has no message yet. It comes from the connection that leads to it: map a field named \"task\" there.",
+      "agent_input_missing": "This agent has input fields. On the connection that leads to it, map one field named \"input\" with them, and no \"task\".",
+      "node_unreachable": "This step is not connected to a trigger, so it never runs. Connect it to the step before it."
     },
     "expression": {
       "syntax": "The expression has a mistake at the marked position.",
@@ -2162,6 +2165,7 @@
     },
     "problem_count_one": "{count} problem",
     "problem_count_other": "{count} problems",
+    "edge_problem": "Problem on the connection from {from} to {to}: open it",
     "node_label": "Step {name}, {kind}",
     "node_label_status": "Step {name}, {kind}, {status}",
     "edge_label": "{from} ({from_port}) to {to} ({to_port})",
@@ -2592,6 +2596,9 @@
       "json_hint": "Written as JSON.",
       "json_invalid": "This is not valid JSON yet. It is saved once it is.",
       "raw_show": "Edit the settings as JSON",
+      "open_connection": "Open the connection from {from}",
+      "open_connection_short": "Open the connection",
+      "message_from": "Its message comes from the connection from {from} ({field}).",
       "raw_hide": "Hide the JSON",
       "raw_label": "Settings as JSON",
       "raw_invalid": "Enter one JSON object. It is saved once it is valid.",
@@ -2766,6 +2773,11 @@
       "completions": "Field names",
       "preview_of": "Preview of {name} for item {item}",
       "preview_empty": "Type an expression to see its value.",
+      "task_missing": "{step} needs its message: add a field named \"task\" with what the agent should read.",
+      "input_missing": "{step} has input fields: add one field named \"input\" with them, for example input = {\"title\": item.title}.",
+      "add_task": "Add the task field",
+      "add_input": "Add the input field",
+      "value_needed": "Give {name} a value: pick a field or write an expression. It is saved once it has one.",
       "previewing": "Working out the value…"
     },
     "samples": {

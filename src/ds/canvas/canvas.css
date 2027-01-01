@@ -199,6 +199,42 @@
   }
 }
 
+/*
+ * A connection's problem mark (oaf-ui#380, Canvas `EdgeProblemMark`): a circled alert at the middle of the line,
+ * the icon in the danger colour on a neutral disc with the strong neutral border (no coloured border). 28 px,
+ * with a 44 px hit region (`hit-target`) when it is a button. It sits over the reduced-motion chevron; the arrowhead still
+ * gives the direction.
+ */
+.oaf-canvas .oaf-edge-problem {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--oaf-size-control-sm);
+  height: var(--oaf-size-control-sm);
+  padding: 0;
+  border: 1px solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-danger);
+  box-shadow: var(--oaf-shadow-popover);
+  pointer-events: all;
+}
+.oaf-canvas .oaf-edge-problem svg {
+  width: var(--oaf-size-icon-sm);
+  height: var(--oaf-size-icon-sm);
+}
+.oaf-canvas button.oaf-edge-problem {
+  cursor: pointer;
+}
+.oaf-canvas button.oaf-edge-problem:hover {
+  background: var(--oaf-color-bg-hover);
+}
+.oaf-canvas button.oaf-edge-problem:focus-visible {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+
 /* High contrast: the outline the shaped ring replaced comes back, in the system's highlight colour (shape.css). */
 @media (forced-colors: active) {
   .oaf-canvas .react-flow__node.oaf-shape-focus:focus-visible {

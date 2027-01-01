@@ -14,16 +14,21 @@
  * Every change is the whole new node, handed to `onChange`; the editor puts it in the draft, which
  * saves it. Read-only (a published workflow, or somebody else's lock) shows the same fields, unchanged.
  * Problems the last save reported for this step are listed at the top, by their M08 text.
+ *
+ * An agent step's message is mapped on the connection that leads to it, not in its settings (oaf-ui#380): a
+ * problem about it (`CONNECTION_REASONS`) carries a button that opens that connection, and once mapped the
+ * step says which connection gives it its message.
  */
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { AGENT_STEP_KIND, AgentStepAvatar, agentStepId, useAgentStepKindText } from "../../ds/avatar/AgentStep";
 import { useId, useState } from "react";
+import { useFocusOnMount } from "./focusOnMount";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
-import { ProblemList } from "../../ds/canvas/problems";
-import type { GraphProblem, WorkflowNode } from "../../ds/canvas/graph";
+import { PROBLEM_ACTION, PROBLEM_ACTION_ICON_END, ProblemList, connectionOf } from "../../ds/canvas/problems";
+import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import { cn } from "../../ds/cn";
 import { ACTION_LINK } from "../../ds/patterns/ActionLink";
@@ -51,7 +56,18 @@ interface Props {
    * back arrow before the title, named by this text ("Back to Edit"), instead of ×.
    */
   back?: string;
+  /** The graph the step is in: where its incoming connections are read from. */
+  graph?: WorkflowGraph;
+  /** Opens connection `index` (the graph's edge). Left out (a read-only view), no step points to one. */
+  onOpenConnection?(index: number): void;
+  /** Put the focus on the title when shown (back from a connection opened here). */
+  focusTitle?: boolean;
 }
+
+/** The agent kinds whose message comes from the connection into them (oaf-kernel `_AGENT_SLUGS`). */
+const AGENT_KINDS = new Set(["agent.published", "agent.quick"]);
+/** The mapped fields that give an agent step its message, in the order they are named. */
+const MESSAGE_FIELDS = ["task", "input"] as const;
 
 /** The setting's plain label; a property this catalogue does not know shows its own name. */
 export function settingLabel(t: Translate, exists: (key: string) => boolean, name: string): string {
@@ -59,9 +75,10 @@ export function settingLabel(t: Translate, exists: (key: string) => boolean, nam
   return exists(key) ? t(key) : name;
 }
 
-export function NodePanel({ node, kind, problems, editable, onChange, onClose, back }: Props) {
+export function NodePanel({ node, kind, problems, editable, onChange, onClose, back, graph, onOpenConnection, focusTitle }: Props) {
   const t = useT();
   const id = useId();
+  const title = useFocusOnMount<HTMLHeadingElement>(focusTitle ?? false);
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
   // An agent step names its agent in the head, beside the agent's own avatar, as the canvas step does.
   const agentId = agentStepId(node);
@@ -86,7 +103,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
         {agentId ? <AgentStepAvatar agentId={agentId} size={20} className="mt-0.5" /> : <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />}
         {/* The step's name, then its kind muted at regular weight (the approved mockup); heard as one name,
             "triage (Agent · Lead triage)". */}
-        <h2 id={`${id}-title`} aria-label={t("workflows.panel.title", { name: node.id, kind: headKind })} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
+        <h2 ref={title} tabIndex={focusTitle ? -1 : undefined} id={`${id}-title`} aria-label={t("workflows.panel.title", { name: node.id, kind: headKind })} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
           {node.id} <span className="font-normal text-fg-muted">{headKind}</span>
         </h2>
         {!back && (
@@ -95,7 +112,24 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
           </Button>
         )}
       </div>
-      <ProblemList problems={problems} />
+      <ProblemList
+        problems={problems}
+        action={(p) => {
+          const at = graph && onOpenConnection ? connectionOf(p, graph) : null;
+          if (at === null) return null;
+          return (
+            <Button size="sm" variant="secondary" className={PROBLEM_ACTION} onClick={() => onOpenConnection!(at)} data-testid="step-open-connection">
+              <span>
+                {t("workflows.panel.open_connection", { from: graph!.edges[at].from_node })}
+                <ArrowRight aria-hidden className={PROBLEM_ACTION_ICON_END} />
+              </span>
+            </Button>
+          );
+        }}
+      />
+      {graph && onOpenConnection && AGENT_KINDS.has(node.kind.slug) && (
+        <MessageSources node={node} graph={graph} problems={problems} onOpen={onOpenConnection} />
+      )}
       {!kind && <p className="text-sm text-fg-muted">{t("workflows.panel.unknown_kind")}</p>}
 
       <fieldset className="grid gap-3">
@@ -208,6 +242,34 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose, b
         </div>
       </fieldset>
     </section>
+  );
+}
+
+/**
+ * Where an agent step's message comes from: one line per incoming connection that maps `task` (or `input`),
+ * with a link to it. A connection with a problem of its own is left to that problem's button.
+ */
+function MessageSources({ node, graph, problems, onOpen }: { node: WorkflowNode; graph: WorkflowGraph; problems: readonly GraphProblem[]; onOpen(index: number): void }) {
+  const t = useT();
+  const flagged = new Set(problems.map((p) => connectionOf(p, graph)));
+  const sources = graph.edges.flatMap((e, index) => {
+    if (e.to_node !== node.id || flagged.has(index)) return [];
+    // A field with a value only: an empty one gives no message (review of #435, F1).
+    const field = MESSAGE_FIELDS.find((f) => (e.mapping?.fields[f] ?? "").trim() !== "");
+    return field ? [{ index, from: e.from_node, field }] : [];
+  });
+  if (sources.length === 0) return null;
+  return (
+    <ul className="grid gap-1 text-sm text-fg-muted" data-testid="step-message-sources">
+      {sources.map((s) => (
+        <li key={s.index}>
+          {t("workflows.panel.message_from", { from: s.from, field: s.field })}{" "}
+          <button type="button" className={cn(ACTION_LINK, "rounded-sm")} onClick={() => onOpen(s.index)}>
+            {t("workflows.panel.open_connection_short")}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
