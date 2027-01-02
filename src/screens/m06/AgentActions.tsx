@@ -32,12 +32,14 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { navigate } from "../../shell/router";
 import type { Agent } from "./agents";
 import { RobotRow } from "./RobotChoice";
 import { noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 type Referrer = { kind: string; id: string; version: number };
 

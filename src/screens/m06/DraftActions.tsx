@@ -33,10 +33,12 @@ import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import publishStepWords from "../../i18n/lazy/publishStep.json";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(agentTestsWords);
 addCatalogue(publishStepWords);
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 /** The step's own refusal, in the service's shape so `ApiErrorMessage` shows it by its key. */
 const MOVED: ApiErrorBody = {

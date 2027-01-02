@@ -11,6 +11,11 @@
  * evaluated, so the words are there before its first render. The same rules hold as for the main
  * catalogues: both languages, the same keys and placeholders (`i18n.test.ts`), and no forbidden word
  * (`check:catalogue-words`); a key here never also appears in `en.json`.
+ *
+ * The screens' words for each part of the app are in `lazy/<part>Screen.json` (agents, workflows, runs and so on),
+ * added by every module that names one of their keys; the rest of `en.json` is what the first-load modules name,
+ * what the API sends as a key, and the shared sections. A unit test that asks for a word before its catalogue is
+ * added fails, naming the key (`testing/unloadedWords.ts`).
  */
 import { i18n, LANGUAGES, type Language } from "./index";
 

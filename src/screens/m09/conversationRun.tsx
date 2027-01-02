@@ -31,7 +31,11 @@ import { notFoundYet, readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { RunStatusBadge } from "./runStatus";
+
+addCatalogue(runsScreenWords);
 
 type Conversation = components["schemas"]["Conversation"];
 type Mode = Conversation["mode"];

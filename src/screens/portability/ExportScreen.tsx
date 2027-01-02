@@ -36,6 +36,9 @@ import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { Link } from "../../shell/router";
 import { Refusal } from "./Refusal";
 import {
@@ -53,6 +56,9 @@ import {
   type DefinitionBundle,
   type Pickable,
 } from "./portability";
+
+addCatalogue(agentsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 const CARD = "grid gap-2 rounded-lg border border-border bg-surface p-4";
 /** What one read of each list reaches (`portability.ts`: ten pages of a hundred). */

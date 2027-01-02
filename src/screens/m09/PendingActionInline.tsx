@@ -46,6 +46,8 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { LoadingLabel } from "../../ds/patterns/Loading";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import { ChangeDiff as ChangeDiffInWords } from "../m15/ChangeDiff";
 import { RequestDescription } from "../m15/requestWords";
@@ -57,6 +59,8 @@ import { FormAnswer } from "./FormAnswer";
 import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActionShared";
 import { ProposedCall } from "./ProposedCall";
 import { asksAPerson, useOpenAction } from "./conversationRun";
+
+addCatalogue(runsScreenWords);
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
 

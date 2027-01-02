@@ -16,8 +16,12 @@ import { Badge } from "../../ds/patterns/Badge";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { quotableCode } from "./events";
 import type { ToolCall } from "./trace";
+
+addCatalogue(runsScreenWords);
 
 export function ToolCallRow({ call, toolName, showData = true }: { call: ToolCall; toolName: string | undefined; /** Off where the input and output have their own box (the run page's Input | Output). */ showData?: boolean }) {
   const t = useT();

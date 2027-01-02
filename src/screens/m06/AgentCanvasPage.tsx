@@ -53,6 +53,7 @@ import type { Run } from "../../api/runs";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { pickerItems, runFromUrl, runPickerLabels, useAddressMoves, useRecentRuns, useRunCheck, writeRunToUrl } from "../m09/recentRuns";
 import { Link } from "../../shell/router";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -67,6 +68,7 @@ import { RobotTakenNote } from "./RobotChoice";
 import { markHeadShown, takenOnArrival, useRemembered } from "./robotSeeds";
 
 addCatalogue(words);
+addCatalogue(agentsScreenWords);
 
 export type PanelTabId = "chat" | "edit" | "runs" | "versions";
 const PANEL_TABS: readonly PanelTabId[] = ["chat", "edit", "runs", "versions"];

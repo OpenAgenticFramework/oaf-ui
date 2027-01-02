@@ -62,6 +62,7 @@ import { NothingHereYet } from "../shared/Pager";
 import { useSettled } from "../shared/useSettled";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/newAgent.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { Link, navigate } from "../../shell/router";
 import { MODEL_DEFAULTS_KEY } from "../m04/modelOptions";
 import { ASSISTANT_CONVERSE, PROFILE_KEY, agentBuilderPath, rememberUnstored } from "../m15/assistant";
@@ -71,6 +72,7 @@ import { RobotRow } from "./RobotChoice";
 import { handOverRobot, noteRobotTaken, robotWasTaken, useNewRobot } from "./robotSeeds";
 
 addCatalogue(words);
+addCatalogue(agentsScreenWords);
 
 export const NAME_MAX = 120;
 /** The count appears from here on, so it is there before the limit stops the typing. */

@@ -41,6 +41,7 @@ import { Link } from "../../shell/router";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { addCatalogue } from "../../i18n/lazy";
 import needsYouWords from "../../i18n/lazy/needsYou.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { useSiteAsk, useSubject } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
@@ -53,6 +54,7 @@ import { relativeTime, runSourceOf } from "./runTitle";
 
 // The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
 addCatalogue(needsYouWords);
+addCatalogue(runsScreenWords);
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
 

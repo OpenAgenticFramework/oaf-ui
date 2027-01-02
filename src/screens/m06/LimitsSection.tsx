@@ -19,8 +19,12 @@ import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { minutesValid, spendValid, wholeCountValid } from "./draft";
 import type { ProfileTabProps } from "./profile";
+
+addCatalogue(agentsScreenWords);
 
 export function LimitsSection({ agent, version, values, setValues, editable }: ProfileTabProps) {
   const t = useT();

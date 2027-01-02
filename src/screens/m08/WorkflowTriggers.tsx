@@ -31,11 +31,13 @@ import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowSettings.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import type { Workflow } from "./workflows";
 
 // The view's words load with the editor, not with the first page.
 addCatalogue(words);
+addCatalogue(workflowsScreenWords);
 
 type Trigger = components["schemas"]["Trigger"];
 

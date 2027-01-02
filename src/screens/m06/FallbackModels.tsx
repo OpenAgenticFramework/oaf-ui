@@ -24,12 +24,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { ModelListContent } from "../m04/ModelListContent";
 import { sortedByName } from "../m04/modelOptions";
 import { useProviderModels, useProviders } from "./catalogue";
 import { fallbackValid, MAX_FALLBACK_MODELS, type FallbackChoice, type ModelChoice } from "./draft";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 const TENANT = "use_tenant";
 const OWN = "own";

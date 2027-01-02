@@ -29,6 +29,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
 import workflowCanvasWords from "../../i18n/lazy/workflowCanvas.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { RunStatusCell } from "../m09/conversationRun";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
@@ -36,6 +37,7 @@ import type { Workflow } from "./workflows";
 
 addCatalogue(workflowPageWords);
 addCatalogue(workflowCanvasWords);
+addCatalogue(runsScreenWords);
 
 /** A screenful, as on the runs screen; `listRuns` allows 1..200. */
 export const WORKFLOW_RUNS_PAGE = 25;

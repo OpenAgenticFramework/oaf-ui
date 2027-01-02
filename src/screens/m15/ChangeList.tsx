@@ -17,10 +17,12 @@ import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import type { Change } from "./BuilderLog";
 import { UndoButton } from "./UndoButton";
 
 addCatalogue(builderWords);
+addCatalogue(assistantScreenWords);
 
 /** Whether a change can no longer be undone, from the log alone (applied, not undoable). */
 const settled = (change: Change) => change.state === "superseded" || (change.state === "applied" && !change.undoable);

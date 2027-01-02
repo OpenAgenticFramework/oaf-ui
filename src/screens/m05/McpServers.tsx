@@ -37,6 +37,7 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import mcpWords from "../../i18n/lazy/mcpServers.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 import { ResultLine, type ResultTone } from "./parts";
@@ -44,6 +45,7 @@ import { CONNECTIONS_KEY, MCP_KEY, MCP_TOOLS_KEY, PAGE, readAll, useConnections,
 
 // Its words load with this (lazily loaded) section, not with the first load (OpenAgenticFramework#598).
 addCatalogue(mcpWords);
+addCatalogue(connectionsScreenWords);
 
 const MANAGE = "mcp_server.manage";
 /** While a server is still importing its tools, the list is read again this often, so "Importing" ends by itself (F-009). */

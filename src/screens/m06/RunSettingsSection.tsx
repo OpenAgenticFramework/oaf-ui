@@ -27,11 +27,15 @@ import { Input } from "../../ds/components/input";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { AllowedHosts } from "./AllowedHosts";
 import { HostGrants } from "./HostGrants";
 import { wholeCountValid } from "./draft";
 import type { ProfileTabProps } from "./profile";
 import { SettingSwitch } from "./SettingSwitch";
+
+addCatalogue(agentsScreenWords);
 
 export function RunSettingsSection({ agent, version, values, setValues, editable, technicalLevel }: ProfileTabProps) {
   const t = useT();

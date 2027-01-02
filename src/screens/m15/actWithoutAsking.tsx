@@ -30,7 +30,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner as DsBanner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { useMemberNames } from "../m06/catalogue";
+
+addCatalogue(assistantScreenWords);
 
 export type AssistantSettings = components["schemas"]["AssistantSettings"];
 

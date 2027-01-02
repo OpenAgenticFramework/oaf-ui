@@ -27,11 +27,15 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { Link, navigate } from "../../shell/router";
 import { parseObject } from "./runNowModel";
 import type { DraftSync } from "./samples";
 import type { Workflow } from "./workflows";
 import { WorkflowRefusal } from "./WorkflowRefusal";
+
+addCatalogue(workflowsScreenWords);
 
 type Sample = components["schemas"]["WorkflowTestRunSample"];
 

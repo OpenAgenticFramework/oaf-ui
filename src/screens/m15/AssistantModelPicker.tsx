@@ -32,6 +32,7 @@ import { LoadingLabel } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import busyWords from "../../i18n/lazy/builderBusy.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
 import { BuilderModelWarning } from "./BuilderModelWarning";
@@ -39,6 +40,7 @@ import { ModelListContent } from "../m04/ModelListContent";
 import { RECOMMENDED_BUILDER_MODELS, isRecommendedBuilderModel, sameModel } from "./builderModel";
 
 addCatalogue(busyWords);
+addCatalogue(assistantScreenWords);
 
 export function AssistantModelPicker({
   current,

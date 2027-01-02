@@ -45,10 +45,12 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/vaultKeys.json";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { backupBody, saveFile } from "../shared/sealedBackup";
 import { OperatorFrame } from "./OperatorFrame";
 
 addCatalogue(words);
+addCatalogue(setupScreenWords);
 
 type VaultStatus = components["schemas"]["VaultStatus"];
 type MasterKey = components["schemas"]["MasterKeyInfo"];

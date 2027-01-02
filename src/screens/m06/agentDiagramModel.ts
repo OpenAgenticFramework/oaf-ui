@@ -14,11 +14,19 @@
 import type { DirectoryEntry } from "../../ds/avatar";
 import type { NodeRole } from "../../ds/canvas/shapes";
 import type { Translate as TFunction } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import ioWords from "../../i18n/lazy/agentIo.json";
+import knowledgeWords from "../../i18n/lazy/agentKnowledge.json";
 import type { Agent } from "./agents";
 import type { DraftValues } from "./draft";
 import type { Trigger } from "./entryPoints";
 import type { AgentKnowledge } from "./KnowledgeSection";
 import type { ToolSummary } from "./catalogue";
+
+addCatalogue(agentsScreenWords);
+addCatalogue(ioWords);
+addCatalogue(knowledgeWords);
 
 /** The Edit tab's sections, by the ids of the profile's tabs they were. */
 export type EditSection = "configuration" | "ai_tools" | "memory" | "triggers_api" | "tests";

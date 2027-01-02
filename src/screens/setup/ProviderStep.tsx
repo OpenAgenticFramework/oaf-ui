@@ -66,8 +66,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { needsBaseUrl, needsKey, OFFERED_KINDS, type Provider, type ProviderKind } from "../connections/ProviderForm";
 import { useCompleteStep } from "./setup";
+
+addCatalogue(connectionsScreenWords);
+addCatalogue(setupScreenWords);
 
 /** The last of `list` that `pick` accepts: the cached list keeps what this screen saved at its end. */
 function latest(list: readonly Provider[], pick: (x: Provider) => boolean): Provider | undefined {

@@ -36,7 +36,11 @@ import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
 import { formatUsd, parseAmount, toUnits, fromUnits } from "../m13/money";
+
+addCatalogue(settingsScreenWords);
 
 export type SpendLimit = components["schemas"]["SpendLimit"];
 export type Period = SpendLimit["period"];

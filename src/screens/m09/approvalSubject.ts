@@ -11,10 +11,14 @@
  * fallback for every other kind, and for an action that names no tool.
  */
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { useAgent } from "../m06/agents";
 import { useTools } from "../m06/catalogue";
 import type { PendingAction } from "./PendingActions";
 import { useWorkflowName } from "./RunDetails";
+
+addCatalogue(runsScreenWords);
 
 export type PendingActionWithTool = PendingAction;
 

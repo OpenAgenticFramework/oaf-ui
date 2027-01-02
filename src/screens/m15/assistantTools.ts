@@ -14,6 +14,12 @@
  */
 import { i18n } from "../../i18n";
 
+addCatalogue(agentsScreenWords);
+addCatalogue(assistantScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
+
 export const ASSISTANT_TOOL_IDS = [
   // Section 3, phase 3 tools and their steps.
   "agents.list",

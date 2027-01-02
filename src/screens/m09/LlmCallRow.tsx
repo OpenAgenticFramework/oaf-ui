@@ -8,7 +8,11 @@
  */
 import { Bot, Shuffle } from "lucide-react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import type { LlmCall } from "./trace";
+
+addCatalogue(runsScreenWords);
 
 export function LlmCallRow({ call }: { call: LlmCall }) {
   const t = useT();

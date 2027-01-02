@@ -31,11 +31,15 @@ import { useMediaQuery } from "../../ds/theme";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/cardFacts.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { useMemberNames } from "../m06/catalogue";
 import { RunStatusCell } from "../m09/conversationRun";
 
 addCatalogue(words);
+addCatalogue(agentsScreenWords);
+addCatalogue(runsScreenWords);
 
 /** A mouse or trackpad: the one pointer the date's shortcut is for. A touch screen or a pen without hover gets text. */
 export const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";

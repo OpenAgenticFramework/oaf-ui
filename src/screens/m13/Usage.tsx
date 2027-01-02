@@ -39,6 +39,8 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
 import { Link } from "../../shell/router";
 import { PROVIDERS_KEY, type Provider } from "../connections/ProviderForm";
 import { useAgent } from "../m06/agents";
@@ -46,6 +48,8 @@ import { PROVIDER_MANAGE, SpendLimits, useSpendLimits, type Period, type SpendLi
 import { ALERT_READ } from "../settings/AlertRules";
 import { useUtcClock } from "./clock";
 import { formatUsd, reaches, sumDecimals } from "./money";
+
+addCatalogue(settingsScreenWords);
 
 export type UsageRow = components["schemas"]["UsageRow"];
 export type Group = "provider" | "agent" | "day";

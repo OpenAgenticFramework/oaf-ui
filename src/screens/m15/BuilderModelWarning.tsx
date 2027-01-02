@@ -7,7 +7,11 @@
  */
 import { TriangleAlert } from "lucide-react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { isLikelySmallModel, isRecommendedBuilderModel, RECOMMENDED_BUILDER_MODELS } from "./builderModel";
+
+addCatalogue(assistantScreenWords);
 
 export function RecommendedLabel({ model }: { model: string }) {
   const t = useT();

@@ -9,9 +9,13 @@
 import { Check, Copy, KeyRound } from "lucide-react";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
 import { drawIconRef } from "./Banner";
+
+addCatalogue(agentsScreenWords);
 
 /**
  * Puts `text` on the clipboard. `navigator.clipboard` exists only in a secure context, so a page

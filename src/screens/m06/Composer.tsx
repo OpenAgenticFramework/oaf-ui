@@ -18,9 +18,11 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(words);
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 export function Composer({
   label,

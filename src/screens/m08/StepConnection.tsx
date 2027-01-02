@@ -15,6 +15,8 @@ import { Field } from "../../ds/components/form";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/stepConnection.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { useTools } from "../m06/catalogue";
@@ -22,6 +24,8 @@ import { admitsNothing, fits, stepTool, takesOf, type Takes } from "./connection
 import { SELECT_CLASS } from "./selectClass";
 
 addCatalogue(words);
+addCatalogue(connectionsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 /** What a kind takes when its tool is the platform's, not a setting: `output.webhook` sends with `http.request` (oaf-api#17). */
 const FIXED_TAKES: Readonly<Record<string, Takes>> = { "output.webhook": { kind: "http" } };

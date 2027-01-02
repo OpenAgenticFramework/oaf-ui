@@ -1,0 +1,248 @@
+{
+  "en": {
+    "setup": {
+      "title": "Set up this installation",
+      "steps_label": "Setup steps",
+      "state": {
+        "done": "done",
+        "skipped": "skipped",
+        "current": "now",
+        "later": "later"
+      },
+      "admin": {
+        "title": "Create the first account",
+        "body": "This account becomes the operator of this server and the owner of your first workspace.",
+        "name": "Your name",
+        "email": "Your email",
+        "email_hint": "There is nothing to confirm by email: opening the setup link already proved you control this server.",
+        "password": "Password",
+        "password_hint": "At least 12 characters. Use something long that you will not forget.",
+        "workspace": "Workspace name",
+        "workspace_hint": "Optional. Your name is used if you leave this empty.",
+        "language": "Language",
+        "submit": "Create account and continue",
+        "already_created": "Already created this server's first account?"
+      },
+      "two_factor": {
+        "title": "Add two-factor verification",
+        "body": "Add this server to an authenticator app, then type the code it shows.",
+        "required": "The operator of a server must use two-factor verification, so this step cannot be skipped.",
+        "already": "Two-factor verification is already set up on this account. Continuing.",
+        "secret": "Setup key",
+        "secret_hint": "Scan the QR code with your authenticator app, or type this key into it for the account {account}.",
+        "qr": "QR code for your authenticator app",
+        "open_app": "Open in an authenticator app",
+        "code": "Code from the app",
+        "submit": "Confirm and continue"
+      },
+      "master_key": {
+        "title": "Back up the master key",
+        "body": "This server has created its master key. Every secret it stores — connection keys, provider keys and stored files — is protected by this one key.",
+        "warning": "If you lose the master key and its backup, every stored secret is gone for good. Nothing on this server or anywhere else can bring any of it back. Download the backup now and keep it somewhere safe.",
+        "key_id": "Master key",
+        "passphrase": "Backup passphrase",
+        "passphrase_hint": "You choose it, and you need it again to open the backup. It is never stored on this server.",
+        "download": "Download the backup",
+        "downloaded": "Your browser is saving the backup as {file}, unless you renamed it. Keep it somewhere you can reach even if this server is gone.",
+        "upload": "Upload the backup you saved",
+        "upload_hint": "Pick the file you just saved. This step is done only once the server has opened it with your passphrase, which proves the backup works.",
+        "confirmed": "The server opened the backup with its passphrase.",
+        "passphrase_changed": "The passphrase has changed since the download. The saved file opens only with the passphrase it was sealed with: type that one again, or download a new backup.",
+        "continue": "Continue"
+      },
+      "provider": {
+        "title": "Connect your AI",
+        "body": "Pick a provider and paste a key, or point this server at an Ollama you run yourself. The key is tested straight away, and this step is done only once that test passes.",
+        "base_url_hint": "The address this server reaches it at, such as http://10.0.0.20:11434. Never localhost: this server does not connect to itself. The server operator decides which addresses it may reach.",
+        "refused": "{name} was saved, and its test did not pass. Fix the cause and try again: {name} is removed and the corrected one is saved in its place.",
+        "submit": "Connect and test",
+        "already_passing": "{name} is already connected and passed its test.",
+        "use_existing": "Use {name} and continue",
+        "other": "Connect a different provider",
+        "egress": {
+          "private_title": "Is {host} on your private network?",
+          "private_body": "Then this server needs permission to connect to it. If the provider is down or the address is wrong, allowing it does not fix that.",
+          "entry_label": "The entry that will be added",
+          "entry_address": "Address",
+          "entry_address_value": "{host}, port {port}",
+          "entry_for": "Used for",
+          "entry_for_value": "using the provider and testing its key",
+          "entry_from": "From",
+          "entry_reason": "Reason",
+          "reason": "Provider from first-run setup",
+          "allow": "Allow this address and test again",
+          "allowing": "Allowing and testing",
+          "note": "Saving asks for a code from your authenticator app if you have not used one recently. You can change it later in Server, Egress.",
+          "still_title": "{address} is allowed, and the test still does not pass",
+          "still_body": "The allowlist is no longer the cause. Check that the provider is running on that machine and listens on the network, not only on localhost, then test again.",
+          "public_title": "{host} is a public address, so the allowlist is not the cause",
+          "public_body": "Public addresses need no entry. Check that the provider is running and that the address is right, then test again.",
+          "never_title": "{host} cannot be allowed",
+          "never_body": "This server never connects to localhost, 127.0.0.1 or other loopback and link-local addresses, for safety, and no allowlist entry changes that. Type the network address of the machine the provider runs on, such as http://10.0.0.20:11434, and test again."
+        }
+      },
+      "sign_in": {
+        "title": "Sign-in options",
+        "body": "You can let people sign in with Google or Microsoft instead of a password.",
+        "not_yet": "Set them up after setup, in Server, Sign-in. Password sign-in works now. This is the one step you may skip.",
+        "skip": "Skip for now"
+      },
+      "runner": {
+        "title": "Check that runs are isolated",
+        "body": "This server starts a test box and checks that it cannot reach the database, this host or another box. Nothing you set up here is changed by it.",
+        "required": "Setup finishes once this check passes.",
+        "failed": "The check did not pass. Fix what is listed below on the server, then run it again.",
+        "finish_refused": "Setup could not finish: the isolation check no longer passes. What it finds now is shown below."
+      },
+      "finish": {
+        "title": "You are ready",
+        "body": "Everything this server needs is set up, {name}.",
+        "runner_ok": "The isolation check passed, so this server can start runs safely.",
+        "submit": "Finish and go to Home"
+      },
+      "closed": {
+        "title": "This server is already set up",
+        "body": "Setup has been finished, so this link no longer does anything. Sign in instead."
+      },
+      "recovery": {
+        "title": "Recover operator access",
+        "body": "Set a new password for this server's operator. Every session of that account is signed out, and two-factor verification has to be set up again.",
+        "email": "Operator's email",
+        "email_hint": "Use the email of this server's operator: the account that finished setup. A wrong email uses up this link.",
+        "wrong_email": "No operator has that email, so this link is now used up. Print a new link and use the email of the account that finished setup.",
+        "password": "New password",
+        "submit": "Reset password and continue",
+        "new_link": "Run this command on the server to print a new link."
+      },
+      "link_missing": {
+        "title": "Open the setup link",
+        "body": "This page needs the one-time setup link this server printed when it started. Look for it in the server's log, or run this command on the server to print a new one.",
+        "command": "oaf-admin setup-link",
+        "command_label": "Command to run on the server"
+      }
+    }
+  },
+  "es": {
+    "setup": {
+      "title": "Configura esta instalación",
+      "steps_label": "Pasos de configuración",
+      "state": {
+        "done": "listo",
+        "skipped": "omitido",
+        "current": "ahora",
+        "later": "después"
+      },
+      "admin": {
+        "title": "Crea la primera cuenta",
+        "body": "Esta cuenta operará este servidor y será la propietaria de tu primer espacio de trabajo.",
+        "name": "Tu nombre",
+        "email": "Tu correo electrónico",
+        "email_hint": "No hay nada que confirmar por correo: abrir el enlace de configuración ya demostró que controlas este servidor.",
+        "password": "Contraseña",
+        "password_hint": "Al menos 12 caracteres. Usa algo largo que no vayas a olvidar.",
+        "workspace": "Nombre del espacio de trabajo",
+        "workspace_hint": "Opcional. Si lo dejas vacío se usa tu nombre.",
+        "language": "Idioma",
+        "submit": "Crear la cuenta y continuar",
+        "already_created": "¿Ya creaste la primera cuenta de este servidor?"
+      },
+      "two_factor": {
+        "title": "Agrega la verificación en dos pasos",
+        "body": "Agrega este servidor a una aplicación de autenticación y escribe el código que muestre.",
+        "required": "Quien opera un servidor debe usar la verificación en dos pasos, así que este paso no se puede omitir.",
+        "already": "Esta cuenta ya tiene la verificación en dos pasos. Seguimos con el siguiente paso.",
+        "secret": "Clave de configuración",
+        "secret_hint": "Escanea el código QR con tu aplicación de autenticación, o escribe esta clave en ella para la cuenta {account}.",
+        "qr": "Código QR para tu aplicación de autenticación",
+        "open_app": "Abrir en una aplicación de autenticación",
+        "code": "Código de la aplicación",
+        "submit": "Confirmar y continuar"
+      },
+      "master_key": {
+        "title": "Guarda una copia de la clave maestra",
+        "body": "Este servidor creó su clave maestra. Todos los secretos que guarda — claves de conexiones, claves de proveedores y archivos guardados — están protegidos por esta única clave.",
+        "warning": "Si pierdes la clave maestra y su copia de seguridad, todos los secretos guardados se pierden para siempre. Nada en este servidor ni en ningún otro lugar puede recuperarlos. Descarga la copia ahora y guárdala en un lugar seguro.",
+        "key_id": "Clave maestra",
+        "passphrase": "Frase de contraseña de la copia",
+        "passphrase_hint": "La eliges tú y la necesitas de nuevo para abrir la copia. Nunca se guarda en este servidor.",
+        "download": "Descargar la copia",
+        "downloaded": "Tu navegador está guardando la copia como {file}, salvo que le hayas cambiado el nombre. Guárdala donde puedas encontrarla aunque este servidor desaparezca.",
+        "upload": "Sube la copia que guardaste",
+        "upload_hint": "Elige el archivo que acabas de guardar. Este paso termina solo cuando el servidor lo abre con tu frase de contraseña, lo que demuestra que la copia funciona.",
+        "confirmed": "El servidor abrió la copia con su frase de contraseña.",
+        "passphrase_changed": "La frase de contraseña cambió después de la descarga. El archivo guardado solo se abre con la frase con la que se selló: escríbela de nuevo o descarga una copia nueva.",
+        "continue": "Continuar"
+      },
+      "provider": {
+        "title": "Conecta tu IA",
+        "body": "Elige un proveedor y pega una clave, o apunta este servidor a un Ollama que ejecutes tú. La clave se prueba de inmediato, y este paso termina solo cuando esa prueba pasa.",
+        "base_url_hint": "La dirección a la que se conecta este servidor, por ejemplo http://10.0.0.20:11434. Nunca localhost: este servidor no se conecta a sí mismo. Quien opera el servidor decide a qué direcciones puede conectarse.",
+        "refused": "{name} se guardó y su prueba no pasó. Corrige la causa e inténtalo de nuevo: {name} se elimina y el corregido se guarda en su lugar.",
+        "submit": "Conectar y probar",
+        "already_passing": "{name} ya está conectado y pasó su prueba.",
+        "use_existing": "Usar {name} y continuar",
+        "other": "Conectar otro proveedor",
+        "egress": {
+          "private_title": "¿{host} está en tu red privada?",
+          "private_body": "Entonces este servidor necesita permiso para conectarse a esa dirección. Si el proveedor está apagado o la dirección es otra, permitirla no lo arregla.",
+          "entry_label": "La entrada que se agregará",
+          "entry_address": "Dirección",
+          "entry_address_value": "{host}, puerto {port}",
+          "entry_for": "Para",
+          "entry_for_value": "usar el proveedor y probar su clave",
+          "entry_from": "Desde",
+          "entry_reason": "Motivo",
+          "reason": "Proveedor de la configuración inicial",
+          "allow": "Permitir esta dirección y probar de nuevo",
+          "allowing": "Permitiendo y probando",
+          "note": "Guardar pide un código de tu app de autenticación si no lo usaste hace poco. Puedes cambiarla después en Servidor, Salida.",
+          "still_title": "{address} ya está permitida y la prueba sigue sin pasar",
+          "still_body": "La lista ya no es la causa. Revisa que el proveedor esté en marcha en esa máquina y que escuche en la red, no solo en localhost, y vuelve a probar.",
+          "public_title": "{host} es una dirección pública, así que la lista no es la causa",
+          "public_body": "Las direcciones públicas no necesitan entrada. Revisa que el proveedor esté en marcha y que la dirección sea la correcta, y vuelve a probar.",
+          "never_title": "{host} no se puede permitir",
+          "never_body": "Este servidor nunca se conecta a localhost, 127.0.0.1 ni a otras direcciones loopback o link-local, por seguridad, y ninguna entrada de la lista lo cambia. Escribe la dirección de red de la máquina donde corre el proveedor, como http://10.0.0.20:11434, y vuelve a probar."
+        }
+      },
+      "sign_in": {
+        "title": "Opciones de inicio de sesión",
+        "body": "Puedes permitir que se inicie sesión con Google o Microsoft en lugar de una contraseña.",
+        "not_yet": "Configúralos después de la configuración inicial, en Servidor, Acceso. El inicio de sesión con contraseña ya funciona. Este es el único paso que puedes omitir.",
+        "skip": "Omitir por ahora"
+      },
+      "runner": {
+        "title": "Verifica que las ejecuciones estén aisladas",
+        "body": "Este servidor inicia un contenedor de prueba y comprueba que no pueda conectarse a la base de datos, a este equipo ni a otro contenedor. No cambia nada de lo que ya configuraste.",
+        "required": "La configuración termina cuando esta verificación pase.",
+        "failed": "La verificación no pasó. Corrige en el servidor lo que aparece abajo y ejecútala de nuevo.",
+        "finish_refused": "La configuración no pudo terminar: la verificación de aislamiento ya no pasa. Lo que encuentra ahora se muestra abajo."
+      },
+      "finish": {
+        "title": "Todo listo",
+        "body": "Todo lo que este servidor necesita está configurado, {name}.",
+        "runner_ok": "La verificación de aislamiento pasó, así que este servidor puede iniciar ejecuciones de forma segura.",
+        "submit": "Terminar e ir al Inicio"
+      },
+      "closed": {
+        "title": "Este servidor ya está configurado",
+        "body": "La configuración ya terminó, así que este enlace no hace nada. Inicia sesión en su lugar."
+      },
+      "recovery": {
+        "title": "Recuperar el acceso del operador",
+        "body": "Define una nueva contraseña para el operador de este servidor. Se cierran todas las sesiones de esa cuenta y hay que volver a configurar la verificación en dos pasos.",
+        "email": "Correo del operador",
+        "email_hint": "Usa el correo del operador de este servidor: la cuenta que terminó la configuración. Un correo equivocado gasta este enlace.",
+        "wrong_email": "Ningún operador tiene ese correo, así que este enlace ya se gastó. Imprime un enlace nuevo y usa el correo de la cuenta que terminó la configuración.",
+        "password": "Nueva contraseña",
+        "submit": "Restablecer la contraseña y continuar",
+        "new_link": "Ejecuta este comando en el servidor para obtener un enlace nuevo."
+      },
+      "link_missing": {
+        "title": "Abre el enlace de configuración",
+        "body": "Esta página necesita el enlace de configuración de un solo uso que este servidor imprimió al iniciarse. Búscalo en el registro del servidor, o ejecuta este comando en el servidor para imprimir uno nuevo.",
+        "command": "oaf-admin setup-link",
+        "command_label": "Comando para ejecutar en el servidor"
+      }
+    }
+  }
+}

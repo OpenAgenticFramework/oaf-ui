@@ -34,12 +34,18 @@ import { cn } from "../../ds/cn";
 import { ACTION_LINK } from "../../ds/patterns/ActionLink";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { SELECT_CLASS } from "./selectClass";
 import { checkSetting, checkSettings, type SchemaProblem } from "./schemaCheck";
 import { PICKS_CONNECTION, StepConnection } from "./StepConnection";
 import { StepAgentPicker } from "./StepAgentPicker";
 import { StepToolPicker } from "./StepToolPicker";
 import { fieldsOf, jsonText, parseInteger, parseJson, withStepSetting, type FieldSpec } from "./settingsForm";
+
+addCatalogue(canvasScreenWords);
+addCatalogue(workflowsScreenWords);
 
 /** The contract's retry defaults (`RetryPolicy`): no retries, exponential from 5 s up to an hour. */
 export const RETRY_DEFAULTS = { count: 0, backoff: "exponential", delay_s: 5, max_delay_s: 3600 } as const;

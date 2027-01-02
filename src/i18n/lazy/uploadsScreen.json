@@ -1,0 +1,16 @@
+{
+  "en": {
+    "uploads": {
+      "stopped": "{name} did not finish uploading. Try again carries on with the same file.",
+      "try_again": "Try again",
+      "discard": "Discard"
+    }
+  },
+  "es": {
+    "uploads": {
+      "stopped": "No terminó de subirse {name}. Intentar de nuevo sigue con el mismo archivo.",
+      "try_again": "Intentar de nuevo",
+      "discard": "Descartar"
+    }
+  }
+}

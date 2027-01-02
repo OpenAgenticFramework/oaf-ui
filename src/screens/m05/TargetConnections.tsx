@@ -23,11 +23,13 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/connectionUsers.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { Link } from "../../shell/router";
 import { ReadFailed } from "./parts";
 import { connectionPage, PAGE, readAll, TARGET_CONNECTIONS_KEY, type TargetKind } from "./data";
 
 addCatalogue(words);
+addCatalogue(connectionsScreenWords);
 
 export function TargetConnections({ kind, id, named = [] }: { kind: TargetKind; id: string; named?: readonly string[] }) {
   const t = useT();

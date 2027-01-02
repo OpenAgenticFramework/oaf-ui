@@ -27,9 +27,11 @@ import { SecretOnce } from "../../ds/patterns/SecretOnce";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(agentTriggersWords);
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 export { SecretOnce };
 

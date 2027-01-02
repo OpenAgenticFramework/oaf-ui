@@ -39,6 +39,8 @@ import { Loading } from "../../ds/patterns/Loading";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
 import { isOnCurrentRelease, MigrateVersionAction, MoveToCurrentHint, OnCurrentRelease, shortGeneration } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
@@ -50,6 +52,8 @@ import type { Agent } from "./agents";
 import { useAgentVersion } from "./agentVersion";
 import { agentAllowed } from "./allowedActions";
 import { versionsKey } from "./profile";
+
+addCatalogue(agentsScreenWords);
 
 const VERSIONS_PAGE = 25;
 

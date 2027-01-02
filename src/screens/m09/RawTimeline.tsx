@@ -21,10 +21,14 @@ import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { cn } from "../../ds/cn";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { closedToolStarts, detailText, eventDetail, eventWords, quotableCode, toolRowOf } from "./events";
 import { useFreshIds } from "./trace";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
+
+addCatalogue(runsScreenWords);
 
 export function RawTimeline({
   run,

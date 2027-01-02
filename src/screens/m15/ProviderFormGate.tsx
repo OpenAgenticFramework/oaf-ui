@@ -22,9 +22,13 @@ import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { PROVIDERS_KEY, ProviderForm, type SaveNotice } from "../connections/ProviderForm";
 import { AssistantModelPicker } from "./AssistantModelPicker";
 import { PROVIDER_MANAGE } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 export default function ProviderFormGate() {
   const t = useT();

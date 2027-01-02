@@ -31,8 +31,12 @@ import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { showPane } from "../../ds/patterns/SplitPanes";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { toolLabel } from "./assistantTools";
 import { ChangeList } from "./ChangeList";
+
+addCatalogue(assistantScreenWords);
 
 export type Change = components["schemas"]["Change"];
 

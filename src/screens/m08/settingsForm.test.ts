@@ -4,7 +4,7 @@
 /** A node panel's fields, read from oaf-kernel's real settings schemas (`fake.nodeKinds.json`). */
 import { expect, test } from "vitest";
 import { FAKE_NODE_KINDS } from "../../api/fake.workflows";
-import en from "../../i18n/en.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { fieldsOf, parseInteger, parseJson, withSetting } from "./settingsForm";
 
 const schemaOf = (slug: string) => FAKE_NODE_KINDS.find((k) => k.slug === slug)!.settings_schema;
@@ -41,10 +41,10 @@ test("the deadline outcome offers reject and fail the run, never approve", () =>
 });
 
 test("every setting of every installed kind has a plain label in the catalogue", () => {
-  const labels = (en as { workflows: { setting: Record<string, string> } }).workflows.setting;
+  const labels = (workflowsScreenWords.en as { workflows: { setting: Record<string, string> } }).workflows.setting;
   const missing = FAKE_NODE_KINDS.flatMap((k) => fieldsOf(k.settings_schema).map((f) => f.name)).filter((name) => !(name in labels));
   expect(missing).toEqual([]);
-  const options = (en as { workflows: { option: Record<string, Record<string, string>> } }).workflows.option;
+  const options = (workflowsScreenWords.en as { workflows: { option: Record<string, Record<string, string>> } }).workflows.option;
   const unlabelled = FAKE_NODE_KINDS.flatMap((k) => fieldsOf(k.settings_schema))
     .filter((f) => f.kind === "enum")
     .flatMap((f) => f.options!.filter((o) => !(options[f.name] && o in options[f.name])).map((o) => `${f.name}.${o}`));

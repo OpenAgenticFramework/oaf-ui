@@ -16,7 +16,11 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { useCompleteStep } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 export default function SignInStep() {
   const t = useT();

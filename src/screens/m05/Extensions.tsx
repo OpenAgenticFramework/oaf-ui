@@ -16,9 +16,13 @@ import { Disclosure } from "../../ds/patterns/Disclosure";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { extensionPackagesQuery } from "./data";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
+
+addCatalogue(connectionsScreenWords);
 
 export default function Extensions() {
   const t = useT();

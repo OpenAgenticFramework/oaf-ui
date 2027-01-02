@@ -15,10 +15,16 @@ import { Button } from "../../ds/components/button";
 import { ShareDialog } from "../shared/ShareAccess";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
 import { navigate } from "../../shell/router";
 import { exportOneAgentPath } from "../portability/paths";
 import { CopyAgent, DeleteAgent, StopAgent } from "./AgentActions";
 import type { Agent } from "./agents";
+
+addCatalogue(agentsScreenWords);
+addCatalogue(canvasScreenWords);
 
 export interface AgentMenuAllows {
   /** Who sees it (oaf-api#154): its creator, an admin or the owner. */

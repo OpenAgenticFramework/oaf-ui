@@ -21,10 +21,12 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import apisWords from "../../i18n/lazy/apis.json";
 import listWords from "../../i18n/lazy/connectionsList.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 
 // The APIs section's words, and the lists' (oaf-ui#132), load with this (lazily loaded) page, not with the first load.
 addCatalogue(apisWords);
 addCatalogue(listWords);
+addCatalogue(connectionsScreenWords);
 
 export type ConnectionsSection = "providers" | "services" | "mcp" | "apis" | "oauth_apps" | "extensions";
 

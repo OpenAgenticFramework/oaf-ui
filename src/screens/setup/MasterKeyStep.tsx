@@ -43,8 +43,12 @@ import { Banner } from "../../ds/patterns/Banner";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { backupBody, saveFile } from "../shared/sealedBackup";
 import { useCompleteStep } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 // The sealed-backup helpers are shared with Server, Keys; re-exported for the tests that settle the body's shape here.
 export { backupBody };

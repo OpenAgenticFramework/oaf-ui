@@ -27,8 +27,12 @@ import { Button } from "../../ds/components/button";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { dataKept, nodeOutputItems, samplesKey, useLastRun, useSamples, workflowTestsKey, type DraftSync, type PinnedSample } from "./samples";
 import { workflowKey } from "./workflows";
+
+addCatalogue(workflowsScreenWords);
 
 export function SamplesPanel({
   workflowId,

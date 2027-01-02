@@ -1,0 +1,36 @@
+{
+  "en": {
+    "approval_link": {
+      "title": "Approval",
+      "cannot_use_title": "This link can't be used",
+      "cannot_use_body": "If something still needs your answer, open it from Needs you in your workspace, or ask for the request to be sent again.",
+      "incomplete": "This page no longer has the link's key. For your safety it is read once and then removed from the address, so a reload loses it. Open the link again from the message it came in.",
+      "expired": "This link has expired. Approval links work for a limited time.",
+      "used": "This link has already been used, or it isn't for you. Each link answers one request once, for the person it was sent to.",
+      "answer_title": "Your answer",
+      "answer_body": "Approving lets what is waiting go ahead; rejecting stops it. An answer cannot be changed, and this link stops working once you answer.",
+      "form_note": "This is a form, and forms are answered from your workspace, not through a link.",
+      "form_open": "Open it in your workspace",
+      "call_note": "What it will send is not shown in this link. Sign in to read it before you answer.",
+      "site_answer_body": "Allow once lets the agent open this site for this run only; deny keeps it out. An answer cannot be changed, and this link stops working once you answer.",
+      "site_always_note": "To allow it every time for this agent, answer it signed in, from your workspace."
+    }
+  },
+  "es": {
+    "approval_link": {
+      "title": "Aprobación",
+      "cannot_use_title": "Este enlace no se puede usar",
+      "cannot_use_body": "Si algo todavía necesita tu respuesta, ábrelo desde Te necesita en tu espacio de trabajo, o pide que te vuelvan a enviar la solicitud.",
+      "incomplete": "Esta página ya no tiene la clave del enlace. Por seguridad se lee una sola vez y luego se quita de la dirección, así que al recargar se pierde. Vuelve a abrir el enlace desde el mensaje en que llegó.",
+      "expired": "Este enlace venció. Los enlaces de aprobación funcionan por un tiempo limitado.",
+      "used": "Este enlace ya se usó, o no es para ti. Cada enlace responde una sola solicitud una vez, y solo para la persona a quien se envió.",
+      "answer_title": "Tu respuesta",
+      "answer_body": "Aprobar deja que lo que espera siga adelante; rechazar lo detiene. Una respuesta no se puede cambiar, y este enlace deja de funcionar cuando respondes.",
+      "form_note": "Esto es un formulario, y los formularios se responden desde tu espacio de trabajo, no a través de un enlace.",
+      "form_open": "Ábrelo en tu espacio de trabajo",
+      "call_note": "Lo que va a enviar no se muestra en este enlace. Inicia sesión para leerlo antes de responder.",
+      "site_answer_body": "Permitir una vez deja que el agente abra este sitio solo en esta ejecución; denegar lo deja fuera. Una respuesta no se puede cambiar, y este enlace deja de funcionar cuando respondes.",
+      "site_always_note": "Para permitirlo siempre para este agente, respóndelo con tu sesión iniciada, desde tu espacio de trabajo."
+    }
+  }
+}

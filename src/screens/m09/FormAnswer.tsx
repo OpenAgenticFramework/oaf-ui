@@ -29,9 +29,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { AnswerError } from "../shared/AnswerError";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { checkValue, type SchemaProblem } from "../m08/schemaCheck";
 import { fieldsOf, parseInteger, parseJson, type FieldSpec } from "../m08/settingsForm";
 import type { PendingAction } from "./PendingActions";
+
+addCatalogue(runsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 type Schema = Record<string, unknown>;
 /** What a field holds while it is edited: text for every kind but the yes/no box. */

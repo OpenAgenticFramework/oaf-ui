@@ -1,0 +1,568 @@
+{
+  "en": {
+    "runs": {
+      "page": {
+        "back": "All runs"
+      },
+      "run": {
+        "waiting_for_events": "Waiting for the first events…",
+        "answer": "Answer",
+        "empty_output": "No output",
+        "no_answer": "This run ended without an answer.",
+        "pull_request": "Pull request #{number}",
+        "pull_request_unnumbered": "Open the pull request",
+        "pull_request_branch": "Branch {branch}",
+        "tool_failed": "The tool failed",
+        "finishing": "Finishing"
+      },
+      "list": {
+        "run": "Run",
+        "started": "Started",
+        "not_started": "Not started yet",
+        "untitled": {
+          "agent": "Agent run",
+          "workflow": "Workflow run"
+        },
+        "source": {
+          "test": "Test",
+          "workflow": "Workflow",
+          "trigger": "Trigger",
+          "chat": "Chat",
+          "person": "Manual"
+        }
+      },
+      "details": {
+        "title": "About this run",
+        "trigger_value": "{kind} trigger {id}",
+        "trigger_named": "{kind} trigger",
+        "trigger_unknown": "A trigger",
+        "attempt": "Attempt",
+        "started": "Started",
+        "ended": "Ended",
+        "not_ended": "Not ended yet",
+        "data_not_kept": "This run was set to keep a summary only: its input, output and error details were not stored, so they cannot be shown.",
+        "kind": {
+          "agent": "Agent",
+          "workflow": "Workflow",
+          "quick_agent": "Quick agent",
+          "diagnostic": "Diagnostic",
+          "assistant": "Assistant",
+          "system": "System task"
+        },
+        "started_by": {
+          "user": "A person",
+          "api_key": "An API key",
+          "run": "Another run",
+          "publisher": "A publisher",
+          "system": "The platform",
+          "assistant": "The assistant",
+          "job": "A scheduled job"
+        },
+        "trigger_kind": {
+          "webhook": "Webhook",
+          "schedule": "Schedule",
+          "watcher": "Watcher",
+          "email": "Email"
+        }
+      },
+      "cancel": {
+        "button": "Cancel run",
+        "title": "Cancel this run?",
+        "body": "The run stops and what it set up is removed. A cancelled run cannot be resumed.",
+        "keep": "Keep running",
+        "confirm": "Cancel run",
+        "already_ended": "This run has already ended, so there is nothing left to cancel.",
+        "close": "Got it"
+      },
+      "artifacts": {
+        "title": "Files",
+        "none": "This run produced no files.",
+        "empty_file": "Empty file",
+        "download": "Download",
+        "download_named": "Download {name}",
+        "load_more": "Show more files",
+        "state": {
+          "pending": "Still uploading",
+          "tombstoned": "Deleted",
+          "not_saved_failed": "Not saved (the run failed)",
+          "not_saved_ended": "Not saved (the run ended)"
+        },
+        "deleted_on": "Deletes on {date}",
+        "kept": "Kept",
+        "deleted_with_run": "This run's files will be deleted on {date}, with the run. Keep the ones you want to hold on to.",
+        "actions_named": "Actions for {name}",
+        "keep": "Keep",
+        "stop_keeping": "Stop keeping",
+        "delete": "Delete",
+        "delete_question": "Delete {name}?",
+        "delete_body": "This can't be undone. Someone holding the link of a download already started can still finish it.",
+        "delete_body_kept": "It is kept, but it is deleted anyway. This can't be undone.",
+        "delete_confirm": "Delete file",
+        "cancel": "Cancel",
+        "deleted": "{name} was deleted.",
+        "kept_done": "{name} will be kept even when the run is deleted. From then on only an admin can open it.",
+        "unkept_done": "{name} will be deleted with the run again, on {date}.",
+        "unkept_past": "{name} will go at the next clean-up: its date has passed.",
+        "unkept_live": "{name} will be deleted with the run again.",
+        "already_deleted": "{name} was already deleted, maybe by someone else."
+      },
+      "pending": {
+        "created_by_you": "You",
+        "description": "What is asked",
+        "change": "The change",
+        "answered": "Answer",
+        "by_deadline": "Its deadline",
+        "approve": "Approve",
+        "reject": "Reject",
+        "self_note": "You cannot answer a request you created. Somebody else in this workspace has to.",
+        "comment_label": "Comment (optional)",
+        "done_approved": "Approved. The run it was holding goes on.",
+        "done_rejected": "Rejected.",
+        "kind": {
+          "tool_approval": "Tool approval",
+          "workflow_approval": "Workflow approval",
+          "form": "Form",
+          "assistant_change": "Assistant change",
+          "unknown_outcome": "Unknown outcome",
+          "host_access": "Site access"
+        },
+        "outcome": {
+          "reject": "rejected",
+          "approve": "approved",
+          "fail_run": "the run fails"
+        },
+        "tool_subject": "Allow the agent to use {tool}",
+        "unknown_outcome_subject": "Check whether {tool} went through",
+        "link_count": "Needs you ({count})",
+        "link_count_more": "Needs you ({count}+)",
+        "inline_deadline": "Answer by {when}, then {outcome}.",
+        "inline_you": "you",
+        "deadline_line": {
+          "none": "Answer by {when}.",
+          "reject": "Answer by {when}. If nobody does, it is rejected.",
+          "approve": "Answer by {when}. If nobody does, it is approved.",
+          "fail_run": "Answer by {when}. If nobody does, the run fails."
+        },
+        "comment_add": "Add a comment",
+        "site": {
+          "subject": "{agent} wants to open {site}",
+          "subject_pending": "An agent wants to open {site}",
+          "why": "The agent found this address itself while working. You did not ask for it by name.",
+          "allow_once": "Allow once",
+          "allow_always": "Always for this agent",
+          "deny": "Deny",
+          "denied": "denied",
+          "deadline_line": "Answer by {when}. If nobody does, it is denied.",
+          "done_allowed": "Allowed.",
+          "done_denied": "Denied. The agent will not open it."
+        }
+      },
+      "trace": {
+        "title": "Steps",
+        "llm_call": "Model call",
+        "answered_by": "answered by",
+        "latency": "{ms} ms",
+        "fallback": "Asked for {requested}; {answered} answered instead.",
+        "tokens": "{input} tokens in, {output} out",
+        "untrusted": "Outside content",
+        "untrusted_read": "Outside content was read here.",
+        "text_only": "Knowledge was searched by text only, without meaning-based matching.",
+        "child_awaited": "Child run (waited for)",
+        "child_detached": "Child run (not waited for)",
+        "open_child": "Open {id}",
+        "approval_waiting": "Needs you",
+        "approval_open": "Review it",
+        "approval_view": "View",
+        "limit_ended": "This run was stopped by a limit: {limit}.",
+        "engine_no_tool_events": "This agent reports tool calls only as log lines, so they are not listed here.",
+        "engine_no_model_events": "This agent does not report its model calls, so they are not listed here.",
+        "engine_no_steps": "This agent reports neither model nor tool calls; its log lines are in the full timeline.",
+        "usage": "Usage",
+        "usage_this_run": "This run",
+        "usage_tree": "This run and its {count} runs in total",
+        "usage_not_yet": "Not reported yet",
+        "usage_unknown": "The token counts were not reported",
+        "usage_some_unknown": "({count} with unknown usage)",
+        "usage_truncated": "(the first {max} runs only)",
+        "usage_note": "These are the token counts reported while it ran. The provider's record is the one used for billing.",
+        "limit": {
+          "max_steps": "most steps",
+          "max_run_time": "longest run time",
+          "max_spend": "most spend",
+          "parent_limit": "the parent run's limit"
+        },
+        "untrusted_from": {
+          "tool_result": "A tool brought in outside content here.",
+          "knowledge_file": "A knowledge file was read here.",
+          "knowledge_url": "A knowledge web page was read here.",
+          "run_input": "This run's input came from outside."
+        },
+        "child_hidden": "A step you can't open",
+        "usage_still_running": "({count} still running, updating)",
+        "tool_stopped": "Stopped",
+        "tool_stopped_note": "The run ended before this call finished.",
+        "tokens_from_calls": "{input} tokens in, {output} out, counted from its model calls",
+        "usage_none": "Not reported"
+      },
+      "workflow": {
+        "title": "Steps",
+        "canvas_label": "Steps of {name}",
+        "view_label": "How to show the steps",
+        "view_drawing": "Drawing",
+        "view_list": "List",
+        "open_step": "Open step {name}",
+        "skip_reason": {
+          "no_items": "Skipped: it received no items.",
+          "branch_not_taken": "Skipped: the run took another branch.",
+          "upstream_skipped": "Skipped: a step before it was skipped.",
+          "already_responded": "Skipped: the webhook was already answered.",
+          "other": "Skipped."
+        },
+        "panel": {
+          "started": "Started",
+          "tokens": "Tokens",
+          "no_tokens": "No model was called",
+          "tokens_not_reported": "Not reported",
+          "model": "Model",
+          "tokens_each_item": "In each item's agent run",
+          "retries": "Retries",
+          "attempts": "Attempts",
+          "all_items": "All items",
+          "item": "Item {index}",
+          "attempt": "Attempt {attempt}",
+          "will_retry": "It will be tried again.",
+          "step_failed": "The step failed",
+          "not_started": "This step has not run yet.",
+          "answer_request": "Answer the request this step is waiting on",
+          "data_not_kept": "Data not kept: this run was set to keep a summary only, so this step's input, output and log were not stored.",
+          "steps_unavailable": "This step's details could not be read.",
+          "retry": "Try again",
+          "not_reached": "The run ended before this step.",
+          "copy": "Copy",
+          "copied": "Copied",
+          "copy_named": "Copy {name}",
+          "truncated": "Cut at 20 KB. Copy shows the same part."
+        },
+        "items_progress": "{done} of {total} items",
+        "no_drawing": "This run's drawing could not be found. Its steps are in the timeline below.",
+        "not_reached": "Not reached"
+      },
+      "form": {
+        "title": "Your answer",
+        "intro": "Fill in the form. What you send goes to the workflow that asked, and cannot be changed afterwards.",
+        "no_fields": "This form asks for nothing but your answer.",
+        "required_label": "{label} (required)",
+        "required": "Fill this in.",
+        "not_whole_number": "Enter a whole number.",
+        "json_invalid": "This is not valid JSON.",
+        "choose": "Choose one",
+        "fix_first": "Fix the fields marked above before sending. Nothing was sent.",
+        "submit": "Send answer",
+        "done": "Sent. The workflow it was holding goes on.",
+        "unknown": "Your answer may have been sent, but the reply did not arrive and the request could not be checked. Nothing will be sent again until it is.",
+        "check_again": "Check again"
+      },
+      "conversation": {
+        "badge": "Waiting for a message",
+        "waiting": "Conversation: waiting for the next message.",
+        "waiting_yours": "Conversation: waiting for your next message.",
+        "paused": "Conversation: paused. It resumes with the next message.",
+        "paused_yours": "Conversation: paused. It resumes when you write.",
+        "open": "Open the conversation"
+      },
+      "failure": {
+        "at_step": "It failed at step {name}.",
+        "failed_at": "This run failed at step {name}.",
+        "failed": "This run failed.",
+        "fix_then_again": "Fix that step, then run it again.",
+        "change_then_again": "Change that, then run it again.",
+        "step_code": "Error code: {code}",
+        "exception_type": "Error type: {type}",
+        "show_in_timeline": "Show in timeline"
+      }
+    }
+  },
+  "es": {
+    "runs": {
+      "page": {
+        "back": "Todas las ejecuciones"
+      },
+      "run": {
+        "waiting_for_events": "Esperando los primeros eventos…",
+        "answer": "Respuesta",
+        "empty_output": "Sin resultado",
+        "no_answer": "Esta ejecución terminó sin respuesta.",
+        "pull_request": "Solicitud de cambios #{number}",
+        "pull_request_unnumbered": "Abrir la solicitud de cambios",
+        "pull_request_branch": "Rama {branch}",
+        "tool_failed": "La herramienta falló",
+        "finishing": "Terminando"
+      },
+      "list": {
+        "run": "Ejecución",
+        "started": "Hora de inicio",
+        "not_started": "Sin iniciar",
+        "untitled": {
+          "agent": "Ejecución de agente",
+          "workflow": "Ejecución de flujo de trabajo"
+        },
+        "source": {
+          "test": "Prueba",
+          "workflow": "Flujo de trabajo",
+          "trigger": "Disparador",
+          "chat": "Chat",
+          "person": "Manual"
+        }
+      },
+      "details": {
+        "title": "Sobre esta ejecución",
+        "trigger_value": "Disparador {kind} {id}",
+        "trigger_named": "Disparador {kind}",
+        "trigger_unknown": "Un disparador",
+        "attempt": "Intento",
+        "started": "Hora de inicio",
+        "ended": "Fin",
+        "not_ended": "Aún no termina",
+        "data_not_kept": "Esta ejecución estaba configurada para guardar solo un resumen: su entrada, su salida y los detalles de sus errores no se guardaron, así que no se pueden mostrar.",
+        "kind": {
+          "agent": "Agente",
+          "workflow": "Flujo de trabajo",
+          "quick_agent": "Agente rápido",
+          "diagnostic": "Diagnóstico",
+          "assistant": "Asistente",
+          "system": "Tarea del sistema"
+        },
+        "started_by": {
+          "user": "Una persona",
+          "api_key": "Una clave de API",
+          "run": "Otra ejecución",
+          "publisher": "Un editor",
+          "system": "La plataforma",
+          "assistant": "El asistente",
+          "job": "Una tarea programada"
+        },
+        "trigger_kind": {
+          "webhook": "de webhook",
+          "schedule": "de programación",
+          "watcher": "de observador",
+          "email": "de correo electrónico"
+        }
+      },
+      "cancel": {
+        "button": "Cancelar ejecución",
+        "title": "¿Cancelar esta ejecución?",
+        "body": "La ejecución se detiene y se elimina lo que preparó. Una ejecución cancelada no se puede reanudar.",
+        "keep": "Seguir ejecutando",
+        "confirm": "Cancelar ejecución",
+        "already_ended": "Esta ejecución ya terminó, así que no queda nada que cancelar.",
+        "close": "Entendido"
+      },
+      "artifacts": {
+        "title": "Archivos",
+        "none": "Esta ejecución no produjo archivos.",
+        "empty_file": "Archivo vacío",
+        "download": "Descargar",
+        "download_named": "Descargar {name}",
+        "load_more": "Mostrar más archivos",
+        "state": {
+          "pending": "Todavía se está subiendo",
+          "tombstoned": "Eliminado",
+          "not_saved_failed": "No guardado (la ejecución falló)",
+          "not_saved_ended": "No guardado (la ejecución terminó)"
+        },
+        "deleted_on": "Se borra el {date}",
+        "kept": "Conservado",
+        "deleted_with_run": "Los archivos de esta ejecución se borran el {date}, con la ejecución. Conserva los que quieras guardar más tiempo.",
+        "actions_named": "Acciones para {name}",
+        "keep": "Conservar",
+        "stop_keeping": "Dejar de conservar",
+        "delete": "Borrar",
+        "delete_question": "¿Borrar {name}?",
+        "delete_body": "No se puede deshacer. Quien tenga el enlace de una descarga ya empezada puede terminarla.",
+        "delete_body_kept": "Está conservado, pero se borra igual. No se puede deshacer.",
+        "delete_confirm": "Borrar archivo",
+        "cancel": "Cancelar",
+        "deleted": "Se borró {name}.",
+        "kept_done": "{name} se conservará aunque se borre la ejecución. Desde entonces solo lo podrá abrir un administrador.",
+        "unkept_done": "{name} vuelve a borrarse con la ejecución, el {date}.",
+        "unkept_past": "{name} se borrará en la próxima limpieza: su fecha ya pasó.",
+        "unkept_live": "{name} vuelve a borrarse con la ejecución.",
+        "already_deleted": "{name} ya estaba borrado, quizá por otra persona."
+      },
+      "pending": {
+        "created_by_you": "Tú",
+        "description": "Qué se pide",
+        "change": "El cambio",
+        "answered": "Respuesta",
+        "by_deadline": "El plazo",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "self_note": "No puedes responder una solicitud que creaste. Tiene que hacerlo otra persona de este espacio de trabajo.",
+        "comment_label": "Comentario (opcional)",
+        "done_approved": "Aprobada. La ejecución que esperaba sigue adelante.",
+        "done_rejected": "Rechazada.",
+        "kind": {
+          "tool_approval": "Aprobación de herramienta",
+          "workflow_approval": "Aprobación de flujo de trabajo",
+          "form": "Formulario",
+          "assistant_change": "Cambio del asistente",
+          "unknown_outcome": "Resultado desconocido",
+          "host_access": "Acceso a un sitio"
+        },
+        "outcome": {
+          "reject": "se rechaza",
+          "approve": "se aprueba",
+          "fail_run": "la ejecución falla"
+        },
+        "tool_subject": "Permitir que el agente use {tool}",
+        "unknown_outcome_subject": "Revisa si {tool} se completó",
+        "link_count": "Te necesita ({count})",
+        "link_count_more": "Te necesita ({count}+)",
+        "inline_deadline": "Responde antes de {when}; luego {outcome}.",
+        "inline_you": "ti",
+        "deadline_line": {
+          "none": "Responde antes de {when}.",
+          "reject": "Responde antes de {when}. Si nadie lo hace, se rechaza.",
+          "approve": "Responde antes de {when}. Si nadie lo hace, se aprueba.",
+          "fail_run": "Responde antes de {when}. Si nadie lo hace, la ejecución falla."
+        },
+        "comment_add": "Añadir un comentario",
+        "site": {
+          "subject": "{agent} quiere abrir {site}",
+          "subject_pending": "Un agente quiere abrir {site}",
+          "why": "El agente encontró esta dirección por su cuenta mientras trabajaba. Tú no la pediste por su nombre.",
+          "allow_once": "Permitir una vez",
+          "allow_always": "Siempre para este agente",
+          "deny": "Denegar",
+          "denied": "se deniega",
+          "deadline_line": "Responde antes de {when}. Si nadie responde, se deniega.",
+          "done_allowed": "Permitido.",
+          "done_denied": "Denegado. El agente no lo abrirá."
+        }
+      },
+      "trace": {
+        "title": "Pasos",
+        "llm_call": "Llamada al modelo",
+        "answered_by": "respondió",
+        "latency": "{ms} ms",
+        "fallback": "Se pidió {requested}; respondió {answered} en su lugar.",
+        "tokens": "{input} tokens de entrada, {output} de salida",
+        "untrusted": "Contenido externo",
+        "untrusted_read": "Aquí se leyó contenido externo.",
+        "text_only": "El conocimiento se buscó solo por texto, sin búsqueda por significado.",
+        "child_awaited": "Ejecución hija (con espera)",
+        "child_detached": "Ejecución hija (sin espera)",
+        "open_child": "Abrir {id}",
+        "approval_waiting": "Te necesita",
+        "approval_open": "Revisarla",
+        "approval_view": "Ver",
+        "limit_ended": "Esta ejecución se detuvo por un límite: {limit}.",
+        "engine_no_tool_events": "Este agente informa las llamadas a herramientas solo como líneas de registro, así que no aparecen aquí.",
+        "engine_no_model_events": "Este agente no informa sus llamadas al modelo, así que no aparecen aquí.",
+        "engine_no_steps": "Este agente no informa llamadas al modelo ni a herramientas; sus líneas de registro están en la línea de tiempo completa.",
+        "usage": "Uso",
+        "usage_this_run": "Esta ejecución",
+        "usage_tree": "Esta ejecución y sus {count} ejecuciones en total",
+        "usage_not_yet": "Aún no se informa",
+        "usage_unknown": "No se informaron los recuentos de tokens",
+        "usage_some_unknown": "({count} con uso desconocido)",
+        "usage_truncated": "(solo las primeras {max} ejecuciones)",
+        "usage_note": "Estos son los recuentos de tokens informados durante la ejecución. El registro del proveedor es el que se usa para facturar.",
+        "limit": {
+          "max_steps": "máximo de pasos",
+          "max_run_time": "tiempo máximo de ejecución",
+          "max_spend": "gasto máximo",
+          "parent_limit": "el límite de la ejecución padre"
+        },
+        "untrusted_from": {
+          "tool_result": "Aquí una herramienta trajo contenido externo.",
+          "knowledge_file": "Aquí se leyó un archivo de conocimiento.",
+          "knowledge_url": "Aquí se leyó una página web de conocimiento.",
+          "run_input": "La entrada de esta ejecución vino de afuera."
+        },
+        "child_hidden": "Un paso que no puedes abrir",
+        "usage_still_running": "({count} aún en curso, actualizándose)",
+        "tool_stopped": "Detenida",
+        "tool_stopped_note": "La ejecución terminó antes de que esta llamada acabara.",
+        "tokens_from_calls": "{input} tokens de entrada, {output} de salida, contados de sus llamadas al modelo",
+        "usage_none": "No se informó"
+      },
+      "workflow": {
+        "title": "Pasos",
+        "canvas_label": "Pasos de {name}",
+        "view_label": "Cómo mostrar los pasos",
+        "view_drawing": "Dibujo",
+        "view_list": "Lista",
+        "open_step": "Abrir el paso {name}",
+        "skip_reason": {
+          "no_items": "Omitido: no recibió elementos.",
+          "branch_not_taken": "Omitido: la ejecución tomó otra rama.",
+          "upstream_skipped": "Omitido: se omitió un paso anterior.",
+          "already_responded": "Omitido: el webhook ya tenía respuesta.",
+          "other": "Omitido."
+        },
+        "panel": {
+          "started": "Empezó",
+          "tokens": "Tokens",
+          "no_tokens": "No se llamó a ningún modelo",
+          "tokens_not_reported": "Sin informar",
+          "model": "Modelo",
+          "tokens_each_item": "En la ejecución de agente de cada elemento",
+          "retries": "Reintentos",
+          "attempts": "Intentos",
+          "all_items": "Todos los elementos",
+          "item": "Elemento {index}",
+          "attempt": "Intento {attempt}",
+          "will_retry": "Se volverá a intentar.",
+          "step_failed": "El paso falló",
+          "not_started": "Este paso todavía no se ha ejecutado.",
+          "answer_request": "Responde la solicitud que espera este paso",
+          "data_not_kept": "Datos no guardados: esta ejecución se configuró para guardar solo un resumen, así que no se guardaron la entrada, la salida ni el registro de este paso.",
+          "steps_unavailable": "No se pudieron leer los detalles de este paso.",
+          "retry": "Reintentar",
+          "not_reached": "La ejecución terminó antes de este paso.",
+          "copy": "Copiar",
+          "copied": "Copiado",
+          "copy_named": "Copiar {name}",
+          "truncated": "Cortado en 20 KB. Copiar copia la misma parte."
+        },
+        "items_progress": "{done} de {total} elementos",
+        "no_drawing": "No se encontró el dibujo de esta ejecución. Sus pasos están en la línea de tiempo de abajo.",
+        "not_reached": "No alcanzado"
+      },
+      "form": {
+        "title": "Tu respuesta",
+        "intro": "Completa el formulario. Lo que envíes va al flujo de trabajo que lo pidió, y no se puede cambiar después.",
+        "no_fields": "Este formulario no pide nada más que tu respuesta.",
+        "required_label": "{label} (obligatorio)",
+        "required": "Completa este campo.",
+        "not_whole_number": "Escribe un número entero.",
+        "json_invalid": "Esto no es JSON válido.",
+        "choose": "Elige una opción",
+        "fix_first": "Corrige los campos marcados arriba antes de enviar. No se envió nada.",
+        "submit": "Enviar respuesta",
+        "done": "Enviado. El flujo de trabajo que esperaba sigue adelante.",
+        "unknown": "Puede que tu respuesta se haya enviado, pero la confirmación no llegó y no se pudo comprobar la solicitud. No se enviará nada de nuevo hasta saberlo.",
+        "check_again": "Comprobar de nuevo"
+      },
+      "conversation": {
+        "badge": "Esperando un mensaje",
+        "waiting": "Conversación: esperando el próximo mensaje.",
+        "waiting_yours": "Conversación: esperando tu próximo mensaje.",
+        "paused": "Conversación: en pausa. Se reanuda con el próximo mensaje.",
+        "paused_yours": "Conversación: en pausa. Se reanuda cuando escribas.",
+        "open": "Abrir la conversación"
+      },
+      "failure": {
+        "at_step": "Falló en el paso {name}.",
+        "failed_at": "Esta ejecución falló en el paso {name}.",
+        "failed": "Esta ejecución falló.",
+        "fix_then_again": "Corrige ese paso y vuelve a ejecutarlo.",
+        "change_then_again": "Cámbialo y vuelve a ejecutarlo.",
+        "step_code": "Código de error: {code}",
+        "exception_type": "Tipo de error: {type}",
+        "show_in_timeline": "Ver en la línea de tiempo"
+      }
+    }
+  }
+}

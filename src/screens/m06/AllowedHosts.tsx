@@ -25,8 +25,12 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { hostValid } from "../hosts";
 import { MAX_ALLOWED_HOSTS, storedHostProblem } from "./draft";
+
+addCatalogue(agentsScreenWords);
 
 export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; editable: boolean; onChange(hosts: string[]): void }) {
   const t = useT();

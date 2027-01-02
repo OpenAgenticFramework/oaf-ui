@@ -15,6 +15,8 @@ import { useTranslation } from "react-i18next";
 import { CircleAlert } from "lucide-react";
 import { createElement, useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
 import { cn } from "../cn";
@@ -29,6 +31,8 @@ import { roleOf, type NodeRole } from "./shapes";
 import { NODE_KIND_GROUPS, addableKinds, indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { ProblemList, generalProblems, problemsFor } from "./problems";
 import type { CanvasProps } from "./types";
+
+addCatalogue(canvasScreenWords);
 
 // A native select cannot carry the ::after hit region, so it is drawn 44 px tall (TOKENS.md "Sizes").
 const SELECT =

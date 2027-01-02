@@ -9,6 +9,10 @@
  */
 import type { NodeMode, WorkflowNode } from "./graph";
 
+addCatalogue(canvasScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
+
 export type NodeKindGroup = "trigger" | "agent" | "logic" | "data" | "tool" | "human" | "output";
 export const NODE_KIND_GROUPS: readonly NodeKindGroup[] = ["trigger", "agent", "logic", "data", "tool", "human", "output"];
 

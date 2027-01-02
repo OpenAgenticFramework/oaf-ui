@@ -19,9 +19,13 @@ import { useTranslation } from "react-i18next";
 import type { Run, RunEvent } from "../../api/runs";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
 import { useMemberNames } from "../m06/catalogue";
+
+addCatalogue(runsScreenWords);
 
 /** The attempt the latest `run.run.starting` names, or `null` before one has been seen. */
 export function attemptOf(events: readonly RunEvent[]): number | null {

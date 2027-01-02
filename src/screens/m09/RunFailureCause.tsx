@@ -15,9 +15,13 @@
 import type { RunEvent } from "../../api/runs";
 import { useTranslation } from "react-i18next";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { CauseWords } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { quotableCode } from "./events";
+
+addCatalogue(runsScreenWords);
 
 export default function RunFailureCause({
   events,

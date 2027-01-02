@@ -29,8 +29,12 @@ import { useMemo, type Ref } from "react";
 import { useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import { ASSISTANT_CONVERSE, type Conversation } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 export type ExplainTarget = { kind: "agent" | "run"; id: string };
 

@@ -24,6 +24,7 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentFields.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { AgentAvatar } from "./AgentAvatar";
 import { EngineGitSetting } from "./EngineGitSetting";
 import { TEXT_MAX } from "./draft";
@@ -32,6 +33,7 @@ import { lazyRoute } from "../../lazyRoute";
 
 // The words for the fields oaf-ui#58 added load with the profile, not with the first page.
 addCatalogue(words);
+addCatalogue(agentsScreenWords);
 
 // The input and output editors are only needed once an agent page is open, so it stays out of the first load.
 const InputAndOutput = lazyRoute(() => import("./OutputSection"));

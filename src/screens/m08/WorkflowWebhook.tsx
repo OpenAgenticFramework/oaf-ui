@@ -38,8 +38,10 @@ import { useTranslation } from "react-i18next";
 import { addWebhookWords } from "./webhookWords";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(agentTriggersWords);
+addCatalogue(agentsScreenWords);
 
 type Trigger = components["schemas"]["Trigger"];
 

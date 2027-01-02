@@ -23,8 +23,10 @@ import { traceOf } from "../m09/trace";
 import { useTools } from "./catalogue";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 
 addCatalogue(words);
+addCatalogue(runsScreenWords);
 
 /** How many of the latest steps a turn lists before "Show all steps". */
 export const SHOWN = 5;

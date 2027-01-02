@@ -25,6 +25,8 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { cn } from "../../ds/cn";
 import { Link, navigate } from "../../shell/router";
 import { StepUpPrompt } from "../../shell/StepUpPrompt";
@@ -46,6 +48,8 @@ import {
   useSetupStatus,
   type Place,
 } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 export default function SetupWizard() {
   // The link's token comes out of the address bar here, on the wizard's first render and before

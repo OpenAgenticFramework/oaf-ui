@@ -23,6 +23,10 @@ import { checkDraft } from "./draftRules";
 import type { GraphProblem, WorkflowGraph } from "./graph";
 import { indexKinds, type NodeKind } from "./nodeKinds";
 
+addCatalogue(canvasScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
+
 export interface DraftSnapshot {
   graph: WorkflowGraph;
   revision: number;

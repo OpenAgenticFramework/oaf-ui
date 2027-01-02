@@ -43,6 +43,8 @@ import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { helpUrl } from "../../shell/help";
 import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
@@ -52,6 +54,8 @@ import { useSettled } from "../shared/useSettled";
 import type { AgentSummary } from "./agents";
 import { AGENT_RUN } from "./profile";
 import { AgentRobotAvatar } from "../../ds/avatar";
+
+addCatalogue(agentsScreenWords);
 
 // Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
 // the first load and the first load is at its budget. Nothing is drawn until the chunk is there.

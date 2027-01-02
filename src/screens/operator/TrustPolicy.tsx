@@ -29,7 +29,13 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
 import { PAGE, readAll, TRUST_ROOTS_KEY, type TrustRoot } from "../m05/data";
+
+addCatalogue(connectionsScreenWords);
+addCatalogue(operatorScreenWords);
 
 export default function TrustPolicy() {
   const t = useT();

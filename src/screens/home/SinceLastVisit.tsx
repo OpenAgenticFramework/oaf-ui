@@ -27,6 +27,9 @@ import type { components } from "../../api/schema";
 import { AgentAvatarById, AgentRobotAvatar } from "../../ds/avatar";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import homeWords from "../../i18n/lazy/home.json";
 import { Link } from "../../shell/router";
 import { useSubject } from "../m09/approvalSubject";
 import type { PendingAction } from "../m09/PendingActionShared";
@@ -35,6 +38,9 @@ import { runsSincePath, sinceLinkWords } from "../m09/runsSince";
 import { AGENT_RUN } from "../m06/profile";
 import { AGENT_EDIT, ASSISTANT_READ, BUILDS_KEY, BUILD_WORKFLOW_PATH, agentBuilderPath } from "../m15/assistant";
 import { COUNT_CAP, atLeastText, capRows, countText, countedRuns, groupRuns, startVisit, type RowGroup, type RunGroup } from "./sinceData";
+
+addCatalogue(runsScreenWords);
+addCatalogue(homeWords);
 
 type Build = components["schemas"]["AssistantBuild"];
 type AgentSummary = components["schemas"]["AgentSummary"];

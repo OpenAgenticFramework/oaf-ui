@@ -6,6 +6,7 @@ import { configure, getConfig } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { afterTest } from "./testing/afterTest";
 import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
+import { failOnUnloadedWords, watchUnloadedWords } from "./testing/unloadedWords";
 import { LANGUAGES, loadLanguage } from "./i18n";
 
 // jsdom has no matchMedia; the theme and reduced-motion hooks read it. Tests override per case.
@@ -78,4 +79,8 @@ configure({
 // create their own instances (`createI18n`), all without waiting for a fetch as the app does (oaf-ui#13).
 await Promise.all(LANGUAGES.map(loadLanguage));
 
+// A word a screen shows before its catalogue is in fails the test that showed it, naming the key (oaf-ui#13).
+watchUnloadedWords();
+
 afterEach(afterTest);
+afterEach(failOnUnloadedWords);

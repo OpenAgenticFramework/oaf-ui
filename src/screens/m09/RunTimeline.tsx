@@ -12,10 +12,14 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { detailText, eventDetail, eventWords } from "./events";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
 import type { WorkflowRunModel } from "./workflowRun";
+
+addCatalogue(runsScreenWords);
 
 export function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
   const p = (event.payload ?? {}) as Record<string, unknown>;

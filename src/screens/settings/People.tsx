@@ -59,6 +59,7 @@ import deliveryWords from "../../i18n/lazy/emailDelivery.json";
 import memberWords from "../../i18n/lazy/members.json";
 import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
 import { mayInvite } from "./mayInvite";
 import RolesTable, { RoleAbilities } from "./RolesTable";
 import { Link } from "../../shell/router";
@@ -68,6 +69,7 @@ addCatalogue(workspaceWords);
 addCatalogue(memberWords);
 // The mail server's reasons, worded once for the operator's Email screen.
 addCatalogue(deliveryWords);
+addCatalogue(settingsScreenWords);
 const REASONS = new Set(Object.keys(deliveryWords.en.email_delivery.reason));
 
 type Invitation = components["schemas"]["InvitationView"];

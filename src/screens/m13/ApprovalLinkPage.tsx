@@ -49,10 +49,16 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import approvalLinkScreenWords from "../../i18n/lazy/approvalLinkScreen.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { siteAskOf } from "../m09/approvalSubject";
 import { ChangeDiff, CommentDisclosure } from "../m09/PendingActionInline";
 import { PendingStatusBadge } from "../m09/PendingActionShared";
+
+addCatalogue(approvalLinkScreenWords);
+addCatalogue(runsScreenWords);
 
 type PendingAction = components["schemas"]["PendingAction"];
 

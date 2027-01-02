@@ -19,6 +19,7 @@ import { errorResponse, FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../
 import { SessionHolder } from "../../api/session";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { createQueryClient, ME_KEY } from "../../api/react";
 import { provideQueryClient, renderScreen, renderSignedIn } from "../harness";
 import { backupBody } from "./MasterKeyStep";
@@ -70,7 +71,7 @@ test("a wizard opened without the setup link says so instead of showing a form",
   expect(await screen.findByRole("heading", { name: "Open the setup link" })).toBeVisible();
   expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
   // A long command scrolls sideways in a narrow pane: a keyboard reaches it, and it has a name.
-  const command = screen.getByRole("group", { name: en.setup.link_missing.command_label });
+  const command = screen.getByRole("group", { name: setupScreenWords.en.setup.link_missing.command_label });
   expect(command.tagName).toBe("PRE");
   expect(command).toHaveAttribute("tabindex", "0");
   expect(command).toHaveTextContent("oaf-admin setup-link");
@@ -626,12 +627,12 @@ test("a public IP gets no offer: the step says the allowlist is not the cause (r
 });
 
 test("the Ollama address hint gives a private address and says never localhost, in both languages (oaf-ui#377)", () => {
-  for (const words of [en.setup.provider.base_url_hint, es.setup.provider.base_url_hint]) {
+  for (const words of [setupScreenWords.en.setup.provider.base_url_hint, setupScreenWords.es.setup.provider.base_url_hint]) {
     expect(words).toContain("http://10.0.0.20:11434");
     expect(words).not.toContain("http://localhost");
   }
-  expect(en.setup.provider.base_url_hint).toContain("Never localhost");
-  expect(es.setup.provider.base_url_hint).toContain("Nunca localhost");
+  expect(setupScreenWords.en.setup.provider.base_url_hint).toContain("Never localhost");
+  expect(setupScreenWords.es.setup.provider.base_url_hint).toContain("Nunca localhost");
 });
 
 test("a backup the server already confirmed records step 3 instead of claiming it is done", async () => {
@@ -980,7 +981,7 @@ test("a Finish refused back to the step the wizard opened on gives the focus to 
   await user.click(finish);
 
   await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check"));
-  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: en.setup.runner.title })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: setupScreenWords.en.setup.runner.title })).toHaveFocus());
 });
 
 test("back on the finish screen it opened on, after a refused Finish and a passing check, the heading has the focus", async () => {
@@ -1516,7 +1517,7 @@ test("a link pasted into a tab opened without one is read and leaves the address
   fake.openFirstRun({ through: 1 });
   window.history.replaceState(null, "", "/setup");
   renderScreen(fake, () => <SetupWizard />);
-  expect(await screen.findByRole("heading", { name: en.setup.link_missing.title })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: setupScreenWords.en.setup.link_missing.title })).toBeInTheDocument();
 
   act(() => {
     window.history.replaceState(null, "", `/setup#token=${FAKE_SETUP_TOKEN}`);
@@ -1524,7 +1525,7 @@ test("a link pasted into a tab opened without one is read and leaves the address
   });
   expect(await screen.findByRole("heading", { name: "Create the first account" })).toBeInTheDocument();
   expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
-  expect(screen.queryByRole("heading", { name: en.setup.link_missing.title })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: setupScreenWords.en.setup.link_missing.title })).not.toBeInTheDocument();
 });
 
 test("the link as oaf-admin prints it, a bare fragment, is read and leaves the address bar", async () => {

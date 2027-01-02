@@ -1,0 +1,32 @@
+{
+  "en": {
+    "quick_agent_refusal": {
+      "at": "Step {step}: {setting} {rule}",
+      "unsupported_list": "Settings its engine does not take: {names}.",
+      "rule": {
+        "required": "is missing.",
+        "invalid": "is not valid.",
+        "not_allowed": "is not something a quick agent takes. It takes a prompt, a model and settings only.",
+        "not_found": "names a model or provider this workspace does not have. Choose another model.",
+        "unsupported": "is not a setting the quick agent's engine takes. Remove it: a quick agent needs no settings.",
+        "provider_unsupported": "is on a provider the quick agent's engine cannot use. Choose a model on another provider.",
+        "engine_not_found": "cannot be checked: this installation has no engine for quick agents."
+      }
+    }
+  },
+  "es": {
+    "quick_agent_refusal": {
+      "at": "Paso {step}: {setting} {rule}",
+      "unsupported_list": "Ajustes que su motor no admite: {names}.",
+      "rule": {
+        "required": "falta.",
+        "invalid": "no es válido.",
+        "not_allowed": "no es algo que un agente rápido admita. Solo admite una instrucción, un modelo y ajustes.",
+        "not_found": "indica un modelo o proveedor que este espacio de trabajo no tiene. Elige otro modelo.",
+        "unsupported": "no es un ajuste que admita el motor del agente rápido. Quítalo: un agente rápido no necesita ajustes.",
+        "provider_unsupported": "usa un proveedor que el motor del agente rápido no puede usar. Elige un modelo de otro proveedor.",
+        "engine_not_found": "no se puede comprobar: esta instalación no tiene motor para agentes rápidos."
+      }
+    }
+  }
+}

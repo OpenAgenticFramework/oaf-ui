@@ -52,10 +52,12 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/egressAllowlist.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { readAll } from "../m05/data";
 import { OperatorFrame } from "./OperatorFrame";
 
 addCatalogue(words);
+addCatalogue(connectionsScreenWords);
 
 /** The inline question takes the focus as it opens: its words are read first, and no button is the default (oaf-ui#437, COMPONENTS.md "Destructive button rule"). */
 const focusOnMount = (el: HTMLElement | null) => el?.focus();

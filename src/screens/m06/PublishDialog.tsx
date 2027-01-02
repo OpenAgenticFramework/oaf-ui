@@ -45,9 +45,11 @@ import { publishChanges } from "./publishChanges";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import publishStepWords from "../../i18n/lazy/publishStep.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(agentTestsWords);
 addCatalogue(publishStepWords);
+addCatalogue(agentsScreenWords);
 
 /** The failing test ids a `agent.tests_failed` refusal names, or `null` for any other refusal. */
 export function failingTestsOf(error: ApiErrorBody | null): string[] | null {

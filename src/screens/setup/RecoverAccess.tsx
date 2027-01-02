@@ -23,9 +23,13 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { Link, navigate } from "../../shell/router";
 import TwoFactorStep from "./TwoFactorStep";
 import { forgetSetupToken } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 /** Refusals after which this link can do nothing more: refused outright, or spent on a wrong address. */
 const LINK_SPENT = new Set(["setup.token_invalid", "auth.user_not_found"]);

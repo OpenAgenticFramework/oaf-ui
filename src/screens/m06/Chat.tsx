@@ -98,8 +98,10 @@ import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait }
 import { AgentRobotAvatar } from "../../ds/avatar";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 export { TURNS_WAIT, type TurnsWait };
 

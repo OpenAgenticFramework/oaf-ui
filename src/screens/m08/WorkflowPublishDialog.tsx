@@ -46,6 +46,8 @@ import publishStepWords from "../../i18n/lazy/publishStep.json";
 import workflowBuilderWords from "../../i18n/lazy/workflowBuilder.json";
 import workflowCanvasWords from "../../i18n/lazy/workflowCanvas.json";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { connectionsQuery } from "../m05/data";
 import { useTools } from "../m06/catalogue";
 import { readablePicture, readableSeed, useReadable } from "../m09/readable";
@@ -62,6 +64,8 @@ addCatalogue(publishStepWords);
 addCatalogue(workflowBuilderWords);
 addCatalogue(workflowCanvasWords);
 addCatalogue(workflowPageWords);
+addCatalogue(assistantScreenWords);
+addCatalogue(workflowsScreenWords);
 
 /** The service's bound on `override_failing_tests.reason`. */
 export const OVERRIDE_REASON_MAX = 500;

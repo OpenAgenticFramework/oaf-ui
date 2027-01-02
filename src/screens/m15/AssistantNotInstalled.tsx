@@ -20,8 +20,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
 import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { extensionPackagesQuery } from "../m05/data";
 import SkipLink from "./SkipLink";
+
+addCatalogue(assistantScreenWords);
 
 /** The platform package an assistant run pins its tools from (M05 section 2, publisher `oaf`). */
 export const ASSISTANT_PACKAGE = "oaf/assistant";

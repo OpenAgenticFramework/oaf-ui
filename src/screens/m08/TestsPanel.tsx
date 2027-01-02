@@ -64,9 +64,11 @@ import WorkflowPublishDialog from "./WorkflowPublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 
 addCatalogue(agentTestsWords);
 addCatalogue(workflowPageWords);
+addCatalogue(workflowsScreenWords);
 
 const PAGE = 200;
 /** How often results are read again while started test runs have not reported. */

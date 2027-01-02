@@ -28,10 +28,14 @@ import { Badge } from "../../ds/patterns/Badge";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 import { OAUTH_APPS_KEY, PAGE, readAll, type OAuthApp } from "./data";
 import { ResultLine } from "./parts";
+
+addCatalogue(connectionsScreenWords);
 
 const PROVIDERS = ["google", "github"] as const;
 

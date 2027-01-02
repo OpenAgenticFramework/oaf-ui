@@ -22,6 +22,10 @@ import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useNetworkStatus } from "../../ds/patterns/useNetworkStatus";
 import { useT } from "../../i18n";
 
+addCatalogue(workflowsScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
+
 export function SaveStatus({ status, error, onReload }: { status: string; error: string | null; onReload(): void }) {
   const t = useT();
   const { i18n } = useTranslation();

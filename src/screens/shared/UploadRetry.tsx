@@ -19,6 +19,10 @@ import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 
+addCatalogue(uploadsScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import uploadsScreenWords from "../../i18n/lazy/uploadsScreen.json";
+
 export function UploadRetry({
   reserved,
   busy,

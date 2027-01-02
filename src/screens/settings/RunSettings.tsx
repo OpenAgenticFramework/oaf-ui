@@ -38,8 +38,10 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/settingsRuns.json";
+import frameWords from "../../i18n/lazy/settingsFrame.json";
 
 addCatalogue(words);
+addCatalogue(frameWords);
 
 export const RUN_SETTINGS_KEY = ["settings", "runs"] as const;
 

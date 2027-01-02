@@ -28,11 +28,13 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowChange.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { navigate } from "../../shell/router";
 import type { Workflow } from "./workflows";
 
 // The words for changing a published workflow (#597) load with the editor, not the first page.
 addCatalogue(words);
+addCatalogue(workflowsScreenWords);
 
 type Referrer = { kind: string; id: string; version: number };
 

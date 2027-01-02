@@ -18,9 +18,13 @@ import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { isConversationRun } from "./conversationRun";
 import { readableName, readablePicture, readableSeed, useReadable } from "./readable";
 import { AgentRobotAvatar } from "../../ds/avatar";
+
+addCatalogue(runsScreenWords);
 
 export type RunSource = "test" | "workflow" | "trigger" | "chat" | "person";
 

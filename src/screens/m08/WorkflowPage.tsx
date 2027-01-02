@@ -54,6 +54,8 @@ import { RunPicker } from "../../ds/patterns/RunPicker";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowCanvas.json";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { useMemberNames } from "../m06/catalogue";
 import { pickerItems, runFromUrl, runPickerLabels, useAddressMoves, useRecentRuns, useRunCheck, writeRunToUrl } from "../m09/recentRuns";
 import { Link } from "../../shell/router";
@@ -84,6 +86,8 @@ import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, TEST_REREAD_MS, WORKF
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 
 addCatalogue(words);
+addCatalogue(canvasScreenWords);
+addCatalogue(workflowsScreenWords);
 
 /** How far right of the step it follows a new step goes (the canvas lays out the rest). */
 export const STEP_GAP_X = 280;
