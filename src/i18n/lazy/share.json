@@ -33,7 +33,27 @@
       "no_teams": "There are no teams in this workspace yet.",
       "no_teams_link": "Create a team",
       "team_gone_named": "The {name} team was deleted while this was open. Remove it and save again.",
-      "team_gone_some": "A team in the list was deleted while this was open. Remove the one marked deleted and save again."
+      "team_gone_some": "A team in the list was deleted while this was open. Remove the one marked deleted and save again.",
+      "discard": {
+        "title": "Discard your changes?",
+        "sentence": "You {list}.",
+        "added": "added {name}",
+        "added_team": "added the {name} team",
+        "changed": "changed the access for {name}",
+        "changed_team": "changed the access for the {name} team",
+        "changed_unnamed": "changed the access for a team",
+        "removed": "removed {name}",
+        "removed_team": "removed the {name} team",
+        "removed_unnamed": "removed a team",
+        "count_added": "added {count}",
+        "count_changed": "changed the access for {count}",
+        "count_removed": "removed {count}",
+        "picked": "You chose {name} in the list but did not press Add.",
+        "picked_team": "You chose the {name} team in the list but did not press Add.",
+        "unsaved": "None of it is saved yet.",
+        "keep": "Keep editing",
+        "discard": "Discard changes"
+      }
     }
   },
   "es": {
@@ -70,7 +90,27 @@
       "no_teams": "Todavía no hay equipos en este espacio de trabajo.",
       "no_teams_link": "Crear un equipo",
       "team_gone_named": "El equipo {name} se eliminó mientras esto estaba abierto. Quítalo y guarda otra vez.",
-      "team_gone_some": "Un equipo de la lista se eliminó mientras esto estaba abierto. Quita el marcado como eliminado y guarda otra vez."
+      "team_gone_some": "Un equipo de la lista se eliminó mientras esto estaba abierto. Quita el marcado como eliminado y guarda otra vez.",
+      "discard": {
+        "title": "¿Descartar tus cambios?",
+        "sentence": "{list}.",
+        "added": "agregaste a {name}",
+        "added_team": "agregaste al equipo {name}",
+        "changed": "cambiaste el acceso de {name}",
+        "changed_team": "cambiaste el acceso del equipo {name}",
+        "changed_unnamed": "cambiaste el acceso de un equipo",
+        "removed": "quitaste a {name}",
+        "removed_team": "quitaste al equipo {name}",
+        "removed_unnamed": "quitaste a un equipo",
+        "count_added": "agregaste a {count}",
+        "count_changed": "cambiaste el acceso de {count}",
+        "count_removed": "quitaste a {count}",
+        "picked": "Elegiste a {name} en la lista pero no pulsaste Agregar.",
+        "picked_team": "Elegiste al equipo {name} en la lista pero no pulsaste Agregar.",
+        "unsaved": "Nada de esto está guardado.",
+        "keep": "Seguir editando",
+        "discard": "Descartar cambios"
+      }
     }
   }
 }

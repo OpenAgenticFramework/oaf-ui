@@ -10,7 +10,7 @@
  * (`WorkflowActions`), opened once the menu has closed so focus goes back to ⋯ after it.
  */
 import { Bot, CircleStop, Copy, Download, Ellipsis, Pause, Play, Trash2, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
@@ -53,6 +53,7 @@ export function WorkflowMenu({
   const client = useApi();
   const [action, setAction] = useState<"share" | "stop" | "copy" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const any = allows.share || allows.assistant || allows.export || allows.copy || allows.triggers !== null || allows.unpublish || allows.delete;
   if (!any) return null;
   const closed = (open: boolean) => !open && setAction(null);
@@ -77,7 +78,7 @@ export function WorkflowMenu({
     <>
       <Menu modal={false}>
         <MenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t("workflowCanvas.more")} data-testid="workflow-menu">
+          <Button ref={trigger} variant="ghost" size="icon" aria-label={t("workflowCanvas.more")} data-testid="workflow-menu">
             <Ellipsis aria-hidden />
           </Button>
         </MenuTrigger>
@@ -138,7 +139,9 @@ export function WorkflowMenu({
           )}
         </MenuContent>
       </Menu>
-      {action === "share" && <ShareDialog kind="workflow" id={workflow.id} name={workflow.name} createdBy={workflow.created_by} onClose={() => setAction(null)} />}
+      {action === "share" && (
+        <ShareDialog kind="workflow" id={workflow.id} name={workflow.name} createdBy={workflow.created_by} opener={trigger} onClose={() => setAction(null)} />
+      )}
       {action === "copy" && <CopyWorkflow workflow={workflow} open onOpenChange={closed} />}
       {action === "stop" && <StopWorkflow workflow={workflow} onStopped={onStopped} open onOpenChange={closed} />}
       {action === "delete" && <DeleteWorkflow workflow={workflow} open onOpenChange={closed} />}

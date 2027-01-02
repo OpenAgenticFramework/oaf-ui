@@ -117,7 +117,9 @@ export function AgentMenu({ agent, allows, onStopped }: { agent: Agent; allows: 
           )}
         </MenuContent>
       </Menu>
-      {action === "share" && <ShareDialog kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} onClose={() => setAction(null)} />}
+      {action === "share" && (
+        <ShareDialog kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} opener={trigger} onClose={() => setAction(null)} />
+      )}
       {action === "copy" && <CopyAgent agent={agent} open onOpenChange={closed} />}
       {action === "stop" && <StopAgent agent={agent} onStopped={onStopped} open onOpenChange={closed} />}
       {action === "delete" && <DeleteAgent agent={agent} open onOpenChange={closed} />}

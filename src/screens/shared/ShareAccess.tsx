@@ -21,20 +21,28 @@
  * - A team deleted while the dialog is open makes Save fail with `auth.team_not_found`: the dialog reads
  *   the teams again, marks that row and says what to do.
  * - A refusal is shown by its code's own words, inside the dialog, which stays open.
+ * - Closing with unsaved changes asks first (oaf-ui#457; HIG Modality: "if closing the view could result in
+ *   the loss of user-generated content, be sure to explain the situation"). Unsaved is anything that
+ *   differs from what was read: a share added, a level changed, a share removed, or someone chosen in the
+ *   picker and not added. Cancel, Esc, ×, a click outside and the Create a team link all ask; with nothing
+ *   unsaved they close at once. The question takes the footer's place in the same dialog (one modal at a
+ *   time), names what would be lost, and offers Keep editing and Discard changes, the normal primary as the
+ *   person chose to close (COMPONENTS.md, Destructive button rule). It takes the focus itself; Esc keeps
+ *   editing and gives the focus back to where it was, and a click outside does nothing while it asks.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, LoaderCircle, Share2, User, Users, X, type LucideIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { walkPages } from "../../api/paging";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
-import { Link } from "../../shell/router";
+import { Link, navigate } from "../../shell/router";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
-import { useT } from "../../i18n";
+import { i18n, useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/share.json";
 import { useMemberNames } from "../m06/catalogue";
@@ -99,9 +107,48 @@ export function ShareButton(props: Props) {
   );
 }
 
-export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): void }) {
+/** What the form says about itself, read when the person tries to close. */
+interface FormState {
+  dirty: boolean;
+  busy: boolean;
+}
+
+/** The question about unsaved changes: where the focus goes back if the person keeps editing, and what closing does. */
+interface Asking {
+  back: HTMLElement | "cancel" | null;
+  close(): void;
+}
+
+export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Props & { onClose(): void; opener?: RefObject<HTMLElement | null> }) {
   const t = useT();
   const client = useApi();
+  const form = useRef<FormState>({ dirty: false, busy: false });
+  // Where the focus goes back on close: the given opener (⋯, when opened from a page's menu, whose item is gone by
+  // then), else what held the focus when the dialog opened (Share). Radix gives it back only to a Dialog trigger,
+  // and this dialog is opened by state.
+  const [focused] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const backTo = useRef<Asking["back"]>(null);
+  // Keep editing: once the form is usable again, the focus goes back to what asked (Cancel, ×, the link) or
+  // to what held it when Esc was pressed or the person clicked outside.
+  useEffect(() => {
+    if (asking) return;
+    const back = backTo.current;
+    backTo.current = null;
+    if (back === "cancel") cancelRef.current?.focus();
+    else if (back?.isConnected) back.focus();
+  }, [asking]);
+  /** Close, unless there are unsaved changes: then ask first. While it saves or already asks, nothing happens. */
+  const tryClose = (back: Asking["back"] | Element, close: () => void = onClose) => {
+    if (asking || form.current.busy) return;
+    if (!form.current.dirty) return close();
+    setAsking({ back: back === "cancel" || back instanceof HTMLElement ? back : null, close });
+  };
+  const keepEditing = () => {
+    backTo.current = asking?.back ?? null;
+    setAsking(null);
+  };
   const access = useQuery({
     queryKey: accessKey(kind, id),
     retry: false,
@@ -116,10 +163,25 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
     },
   });
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open onOpenChange={(isOpen) => !isOpen && tryClose(document.activeElement)}>
       {/* A narrower inset on a phone: at 200 % text the default one leaves "Puede editar" no room in its
           select, which cannot wrap. */}
-      <DialogContent className="p-4 sm:p-6">
+      <DialogContent
+        className="p-4 sm:p-6"
+        closeDisabled={asking !== null}
+        onEscapeKeyDown={(event) => {
+          if (!asking) return;
+          event.preventDefault();
+          keepEditing();
+        }}
+        onInteractOutside={(event) => asking && event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          const opener = givenOpener?.current?.isConnected ? givenOpener.current : focused;
+          if (!opener?.isConnected) return;
+          event.preventDefault();
+          opener.focus();
+        }}
+      >
         <DialogTitle>{t("share.title", { name })}</DialogTitle>
         <DialogDescription>{t(kind === "agent" ? "share.body_agent" : "share.body_workflow")}</DialogDescription>
         {access.error ? (
@@ -132,7 +194,19 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
             </DialogFooter>
           </>
         ) : access.data ? (
-          <ShareForm kind={kind} id={id} access={access.data} onClose={onClose} />
+          <ShareForm
+            kind={kind}
+            id={id}
+            access={access.data}
+            onClose={onClose}
+            onState={(state) => {
+              form.current = state;
+            }}
+            tryClose={tryClose}
+            asking={asking}
+            onKeep={keepEditing}
+            cancelRef={cancelRef}
+          />
         ) : (
           // Loading (d-activity loading A): the spinner and the words in the activity tone, said politely.
           <p role="status" aria-busy="true" className="inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
@@ -150,7 +224,21 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
 type Row = { team_id: string; actions: readonly string[] } | { user_id: string; actions: readonly string[] };
 const rowKey = (r: Row) => ("team_id" in r ? `team:${r.team_id}` : `user:${r.user_id}`);
 
-function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string; access: Access; onClose(): void }) {
+const sameActions = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+interface ShareFormProps {
+  kind: ShareKind;
+  id: string;
+  access: Access;
+  onClose(): void;
+  onState(state: FormState): void;
+  tryClose(back: Asking["back"] | Element, close?: () => void): void;
+  asking: Asking | null;
+  onKeep(): void;
+  cancelRef: RefObject<HTMLButtonElement | null>;
+}
+
+function ShareForm({ kind, id, access, onClose, onState, tryClose, asking, onKeep, cancelRef }: ShareFormProps) {
   const t = useT();
   const me = useMe();
   const client = useApi();
@@ -174,10 +262,11 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
   });
   // Teams first, then people, each in the order they came; a share naming neither is dropped, as the
   // service allows no such share.
-  const [rows, setRows] = useState<Row[]>(() => [
+  const [start] = useState<Row[]>(() => [
     ...access.shares.flatMap((s): Row[] => (s.user_id == null && s.team_id ? [{ team_id: s.team_id, actions: s.actions }] : [])),
     ...access.shares.flatMap((s): Row[] => (s.user_id ? [{ user_id: s.user_id, actions: s.actions }] : [])),
   ]);
+  const [rows, setRows] = useState<Row[]>(start);
   const pickerId = useId();
   const [pick, setPick] = useState("");
   const [pickLevel, setPickLevel] = useState<Level>("use");
@@ -197,6 +286,21 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
     .filter(([userId]) => userId !== access.created_by && !rows.some((r) => "user_id" in r && r.user_id === userId))
     .sort(byName);
   const stillGone = gone.filter((g) => rows.some((r) => "team_id" in r && r.team_id === g.team_id));
+
+  // Unsaved: what differs from the list as it was read, not the clicks (a share removed and added back at the
+  // same level is no change), plus someone chosen in the picker and not added.
+  const before = new Map(start.map((r) => [rowKey(r), r]));
+  const added = rows.filter((r) => !before.has(rowKey(r)));
+  const changed = rows.filter((r) => {
+    const was = before.get(rowKey(r));
+    return was !== undefined && !sameActions(was.actions, r.actions);
+  });
+  const removed = start.filter((r) => !rows.some((now) => rowKey(now) === rowKey(r)));
+  const dirty = added.length + changed.length + removed.length > 0 || pick !== "";
+  useEffect(() => {
+    onState({ dirty, busy });
+  }, [onState, dirty, busy]);
+  const locked = busy || asking !== null;
 
   const add = () => {
     if (pick === "") return;
@@ -268,7 +372,8 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
                   name={who}
                   levelLabel={t("share.level_label", { name: who })}
                   removeLabel={t("share.remove", { name: who })}
-                  {...{ level, busy, levelWord }}
+                  {...{ level, levelWord }}
+                  busy={locked}
                   onLevel={(next) => setLevel(key, next)}
                   onRemove={() => remove(key)}
                 />
@@ -286,7 +391,8 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
                 noteDanger={isGone}
                 levelLabel={named ? t("share.level_label_team", { name: named }) : t("share.level_label", { name: team })}
                 removeLabel={named ? t("share.remove_team", { name: named }) : t("share.remove", { name: team })}
-                {...{ level, busy, levelWord }}
+                {...{ level, levelWord }}
+                busy={locked}
                 onLevel={(next) => setLevel(key, next)}
                 onRemove={() => remove(key)}
               />
@@ -302,7 +408,7 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
         <label htmlFor={pickerId} className="basis-full text-sm font-medium">
           {t("share.add_who")}
         </label>
-        <select id={pickerId} className={`${SELECT} basis-full`} value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
+        <select id={pickerId} className={`${SELECT} basis-full`} value={pick} disabled={locked} onChange={(e) => setPick(e.target.value)}>
           <option value="">{t("share.choose_who")}</option>
           {teamCandidates.length > 0 && (
             <optgroup label={t("share.group_teams")}>
@@ -323,13 +429,14 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
             </optgroup>
           )}
         </select>
-        <select aria-label={t("share.add_level")} className={SELECT} value={pickLevel} disabled={busy} onChange={(e) => setPickLevel(e.target.value as Level)}>
+        <select aria-label={t("share.add_level")} className={SELECT} value={pickLevel} disabled={locked} onChange={(e) => setPickLevel(e.target.value as Level)}>
           <option value="use">{levelWord("use")}</option>
           <option value="edit">{levelWord("edit")}</option>
         </select>
         <Button
           variant="secondary"
           size="sm"
+          disabled={asking !== null}
           disabledReason={busy ? t("ds.disabled.busy") : pick === "" ? t("share.pick_first") : undefined}
           onClick={add}
         >
@@ -338,12 +445,23 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
       </div>
       {teams.data?.size === 0 && (
         // No team to offer yet: say so, and point to where teams are made for whoever may make one.
-        <p className="pt-1 text-xs text-fg-muted" data-testid="share-no-teams">
+        <p className="pt-1 text-xs text-fg-muted" data-testid="share-no-teams" inert={asking !== null}>
           {t("share.no_teams")}
           {mayInvite(me.role) && (
             <>
               {" "}
-              <Link href="/settings/teams" onClick={onClose} className="hit-target font-medium text-accent underline underline-offset-4">
+              <Link
+                href="/settings/teams"
+                onClick={(event) => {
+                  // Leaving for Settings closes the dialog: with unsaved changes it asks first, and goes only on Discard.
+                  event.preventDefault();
+                  tryClose(event.currentTarget, () => {
+                    onClose();
+                    navigate("/settings/teams");
+                  });
+                }}
+                className="hit-target font-medium text-accent underline underline-offset-4"
+              >
                 {t("share.no_teams_link")}
               </Link>
             </>
@@ -360,15 +478,96 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
         </div>
       )}
       {error && <ApiErrorMessage error={error} />}
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
-          {t("ds.cancel")}
+      {asking ? (
+        <DiscardQuestion words={discardWords()} onKeep={onKeep} onDiscard={asking.close} />
+      ) : (
+        <DialogFooter>
+          <Button ref={cancelRef} variant="secondary" onClick={() => tryClose("cancel")} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
+            {t("ds.cancel")}
+          </Button>
+          <Button variant="primary" onClick={() => void save()} busy={busy} busyLabel={t("ds.busy.saving")}>
+            {t("share.save")}
+          </Button>
+        </DialogFooter>
+      )}
+    </>
+  );
+
+  /**
+   * What would be lost, in words: up to three changes by name, more as counts, then someone chosen and not
+   * added, then that none of it is saved.
+   */
+  function discardWords(): string {
+    const named = (r: Row) => ("team_id" in r ? teamName(r.team_id) : nameOf(r.user_id));
+    const phrase = (what: "added" | "changed" | "removed", r: Row) => {
+      const name = named(r);
+      if (!("team_id" in r)) return t(`share.discard.${what}`, { name });
+      return name ? t(`share.discard.${what}_team`, { name }) : t(`share.discard.${what}_unnamed`);
+    };
+    const count = added.length + changed.length + removed.length;
+    const parts =
+      count <= 3
+        ? [...added.map((r) => phrase("added", r)), ...changed.map((r) => phrase("changed", r)), ...removed.map((r) => phrase("removed", r))]
+        : [
+            ...(added.length > 0 ? [t("share.discard.count_added", { count: added.length })] : []),
+            ...(changed.length > 0 ? [t("share.discard.count_changed", { count: changed.length })] : []),
+            ...(removed.length > 0 ? [t("share.discard.count_removed", { count: removed.length })] : []),
+          ];
+    const sentences: string[] = [];
+    if (parts.length > 0) sentences.push(capital(t("share.discard.sentence", { list: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(parts) })));
+    if (pick !== "") {
+      const [what, pickedId] = [pick.slice(0, pick.indexOf(":")), pick.slice(pick.indexOf(":") + 1)];
+      sentences.push(
+        what === "team"
+          ? t("share.discard.picked_team", { name: teams.data?.get(pickedId) ?? "" })
+          : t("share.discard.picked", { name: nameOf(pickedId) }),
+      );
+    }
+    sentences.push(t("share.discard.unsaved"));
+    return sentences.join(" ");
+  }
+}
+
+/** A stable callback, so the question takes the focus once, when it appears, not on every render. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase(i18n.language) + text.slice(1);
+
+/**
+ * The question about unsaved changes, in the footer's place. It takes the focus itself, not a button (HIG
+ * Alerts: no default button; COMPONENTS.md, Destructive button rule, inline question); Discard changes is the
+ * normal primary because the person chose to close.
+ */
+function DiscardQuestion({ words, onKeep, onDiscard }: { words: string; onKeep(): void; onDiscard(): void }) {
+  const t = useT();
+  const ids = useId();
+  return (
+    <div
+      ref={focusOnMount}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby={`${ids}-q`}
+      aria-describedby={`${ids}-d`}
+      data-testid="share-discard"
+      // On the subtle ground with the neutral border; under `sm` only a rule above it, so at 200 % text on a phone
+      // the words and buttons keep the dialog's width (a box inside the dialog's inset left "Descartar" no room).
+      className="fb-enter grid gap-stack-sm rounded-lg border border-border bg-subtle p-inset-md text-sm outline-none focus-visible:focus-ring max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0"
+    >
+      <h3 id={`${ids}-q`} className="font-semibold text-fg">
+        {t("share.discard.title")}
+      </h3>
+      <p id={`${ids}-d`} className="wrap-break-word text-fg">
+        {words}
+      </p>
+      <DialogFooter className="pt-1">
+        <Button variant="secondary" onClick={onKeep}>
+          {t("share.discard.keep")}
         </Button>
-        <Button variant="primary" onClick={() => void save()} busy={busy} busyLabel={t("ds.busy.saving")}>
-          {t("share.save")}
+        <Button variant="primary" onClick={onDiscard}>
+          {t("share.discard.discard")}
         </Button>
       </DialogFooter>
-    </>
+    </div>
   );
 }
 

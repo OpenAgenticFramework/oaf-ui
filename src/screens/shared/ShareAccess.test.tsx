@@ -391,3 +391,174 @@ test("the teams are read again each time the dialog opens, so a team deleted mea
   const fresh = await within(again).findByRole("combobox", { name: "Add a person or a team" });
   await waitFor(() => expect(groupsOf(fresh)[0]).toEqual(["Teams", ["Ops"]]));
 });
+
+// Closing with unsaved changes asks first (oaf-ui#457): Cancel, Esc, ×, a click outside and the Create a team
+// link; with nothing unsaved they close at once.
+async function openWithBruno(role: FakeApi["me"]["role"] = "admin") {
+  const fake = seed(role);
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.access.shares.set(`agent:${agent.id}`, [{ user_id: "usr_bruno", actions: ["agent.read", "agent.run"] }]);
+  await renderSignedIn(fake, () => <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={fake.me.user_id} />);
+  const user = userEvent.setup();
+  const opener = await screen.findByRole("button", { name: "Share" });
+  await user.click(opener);
+  const dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  await within(dialog).findByRole("combobox", { name: "Access for Bruno" });
+  return { fake, agentId: agent.id, user, opener, dialog };
+}
+
+const question = (dialog: HTMLElement) => within(dialog).queryByRole("group", { name: "Discard your changes?" });
+
+test("with nothing changed, Cancel, Esc and × close at once, without asking", async () => {
+  for (const close of ["cancel", "esc", "x"] as const) {
+    const { user, dialog } = await openWithBruno();
+    if (close === "cancel") await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    if (close === "esc") await user.keyboard("{Escape}");
+    if (close === "x") await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+  }
+});
+
+test("Cancel with a person added asks; Keep editing keeps the change and the focus goes back to Cancel", async () => {
+  const { fake, agentId, user, dialog } = await openWithBruno();
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Nina");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  const asking = question(dialog)!;
+  expect(asking).toBeVisible();
+  expect(asking).toHaveAccessibleDescription("You added Nina. None of it is saved yet.");
+  // The question takes the focus itself, inside the dialog; no button is the default.
+  expect(asking).toHaveFocus();
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
+  expect(within(dialog).getByRole("combobox", { name: "Access for Nina" })).toBeDisabled();
+  expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
+  expect(within(asking).getByRole("button", { name: "Discard changes" })).toHaveClass("bg-accent");
+
+  await user.click(within(asking).getByRole("button", { name: "Keep editing" }));
+  expect(question(dialog)).toBeNull();
+  expect(within(dialog).getByRole("combobox", { name: "Access for Nina" })).toBeEnabled();
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus());
+  expect(fake.requestsTo(`/v1/access/agent/${agentId}`, "PUT")).toHaveLength(0);
+});
+
+test("Discard changes closes without saving and the focus returns to the opener", async () => {
+  const { fake, agentId, user, opener, dialog } = await openWithBruno();
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access for Bruno" }), "Can edit");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(question(dialog)).toHaveAccessibleDescription("You changed the access for Bruno. None of it is saved yet.");
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Discard changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(opener).toHaveFocus());
+  expect(fake.requestsTo(`/v1/access/agent/${agentId}`, "PUT")).toHaveLength(0);
+});
+
+test("Esc asks; Esc again keeps editing and gives the focus back to where it was", async () => {
+  const { user, dialog } = await openWithBruno();
+  const remove = within(dialog).getByRole("button", { name: "Remove Bruno" });
+  await user.click(remove);
+  const picker = within(dialog).getByRole("combobox", { name: "Add a person or a team" });
+  picker.focus();
+  await user.keyboard("{Escape}");
+  expect(question(dialog)).toHaveAccessibleDescription("You removed Bruno. None of it is saved yet.");
+  expect(question(dialog)).toHaveFocus();
+  // Tab stays in the question while it asks.
+  await user.tab();
+  expect(within(question(dialog)!).getByRole("button", { name: "Keep editing" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(question(dialog)).toBeNull();
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  await waitFor(() => expect(picker).toHaveFocus());
+});
+
+test("× asks, and Keep editing gives the focus back to ×", async () => {
+  const { user, dialog } = await openWithBruno();
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access for Bruno" }), "Can edit");
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(question(dialog)).toBeVisible();
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus());
+  // A click outside is checked in a real browser: e2e/share-discard.spec.ts.
+});
+
+test("a change undone is no change, and someone chosen in the picker but not added is one", async () => {
+  const { user, dialog } = await openWithBruno();
+  const bruno = within(dialog).getByRole("combobox", { name: "Access for Bruno" });
+  await user.selectOptions(bruno, "Can edit");
+  await user.selectOptions(bruno, "Can use");
+  await user.click(within(dialog).getByRole("button", { name: "Remove Bruno" }));
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Bruno");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Nina");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(question(dialog)).toHaveAccessibleDescription("You chose Nina in the list but did not press Add. None of it is saved yet.");
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Keep editing" }));
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Choose");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("up to three changes are named, more are counted, teams by their name", async () => {
+  const fake = seed("admin");
+  fake.access.teams.push({ team_id: "team_sales", name: "Sales" }, { team_id: "team_ops", name: "Ops" }, { team_id: "team_fin", name: "Finance" });
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.access.shares.set(`agent:${agent.id}`, [
+    { team_id: "team_sales", actions: ["agent.read", "agent.run"] },
+    { user_id: "usr_bruno", actions: ["agent.read", "agent.run"] },
+  ]);
+  await renderSignedIn(fake, () => <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={fake.me.user_id} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  const picker = await within(dialog).findByRole("combobox", { name: "Add a person or a team" });
+  await waitFor(() => expect(groupsOf(picker)[0]?.[0]).toBe("Teams"));
+  await user.selectOptions(picker, "Ops");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access for the Sales team" }), "Can edit");
+  await user.click(within(dialog).getByRole("button", { name: "Remove Bruno" }));
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(question(dialog)).toHaveAccessibleDescription(
+    "You added the Ops team, changed the access for the Sales team, and removed Bruno. None of it is saved yet.",
+  );
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Keep editing" }));
+  await user.selectOptions(picker, "Finance");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(question(dialog)).toHaveAccessibleDescription("You added 2, changed the access for 1, and removed 1. None of it is saved yet.");
+});
+
+test("Create a team with unsaved changes asks first, and goes to Settings only on Discard", async () => {
+  const { user, dialog } = await openWithBruno("admin");
+  const link = await within(dialog).findByRole("link", { name: "Create a team" });
+  await user.click(within(dialog).getByRole("button", { name: "Remove Bruno" }));
+  await user.click(link);
+  expect(question(dialog)).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(link).toHaveFocus());
+  await user.click(link);
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Discard changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/settings/teams");
+});
+
+test("en español, la pregunta nombra los cambios y ofrece Seguir editando y Descartar cambios", async () => {
+  const { user, dialog } = await openWithBruno();
+  try {
+    await i18n.changeLanguage("es");
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Agregar a una persona o un equipo" }), "Nina");
+    await user.click(within(dialog).getByRole("button", { name: "Agregar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Quitar a Bruno" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    const asking = within(dialog).getByRole("group", { name: "¿Descartar tus cambios?" });
+    expect(asking).toHaveAccessibleDescription("Agregaste a Nina y quitaste a Bruno. Nada de esto está guardado.");
+    expect(within(asking).getByRole("button", { name: "Seguir editando" })).toBeVisible();
+    await user.click(within(asking).getByRole("button", { name: "Descartar cambios" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});

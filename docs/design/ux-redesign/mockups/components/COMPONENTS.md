@@ -231,9 +231,18 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   (Publish leaves nothing to publish), it goes to the page's heading (`returnFocus`, `useFocusKeeper`),
   never to the body, and a focus the person moved meanwhile is left where it is.
 - Both: `.oaf-scrim` behind, `aria-modal="true"`, `aria-labelledby` → the title (`.oaf-h2`), focus
-  trapped, Esc closes, focus returns to the opener. Structure: `__header` (title + close
+  trapped, Esc closes (unless it holds unsaved changes: below), focus returns to the opener. Structure: `__header` (title + close
   `--ghost --icon`), `__body`, `__footer` (actions right-aligned, primary last; stacked on mobile with the
   primary on top).
+- **Unsaved changes** (oaf-ui#457; HIG `modality.md`: "if closing the view could result in the loss of
+  user-generated content, be sure to explain the situation and give people ways to resolve it"). A dialog
+  that holds changes until its Save asks before any way out loses them: Cancel, Esc, ×, a click outside, a
+  link that leaves. With nothing changed it closes at once. The question takes the footer's place in the same
+  dialog (one modal at a time, `modality.md`), on the subtle ground with the neutral border: a title ("Discard
+  your changes?"), one sentence naming what would be lost, then **Keep editing** and **Discard changes**, the
+  normal primary (the person chose to close; Destructive button rule). The question group takes the focus
+  (`tabIndex={-1}`); the rest of the dialog and × are inactive (`closeDisabled`); Esc keeps editing and the
+  focus goes back to where it was; a click outside does nothing while it asks. First use: Share.
 - Use `--static` for in-flow mockups.
 
 ## Toast · `.oaf-toast` in `.oaf-toast-region`

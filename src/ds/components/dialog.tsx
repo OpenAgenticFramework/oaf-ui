@@ -49,12 +49,15 @@ export function DialogContent({
   className,
   children,
   closable = true,
+  closeDisabled = false,
   onOpenAutoFocus,
   onKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   /** Whether × is shown. Off only while something sent cannot be taken back (a code being checked). */
   closable?: boolean;
+  /** × shown but inactive: while the dialog asks its own question, whose answers are the way out (oaf-ui#457). */
+  closeDisabled?: boolean;
 }) {
   const t = useT();
   // One column that may shrink below its content's widest line (`minmax(0, 1fr)`): an implicit track is
@@ -80,7 +83,11 @@ export function DialogContent({
       >
         {children}
         {closable && (
-          <DialogPrimitive.Close className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg" aria-label={t("ds.close")}>
+          <DialogPrimitive.Close
+            disabled={closeDisabled}
+            className="absolute top-3 right-3 inline-flex size-control-sm hit-target items-center justify-center rounded-sm text-fg-muted hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:text-fg-disabled"
+            aria-label={t("ds.close")}
+          >
             <X aria-hidden className="size-4" />
           </DialogPrimitive.Close>
         )}
