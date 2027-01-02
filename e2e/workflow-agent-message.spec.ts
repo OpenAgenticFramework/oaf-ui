@@ -27,6 +27,7 @@ const WORDS = {
   en: {
     list: "Workflows",
     viewAsList: "View as list",
+    diagram: "Diagram",
     openStep: "Open step summarize",
     problem: 'This agent step has no message yet. It comes from the connection that leads to it: map a field named "task" there.',
     open: "Open the connection from daily",
@@ -40,6 +41,7 @@ const WORDS = {
   es: {
     list: "Flujos de trabajo",
     viewAsList: "Ver como lista",
+    diagram: "Diagrama",
     openStep: "Abrir paso summarize",
     problem: 'Este paso de agente aún no tiene mensaje. Llega por la conexión que entra a él: asigna ahí un campo llamado "task".',
     open: "Abrir la conexión desde daily",
@@ -57,7 +59,7 @@ for (const lang of ["en", "es"] as const) {
 
   test(`${lang}: the step points to its connection, which adds the task field; back returns to the step`, async ({ page }) => {
     await openDigest(page, lang, w.list);
-    await page.getByRole("switch", { name: w.viewAsList }).check();
+    await page.getByRole("radio", { name: w.viewAsList }).check({ force: true });
     await page.getByRole("button", { name: w.openStep }).first().click();
     const step = page.getByTestId("edit-step");
     await expect(step.getByText(w.problem)).toBeVisible();
@@ -71,7 +73,7 @@ for (const lang of ["en", "es"] as const) {
     await settled(page);
     expect(await axe(page, '[data-testid="edit-connection"]')).toEqual([]);
     // Opened from the step, the connection is drawn selected on the canvas too (review of #435, F3).
-    await page.getByRole("switch", { name: w.viewAsList }).uncheck();
+    await page.getByRole("radio", { name: w.diagram }).check({ force: true });
     await expect(page.locator(".react-flow__edge.selected")).toHaveCount(1);
 
     await connection.getByRole("button", { name: w.add }).click();
@@ -114,7 +116,7 @@ for (const lang of ["en", "es"] as const) {
     await openDigest(page, lang, w.list);
     // The step is opened at the default size: at 200 % the sheet's head covers the list on this screen (a known,
     // separate limit of the phone sheet), and what is checked here is the panel's own buttons.
-    await page.getByRole("switch", { name: w.viewAsList }).check();
+    await page.getByRole("radio", { name: w.viewAsList }).check({ force: true });
     await page.getByRole("button", { name: w.openStep }).first().click();
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
     // Measured from the layout, not the screen: at this size the sheet's own head leaves the panel no visible

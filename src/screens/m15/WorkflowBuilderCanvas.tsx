@@ -95,6 +95,7 @@ import { modelFailureOf } from "./modelFailure";
 import { Placement } from "./placement";
 import { useRunPendingActions } from "./runPendingActions";
 import { WaitingForYou } from "./WaitingForYou";
+import { WorkflowViewAs } from "../m08/WorkflowViewAs";
 
 // The builders' words, the panel's, the workflow page's (its Edit tab and canvas) and this page's: all load
 // with the builder, not with the first page.
@@ -785,10 +786,7 @@ function BuilderCanvas({
   const tools = graph && kinds.data && (
     <>
       {canEdit && !heldByOther && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={busy !== null || (!editable && !freeToTake)} />}
-      <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-        <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-        {t("workflowCanvas.view_as_list")}
-      </label>
+      <WorkflowViewAs listView={listView} onListView={setListView} />
     </>
   );
 

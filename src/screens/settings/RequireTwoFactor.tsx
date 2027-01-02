@@ -16,6 +16,7 @@
  */
 import { useMe } from "../../api/react";
 import { asErrorBody } from "../../api/errors";
+import { SwitchRow } from "../../ds/components/switch";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Loading } from "../../ds/patterns/Loading";
@@ -46,18 +47,7 @@ export default function RequireTwoFactor() {
           {!policy.isError && <Loading />}
         </>
       ) : mayChange ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            role="switch"
-            data-testid="require-two-factor"
-            className="size-4 accent-accent"
-            checked={on}
-            disabled={busy}
-            onChange={(e) => void set(e.target.checked)}
-          />
-          {t("two_factor.workspace.toggle")}
-        </label>
+        <SwitchRow label={t("two_factor.workspace.toggle")} data-testid="require-two-factor" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
       ) : (
         <>
           <p className="text-sm text-fg">{t("two_factor.workspace.toggle")}</p>

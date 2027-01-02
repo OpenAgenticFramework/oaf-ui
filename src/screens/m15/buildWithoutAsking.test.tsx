@@ -13,6 +13,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 import AgentBuilder from "./AgentBuilder";
 import WorkflowBuilder from "./WorkflowBuilder";
 import { forgetUnstored } from "./assistant";
@@ -231,4 +232,18 @@ test("with the workspace setting off, the switch says nothing about it", async (
   await waitFor(() => expect(fake.requestsTo("/v1/assistant/settings", "GET").length).toBeGreaterThan(0));
   expect(screen.queryByTestId("build-switch-workspace-on")).toBeNull();
   expect(screen.queryByText(WORKSPACE_ON_EN)).toBeNull();
+});
+
+test("the switch is the shared row on its own line under Send, with no on or off words (oaf-ui#466)", async () => {
+  const fake = fakeAs("builder");
+  const conversation = fake.plantConversation({ mode: "build_agent" });
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} />);
+  const toggle = await screen.findByTestId("build-switch");
+  expectSharedSwitchRow(toggle, "Build and publish without asking");
+  // A row of its own: the full width of the composer's wrapping row, after Send.
+  expect(toggle.closest(".oaf-switch-row")!.parentElement).toHaveClass("basis-full");
+  expect(screen.queryByText("(off)")).toBeNull();
+  await userEvent.setup().click(toggle);
+  await waitFor(() => expect(screen.getByTestId("build-switch")).toBeChecked());
+  expect(screen.queryByText("(on)")).toBeNull();
 });

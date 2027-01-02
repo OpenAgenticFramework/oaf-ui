@@ -9,6 +9,7 @@
  *   oaf/control-target      a standalone button or link has a 44 px target (TOKENS.md "Sizes")
  *   oaf/no-raw-font-family  components use the family tokens, never a font name (TOKENS.md "Display face")
  *   oaf/no-colour-borders   no border, outline, ring or side stripe in a colour (TOKENS.md "No coloured borders")
+ *   oaf/no-raw-switch       a screen draws a switch only through the design system's Switch (COMPONENTS.md "Switch")
  */
 
 import { readFileSync } from "node:fs";
@@ -506,6 +507,34 @@ const noColourBorders = {
   },
 };
 
+/** The one file that may write `role="switch"` (the shared Switch and SwitchRow, oaf-ui#466). */
+const SWITCH_FILE = "src/ds/components/switch.tsx";
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noRawSwitch = {
+  meta: {
+    type: "problem",
+    docs: { description: "A switch is the design system's Switch or SwitchRow, never a checkbox given role=switch" },
+    messages: { raw: 'role="switch" outside src/ds/components/switch.tsx: use Switch or SwitchRow from "ds/components/switch".' },
+    schema: [],
+  },
+  create(context) {
+    if (context.filename.replace(/\\/g, "/").endsWith(SWITCH_FILE)) return {};
+    const isSwitch = (value) =>
+      value && ((value.type === "Literal" && value.value === "switch") || (value.type === "JSXExpressionContainer" && isStringLiteral(value.expression) && literalText(value.expression) === "switch"));
+    return {
+      JSXAttribute(node) {
+        if (node.name.type === "JSXIdentifier" && node.name.name === "role" && isSwitch(node.value)) context.report({ node, messageId: "raw" });
+      },
+      // `role: "switch"` spread into an element, or handed to createElement.
+      Property(node) {
+        const key = node.key.type === "Identifier" ? node.key.name : node.key.type === "Literal" ? node.key.value : null;
+        if (key === "role" && isStringLiteral(node.value) && literalText(node.value) === "switch") context.report({ node, messageId: "raw" });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "oaf" },
   rules: {
@@ -515,5 +544,6 @@ export default {
     "control-target": controlTarget,
     "no-raw-font-family": noRawFontFamily,
     "no-colour-borders": noColourBorders,
+    "no-raw-switch": noRawSwitch,
   },
 };

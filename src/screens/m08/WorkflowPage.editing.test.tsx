@@ -48,7 +48,7 @@ async function addStep(user: User, kind: string) {
 }
 /** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
 async function asList(user: User, name: string) {
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(screen.getByRole("radio", { name: "View as list" }));
   return screen.findByRole("region", { name: `Outline of ${name}` });
 }
 /** The head's line for somebody else's lock, once their name is known. */
@@ -347,7 +347,7 @@ test("the list view starts off, viewing and editing, and a step opens from the d
   fake.workflows.publishAsSomebody(wf.id);
   const { container } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   await heading("Intake");
-  const toggle = () => screen.getByRole("switch", { name: "View as list" });
+  const toggle = () => screen.getByRole("radio", { name: "View as list" });
   expect(toggle()).not.toBeChecked();
   expect(screen.queryByRole("region", { name: "Outline of Intake" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Open step start" })).toBeNull();

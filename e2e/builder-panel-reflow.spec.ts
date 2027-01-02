@@ -4,7 +4,7 @@
 /**
  * The builder panel reflows at 200 % text on a phone, at 320 and 390 px (oaf-ui#467, WCAG 1.4.10): in the agent
  * and the workflow builder, in English and Spanish, the lines under the message box (the "build and publish without asking"
- * switch with its state, and the Enter hint) wrap inside the panel, so the panel never scrolls sideways and
+ * switch row, and the Enter hint) wrap inside the panel, so the panel never scrolls sideways and
  * the chat stays whole. At 390 px with Spanish at 200 % both lines ran about 80 px past a 326 px panel.
  *
  * jsdom draws no layout, so this is measured here, against `FakeApi` through the development harness.
@@ -12,6 +12,8 @@
 import { expect, test, type Page } from "./fixtures";
 
 const HARNESS = "/ds-gallery.html";
+/** The shared switch row the switch sits in (SwitchRow, oaf-ui#466): its words and the switch. */
+const ROW = "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' oaf-switch-row ')][1]";
 /** A phone, and the narrowest width reflow is measured at (WCAG 1.4.10: 320 CSS px). */
 const WIDTHS = [320, 390] as const;
 
@@ -77,7 +79,7 @@ for (const kind of ["agent", "workflow"] as const) {
         await panel.getByRole("button", { name: WORDS[lang].open }).click();
         await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
         const view = panel.locator(".oaf-panel-view:not([hidden])");
-        const lines = [panel.getByTestId("build-switch").locator("xpath=ancestor::label[1]"), panel.locator("[data-composer] .text-caption")];
+        const lines = [panel.getByTestId("build-switch").locator(ROW), panel.locator("[data-composer] .text-caption")];
         for (const line of lines) await expect(line).toBeVisible();
 
         // The switch row and the hint end inside the panel's view.
@@ -117,7 +119,7 @@ for (const lang of ["en", "es"] as const) {
       const toggle = page.getByTestId("yolo-toggle");
       await expect(toggle).toBeVisible({ timeout: 15_000 });
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-      const [row, section] = [toggle.locator("xpath=ancestor::label[1]"), toggle.locator("xpath=ancestor::section[1]")];
+      const [row, section] = [toggle.locator(ROW), toggle.locator("xpath=ancestor::section[1]")];
       const [box, room] = [(await row.boundingBox())!, (await section.boundingBox())!];
       expect(box.x + box.width, "the switch row ends inside its section").toBeLessThanOrEqual(room.x + room.width + 0.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "the page scrolls sideways").toBeLessThanOrEqual(0);

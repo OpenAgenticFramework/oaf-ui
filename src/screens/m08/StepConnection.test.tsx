@@ -283,7 +283,7 @@ test("an unseen id survives a save of another setting", async () => {
   const { fake } = seeded();
   const wf = await editor(fake);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(screen.getByRole("radio", { name: "View as list" }));
   await user.click(await screen.findByRole("button", { name: "Open step fetch" }));
   const node = within(within(await screen.findByTestId("edit-step")).getByTestId("node-panel"));
   await waitFor(() => expect(options(node.getByLabelText<HTMLSelectElement>("Connection"))).toContain("A connection you cannot see"));

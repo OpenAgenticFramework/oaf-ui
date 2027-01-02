@@ -36,7 +36,11 @@ const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent?.trim
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name }, { timeout: 5_000 });
 /** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
 async function asList(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  // Diagram | List, a segmented choice on the toolbar, not a switch (oaf-ui#466).
+  const showAs = screen.getByRole("radiogroup", { name: "Show the workflow as" });
+  expect(within(showAs).getByRole("radio", { name: "Diagram" })).toBeChecked();
+  expect(screen.queryByRole("switch")).toBeNull();
+  await user.click(within(showAs).getByRole("radio", { name: "View as list" }));
   return screen.findByRole("region", { name: `Outline of ${name}` });
 }
 

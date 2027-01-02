@@ -5,6 +5,7 @@
 import { renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 import { FakeApi } from "../../api/fake";
 import { FAKE_NEWSLETTER } from "../../api/fake.starters";
 import { FLOW_HOST } from "../../ds/patterns/flowTrioSlugs";
@@ -455,4 +456,10 @@ test("only a template that can send without asking says it can ask for approval,
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
   expect(within(card).getByText("Workflow · can ask for approval")).toBeVisible();
+});
+
+test("a yes or no field is the shared switch row, its help under the words (oaf-ui#466)", async () => {
+  await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
+  const field = await screen.findByRole("switch", { name: "Send without asking me" });
+  expectSharedSwitchRow(field, "Send without asking me");
 });

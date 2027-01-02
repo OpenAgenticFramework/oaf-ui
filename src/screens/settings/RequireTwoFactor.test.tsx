@@ -8,6 +8,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { queryClientOf, renderSignedIn } from "../harness";
@@ -126,4 +127,10 @@ test("a value read earlier is not shown as current when the next read fails", as
 
   expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
   expect(screen.queryByText("Not required")).toBeNull();
+});
+
+test("an owner's toggle is the shared switch row (oaf-ui#466)", async () => {
+  await renderSignedIn(asRole("owner"), () => <Settings path="/settings/security" />);
+  const toggle = await screen.findByTestId("require-two-factor");
+  expectSharedSwitchRow(toggle, "Require two-factor for all members");
 });

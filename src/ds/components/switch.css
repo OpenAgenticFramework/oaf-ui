@@ -15,8 +15,11 @@
 }
 .oaf-switch__input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .oaf-switch__input:disabled { cursor: progress; }
+/* The track and knob are drawing only: a click on them lands on the input under them (as a test's click does), never on
+   a span that swallows it. */
 .oaf-switch__track {
   position: relative;
+  pointer-events: none;
   width: calc(var(--oaf-size-icon-md) * 2);
   height: calc(var(--oaf-size-icon-md) + 4px);
   border-radius: var(--oaf-radius-pill);
@@ -59,4 +62,37 @@
   .oaf-switch__input:checked + .oaf-switch__track { background: Highlight; border-color: CanvasText; }
   .oaf-switch__input:checked + .oaf-switch__track .oaf-switch__knob { background: HighlightText; }
   .oaf-switch__input:focus-visible + .oaf-switch__track { outline-color: Highlight; }
+}
+
+/*
+ * Switch row (SwitchRow, COMPONENTS.md "Switch row"; oaf-ui#466): the words at the start, the switch at the row's end,
+ * the hint under the words. Capped at a readable width so the switch stays near its words at 1440 px; the words wrap
+ * (and break a long word) so the row never pushes its box wider at 200 % text.
+ */
+.oaf-switch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--oaf-space-inline-md);
+  align-items: center;
+  max-width: 40rem;
+}
+.oaf-switch-row__text {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  padding-block: var(--oaf-space-inline-xs);
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  color: var(--oaf-color-fg);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.oaf-switch-row > .oaf-switch { grid-column: 2; grid-row: 1; }
+.oaf-switch-row__hint {
+  grid-column: 1;
+  min-width: 0;
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  color: var(--oaf-color-fg-muted);
+  overflow-wrap: anywhere;
 }

@@ -137,7 +137,7 @@ test("Edit › Triggers is the one place to switch triggers: the webhook row lin
   await expect(page.getByTestId("paused-badge")).toHaveText("Paused");
   await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
   // The step on the canvas carries the flag (the list view is off on the canvas).
-  await page.getByRole("switch", { name: "View as list" }).uncheck();
+  await page.getByRole("radio", { name: "Diagram" }).check({ force: true });
   const flag = page.locator('.react-flow__node[data-id="intake"] [data-testid="trigger-flag"]');
   await expect(flag).toHaveAttribute("data-state", "paused");
   await expect(flag).toContainText("Paused");
