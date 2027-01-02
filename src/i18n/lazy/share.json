@@ -9,12 +9,17 @@
       "nobody": "It is not shared with anyone yet.",
       "a_member": "A member",
       "a_team": "A team",
-      "team": "{name} (team)",
+      "team_word": "Team",
+      "team_gone": "Team, deleted",
       "level_label": "Access for {name}",
+      "level_label_team": "Access for the {name} team",
       "remove": "Remove {name}",
-      "add_person": "Add a person",
-      "choose_person": "Choose a person",
-      "add_level": "Access for the new person",
+      "remove_team": "Remove the {name} team",
+      "add_who": "Add a person or a team",
+      "choose_who": "Choose",
+      "group_teams": "Teams",
+      "group_people": "People",
+      "add_level": "Access to give",
       "add": "Add",
       "save": "Save",
       "loading": "Loading who can see it",
@@ -24,7 +29,11 @@
         "edit": "Can edit",
         "other": "Other access"
       },
-      "pick_first": "Choose a person first."
+      "pick_first": "Choose a person or a team first.",
+      "no_teams": "There are no teams in this workspace yet.",
+      "no_teams_link": "Create a team",
+      "team_gone_named": "The {name} team was deleted while this was open. Remove it and save again.",
+      "team_gone_some": "A team in the list was deleted while this was open. Remove the one marked deleted and save again."
     }
   },
   "es": {
@@ -37,12 +46,17 @@
       "nobody": "Todavía no se comparte con nadie.",
       "a_member": "Un miembro",
       "a_team": "Un equipo",
-      "team": "{name} (equipo)",
+      "team_word": "Equipo",
+      "team_gone": "Equipo, eliminado",
       "level_label": "Acceso de {name}",
+      "level_label_team": "Acceso del equipo {name}",
       "remove": "Quitar a {name}",
-      "add_person": "Agregar a una persona",
-      "choose_person": "Elige una persona",
-      "add_level": "Acceso de la nueva persona",
+      "remove_team": "Quitar al equipo {name}",
+      "add_who": "Agregar a una persona o un equipo",
+      "choose_who": "Elegir",
+      "group_teams": "Equipos",
+      "group_people": "Personas",
+      "add_level": "Acceso de quien agregas",
       "add": "Agregar",
       "save": "Guardar",
       "loading": "Cargando quién puede verlo",
@@ -52,7 +66,11 @@
         "edit": "Puede editar",
         "other": "Otro acceso"
       },
-      "pick_first": "Primero elige a una persona."
+      "pick_first": "Primero elige a una persona o un equipo.",
+      "no_teams": "Todavía no hay equipos en este espacio de trabajo.",
+      "no_teams_link": "Crear un equipo",
+      "team_gone_named": "El equipo {name} se eliminó mientras esto estaba abierto. Quítalo y guarda otra vez.",
+      "team_gone_some": "Un equipo de la lista se eliminó mientras esto estaba abierto. Quita el marcado como eliminado y guarda otra vez."
     }
   }
 }

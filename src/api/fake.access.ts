@@ -12,6 +12,7 @@
  * - Each share names a team or a person, never both, and at least one action (`request.validation`).
  * - Each action must be one the kind declares shareable (`auth.action_not_shareable`): the lists
  *   below are the `ActionSpec`s with `shareable=True` in M06 and M08.
+ * - A team that is not in the workspace (deleted meanwhile) is `auth.team_not_found`.
  * - An empty list keeps it to its creator.
  */
 import type { components } from "./schema";
@@ -68,6 +69,7 @@ export class FakeAccess {
         if (!named(team) || !named(user) || (team === null) === (user === null) || !Array.isArray(share.actions) || share.actions.length === 0)
           return this.host.error(422, "request.validation", { field: "shares" });
         if (share.actions.some((a) => !SHAREABLE_ACTIONS[kind].includes(a))) return this.host.error(400, "auth.action_not_shareable");
+        if (team !== null && !this.teams.some((t) => t.team_id === team)) return this.host.error(404, "auth.team_not_found");
         kept.push(team === null ? { user_id: user, actions: [...share.actions] } : { team_id: team, actions: [...share.actions] });
       }
       this.shares.set(key, kept);
