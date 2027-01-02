@@ -35,12 +35,13 @@ import { ImageUp, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
-import { uploadFile } from "../../api/upload";
+import { uploadFile, type ReservedUpload } from "../../api/upload";
 import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { FieldError } from "../../ds/components/form";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { UploadRetry } from "../shared/UploadRetry";
 import { ActivitySpinner } from "./ActivityLine";
 import { ROBOT_GRID, RobotRow, SaidAloud, type RobotMove } from "./RobotChoice";
 import { forgetLast, rememberLeft, useRemembered, useRobotSeeds, type RobotSaid } from "./robotSeeds";
@@ -86,6 +87,8 @@ export function AgentAvatar({
   const [pickerKey, setPickerKey] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  /** A picture reserved under the agent whose bytes did not arrive: Try again carries on with it (oaf-ui#62). */
+  const [reserved, setReserved] = useState<ReservedUpload | null>(null);
   const [move, setMove] = useState<RobotMove>(null);
   const [said, setSaid] = useState<RobotSaid | null>(null);
   const say = (next: Omit<RobotSaid, "n">) => setSaid((held) => ({ ...next, n: (held?.n ?? 0) + 1 }));
@@ -113,14 +116,18 @@ export function AgentAvatar({
     setBusy(true);
     say({ text: t("agents.profile.avatar_uploading") });
     try {
-      const stored = await uploadFile(client, { kind: "agent", id: agentId }, file);
+      const stored = await uploadFile(client, { kind: "agent", id: agentId }, file, { resume: reserved, onReserved: setReserved });
+      setReserved(null);
       setPicked(file.name);
       setRemoved(false);
       refocus.current = true;
       say({ text: t("agents.profile.avatar_chosen", { name: file.name }) });
       onChange(stored.id);
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const refused = asErrorBody(thrown);
+      // A reservation the service no longer holds cannot be carried on: the next pick reserves anew.
+      if (refused.error.code === "file.not_found") setReserved(null);
+      setError(refused);
     } finally {
       setBusy(false);
     }
@@ -263,6 +270,18 @@ export function AgentAvatar({
         </FieldError>
       )}
       {error && <ApiErrorMessage error={error} />}
+      {/* The picture stopped half way: carry on with the same file, or drop its reservation (oaf-ui#62). */}
+      {error && editable && reserved !== null && (
+        <UploadRetry
+          reserved={reserved}
+          busy={busy}
+          onRetry={() => void choose(reserved.file)}
+          onDiscarded={() => {
+            setReserved(null);
+            setError(null);
+          }}
+        />
+      )}
     </div>
   );
 }

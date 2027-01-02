@@ -6,7 +6,7 @@ import createClient from "openapi-fetch";
 import type { ApiClient } from "./client";
 import { FakeApi } from "./fake";
 import type { paths } from "./paths";
-import { uploadFile } from "./upload";
+import { uploadFile, type ReservedUpload } from "./upload";
 
 /** The generated client over the fake, signed in with a token the fake minted. */
 function client(fake: FakeApi): ApiClient {
@@ -52,4 +52,48 @@ test("an_answer_that_is_not_this_files_upload_link_is_not_followed", async () =>
     error: { code: "file.link_invalid" },
   });
   expect(fake.requests.some((r) => r.method === "PUT")).toBe(false);
+});
+
+test("a_stopped_upload_is_carried_on_with_a_fresh_link_for_the_same_reservation", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Bot");
+  const file = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+  let reserved: ReservedUpload | null = null;
+  await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { onReserved: (r) => (reserved = r) })).rejects.toBeTruthy();
+  expect(reserved!.meta.id).toBe("fil_1");
+  expect(reserved!.file).toBe(file);
+
+  const stored = await uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { resume: reserved });
+  expect(stored).toMatchObject({ id: "fil_1", state: "stored" });
+  // One reservation, and the retry's link came from createUploadLink.
+  expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/files/fil_1/upload-link", "POST")).toHaveLength(1);
+});
+
+test("a_reservation_of_another_picked_file_is_not_carried_on", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Bot");
+  const first = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+  let reserved: ReservedUpload | null = null;
+  await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, first, { onReserved: (r) => (reserved = r) })).rejects.toBeTruthy();
+  const stored = await uploadFile(client(fake), { kind: "agent", id: agent.id }, new File(["%PDF"], "b.pdf", { type: "application/pdf" }), { resume: reserved });
+  expect(stored.id).toBe("fil_2");
+  expect(fake.requestsTo("/v1/files/fil_1/upload-link", "POST")).toHaveLength(0);
+});
+
+test("bytes_that_arrived_after_all_answer_the_stored_file_on_retry", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Bot");
+  const file = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
+  let reserved: ReservedUpload | null = null;
+  // The answer was lost, but the bytes were stored.
+  fake.on("PUT", "/v1/files/fil_1/content", () => {
+    fake.files.get("fil_1")!.state = "stored";
+    return new Response(JSON.stringify({ error: { code: "service.unavailable", message: "x", message_key: "errors.service.unavailable", details: {}, request_id: "r" } }), { status: 503, headers: { "content-type": "application/json" } });
+  });
+  await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { onReserved: (r) => (reserved = r) })).rejects.toBeTruthy();
+  const stored = await uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { resume: reserved });
+  expect(stored).toMatchObject({ id: "fil_1", state: "stored" });
 });

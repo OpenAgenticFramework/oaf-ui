@@ -204,6 +204,43 @@ test("an_upload_that_did_not_store_is_never_added_as_a_source", async () => {
   expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")).toHaveLength(0);
 });
 
+test("a_stopped_upload_is_tried_again_with_the_same_reservation_and_added", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  const agent = await openDraft(fake);
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+
+  await user.click(section().getByRole("radio", { name: "File" }));
+  await user.upload(section().getByLabelText("File to upload"), new File(["%PDF"], "a.pdf", { type: "application/pdf" }));
+  await user.click(section().getByRole("button", { name: "Add" }));
+  const retry = await section().findByTestId("upload-retry");
+  expect(retry).toHaveTextContent("a.pdf did not finish uploading. Try again carries on with the same file.");
+
+  await user.click(within(retry).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")).toHaveLength(1));
+  // One reservation: the retry asked for a fresh link for it (createUploadLink), not for a second file.
+  expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/files/fil_1/upload-link", "POST")).toHaveLength(1);
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")[0].body).toMatchObject({ file_id: "fil_1" });
+  expect(section().queryByTestId("upload-retry")).toBeNull();
+});
+
+test("discard_deletes_a_stopped_upload_so_nothing_is_left_pending", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  await openDraft(fake);
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+
+  await user.click(section().getByRole("radio", { name: "File" }));
+  await user.upload(section().getByLabelText("File to upload"), new File(["%PDF"], "a.pdf", { type: "application/pdf" }));
+  await user.click(section().getByRole("button", { name: "Add" }));
+  await user.click(within(await section().findByTestId("upload-retry")).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(section().queryByTestId("upload-retry")).toBeNull());
+  expect(fake.requestsTo("/v1/files/fil_1", "DELETE")).toHaveLength(1);
+  expect(fake.files.get("fil_1")!.state).toBe("tombstoned");
+  expect(section().queryByRole("alert")).toBeNull();
+});
+
 test("a_file_that_is_not_a_document_or_spreadsheet_is_not_sent", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup({ applyAccept: false });

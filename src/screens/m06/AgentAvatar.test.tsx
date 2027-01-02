@@ -185,3 +185,19 @@ test("focus stays on the equivalent picture action, and the removal is said besi
   const said = [screen.getByTestId("robot-said-a"), screen.getByTestId("robot-said-b")].map((el) => el.textContent);
   expect(said).toContain("Picture removed. Its robot is back.");
 }, 20_000);
+
+test("a picture that stopped half way is tried again on the same reservation (oaf-ui#62)", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Email replies");
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Field agentId={agent.id} seed={agent.id} />);
+  await user.upload(screen.getByTestId("agent-picture-input"), new File(["png"], "face.png", { type: "image/png" }));
+  const retry = await screen.findByTestId("upload-retry");
+  expect(retry).toHaveTextContent("face.png did not finish uploading.");
+  await user.click(within(retry).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByTestId("upload-retry")).toBeNull());
+  expect(fake.files.get("fil_1")!.state).toBe("stored");
+  expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/files/fil_1/upload-link", "POST")).toHaveLength(1);
+});

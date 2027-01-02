@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import { uploadFile } from "../../api/upload";
+import { uploadFile, type ReservedUpload } from "../../api/upload";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
@@ -40,6 +40,7 @@ import { Disclosure } from "../../ds/patterns/Disclosure";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentKnowledge.json";
+import { UploadRetry } from "../shared/UploadRetry";
 import { ActivityLine } from "./ActivityLine";
 import type { Agent } from "./agents";
 
@@ -372,6 +373,8 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  /** A file reserved under the agent whose bytes did not arrive: Try again carries on with it (oaf-ui#62). */
+  const [reserved, setReserved] = useState<ReservedUpload | null>(null);
 
   const urlValid = /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(url.trim());
   // The browser's type when it gives one; when it gives none (common for .docx and .ods on some
@@ -397,8 +400,15 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
       if (kind === "file") {
         // Uploaded under this agent, then named by the id the upload answered with — never an id from
         // anywhere else.
-        const stored = await uploadFile(client, { kind: "agent", id: agentId }, file!);
-        source = { file_id: stored.id, name: label, language };
+        try {
+          const stored = await uploadFile(client, { kind: "agent", id: agentId }, file!, { resume: reserved, onReserved: setReserved });
+          setReserved(null);
+          source = { file_id: stored.id, name: label, language };
+        } catch (refused) {
+          // A reservation the service no longer holds cannot be carried on: the next Add reserves anew.
+          if (asErrorBody(refused).error.code === "file.not_found") setReserved(null);
+          throw refused;
+        }
       } else if (kind === "url") source = { url: url.trim(), name: label, language };
       else source = { text, name: label, language };
       const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/knowledge/sources", {
@@ -492,6 +502,18 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
         </Field>
       </div>
       {error && <ApiErrorMessage error={error} />}
+      {/* The upload stopped half way: carry on with the same file, or drop its reservation. */}
+      {error && kind === "file" && reserved !== null && reserved.file === file && (
+        <UploadRetry
+          reserved={reserved}
+          busy={busy}
+          retrySubmits
+          onDiscarded={() => {
+            setReserved(null);
+            setError(null);
+          }}
+        />
+      )}
       <Button type="submit" className="w-fit" busy={busy} busyLabel={t(kind === "file" ? "ds.busy.importing" : "ds.busy.saving")}>
         <Plus aria-hidden />
         {t("agents.knowledge.add")}
