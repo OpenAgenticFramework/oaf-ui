@@ -91,8 +91,8 @@ test("an id is called an ID, and the assistant's own actions are counted as acti
   expect(translate("en", "assistant.chat.steps", { count: 3 })).toBe("3 actions");
   expect(translate("es", "assistant.chat.steps", { count: 1 })).toBe("1 acción");
   expect(translate("es", "assistant.chat.steps", { count: 3 })).toBe("3 acciones");
-  expect(translate("en", "assistant.chat.steps_show_label", { count: 3 })).toBe("Show the 3 actions in the log");
-  expect(translate("es", "assistant.chat.steps_show_label", { count: 3 })).toBe("Ver las 3 acciones en el registro");
+  expect(translate("en", "assistant.chat.steps_show_label", { count: 3 })).toBe("Show in the log the 3 actions behind this reply");
+  expect(translate("es", "assistant.chat.steps_show_label", { count: 3 })).toBe("Ver en el registro las 3 acciones de esta respuesta");
   const canvas = Object.values(lazy).map((m) => m.default).find((c) => "builder_canvas" in c.en);
   const words = (lang: "en" | "es", key: string) => flatten(canvas![lang] as Record<string, unknown>)[key];
   expect(words("en", "builder_canvas.steps_other")).toBe("{count} actions");
