@@ -3,7 +3,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
 import { Form } from "./form";
@@ -12,11 +12,11 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-/** What Radix would focus first on open: the first enabled, tabbable control that is not a link. */
+/** The enabled, tabbable controls Radix moves between (links left out, as Radix does for the first focus). */
 const TABBABLE = "button, input, select, textarea, [tabindex]";
 
-function firstControl(content: HTMLElement): HTMLElement | undefined {
-  return [...content.querySelectorAll<HTMLElement>(TABBABLE)].find((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest("[hidden]") === null);
+function controlsOf(content: HTMLElement): HTMLElement[] {
+  return [...content.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest("[hidden]") === null);
 }
 
 /**
@@ -25,10 +25,22 @@ function firstControl(content: HTMLElement): HTMLElement | undefined {
  * itself, not to its first button: the title and description are read, and Tab reaches Cancel, then the confirm.
  * A dialog with a field or its own `autoFocus` keeps Radix's rule (the first field), and `onOpenAutoFocus` still wins.
  */
+/**
+ * Shift+Tab while the dialog itself holds the focus goes to its last control, as Radix's trap does from the first
+ * control: without it the focus would leave and be pulled straight back, so the key seemed to do nothing.
+ */
+function wrapBackFromDialog(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || event.target !== event.currentTarget) return;
+  const last = controlsOf(event.currentTarget).at(-1);
+  if (!last) return;
+  event.preventDefault();
+  last.focus();
+}
+
 function focusDialogNotFooter(event: Event) {
   const content = event.currentTarget;
   if (!(content instanceof HTMLElement)) return;
-  if (firstControl(content)?.closest("[data-dialog-footer]") == null) return;
+  if (controlsOf(content)[0]?.closest("[data-dialog-footer]") == null) return;
   event.preventDefault();
   content.focus();
 }
@@ -38,6 +50,7 @@ export function DialogContent({
   children,
   closable = true,
   onOpenAutoFocus,
+  onKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   /** Whether × is shown. Off only while something sent cannot be taken back (a code being checked). */
@@ -58,6 +71,10 @@ export function DialogContent({
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event);
           if (!event.defaultPrevented) focusDialogNotFooter(event);
+        }}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (!event.defaultPrevented) wrapBackFromDialog(event);
         }}
         {...props}
       >

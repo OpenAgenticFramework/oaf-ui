@@ -79,7 +79,9 @@ test("Turn off asks in place, Cancel keeps it on, and Turn off sends null (oaf-u
   const question = within(group).getByRole("group", { name: "Turn off inbound email?" });
   expect(question).toHaveTextContent("Email triggers will stop starting runs: mail to their addresses at in.mail.acme.example is refused.");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(within(question).getByRole("button", { name: "Turn off inbound email" })).toHaveFocus();
+  // The question itself has the focus, not Cancel and not the confirm (oaf-ui#437).
+  expect(question).toHaveFocus();
+  expect(within(question).getByRole("button", { name: "Turn off inbound email" })).not.toHaveFocus();
   await user.click(within(question).getByRole("button", { name: "Cancel" }));
   expect(fake.requestsTo("/v1/operator/inbound-email", "PUT")).toHaveLength(0);
   // Cancel returns the keyboard to the button that opened the question (review P1-1).

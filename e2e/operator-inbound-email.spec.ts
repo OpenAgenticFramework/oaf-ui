@@ -36,7 +36,8 @@ test("inbound email is turned on with a domain and off after a question in place
 
   await group.getByRole("button", { name: "Turn off inbound email" }).click();
   const question = group.getByRole("group", { name: "Turn off inbound email?" });
-  await expect(question.getByRole("button", { name: "Turn off inbound email" })).toBeFocused();
+  // The question has the focus, never Cancel or the confirm (oaf-ui#437).
+  await expect(question).toBeFocused();
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(group.getByRole("button", { name: "Turn off inbound email" })).toBeFocused();
   await page.keyboard.press("Enter");

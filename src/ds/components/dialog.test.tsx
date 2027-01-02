@@ -2,6 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { I18nextProvider } from "react-i18next";
 import { expect, test } from "vitest";
@@ -55,4 +56,16 @@ test("a plain confirmation opens with focus on the dialog itself, not on Cancel 
 test("a dialog with a field before its footer still opens on the field", async () => {
   render(<Confirm field />);
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Type the name" })).toHaveFocus());
+});
+
+test("Shift+Tab from the dialog itself goes to its last control, Tab to Cancel", async () => {
+  render(<Confirm />);
+  const dialog = screen.getByRole("dialog", { name: "Delete this note?" });
+  await waitFor(() => expect(dialog).toHaveFocus());
+  const user = userEvent.setup();
+  await user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  dialog.focus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
 });

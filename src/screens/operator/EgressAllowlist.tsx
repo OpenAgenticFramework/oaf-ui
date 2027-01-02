@@ -57,6 +57,8 @@ import { OperatorFrame } from "./OperatorFrame";
 
 addCatalogue(words);
 
+/** The inline question takes the focus as it opens: its words are read first, and no button is the default (oaf-ui#437, COMPONENTS.md "Destructive button rule"). */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 const WORKSPACES_KEY = ["operator", "egress-allowlist", "workspaces"] as const;
 const MORE_KINDS = OFFERED_ROUTE_KINDS.filter((k) => !COMMON_ROUTE_KINDS.includes(k));
 
@@ -212,7 +214,13 @@ function Allowlist() {
                 return (
                   <TableRow key={`${address}-${i}`} className="bg-surface-muted">
                     <TableCell slot="title" colSpan={5}>
-                      <div role="group" aria-labelledby={`egress-remove-${i}`} className="flex flex-wrap items-center justify-between gap-x-inline-lg gap-y-stack-sm">
+                      <div
+                        ref={focusOnMount}
+                        tabIndex={-1}
+                        role="group"
+                        aria-labelledby={`egress-remove-${i}`}
+                        className="flex flex-wrap items-center justify-between gap-x-inline-lg gap-y-stack-sm rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
                         <div className="grid min-w-0 gap-stack-xs wrap-anywhere">
                           <p id={`egress-remove-${i}`} className="font-semibold text-fg">
                             {t("operator.egress.remove_question", { address })}
@@ -233,7 +241,6 @@ function Allowlist() {
                           </Button>
                           <Button
                             size="sm"
-                            autoFocus
                             busy={busy === i}
                             busyLabel={t("ds.busy.deleting")}
                             disabled={busy !== null && busy !== i}

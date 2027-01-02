@@ -5,7 +5,7 @@
  * What uses a connection (oaf-ui#138): the page names the agents and workflows that use it, with
  * links, and counts the ones the person cannot see; Remove asks with that impact, read as it opens.
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -50,6 +50,10 @@ test("a connection nothing uses says so, and Remove says nothing stops", async (
   await user.click(page.getByRole("button", { name: "Remove this connection" }));
   const confirm = await screen.findByRole("dialog", { name: "Remove Spare key?" });
   expect(await within(confirm).findByText("No agent or workflow uses it.")).toBeVisible();
+  // It opens on itself, never on Cancel (oaf-ui#437, HIG `alerts.md`), and its confirm is the normal primary.
+  await waitFor(() => expect(confirm).toHaveFocus());
+  expect(within(confirm).getByRole("button", { name: "Cancel" })).not.toHaveFocus();
+  expect(within(confirm).getByRole("button", { name: "Remove it" })).toHaveClass("bg-accent");
 });
 
 test("Remove asks with the impact as it is now, read as the confirm opens", async () => {

@@ -90,9 +90,9 @@ One responsive pattern on every screen:
 
 - The person chose the destructive action (they pressed Delete, Remove, Revoke, Destroy, Discard, then confirm):
   the confirm is the **normal primary** (`--primary`, the accent). HIG: "Use the destructive style to identify a
-  button that performs a destructive action people didn't deliberately choose", and "when people deliberately
-  choose a destructive action, such as Empty Trash, the resulting alert doesn't apply the destructive style to
-  the Empty Trash button".
+  button that performs a destructive action people didn't deliberately choose." Its example is Empty Trash: "the
+  resulting alert doesn't apply the destructive style to the Empty Trash button because the button performs the
+  person's original intent."
 - **Red (`--danger`) stays only** for a destructive side effect the person did not pick (the confirm names what
   will be lost as a consequence of something else, as Keep for 7 days does for older runs), and for a standalone
   destructive button whose role is destructive (HIG `buttons.md`: "The button performs an action that can result
@@ -100,8 +100,16 @@ One responsive pattern on every screen:
 - **Initial focus is never on Cancel**, and never on a destructive confirm (HIG: "you don't want to make a Cancel
   button the default button"; "Don't assign the primary role to a button that performs a destructive action, even
   if that action is the most likely choice"). A plain confirmation opens with the focus on the dialog itself
-  (`DialogContent` does this when nothing comes before the footer), so its title and body are read first and Tab
-  reaches Cancel, then the confirm. A dialog with a field opens on the field.
+  (`DialogContent` does this when nothing comes before the footer, so its buttons go in `DialogFooter`); its title
+  and body are read first, Tab reaches Cancel, then the confirm, and Shift+Tab the last control. A dialog with a
+  field opens on the field. An inline question (in a row or a section, decision 20) follows the same rule: the
+  question group takes the focus (`tabIndex={-1}`), or its first field when it has one (Suspend's reason).
+- **A named choice between two HIG pages.** `alerts.md` goes on: "In this scenario, the convenience of pressing
+  Return to confirm the deliberately chosen Empty Trash action outweighs the benefit of reaffirming that the
+  button is destructive." `buttons.md` › Role says the opposite for the primary role (quoted above). OAF takes
+  the accent look from `alerts.md` and the "no default" from `buttons.md` and `alerts.md` ("avoid making any
+  button the default button"): Return does nothing until the person moves to a button. The publish confirmation
+  keeps its own rule (focus on Publish, a non-destructive action, user decision on #155).
 - The danger token stays for destructive text (the Delete item of a ⋯ menu, field errors, failed states) and for
   the remaining red buttons. No coloured border marks a destructive dialog.
 - `src/ds/destructiveButton.test.ts` lists every red button left and why; a new one is a decision added there.

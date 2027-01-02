@@ -125,6 +125,8 @@ export function InboundEmail() {
 }
 
 /** The full labels wrap at 200 % text on a narrow screen instead of widening the page (review-441b P3-1). */
+/** The inline question takes the focus as it opens: its words are read first, and no button is the default (oaf-ui#437, COMPONENTS.md "Destructive button rule"). */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 const WRAP = "h-auto min-h-control-md max-w-full whitespace-normal py-2 text-center";
 
 function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Done): void }) {
@@ -219,7 +221,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
         </div>
       )}
       {asking ? (
-        <div role="group" aria-labelledby="inbound-off-question" className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md">
+        <div ref={focusOnMount} tabIndex={-1} role="group" aria-labelledby="inbound-off-question" className="grid gap-stack-sm rounded-md bg-surface-muted p-inset-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <p id="inbound-off-question" className="font-semibold text-fg">
             {t("email_delivery.inbound.off_question")}
           </p>
@@ -237,7 +239,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
             >
               {t("email_delivery.inbound.cancel")}
             </Button>
-            <Button type="button" className={WRAP} autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
+            <Button type="button" className={WRAP} busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
               {t("email_delivery.inbound.turn_off")}
             </Button>
           </div>
