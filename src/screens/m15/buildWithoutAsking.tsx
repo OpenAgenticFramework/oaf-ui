@@ -145,9 +145,9 @@ function Switch({ conversation, keys }: { conversation: ConversationLike; keys: 
           disabled={mutation.isPending || closed}
           onChange={(e) => mutation.mutate(e.target.checked)}
         />
-        {/* The words and the state are one run of text, so they wrap inside the panel at large text (oaf-ui#467). */}
-        <span className="min-w-0">
-          {t(`${keys}.toggle`)}{" "}
+        {/* The words and the state wrap inside the panel at large text (oaf-ui#467), 8 px apart on one line as before. */}
+        <span className="flex min-w-0 flex-wrap gap-x-2">
+          <span>{t(`${keys}.toggle`)}</span>
           <span className="text-fg-muted">({on ? t("assistant.build_without_asking.state_on") : t("assistant.build_without_asking.state_off")})</span>
         </span>
       </label>

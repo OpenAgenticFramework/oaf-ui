@@ -172,9 +172,9 @@ export function ActWithoutAskingSetting() {
             else void set(false);
           }}
         />
-        {/* One run of text, so the words and the state wrap at large text (oaf-ui#467). */}
-        <span className="min-w-0">
-          {t("assistant.act_without_asking.toggle")}{" "}
+        {/* The words and the state wrap at large text (oaf-ui#467), 8 px apart on one line as before. */}
+        <span className="flex min-w-0 flex-wrap gap-x-2">
+          <span>{t("assistant.act_without_asking.toggle")}</span>
           <span className="text-fg-muted">({on ? t("assistant.act_without_asking.state_on") : t("assistant.act_without_asking.state_off")})</span>
         </span>
       </label>
