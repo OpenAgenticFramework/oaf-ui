@@ -140,13 +140,16 @@ function Switch({ conversation, keys }: { conversation: ConversationLike; keys: 
           type="checkbox"
           role="switch"
           data-testid="build-switch"
-          className="size-4 accent-accent"
+          className="size-4 shrink-0 accent-accent"
           checked={on}
           disabled={mutation.isPending || closed}
           onChange={(e) => mutation.mutate(e.target.checked)}
         />
-        {t(`${keys}.toggle`)}
-        <span className="text-fg-muted">({on ? t("assistant.build_without_asking.state_on") : t("assistant.build_without_asking.state_off")})</span>
+        {/* The words and the state wrap inside the panel at large text (oaf-ui#467), 8 px apart on one line as before. */}
+        <span className="flex min-w-0 flex-wrap gap-x-2">
+          <span>{t(`${keys}.toggle`)}</span>
+          <span className="text-fg-muted">({on ? t("assistant.build_without_asking.state_on") : t("assistant.build_without_asking.state_off")})</span>
+        </span>
       </label>
       <WorkspaceAnswers />
       {mutation.isError && <ApiErrorMessage error={asErrorBody(mutation.error)} />}

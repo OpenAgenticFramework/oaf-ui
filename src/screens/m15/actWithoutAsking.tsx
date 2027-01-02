@@ -164,7 +164,7 @@ export function ActWithoutAskingSetting() {
           type="checkbox"
           role="switch"
           data-testid="yolo-toggle"
-          className="size-4 accent-accent"
+          className="size-4 shrink-0 accent-accent"
           checked={on}
           disabled={!settings.data || busy}
           onChange={(e) => {
@@ -172,8 +172,11 @@ export function ActWithoutAskingSetting() {
             else void set(false);
           }}
         />
-        {t("assistant.act_without_asking.toggle")}
-        <span className="text-fg-muted">({on ? t("assistant.act_without_asking.state_on") : t("assistant.act_without_asking.state_off")})</span>
+        {/* The words and the state wrap at large text (oaf-ui#467), 8 px apart on one line as before. */}
+        <span className="flex min-w-0 flex-wrap gap-x-2">
+          <span>{t("assistant.act_without_asking.toggle")}</span>
+          <span className="text-fg-muted">({on ? t("assistant.act_without_asking.state_on") : t("assistant.act_without_asking.state_off")})</span>
+        </span>
       </label>
       <p className="text-sm text-fg-muted">{t("assistant.act_without_asking.warning")}</p>
       <p className="text-sm text-fg-muted">{t("assistant.act_without_asking.ends_note")}</p>
