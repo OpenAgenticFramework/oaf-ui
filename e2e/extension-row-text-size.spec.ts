@@ -4,8 +4,10 @@
 /**
  * The Extensions rows on the narrowest phone at an enlarged text size (oaf-ui#468, WCAG 1.4.4 and 1.4.10): with
  * the root text at 200% on a 320 px window, in English and Spanish, every row's name, state and tools fit inside
- * the row, nothing in it reaches past its right edge and the page does not scroll sideways. At the default text
- * size the row keeps its layout: the name with its line under it, the tools badge under them, the tools folded.
+ * the row, nothing in it reaches past its right edge and the page does not scroll sideways. The page's header drops
+ * under the menu button there, since a word of its intro is wider than the room beside the button. At the default
+ * text size the row keeps its layout (the name with its line under it, the tools badge under them, the tools folded)
+ * and the header stays beside the menu button.
  */
 import { expect, test, type Page } from "./fixtures";
 
@@ -50,6 +52,29 @@ for (const lang of ["en", "es"]) {
   });
 }
 
+for (const lang of ["en", "es"]) {
+  test(`at 200% text on a 320 px phone the Connections header drops under the menu button, ${lang}`, async ({ page }) => {
+    await open(page, 320, { lang, zoom: true });
+    const menu = (await page.getByRole("button", { name: /^(Open menu|Abrir menú)$/ }).boundingBox())!;
+    const placed = await page.evaluate(() => {
+      const head = document.querySelector<HTMLElement>("#main [data-page] > :first-child")!;
+      const words = [...head.querySelectorAll<HTMLElement>("h1, p > span")].filter((e) => e.getClientRects().length > 0);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      return {
+        top: head.querySelector("h1")!.getBoundingClientRect().top,
+        // Each line's longest word fits its own box, whatever the font's exact widths.
+        tight: words.filter((e) => {
+          ctx.font = getComputedStyle(e).font;
+          const longest = Math.max(...(e.textContent ?? "").split(/\s+/).map((w) => ctx.measureText(w).width));
+          return e.getBoundingClientRect().width < longest - 1;
+        }).map((e) => e.textContent),
+      };
+    });
+    expect(placed.top, "the title under the menu button").toBeGreaterThanOrEqual(menu.y + menu.height - 1);
+    expect(placed.tight, "no word of the header wider than its line").toEqual([]);
+  });
+}
+
 test("at the default text size the extension row keeps its layout", async ({ page }) => {
   await open(page, 320, { lang: "es", zoom: false });
   const row = page.getByRole("listitem").filter({ hasText: "acme-lookup" }).first();
@@ -60,4 +85,15 @@ test("at the default text size the extension row keeps its layout", async ({ pag
   expect(summary.y, "the folded tools under the badge").toBeGreaterThan(badge.y + badge.height - 1);
   expect(await row.locator("summary").evaluate((s) => s.getBoundingClientRect().height < 50), "the summary on one line").toBe(true);
   expect((await spills(page)).outside).toEqual([]);
+  // The header keeps its place beside the menu button: without the drop hook the page is the same, box for box.
+  const boxes = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#main *")].slice(0, 150).map((e) => {
+        const b = e.getBoundingClientRect();
+        return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)].join(",");
+      }),
+    );
+  const withRule = await boxes();
+  await page.evaluate(() => document.querySelector("#main [data-page] > :first-child")!.removeAttribute("data-menu-drop"));
+  expect(await boxes(), "no box moves at the default size").toEqual(withRule);
 });
