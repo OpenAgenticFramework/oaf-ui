@@ -128,6 +128,8 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
   // and this dialog is opened by state.
   const [focused] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
   const [asking, setAsking] = useState<Asking | null>(null);
+  // While it saves, × is inactive too: every close is ignored then.
+  const [saving, setSaving] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const backTo = useRef<Asking["back"]>(null);
   // Keep editing: once the form is usable again, the focus goes back to what asked (Cancel, ×, the link) or
@@ -168,7 +170,7 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
           select, which cannot wrap. */}
       <DialogContent
         className="p-4 sm:p-6"
-        closeDisabled={asking !== null}
+        closeDisabled={asking !== null || saving}
         onEscapeKeyDown={(event) => {
           if (!asking) return;
           event.preventDefault();
@@ -201,6 +203,7 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
             onClose={onClose}
             onState={(state) => {
               form.current = state;
+              setSaving(state.busy);
             }}
             tryClose={tryClose}
             asking={asking}
@@ -405,7 +408,7 @@ function ShareForm({ kind, id, access, onClose, onState, tryClose, asking, onKee
       {/* The words sit above the picker, not in it: a native select cannot wrap, so at large text sizes a
           long prompt inside it would be cut. */}
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={pickerId} className="basis-full text-sm font-medium">
+        <label htmlFor={pickerId} className={`basis-full text-sm font-medium ${locked ? "text-fg-disabled" : ""}`}>
           {t("share.add_who")}
         </label>
         <select id={pickerId} className={`${SELECT} basis-full`} value={pick} disabled={locked} onChange={(e) => setPick(e.target.value)}>
@@ -453,7 +456,10 @@ function ShareForm({ kind, id, access, onClose, onState, tryClose, asking, onKee
               <Link
                 href="/settings/teams"
                 onClick={(event) => {
-                  // Leaving for Settings closes the dialog: with unsaved changes it asks first, and goes only on Discard.
+                  // A click that opens a new tab or window (Ctrl, Cmd, Shift, Alt, not the main button) is the
+                  // browser's: the dialog stays and nothing is lost, so it neither closes nor asks.
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  // Leaving for Settings in this tab closes the dialog: with unsaved changes it asks first, and goes only on Discard.
                   event.preventDefault();
                   tryClose(event.currentTarget, () => {
                     onClose();

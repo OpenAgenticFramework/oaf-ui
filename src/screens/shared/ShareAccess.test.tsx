@@ -7,7 +7,7 @@
  * /v1/access/{kind}/{id}`, shares it does not edit included, and shows a refusal in its words. A team is
  * shared like a person (oaf-ui#436): from the same picker, with the same level choice and Remove.
  */
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -543,6 +543,48 @@ test("Create a team with unsaved changes asks first, and goes to Settings only o
   await user.click(within(question(dialog)!).getByRole("button", { name: "Discard changes" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(window.location.pathname).toBe("/settings/teams");
+});
+
+test("a Ctrl, Cmd, Shift or Alt click on Create a team is the browser's (a new tab): the dialog stays and does not ask", async () => {
+  const { user, dialog } = await openWithBruno("admin");
+  const link = await within(dialog).findByRole("link", { name: "Create a team" });
+  await user.click(within(dialog).getByRole("button", { name: "Remove Bruno" }));
+  for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"] as const) {
+    // The browser opens the link itself; jsdom does not navigate, so the page stays where it was.
+    fireEvent.click(link, { [key]: true });
+    expect(question(dialog)).toBeNull();
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(window.location.pathname).toBe("/");
+  }
+  expect(within(dialog).getByRole("combobox", { name: "Add a person or a team" })).toBeEnabled();
+});
+
+test("while it saves, × is inactive as well as Cancel, and Esc does not close", async () => {
+  const fake = seed("builder");
+  const agent = fake.publishAgent({ name: "Support bot" });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const fetch = fake.fetch;
+  Object.assign(fake, {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (input instanceof Request && input.method === "PUT" && input.url.endsWith(`/v1/access/agent/${agent.id}`)) await held;
+      return fetch(input, init);
+    },
+  });
+  await renderSignedIn(fake, () => <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  await user.selectOptions(await within(dialog).findByRole("combobox", { name: "Add a person or a team" }), "Nina");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await within(dialog).findByRole("button", { name: /Saving/ });
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled());
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(question(dialog)).toBeNull();
+  release();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("en español, la pregunta nombra los cambios y ofrece Seguir editando y Descartar cambios", async () => {

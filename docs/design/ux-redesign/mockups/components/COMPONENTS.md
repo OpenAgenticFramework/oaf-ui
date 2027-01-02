@@ -238,11 +238,13 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   user-generated content, be sure to explain the situation and give people ways to resolve it"). A dialog
   that holds changes until its Save asks before any way out loses them: Cancel, Esc, ×, a click outside, a
   link that leaves. With nothing changed it closes at once. The question takes the footer's place in the same
-  dialog (one modal at a time, `modality.md`), on the subtle ground with the neutral border: a title ("Discard
+  dialog (one modal at a time, `modality.md`), on the subtle ground with the neutral border (under 640 px only a
+  neutral rule above it, so at 200 % text its words and buttons keep the dialog's width): a title ("Discard
   your changes?"), one sentence naming what would be lost, then **Keep editing** and **Discard changes**, the
   normal primary (the person chose to close; Destructive button rule). The question group takes the focus
   (`tabIndex={-1}`); the rest of the dialog and × are inactive (`closeDisabled`); Esc keeps editing and the
-  focus goes back to where it was; a click outside does nothing while it asks. First use: Share.
+  focus goes back to where it was; a click outside does nothing while it asks. A link that opens a new tab or
+  window (Ctrl, Cmd, Shift or middle click) loses nothing: it neither closes the dialog nor asks. First use: Share.
 - Use `--static` for in-flow mockups.
 
 ## Toast · `.oaf-toast` in `.oaf-toast-region`
