@@ -37,8 +37,8 @@ test("keep_a_run_file: Keep marks it kept, says an admin is who opens it later, 
   const files = await filesRegion();
   await within(files).findByText("report.md");
   // When the run's files go, once for the list and on the row.
-  await waitFor(() => expect(within(files).getByTestId("artifacts-until")).toHaveTextContent(`This run's files are deleted on ${UNTIL_EN}, with the run.`));
-  expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deleted on ${UNTIL_EN}`);
+  await waitFor(() => expect(within(files).getByTestId("artifacts-until")).toHaveTextContent(`This run's files will be deleted on ${UNTIL_EN}, with the run.`));
+  expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deletes on ${UNTIL_EN}`);
 
   await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
   await user.click(await screen.findByRole("menuitem", { name: "Keep" }));
@@ -52,10 +52,10 @@ test("keep_a_run_file: Keep marks it kept, says an admin is who opens it later, 
 
   await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
   await user.click(await screen.findByRole("menuitem", { name: "Stop keeping" }));
-  await waitFor(() => expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deleted on ${UNTIL_EN}`));
+  await waitFor(() => expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deletes on ${UNTIL_EN}`));
   expect(fake.requestsTo(`/v1/files/${file}/pin`, "DELETE")).toHaveLength(1);
   expect(fake.files.get(file)!.pinned).toBe(false);
-  expect(within(files).getByRole("status")).toHaveTextContent(`report.md is deleted with the run again, on ${UNTIL_EN}.`);
+  expect(within(files).getByRole("status")).toHaveTextContent(`report.md will be deleted with the run again, on ${UNTIL_EN}.`);
 });
 
 test("stop keeping a file whose date has passed says it goes at the next clean-up", async () => {
@@ -135,7 +135,7 @@ test("a refused delete stays on its row with the API's words, and the file stays
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun();
   const file = fake.plantRunFile(runId, { name: "report.md", expiresAt: UNTIL });
-  fake.failNext("DELETE", `/v1/files/${file}`, 404, "file.not_found");
+  fake.failNext("DELETE", `/v1/files/${file}`, 503, "service.unavailable");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const files = await filesRegion();
@@ -158,7 +158,7 @@ test("a person whose role can neither keep nor delete gets the download only, wi
   await within(files).findByText("report.md");
   expect(within(files).getByRole("button", { name: "Download report.md" })).toBeVisible();
   expect(within(files).queryByRole("button", { name: "Actions for report.md" })).toBeNull();
-  expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deleted on ${UNTIL_EN}`);
+  expect(within(row(files, "report.md")).getByTestId("artifact-expires")).toHaveTextContent(`Deletes on ${UNTIL_EN}`);
   // "Keep the ones you want" is for a person who can keep.
   expect(within(files).queryByTestId("artifacts-until")).toBeNull();
 });
@@ -172,4 +172,82 @@ test("a file not yet stored has no menu: there is nothing to keep or delete yet"
   const files = await filesRegion();
   await within(files).findByText("partial.bin");
   expect(within(files).queryByRole("button", { name: "Actions for partial.bin" })).toBeNull();
+});
+
+test("Escape on the delete question cancels it, sends nothing and gives the focus back to the row's menu button", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const file = fake.plantRunFile(runId, { name: "report.md", expiresAt: UNTIL });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const files = await filesRegion();
+  await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+  const question = await within(files).findByRole("group", { name: "Delete report.md?" });
+  await waitFor(() => expect(question).toHaveFocus());
+  await user.keyboard("{Escape}");
+  expect(within(files).queryByRole("group", { name: "Delete report.md?" })).toBeNull();
+  await waitFor(() => expect(within(files).getByRole("button", { name: "Actions for report.md" })).toHaveFocus());
+  expect(fake.requestsTo(`/v1/files/${file}`, "DELETE")).toHaveLength(0);
+});
+
+test("a file someone else already deleted leaves the list when deleted again, said as already deleted", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const file = fake.plantRunFile(runId, { name: "report.md", expiresAt: UNTIL });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const files = await filesRegion();
+  await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+  // Meanwhile, somebody else deletes it.
+  fake.files.get(file)!.state = "tombstoned";
+  await user.click(within(await within(files).findByRole("group", { name: "Delete report.md?" })).getByRole("button", { name: "Delete file" }));
+  await waitFor(() => expect(within(files).queryByText("report.md", { selector: "[data-testid=artifact-name]" })).toBeNull());
+  expect(within(files).getByRole("status")).toHaveTextContent("report.md was already deleted, maybe by someone else.");
+  expect(within(files).queryByRole("alert")).toBeNull();
+  await waitFor(() => expect(within(files).getByRole("heading", { name: "Files" })).toHaveFocus());
+});
+
+test("Keep on a file someone else already deleted drops it too, rather than leaving a row that can only fail", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const file = fake.plantRunFile(runId, { name: "report.md", expiresAt: UNTIL });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const files = await filesRegion();
+  await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
+  fake.files.get(file)!.state = "tombstoned";
+  await user.click(await screen.findByRole("menuitem", { name: "Keep" }));
+  await waitFor(() => expect(within(files).getByRole("status")).toHaveTextContent("report.md was already deleted, maybe by someone else."));
+  expect(within(files).queryByText("report.md", { selector: "[data-testid=artifact-name]" })).toBeNull();
+});
+
+test("the More button stays enabled while Keep works, so the focus is never dropped to the page", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const file = fake.plantRunFile(runId, { name: "report.md", expiresAt: UNTIL });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", `/v1/files/${file}/pin`, async () => {
+    await held;
+    fake.files.get(file)!.pinned = true;
+    return new Response(JSON.stringify(fake.files.get(file)), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const files = await filesRegion();
+  await user.click(await within(files).findByRole("button", { name: "Actions for report.md" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Keep" }));
+  const more = within(files).getByRole("button", { name: "Actions for report.md" });
+  // A disabled button cannot hold the focus (a real browser drops it to the body): it stays enabled and focused.
+  await waitFor(() => expect(more).toHaveFocus());
+  expect(more).toBeEnabled();
+  release();
+  await waitFor(() => expect(within(row(files, "report.md")).getByTestId("artifact-kept")).toBeVisible());
+  expect(within(files).getByRole("button", { name: "Actions for report.md" })).toHaveFocus();
 });

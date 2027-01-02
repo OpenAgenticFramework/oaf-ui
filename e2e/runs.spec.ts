@@ -243,6 +243,16 @@ test("keep and delete a run's file in its row (oaf-ui#62)", async ({ page }) => 
   await page.getByRole("menuitem", { name: "Keep" }).click();
   await expect(files.getByRole("status")).toContainText("report.md will be kept even when the run is deleted.");
   await expect(files.locator("li", { hasText: "report.md" }).getByTestId("artifact-kept")).toBeVisible();
+  // The focus stays on the row's menu button, not dropped to the page (review #464 P1-1).
+  await expect(files.getByRole("button", { name: "Actions for report.md" })).toBeFocused();
+
+  // Escape cancels the delete question and gives the focus back.
+  await files.getByRole("button", { name: "Actions for report.md" }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await expect(files.getByRole("group", { name: "Delete report.md?" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(files.getByRole("group", { name: "Delete report.md?" })).toHaveCount(0);
+  await expect(files.getByRole("button", { name: "Actions for report.md" })).toBeFocused();
 
   await files.getByRole("button", { name: "Actions for report.md" }).click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
@@ -257,6 +267,21 @@ test("keep and delete a run's file in its row (oaf-ui#62)", async ({ page }) => 
   await expect(files.getByRole("status")).toHaveText("report.md was deleted.");
   await expect(files.getByTestId("artifact-name").filter({ hasText: "report.md" })).toHaveCount(0);
   await expect(files.getByRole("heading", { name: "Files" })).toBeFocused();
+});
+
+test("at 200% text on a phone, a run file's Download and More stay on the screen (oaf-ui#62)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/runs/run_1", "&planted_run&run_files&theme=light");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await openRunDetails(page);
+  const files = page.getByRole("region", { name: "Files" });
+  const more = files.getByRole("button", { name: "Actions for report.md" });
+  await expect(more).toBeVisible();
+  for (const control of [files.getByRole("button", { name: "Download report.md" }), more]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("test_every_screen_passes_axe (a run)", async ({ page }) => {

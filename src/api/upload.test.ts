@@ -6,7 +6,7 @@ import createClient from "openapi-fetch";
 import type { ApiClient } from "./client";
 import { FakeApi } from "./fake";
 import type { paths } from "./paths";
-import { uploadFile, type ReservedUpload } from "./upload";
+import { uploadFile, uploadRetryHelps, type ReservedUpload } from "./upload";
 
 /** The generated client over the fake, signed in with a token the fake minted. */
 function client(fake: FakeApi): ApiClient {
@@ -96,4 +96,26 @@ test("bytes_that_arrived_after_all_answer_the_stored_file_on_retry", async () =>
   await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { onReserved: (r) => (reserved = r) })).rejects.toBeTruthy();
   const stored = await uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { resume: reserved });
   expect(stored).toMatchObject({ id: "fil_1", state: "stored" });
+});
+
+test("an_upload_another_link_is_still_finishing_says_so_instead_of_already_uploaded", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Bot");
+  const file = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+  let reserved: ReservedUpload | null = null;
+  await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { onReserved: (r) => (reserved = r) })).rejects.toBeTruthy();
+  // Another live link holds the claim: the service answers already uploaded while the file is still pending.
+  fake.failNext("POST", "/v1/files/fil_1/upload-link", 409, "file.already_uploaded");
+  await expect(uploadFile(client(fake), { kind: "agent", id: agent.id }, file, { resume: reserved })).rejects.toMatchObject({
+    error: { code: "file.upload_finishing", message_key: "errors.file.upload_finishing" },
+  });
+});
+
+test("a_refusal_for_the_file_s_size_is_not_one_a_retry_helps", () => {
+  const body = (code: string) => ({ error: { code, message: code, message_key: code, details: {}, request_id: "r" } });
+  expect(uploadRetryHelps(body("file.too_large"))).toBe(false);
+  expect(uploadRetryHelps(body("file.size_mismatch"))).toBe(false);
+  expect(uploadRetryHelps(body("service.unavailable"))).toBe(true);
+  expect(uploadRetryHelps(body("file.link_invalid"))).toBe(true);
 });

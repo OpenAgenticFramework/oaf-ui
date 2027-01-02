@@ -27,7 +27,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import { uploadFile, type ReservedUpload } from "../../api/upload";
+import { dropReservation, uploadFile, uploadRetryHelps, type ReservedUpload } from "../../api/upload";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
@@ -401,7 +401,14 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
         // Uploaded under this agent, then named by the id the upload answered with — never an id from
         // anywhere else.
         try {
-          const stored = await uploadFile(client, { kind: "agent", id: agentId }, file!, { resume: reserved, onReserved: setReserved });
+          const stored = await uploadFile(client, { kind: "agent", id: agentId }, file!, {
+            resume: reserved,
+            onReserved: (next) => {
+              // Another file was picked after a stopped upload: its reservation is not carried on, so it goes.
+              if (reserved !== null && reserved.meta.id !== next.meta.id) void dropReservation(client, reserved);
+              setReserved(next);
+            },
+          });
           setReserved(null);
           source = { file_id: stored.id, name: label, language };
         } catch (refused) {
@@ -503,7 +510,7 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
       </div>
       {error && <ApiErrorMessage error={error} />}
       {/* The upload stopped half way: carry on with the same file, or drop its reservation. */}
-      {error && kind === "file" && reserved !== null && reserved.file === file && (
+      {error && uploadRetryHelps(error) && kind === "file" && reserved !== null && reserved.file === file && (
         <UploadRetry
           reserved={reserved}
           busy={busy}

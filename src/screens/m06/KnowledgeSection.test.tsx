@@ -241,6 +241,37 @@ test("discard_deletes_a_stopped_upload_so_nothing_is_left_pending", async () => 
   expect(section().queryByRole("alert")).toBeNull();
 });
 
+test("picking another file after a stopped upload drops the first reservation", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  const agent = await openDraft(fake);
+  fake.failNext("PUT", "/v1/files/fil_1/content", 503, "service.unavailable");
+
+  await user.click(section().getByRole("radio", { name: "File" }));
+  await user.upload(section().getByLabelText("File to upload"), new File(["%PDF"], "a.pdf", { type: "application/pdf" }));
+  await user.click(section().getByRole("button", { name: "Add" }));
+  await section().findByTestId("upload-retry");
+
+  await user.upload(section().getByLabelText("File to upload"), new File(["%PDF"], "b.pdf", { type: "application/pdf" }));
+  await user.click(section().getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")).toHaveLength(1));
+  await waitFor(() => expect(fake.requestsTo("/v1/files/fil_1", "DELETE")).toHaveLength(1));
+  expect(fake.files.get("fil_1")!.state).toBe("tombstoned");
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")[0].body).toMatchObject({ file_id: "fil_2" });
+});
+
+test("a file refused for its size offers no Try again", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  await openDraft(fake);
+  fake.failNext("PUT", "/v1/files/fil_1/content", 413, "file.too_large");
+  await user.click(section().getByRole("radio", { name: "File" }));
+  await user.upload(section().getByLabelText("File to upload"), new File(["%PDF"], "a.pdf", { type: "application/pdf" }));
+  await user.click(section().getByRole("button", { name: "Add" }));
+  expect(await section().findByRole("alert")).toBeVisible();
+  expect(section().queryByTestId("upload-retry")).toBeNull();
+});
+
 test("a_file_that_is_not_a_document_or_spreadsheet_is_not_sent", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup({ applyAccept: false });

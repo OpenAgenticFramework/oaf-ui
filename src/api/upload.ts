@@ -27,7 +27,7 @@ export type FileMeta = components["schemas"]["FileMeta"];
 export type FileOwner = components["schemas"]["OwnerBody"];
 
 /** A refusal this side makes in M18's own words (its code is in the catalogues as `errors.<code>`). */
-function fileError(code: "file.link_invalid" | "file.not_uploaded"): ApiErrorBody {
+function fileError(code: "file.link_invalid" | "file.not_uploaded" | "file.upload_finishing"): ApiErrorBody {
   return { error: { code, message: code, message_key: `errors.${code}`, details: {}, request_id: "" } };
 }
 
@@ -66,8 +66,31 @@ async function freshLink(client: ApiClient, reserved: FileMeta): Promise<{ url: 
   if (again.error.error.code === "file.already_uploaded") {
     const got = await client.GET("/v1/files/{file_id}", { params: { path: { file_id: reserved.id } } });
     if (got.data?.state === "stored") return { stored: got.data };
+    // Still pending: another live link holds the upload (M18 `_claim`), which is still finishing, not done.
+    if (got.data?.state === "pending") throw fileError("file.upload_finishing");
   }
   throw again.error;
+}
+
+/**
+ * Whether trying the same upload again can help: not for a file the service refuses for its size, which every retry
+ * would repeat (`file.too_large`, `file.size_mismatch`). The rest (a lost connection, a busy service, an expired or
+ * used link, bytes that did not all arrive) can go through on a fresh link.
+ */
+export function uploadRetryHelps(refused: ApiErrorBody): boolean {
+  return !["file.too_large", "file.size_mismatch"].includes(refused.error.code);
+}
+
+/**
+ * Drops a reservation nobody will carry on with (another file was picked), best effort: a pending file left behind
+ * would only wait for the sweep, so a refusal here is not the person's problem.
+ */
+export async function dropReservation(client: ApiClient, reserved: ReservedUpload): Promise<void> {
+  try {
+    await client.DELETE("/v1/files/{file_id}", { params: { path: { file_id: reserved.meta.id } } });
+  } catch {
+    // Best effort, see above.
+  }
 }
 
 /** Uploads `file` for `owner` and answers it as stored, or throws the API's refusal. */

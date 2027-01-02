@@ -86,8 +86,8 @@ interface RowHandlers {
   manage: FileManage;
   /** The file as the API answered it after Keep or Stop keeping. */
   onChanged: (file: FileMeta) => void;
-  /** The file is gone: the list drops it, says so and takes the focus. */
-  onDeleted: (file: FileMeta) => void;
+  /** The file is gone, deleted now or already (`file.not_found`): the list drops it, says so and takes the focus. */
+  onDeleted: (file: FileMeta, already: boolean) => void;
 }
 
 function FileRow({ file, status, over, compact = false, handlers }: { file: FileMeta; status?: RunStatus; over: boolean; compact?: boolean; handlers?: RowHandlers }) {
@@ -133,6 +133,7 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
 
   /** Keep, or Stop keeping: the answer is the file as stored, which the list takes in place of its row. */
   const togglePin = async () => {
+    if (working !== null) return;
     setWorking("pin");
     setError(null);
     try {
@@ -141,11 +142,18 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
       if (!data) throw refused;
       handlers?.onChanged(data);
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const body = asErrorBody(thrown);
+      // Someone else deleted it: not a dead row with a menu that can only fail again, but gone, and said so.
+      if (body.error.code === "file.not_found") {
+        handlers?.onDeleted(file, true);
+        return;
+      }
+      setError(body);
     } finally {
       setWorking(null);
-      more.current?.focus();
     }
+    // The menu gave the focus back to ⋯, which stays enabled while Keep works; after the row redraws it is ⋯ still.
+    requestAnimationFrame(() => more.current?.focus());
   };
 
   const remove = async () => {
@@ -154,9 +162,14 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
     try {
       const { response, error: refused } = await client.DELETE("/v1/files/{file_id}", { params: { path: { file_id: file.id } } });
       if (!response.ok) throw refused;
-      handlers?.onDeleted(file);
+      handlers?.onDeleted(file, false);
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const body = asErrorBody(thrown);
+      if (body.error.code === "file.not_found") {
+        handlers?.onDeleted(file, true);
+        return;
+      }
+      setError(body);
       setConfirming(false);
       setWorking(null);
       requestAnimationFrame(() => more.current?.focus());
@@ -173,9 +186,10 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
     <li data-file-id={file.id} className={cn("grid gap-stack-sm", compact ? "min-h-target content-center" : "border-b border-border pb-2 last:border-0 last:pb-0")}>
       {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line: a Download that
           drops under its name on a phone reads as belonging to the next file (oaf-ui#174). On the full list, when
-          Download and More cannot fit beside a name (a large text size on a phone), they go under it at the row's
-          end, still above the row's rule, rather than pushing the page wider than the screen (oaf-ui#62). */}
-      <div className={cn("flex items-center gap-x-3", !compact && "flex-wrap gap-y-stack-xs")}>
+          Download and More cannot fit beside a name (a large text size on a phone), they go under it, from the row's
+          start and More under Download if need be, still above the row's rule, so neither is pushed past the screen
+          (oaf-ui#62, review #464 P2-4). */}
+      <div className={cn("flex items-center gap-x-3", !compact && "flex-wrap justify-between gap-y-stack-xs")}>
         <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
         <span className={cn("flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5", !compact && "basis-24")}>
           <span data-testid="artifact-name" className="text-sm break-all text-fg">
@@ -201,7 +215,7 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
           )}
         </span>
         {file.state === "stored" ? (
-          <span className="ms-auto flex shrink-0 items-center gap-1">
+          <span className={cn("flex shrink-0 items-center gap-1", !compact && "max-w-full flex-wrap")}>
             <Button
               variant="secondary"
               size="sm"
@@ -221,7 +235,8 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
                     ref={more}
                     variant="ghost"
                     size="icon"
-                    disabled={working !== null || confirming}
+                    // Not disabled while Keep works: a disabled button drops the focus to the page (review #464 P1-1).
+                    disabled={confirming}
                     aria-label={t("runs.artifacts.actions_named", { name: file.name })}
                   >
                     <MoreHorizontal aria-hidden />
@@ -272,6 +287,14 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
           tabIndex={-1}
           role="group"
           aria-labelledby={questionId}
+          onKeyDown={(event) => {
+            // Escape cancels, as it does an alert (HIG alerts.md), and the focus goes back to ⋯.
+            if (event.key === "Escape" && working !== "delete") {
+              event.preventDefault();
+              event.stopPropagation();
+              cancel();
+            }
+          }}
           data-testid="artifact-delete-question"
           className="flex flex-wrap items-center justify-between gap-x-inline-lg gap-y-stack-sm rounded-md bg-surface-muted p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
@@ -452,17 +475,22 @@ export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectio
       else if (hasPassed(file.expires_at)) setNotice(t("runs.artifacts.unkept_past", { name: file.name }));
       else setNotice(t("runs.artifacts.unkept_done", { name: file.name, date: day.format(new Date(file.expires_at)) }));
     },
-    onDeleted: (file) => {
+    onDeleted: (file, already) => {
       // The API leaves a deleted file out of the list from now on: it is dropped here too, not read again.
       edit((rows) => rows.filter((row) => row.id !== file.id));
-      setNotice(t("runs.artifacts.deleted", { name: file.name }));
+      setNotice(t(already ? "runs.artifacts.already_deleted" : "runs.artifacts.deleted", { name: file.name }));
       requestAnimationFrame(() => heading.current?.focus());
     },
   };
 
   return (
     <section aria-label={t("runs.artifacts.title")} className="grid gap-2">
-      <h3 ref={heading} id={sectionId} tabIndex={-1} className="text-sm font-semibold text-fg outline-none">
+      <h3
+        ref={heading}
+        id={sectionId}
+        tabIndex={-1}
+        className="w-fit rounded-sm text-sm font-semibold text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         {t("runs.artifacts.title")}
       </h3>
       {/* When the run's files go, and that Keep holds one back: said once, for the person who can keep. */}

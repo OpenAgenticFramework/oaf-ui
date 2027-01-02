@@ -779,7 +779,8 @@
       "link_invalid": "Este enlace de archivo no es válido.",
       "already_uploaded": "Este archivo ya se subió.",
       "storage_refused": "El almacenamiento de archivos rechazó la solicitud.",
-      "owner_kind_invalid": "Los archivos no pueden pertenecer a ese tipo de objeto."
+      "owner_kind_invalid": "Los archivos no pueden pertenecer a ese tipo de objeto.",
+      "upload_finishing": "Este archivo todavía está terminando de subirse. Vuelve a intentarlo en un momento."
     },
     "alert": {
       "channel_unavailable": "Esa forma de enviar alertas todavía no está disponible.",
@@ -1729,7 +1730,8 @@
       "kept_done": "{name} se conservará aunque se borre la ejecución. Desde entonces solo lo podrá abrir un administrador.",
       "unkept_done": "{name} vuelve a borrarse con la ejecución, el {date}.",
       "unkept_past": "{name} se borrará en la próxima limpieza: su fecha ya pasó.",
-      "unkept_live": "{name} vuelve a borrarse con la ejecución."
+      "unkept_live": "{name} vuelve a borrarse con la ejecución.",
+      "already_deleted": "{name} ya estaba borrado, quizá por otra persona."
     },
     "pending": {
       "link": "Te necesita",

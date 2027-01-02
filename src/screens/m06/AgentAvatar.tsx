@@ -35,7 +35,7 @@ import { ImageUp, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
-import { uploadFile, type ReservedUpload } from "../../api/upload";
+import { dropReservation, uploadFile, uploadRetryHelps, type ReservedUpload } from "../../api/upload";
 import { AgentRobotAvatar } from "../../ds/avatar";
 import { Button } from "../../ds/components/button";
 import { FieldError } from "../../ds/components/form";
@@ -116,7 +116,14 @@ export function AgentAvatar({
     setBusy(true);
     say({ text: t("agents.profile.avatar_uploading") });
     try {
-      const stored = await uploadFile(client, { kind: "agent", id: agentId }, file, { resume: reserved, onReserved: setReserved });
+      const stored = await uploadFile(client, { kind: "agent", id: agentId }, file, {
+        resume: reserved,
+        onReserved: (next) => {
+          // Another file was picked after a stopped upload: its reservation is not carried on, so it goes.
+          if (reserved !== null && reserved.meta.id !== next.meta.id) void dropReservation(client, reserved);
+          setReserved(next);
+        },
+      });
       setReserved(null);
       setPicked(file.name);
       setRemoved(false);
@@ -271,7 +278,7 @@ export function AgentAvatar({
       )}
       {error && <ApiErrorMessage error={error} />}
       {/* The picture stopped half way: carry on with the same file, or drop its reservation (oaf-ui#62). */}
-      {error && editable && reserved !== null && (
+      {error && uploadRetryHelps(error) && editable && reserved !== null && (
         <UploadRetry
           reserved={reserved}
           busy={busy}

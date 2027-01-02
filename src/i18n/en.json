@@ -779,7 +779,8 @@
       "link_invalid": "This file link is not valid.",
       "already_uploaded": "This file has already been uploaded.",
       "storage_refused": "File storage refused the request.",
-      "owner_kind_invalid": "Files cannot belong to that kind of object."
+      "owner_kind_invalid": "Files cannot belong to that kind of object.",
+      "upload_finishing": "This file is still finishing its upload. Try again in a moment."
     },
     "alert": {
       "channel_unavailable": "That way of sending alerts is not available yet.",
@@ -1713,9 +1714,9 @@
         "not_saved_failed": "Not saved (the run failed)",
         "not_saved_ended": "Not saved (the run ended)"
       },
-      "deleted_on": "Deleted on {date}",
+      "deleted_on": "Deletes on {date}",
       "kept": "Kept",
-      "deleted_with_run": "This run's files are deleted on {date}, with the run. Keep the ones you want to hold on to.",
+      "deleted_with_run": "This run's files will be deleted on {date}, with the run. Keep the ones you want to hold on to.",
       "actions_named": "Actions for {name}",
       "keep": "Keep",
       "stop_keeping": "Stop keeping",
@@ -1727,9 +1728,10 @@
       "cancel": "Cancel",
       "deleted": "{name} was deleted.",
       "kept_done": "{name} will be kept even when the run is deleted. From then on only an admin can open it.",
-      "unkept_done": "{name} is deleted with the run again, on {date}.",
+      "unkept_done": "{name} will be deleted with the run again, on {date}.",
       "unkept_past": "{name} will go at the next clean-up: its date has passed.",
-      "unkept_live": "{name} is deleted with the run again."
+      "unkept_live": "{name} will be deleted with the run again.",
+      "already_deleted": "{name} was already deleted, maybe by someone else."
     },
     "pending": {
       "link": "Needs you",
