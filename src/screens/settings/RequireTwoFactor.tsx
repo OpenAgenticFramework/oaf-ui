@@ -47,7 +47,7 @@ export default function RequireTwoFactor() {
           {!policy.isError && <Loading />}
         </>
       ) : mayChange ? (
-        <SwitchRow label={t("two_factor.workspace.toggle")} data-testid="require-two-factor" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
+        <SwitchRow label={t("two_factor.workspace.toggle")} data-testid="require-two-factor" checked={on} disabled={busy} busy={busy} onChange={(e) => void set(e.target.checked)} />
       ) : (
         <>
           <p className="text-sm text-fg">{t("two_factor.workspace.toggle")}</p>

@@ -55,3 +55,18 @@ test("switch_row_words_toggle_the_switch", async () => {
   await user.click(screen.getByText("Only send email"));
   expect(screen.getByRole("switch", { name: "Only send email" })).toBeChecked();
 });
+
+test("a_disabled_switch_is_busy_only_while_a_change_saves", () => {
+  // Review 472 P2-1: unavailable (dimmed, no progress cursor) unless `busy` says a change is saving.
+  render(
+    <>
+      <SwitchRow label="Closed" disabled checked={false} onChange={() => {}} />
+      <SwitchRow label="Saving" disabled busy checked onChange={() => {}} />
+      <Switch aria-label="Offer GitHub" busy={false} checked onChange={() => {}} />
+    </>,
+  );
+  expect(screen.getByRole("switch", { name: "Closed" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Closed" })).not.toHaveAttribute("aria-busy");
+  expect(screen.getByRole("switch", { name: "Saving" })).toHaveAttribute("aria-busy", "true");
+  expect(screen.getByRole("switch", { name: "Offer GitHub" })).not.toHaveAttribute("aria-busy");
+});

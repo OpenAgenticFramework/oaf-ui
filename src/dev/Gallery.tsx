@@ -34,6 +34,7 @@ import {
   PopoverTrigger,
   Segmented,
   Select,
+  SwitchRow,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -147,6 +148,7 @@ export function Gallery() {
   const [target, setTarget] = useState<"published" | "draft">("published");
   const [way, setWay] = useState("assistant");
   const [creating, setCreating] = useState(false);
+  const [sendOnly, setSendOnly] = useState(true);
   return (
     <div className="grid max-w-4xl gap-6">
       <h1 className="text-2xl font-semibold">Design system</h1>
@@ -329,6 +331,14 @@ export function Gallery() {
             { value: "draft", label: "Draft", icon: FilePen },
           ]}
         />
+      </Section>
+      <Section title="Switch row">
+        <div className="grid gap-2" data-testid="switch-rows">
+          <SwitchRow label="Only send email" hint="For a service that only sends." checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} />
+          <SwitchRow label="Saving a change" checked disabled busy onChange={() => {}} />
+          <SwitchRow label="Unavailable, off" checked={false} disabled onChange={() => {}} />
+          <SwitchRow label="Unavailable, on" checked disabled onChange={() => {}} />
+        </div>
       </Section>
       <Section title="Lock line (panel head, row 2)">
         <div className="flex flex-wrap items-center gap-2" data-testid="lock-line">

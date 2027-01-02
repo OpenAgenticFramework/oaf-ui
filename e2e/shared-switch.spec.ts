@@ -57,3 +57,42 @@ test("in the builder the switch has its own row under Send, with no on or off wo
   expect((await toggle.boundingBox())!.x).toBeGreaterThan(words.x);
   await expect(row).not.toContainText("(off)");
 });
+
+// Review 472 P2-1: a switch disabled for good (closed conversation, a setting that did not load) looks unavailable:
+// disabled fills and muted words, no progress cursor; only a switch whose change is saving keeps its colour and shows
+// the progress cursor. In every theme and contrast mode, the muted words stay readable.
+for (const [theme, contrast] of [["light", "no-preference"], ["dark", "no-preference"], ["light", "more"], ["dark", "more"]] as const) {
+  test(`an unavailable switch is dimmed, a saving one is busy (${theme}, contrast ${contrast})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, contrast });
+    await page.goto(`/ds-gallery.html?theme=${theme}`);
+    const rows = page.getByTestId("switch-rows");
+    await expect(rows).toBeVisible({ timeout: 15_000 });
+    const look = (name: string) =>
+      rows.getByRole("switch", { name }).evaluate((input) => {
+        const track = input.parentElement!.querySelector(".oaf-switch__track")!;
+        const words = input.closest(".oaf-switch-row")!.querySelector(".oaf-switch-row__text")!;
+        const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        const lum = ([r, g, b]: number[]) => [r, g, b].map((x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
+        const bg = getComputedStyle(input.closest("section")!).backgroundColor;
+        const [a, b] = [lum(rgb(getComputedStyle(words).color)), lum(rgb(bg))];
+        return {
+          track: getComputedStyle(track).backgroundColor,
+          words: getComputedStyle(words).color,
+          cursor: getComputedStyle(input).cursor,
+          contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        };
+      });
+    const [available, saving, off, on] = [await look("Only send email"), await look("Saving a change"), await look("Unavailable, off"), await look("Unavailable, on")];
+    // Saving keeps the available look (an on switch, the accent) and shows progress.
+    expect(saving.track).toEqual(available.track);
+    expect(saving.words).toEqual(available.words);
+    expect(saving.cursor).toBe("progress");
+    // Unavailable: not the accent, muted words, no progress cursor; on and off still differ.
+    expect(on.track).not.toEqual(available.track);
+    expect(on.track).not.toEqual(off.track);
+    expect(off.words).not.toEqual(available.words);
+    expect(off.cursor).toBe("not-allowed");
+    expect(on.cursor).toBe("not-allowed");
+    expect(off.contrast, "the dimmed words stay readable").toBeGreaterThanOrEqual(4.5);
+  });
+}

@@ -218,6 +218,8 @@ describe("test_no_raw_switch", () => {
       "const a = <input type='checkbox' checked={on} />;",
       "const a = <div role='radiogroup' />;",
       "screen.getByRole('switch', { name: 'Only send email' });",
+      "const r = on ? 'radio' : 'checkbox'; const a = <input role={r} />;",
+      "const a = <input role={role} />;",
       // The shared Switch itself.
       { code: "const a = <input type='checkbox' role='switch' />;", filename: "src/ds/components/switch.tsx" },
     ],
@@ -226,6 +228,11 @@ describe("test_no_raw_switch", () => {
       { code: "const a = <input role={'switch'} />;", errors: [{ messageId: "raw" }] },
       { code: "const a = <button role=\"switch\" aria-checked={on} />;", errors: [{ messageId: "raw" }] },
       { code: "const p = { role: 'switch' }; const a = <input {...p} />;", errors: [{ messageId: "raw" }] },
+      // A value that can be "switch" (review 472 P3-4).
+      { code: "const a = <input role={on ? 'switch' : undefined} />;", errors: [{ messageId: "raw" }] },
+      { code: "const a = <input role={on && 'switch'} />;", errors: [{ messageId: "raw" }] },
+      { code: "const r = 'switch'; const a = <input role={r} />;", errors: [{ messageId: "raw" }] },
+      { code: "const r = on ? 'switch' : 'checkbox'; const p = { role: r };", errors: [{ messageId: "raw" }] },
     ],
   });
 });

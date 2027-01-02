@@ -520,16 +520,31 @@ const noRawSwitch = {
   },
   create(context) {
     if (context.filename.replace(/\\/g, "/").endsWith(SWITCH_FILE)) return {};
-    const isSwitch = (value) =>
-      value && ((value.type === "Literal" && value.value === "switch") || (value.type === "JSXExpressionContainer" && isStringLiteral(value.expression) && literalText(value.expression) === "switch"));
+    // Whether an expression can be "switch": a literal, either branch of `a ? b : c` or `a && b` / `a || b` / `a ?? b`,
+    // a cast, or a variable whose initial value can be (review 472 P3-4). `depth` stops a variable that refers to itself.
+    const canBeSwitch = (expr, node, depth = 0) => {
+      if (!expr || depth > 5) return false;
+      if (isStringLiteral(expr)) return literalText(expr) === "switch";
+      if (expr.type === "ConditionalExpression") return canBeSwitch(expr.consequent, node, depth + 1) || canBeSwitch(expr.alternate, node, depth + 1);
+      if (expr.type === "LogicalExpression") return canBeSwitch(expr.left, node, depth + 1) || canBeSwitch(expr.right, node, depth + 1);
+      if (expr.type === "TSAsExpression" || expr.type === "TSNonNullExpression" || expr.type === "TSSatisfiesExpression") return canBeSwitch(expr.expression, node, depth + 1);
+      if (expr.type === "Identifier") {
+        for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
+          const variable = scope.set.get(expr.name);
+          if (variable) return variable.defs.some((d) => d.type === "Variable" && canBeSwitch(d.node.init, node, depth + 1));
+        }
+      }
+      return false;
+    };
+    const isSwitch = (value, node) => value && (value.type === "JSXExpressionContainer" ? canBeSwitch(value.expression, node) : canBeSwitch(value, node));
     return {
       JSXAttribute(node) {
-        if (node.name.type === "JSXIdentifier" && node.name.name === "role" && isSwitch(node.value)) context.report({ node, messageId: "raw" });
+        if (node.name.type === "JSXIdentifier" && node.name.name === "role" && isSwitch(node.value, node)) context.report({ node, messageId: "raw" });
       },
       // `role: "switch"` spread into an element, or handed to createElement.
       Property(node) {
         const key = node.key.type === "Identifier" ? node.key.name : node.key.type === "Literal" ? node.key.value : null;
-        if (key === "role" && isStringLiteral(node.value) && literalText(node.value) === "switch") context.report({ node, messageId: "raw" });
+        if (key === "role" && canBeSwitch(node.value, node)) context.report({ node, messageId: "raw" });
       },
     };
   },

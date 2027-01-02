@@ -17,6 +17,7 @@ import { expectSharedSwitchRow } from "../../testing/switchRow";
 import AgentBuilder from "./AgentBuilder";
 import WorkflowBuilder from "./WorkflowBuilder";
 import { forgetUnstored } from "./assistant";
+import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 
 // Send leaves its message for the chat until the turn is stored; conversation ids repeat across fakes.
 afterEach(() => forgetUnstored());
@@ -246,4 +247,16 @@ test("the switch is the shared row on its own line under Send, with no on or off
   await userEvent.setup().click(toggle);
   await waitFor(() => expect(screen.getByTestId("build-switch")).toBeChecked());
   expect(screen.queryByText("(on)")).toBeNull();
+});
+
+test("in a closed conversation the switch is unavailable, not busy (review 472 P2-1)", async () => {
+  const fake = fakeAs("builder");
+  // The switch as it stands once its conversation has closed (the builder drops its composer then; the switch itself
+  // still answers for a closed conversation).
+  const closed = { id: "cnv_closed", user_id: fake.me.user_id, mode: "build_agent", state: "closed", build_without_asking: true };
+  await renderSignedIn(fake, () => <BuildWithoutAskingSwitch conversation={closed} />);
+  const toggle = await screen.findByTestId("build-switch");
+  expect(toggle).toBeDisabled();
+  // Disabled for good: dimmed, with no progress cursor, which only a saving change shows.
+  expect(toggle).not.toHaveAttribute("aria-busy");
 });

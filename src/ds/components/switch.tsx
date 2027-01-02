@@ -8,7 +8,13 @@ import "./switch.css";
 /** A switch is named by its row's words (`aria-labelledby`) or, with no words beside it, by `aria-label`. */
 type SwitchName = { "aria-label": string; "aria-labelledby"?: never } | { "aria-labelledby": string; "aria-label"?: never };
 
-type InputProps = Omit<ComponentProps<"input">, "type" | "role" | "aria-label" | "aria-labelledby">;
+type InputProps = Omit<ComponentProps<"input">, "type" | "role" | "aria-label" | "aria-labelledby" | "aria-busy"> & {
+  /**
+   * A change is saving: with `disabled`, the switch keeps its full colour and shows the progress cursor
+   * (`aria-busy`). Disabled without `busy` it is unavailable for now and looks it: dimmed, no progress cursor.
+   */
+  busy?: boolean;
+};
 
 /**
  * **A switch in a list row** (COMPONENTS.md "Switch"; HIG `toggles.md › Best practices`: "Use the switch toggle
@@ -19,11 +25,12 @@ type InputProps = Omit<ComponentProps<"input">, "type" | "role" | "aria-label" |
  * It has no visible words of its own: the row says what it turns on. A row with words uses `SwitchRow`, which names
  * the switch by them; a row that already names the thing (a catalogue entry) passes `aria-label`.
  * The whole 44 px box is the hit region. The only place a screen draws a switch (lint rule `oaf/no-raw-switch`).
+ * Disabled, it is dimmed unless `busy` says a change is saving (review 472 P2-1).
  */
-export function Switch({ className, ...props }: InputProps & SwitchName) {
+export function Switch({ className, busy, ...props }: InputProps & SwitchName) {
   return (
     <label className={cn("oaf-switch", className)}>
-      <input {...props} type="checkbox" role="switch" className="oaf-switch__input" />
+      <input {...props} aria-busy={busy || undefined} type="checkbox" role="switch" className="oaf-switch__input" />
       <span aria-hidden className="oaf-switch__track">
         <span className="oaf-switch__knob" />
       </span>

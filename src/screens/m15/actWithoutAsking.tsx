@@ -165,6 +165,7 @@ export function ActWithoutAskingSetting() {
         data-testid="yolo-toggle"
         checked={on}
         disabled={!settings.data || busy}
+        busy={busy}
         onChange={(e) => {
           if (e.target.checked) setConfirming(true);
           else void set(false);

@@ -82,7 +82,7 @@ export function BuildWithoutAskingStart({ on, onChange, disabled }: { on: boolea
   if (!useMaySwitch()) return null;
   return (
     <div className="grid gap-1">
-      <SwitchRow label={t("assistant.build_without_asking.toggle")} data-testid="build-switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <SwitchRow label={t("assistant.build_without_asking.toggle")} data-testid="build-switch" checked={on} disabled={disabled} busy={disabled} onChange={(e) => onChange(e.target.checked)} />
       <WorkspaceAnswers />
     </div>
   );
@@ -140,6 +140,7 @@ function Switch({ conversation, keys }: { conversation: ConversationLike; keys: 
         data-testid="build-switch"
         checked={on}
         disabled={mutation.isPending || closed}
+        busy={mutation.isPending}
         onChange={(e) => mutation.mutate(e.target.checked)}
       />
       <WorkspaceAnswers />

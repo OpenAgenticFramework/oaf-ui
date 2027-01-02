@@ -167,6 +167,11 @@ Controls: `.oaf-input`, `.oaf-textarea`, `.oaf-select` (inside `.oaf-select-wrap
   sits under the words and reaches the switch through `aria-describedby`. The row is capped at 40rem so the switch
   stays near its words, and the words wrap at 200 % text. No "(on)"/"(off)" words beside it: the knob's side and
   the fill say the state, and the screen reader reads it. Never a bare switch in an `.oaf-cluster`.
+- **Switch disabled or busy** (review 472): disabled for good (a closed conversation, a setting that did not load) it
+  is unavailable and looks it: the track in `bg-disabled` with a neutral `border` edge (on: `fg-disabled` fill, the
+  knob still at its end), the row's words in `fg-muted` (7:1 and more on the surface), a not-allowed cursor; in
+  forced colours the edge and knob are `GrayText`. While a change is saving, pass `busy` (`aria-busy`): it keeps its
+  full colour and shows the progress cursor, so it does not flicker on every toggle.
 - **Switch in a list row** (HIG-first override, oaf-ui#62, 2027-01-01): where a list row already names the thing the
   switch turns on (a catalogue entry in Connections > APIs), the switch stands at the row's end with no visible
   words, as HIG `toggles.md` asks ("Use the switch toggle style only in a list row. You don't need to supply a

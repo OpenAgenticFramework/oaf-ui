@@ -14,7 +14,9 @@
   cursor: pointer;
 }
 .oaf-switch__input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.oaf-switch__input:disabled { cursor: progress; }
+/* Disabled: unavailable (dimmed, below) unless a change is saving (`aria-busy`, full colour, progress cursor). */
+.oaf-switch__input:disabled { cursor: not-allowed; }
+.oaf-switch__input:disabled[aria-busy="true"] { cursor: progress; }
 /* The track and knob are drawing only: a click on them lands on the input under them (as a test's click does), never on
    a span that swallows it. */
 .oaf-switch__track {
@@ -50,6 +52,16 @@
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
   outline-offset: var(--oaf-focus-ring-offset);
 }
+/* Unavailable for now (a closed conversation, a setting that did not load; review 472 P2-1): the disabled fills, and
+   the knob still on the side of its state, so on and off stay apart. Not while busy: a save keeps the full colour so
+   the switch does not flicker on every change. */
+.oaf-switch__input:disabled:not([aria-busy="true"]) + .oaf-switch__track {
+  background: var(--oaf-color-bg-disabled);
+  border-color: var(--oaf-color-border);
+}
+.oaf-switch__input:disabled:not([aria-busy="true"]) + .oaf-switch__track .oaf-switch__knob { box-shadow: 0 0 0 var(--oaf-border-width) var(--oaf-color-border); }
+.oaf-switch__input:disabled:not([aria-busy="true"]):checked + .oaf-switch__track { background: var(--oaf-color-fg-disabled); }
+.oaf-switch__input:disabled:not([aria-busy="true"]):checked + .oaf-switch__track .oaf-switch__knob { background: var(--oaf-color-bg-surface); }
 @media (prefers-reduced-motion: reduce) {
   .oaf-switch__track, .oaf-switch__knob { transition: none; }
 }
@@ -62,6 +74,11 @@
   .oaf-switch__input:checked + .oaf-switch__track { background: Highlight; border-color: CanvasText; }
   .oaf-switch__input:checked + .oaf-switch__track .oaf-switch__knob { background: HighlightText; }
   .oaf-switch__input:focus-visible + .oaf-switch__track { outline-color: Highlight; }
+  /* Unavailable: the system's dimmed colour for the edge and the knob (on keeps the knob at its end). */
+  .oaf-switch__input:disabled:not([aria-busy="true"]) + .oaf-switch__track,
+  .oaf-switch__input:disabled:not([aria-busy="true"]):checked + .oaf-switch__track { background: Canvas; border-color: GrayText; }
+  .oaf-switch__input:disabled:not([aria-busy="true"]) + .oaf-switch__track .oaf-switch__knob,
+  .oaf-switch__input:disabled:not([aria-busy="true"]):checked + .oaf-switch__track .oaf-switch__knob { background: GrayText; }
 }
 
 /*
@@ -96,3 +113,7 @@
   color: var(--oaf-color-fg-muted);
   overflow-wrap: anywhere;
 }
+/* An unavailable switch's words: muted (still 7:1 and more on the surface), no pointer; a busy one's stay as they are. */
+.oaf-switch-row:has(.oaf-switch__input:disabled) .oaf-switch-row__text { cursor: not-allowed; }
+.oaf-switch-row:has(.oaf-switch__input:disabled[aria-busy="true"]) .oaf-switch-row__text { cursor: progress; }
+.oaf-switch-row:has(.oaf-switch__input:disabled:not([aria-busy="true"])) .oaf-switch-row__text { color: var(--oaf-color-fg-muted); }

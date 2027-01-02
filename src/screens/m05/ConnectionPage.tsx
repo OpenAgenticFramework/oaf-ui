@@ -332,6 +332,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
               }
               checked={entersBox ?? connection.enters_box}
               disabled={busy}
+              busy={busy}
               onChange={(e) => {
                 // The switch moves at once and settles on what the service answers: a refusal puts it back.
                 const on = e.target.checked;
