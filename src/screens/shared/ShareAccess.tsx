@@ -8,21 +8,27 @@
  *
  * - The button is offered to whoever may change who sees it: its creator, an admin or an owner
  *   (`setResourceAccess`). It is a hint; the service decides the call either way.
- * - The dialog reads `getResourceAccess` and lists the people by name and the teams by name. A person
- *   is added as **Can use** or **Can edit**. The actions behind each are the shareable ones M06 and M08
- *   declare: for an agent, use is read and run, edit adds edit and test (the tests an editor writes need
- *   `agent.test` to run). For a workflow, starting a run asks `workflow.edit`, so the first level only
- *   lets the person see it and its runs and is worded "Can see"; edit is read and edit.
- * - Save sends the whole list (`PUT` replaces it), with every team share and every share whose
- *   actions match neither level exactly as they came, unless the person changed that row.
+ * - The dialog reads `getResourceAccess` and lists the teams, then the people, by name (oaf-ui#436). A
+ *   team or a person is added from one picker, teams and people each under their own heading, as
+ *   **Can use** or **Can edit**, and a team row has the same level choice and Remove as a person row.
+ *   The actions behind each are the shareable ones M06 and M08 declare: for an agent, use is read and
+ *   run, edit adds edit and test (the tests an editor writes need `agent.test` to run). For a workflow,
+ *   starting a run asks `workflow.edit`, so the first level only lets the person see it and its runs
+ *   and is worded "Can see"; edit is read and edit.
+ * - Save sends the whole list (`PUT` replaces it), with every share whose actions match neither level
+ *   exactly as it came, unless the person changed that row. A share to a team the read cannot name
+ *   stays as "A team" and is kept.
+ * - A team deleted while the dialog is open makes Save fail with `auth.team_not_found`: the dialog reads
+ *   the teams again, marks that row and says what to do.
  * - A refusal is shown by its code's own words, inside the dialog, which stays open.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Share2, Users, X } from "lucide-react";
-import { useState } from "react";
+import { CircleAlert, LoaderCircle, Share2, User, Users, X, type LucideIcon } from "lucide-react";
+import { useId, useState } from "react";
 import { walkPages } from "../../api/paging";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
+import { Link } from "../../shell/router";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -32,6 +38,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/share.json";
 import { useMemberNames } from "../m06/catalogue";
+import { mayInvite } from "../settings/mayInvite";
 
 addCatalogue(words);
 
@@ -110,7 +117,9 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
   });
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent>
+      {/* A narrower inset on a phone: at 200 % text the default one leaves "Puede editar" no room in its
+          select, which cannot wrap. */}
+      <DialogContent className="p-4 sm:p-6">
         <DialogTitle>{t("share.title", { name })}</DialogTitle>
         <DialogDescription>{t(kind === "agent" ? "share.body_agent" : "share.body_workflow")}</DialogDescription>
         {access.error ? (
@@ -136,18 +145,24 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
   );
 }
 
+
+/** A row of the list: a team share or a person share, with the actions it holds until its level is changed. */
+type Row = { team_id: string; actions: readonly string[] } | { user_id: string; actions: readonly string[] };
+const rowKey = (r: Row) => ("team_id" in r ? `team:${r.team_id}` : `user:${r.user_id}`);
+
 function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string; access: Access; onClose(): void }) {
   const t = useT();
+  const me = useMe();
   const client = useApi();
   const queryClient = useQueryClient();
   const members = useMemberNames(true);
-  const teamShares = access.shares.filter((s) => s.user_id == null);
   const teams = useQuery({
     queryKey: ["teams"],
-    enabled: teamShares.length > 0,
-    staleTime: 60_000,
-    // Every page of the largest size, so a team past a short or empty first page is still named. A team
-    // the read does not reach (it failed, or ran past its bound) is shown as "A team", and its share is kept.
+    // Read afresh each time the dialog opens, so a team deleted in Settings a moment ago is not offered.
+    staleTime: 0,
+    // Every page of the largest size, so a team past a short or empty first page is still named and
+    // offered. A team the read does not reach (it failed, or ran past its bound) is shown as "A team",
+    // and its share is kept.
     queryFn: async () => {
       const all = await walkPages(async (cursor) => {
         const { data, error } = await client.GET("/v1/teams", { params: { query: { limit: TEAMS_PAGE, cursor } } });
@@ -157,30 +172,50 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
       return new Map(all.map((team) => [team.team_id, team.name]));
     },
   });
-  // The person shares, in the order they came; a row keeps its actions until its level is changed.
-  const [people, setPeople] = useState<{ user_id: string; actions: readonly string[] }[]>(() =>
-    access.shares.flatMap((s) => (s.user_id ? [{ user_id: s.user_id, actions: s.actions }] : [])),
-  );
+  // Teams first, then people, each in the order they came; a share naming neither is dropped, as the
+  // service allows no such share.
+  const [rows, setRows] = useState<Row[]>(() => [
+    ...access.shares.flatMap((s): Row[] => (s.user_id == null && s.team_id ? [{ team_id: s.team_id, actions: s.actions }] : [])),
+    ...access.shares.flatMap((s): Row[] => (s.user_id ? [{ user_id: s.user_id, actions: s.actions }] : [])),
+  ]);
+  const pickerId = useId();
   const [pick, setPick] = useState("");
   const [pickLevel, setPickLevel] = useState<Level>("use");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  // Teams deleted while the dialog was open, with the name they had, found after Save was refused.
+  const [gone, setGone] = useState<{ team_id: string; name: string | undefined }[]>([]);
 
   const nameOf = (userId: string) => members.data?.get(userId) ?? t("share.a_member");
+  const teamName = (teamId: string) => teams.data?.get(teamId) ?? gone.find((g) => g.team_id === teamId)?.name;
   const levelWord = (level: Level | "other") => t(level === "use" ? `share.level.use_${kind}` : `share.level.${level}`);
-  const candidates = [...(members.data ?? new Map<string, string>()).entries()]
-    .filter(([userId]) => userId !== access.created_by && !people.some((p) => p.user_id === userId))
-    .sort((a, b) => a[1].localeCompare(b[1]));
+  const byName = (a: [string, string], b: [string, string]) => a[1].localeCompare(b[1]);
+  const teamCandidates = [...(teams.data ?? new Map<string, string>()).entries()]
+    .filter(([teamId]) => !rows.some((r) => "team_id" in r && r.team_id === teamId))
+    .sort(byName);
+  const personCandidates = [...(members.data ?? new Map<string, string>()).entries()]
+    .filter(([userId]) => userId !== access.created_by && !rows.some((r) => "user_id" in r && r.user_id === userId))
+    .sort(byName);
+  const stillGone = gone.filter((g) => rows.some((r) => "team_id" in r && r.team_id === g.team_id));
 
   const add = () => {
     if (pick === "") return;
-    setPeople((rows) => [...rows, { user_id: pick, actions: SHARE_LEVELS[kind][pickLevel] }]);
+    const [what, pickedId] = [pick.slice(0, pick.indexOf(":")), pick.slice(pick.indexOf(":") + 1)];
+    const actions = SHARE_LEVELS[kind][pickLevel];
+    // A team goes after the other teams and above the people; a person goes last.
+    setRows((list) =>
+      what === "team"
+        ? [...list.filter((r) => "team_id" in r), { team_id: pickedId, actions }, ...list.filter((r) => "user_id" in r)]
+        : [...list, { user_id: pickedId, actions }],
+    );
     setPick("");
   };
   const save = async () => {
     setBusy(true);
     setError(null);
-    const shares: Share[] = [...teamShares, ...people.map((p) => ({ user_id: p.user_id, actions: [...p.actions] }))];
+    const shares: Share[] = rows.map((r) =>
+      "team_id" in r ? { team_id: r.team_id, actions: [...r.actions] } : { user_id: r.user_id, actions: [...r.actions] },
+    );
     try {
       const { data, error: refused } = await client.PUT("/v1/access/{target_kind}/{target_id}", {
         params: { path: { target_kind: kind, target_id: id } },
@@ -190,15 +225,28 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
       queryClient.setQueryData(accessKey(kind, id), data);
       onClose();
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const body = asErrorBody(thrown);
+      // A team in the list was deleted meanwhile: read the teams again and mark the rows whose team is
+      // no longer there, so the person knows which one to remove. If none can be told, say it plainly.
+      const missing = body.error.code === "auth.team_not_found" ? await findGone() : [];
+      if (missing.length > 0) setGone(missing);
+      else setError(body);
       setBusy(false);
     }
   };
+  const findGone = async () => {
+    const before = teams.data;
+    const { data: now } = await teams.refetch();
+    if (!now) return [];
+    return rows.flatMap((r) => ("team_id" in r && !now.has(r.team_id) ? [{ team_id: r.team_id, name: before?.get(r.team_id) }] : []));
+  };
+  const setLevel = (key: string, next: Level) => setRows((list) => list.map((r) => (rowKey(r) === key ? { ...r, actions: SHARE_LEVELS[kind][next] } : r)));
+  const remove = (key: string) => setRows((list) => list.filter((r) => rowKey(r) !== key));
 
   return (
     <>
       <p className="text-sm text-fg-muted">{t("share.made_by", { name: nameOf(access.created_by) })}</p>
-      {people.length === 0 && teamShares.length === 0 ? (
+      {rows.length === 0 ? (
         // Empty (empty A, compact for a dialog): the empty tone's mark, drawn once, beside the words.
         <p className="flex items-center gap-inline-xs text-sm" data-testid="share-nobody">
           <span aria-hidden className="inline-grid size-7 shrink-0 place-items-center rounded-pill bg-empty-bg text-empty">
@@ -207,58 +255,73 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
           {t("share.nobody")}
         </p>
       ) : (
-        <ul className="grid gap-2">
-          {teamShares.map((s) => (
-            <li key={`team:${s.team_id}`} className="flex items-center justify-between gap-2 text-sm">
-              <span>{t("share.team", { name: (s.team_id && teams.data?.get(s.team_id)) || t("share.a_team") })}</span>
-              <span className="text-fg-muted">{levelWord(levelOf(kind, s.actions))}</span>
-            </li>
-          ))}
-          {people.map((p) => {
-            const who = nameOf(p.user_id);
-            const level = levelOf(kind, p.actions);
+        <ul className="grid gap-1">
+          {rows.map((r) => {
+            const key = rowKey(r);
+            const level = levelOf(kind, r.actions);
+            if ("user_id" in r) {
+              const who = nameOf(r.user_id);
+              return (
+                <ShareRow
+                  key={key}
+                  icon={User}
+                  name={who}
+                  levelLabel={t("share.level_label", { name: who })}
+                  removeLabel={t("share.remove", { name: who })}
+                  {...{ level, busy, levelWord }}
+                  onLevel={(next) => setLevel(key, next)}
+                  onRemove={() => remove(key)}
+                />
+              );
+            }
+            const named = teamName(r.team_id);
+            const isGone = stillGone.some((g) => g.team_id === r.team_id);
+            const team = named ?? t("share.a_team");
             return (
-              <li key={`user:${p.user_id}`} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">{who}</span>
-                <span className="flex items-center gap-1">
-                  <select
-                    aria-label={t("share.level_label", { name: who })}
-                    className={SELECT}
-                    value={level}
-                    disabled={busy}
-                    onChange={(e) => {
-                      const next = e.target.value as Level;
-                      setPeople((rows) => rows.map((r) => (r.user_id === p.user_id ? { ...r, actions: SHARE_LEVELS[kind][next] } : r)));
-                    }}
-                  >
-                    {level === "other" && <option value="other">{levelWord("other")}</option>}
-                    <option value="use">{levelWord("use")}</option>
-                    <option value="edit">{levelWord("edit")}</option>
-                  </select>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("share.remove", { name: who })}
-                    disabled={busy}
-                    onClick={() => setPeople((rows) => rows.filter((r) => r.user_id !== p.user_id))}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </span>
-              </li>
+              <ShareRow
+                key={key}
+                icon={Users}
+                name={team}
+                note={isGone ? t("share.team_gone") : named ? t("share.team_word") : undefined}
+                noteDanger={isGone}
+                levelLabel={named ? t("share.level_label_team", { name: named }) : t("share.level_label", { name: team })}
+                removeLabel={named ? t("share.remove_team", { name: named }) : t("share.remove", { name: team })}
+                {...{ level, busy, levelWord }}
+                onLevel={(next) => setLevel(key, next)}
+                onRemove={() => remove(key)}
+              />
             );
           })}
         </ul>
       )}
       {members.error && <ApiErrorMessage error={asErrorBody(members.error)} />}
+      {teams.error && <ApiErrorMessage error={asErrorBody(teams.error)} />}
+      {/* The words sit above the picker, not in it: a native select cannot wrap, so at large text sizes a
+          long prompt inside it would be cut. */}
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={t("share.add_person")} className={`${SELECT} flex-1`} value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
-          <option value="">{t("share.choose_person")}</option>
-          {candidates.map(([userId, who]) => (
-            <option key={userId} value={userId}>
-              {who}
-            </option>
-          ))}
+        <label htmlFor={pickerId} className="basis-full text-sm font-medium">
+          {t("share.add_who")}
+        </label>
+        <select id={pickerId} className={`${SELECT} basis-full`} value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
+          <option value="">{t("share.choose_who")}</option>
+          {teamCandidates.length > 0 && (
+            <optgroup label={t("share.group_teams")}>
+              {teamCandidates.map(([teamId, team]) => (
+                <option key={teamId} value={`team:${teamId}`}>
+                  {team}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {personCandidates.length > 0 && (
+            <optgroup label={t("share.group_people")}>
+              {personCandidates.map(([userId, who]) => (
+                <option key={userId} value={`user:${userId}`}>
+                  {who}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <select aria-label={t("share.add_level")} className={SELECT} value={pickLevel} disabled={busy} onChange={(e) => setPickLevel(e.target.value as Level)}>
           <option value="use">{levelWord("use")}</option>
@@ -273,6 +336,29 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
           {t("share.add")}
         </Button>
       </div>
+      {teams.data?.size === 0 && (
+        // No team to offer yet: say so, and point to where teams are made for whoever may make one.
+        <p className="pt-1 text-xs text-fg-muted" data-testid="share-no-teams">
+          {t("share.no_teams")}
+          {mayInvite(me.role) && (
+            <>
+              {" "}
+              <Link href="/settings/teams" onClick={onClose} className="hit-target font-medium text-accent underline underline-offset-4">
+                {t("share.no_teams_link")}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      {stillGone.length > 0 && (
+        // The same look as ApiErrorMessage, in words that name the team and the way out.
+        <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-danger">
+          <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
+          <p className="min-w-0 flex-1 wrap-anywhere">
+            {stillGone.length === 1 && stillGone[0].name ? t("share.team_gone_named", { name: stillGone[0].name }) : t("share.team_gone_some")}
+          </p>
+        </div>
+      )}
       {error && <ApiErrorMessage error={error} />}
       <DialogFooter>
         <Button variant="secondary" onClick={onClose} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
@@ -283,5 +369,54 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+interface ShareRowProps {
+  icon: LucideIcon;
+  name: string;
+  /** A short word under the name ("Team"), in the danger tone when `noteDanger`. */
+  note?: string;
+  noteDanger?: boolean;
+  level: Level | "other";
+  levelLabel: string;
+  removeLabel: string;
+  busy: boolean;
+  levelWord(level: Level | "other"): string;
+  onLevel(next: Level): void;
+  onRemove(): void;
+}
+
+/**
+ * One share: a mark (a person or a group), the name, the level and Remove. Side by side from `sm`; on a
+ * phone Remove sits beside the name and the level takes the whole row under it.
+ */
+function ShareRow({ icon: Icon, name, note, noteDanger, level, levelLabel, removeLabel, busy, levelWord, onLevel, onRemove }: ShareRowProps) {
+  return (
+    <li className="grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 py-1 text-sm sm:grid-cols-[1.75rem_minmax(0,1fr)_auto_auto] sm:py-0">
+      <span aria-hidden className="inline-grid size-7 place-items-center rounded-pill bg-inset text-fg-muted">
+        <Icon aria-hidden className="size-icon-sm" />
+      </span>
+      <span className="grid min-w-0">
+        <span className="font-medium wrap-break-word">{name}</span>
+        {note && <span className={`text-xs ${noteDanger ? "font-medium text-danger" : "text-fg-muted"}`}>{note}</span>}
+      </span>
+      {/* Under `sm` the level takes the whole row under the name, and Remove sits beside the name: a native
+          select cannot wrap, so at large text sizes its words need the full width. */}
+      <select
+        aria-label={levelLabel}
+        className={`${SELECT} col-span-3 row-start-2 w-full sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:w-auto`}
+        value={level}
+        disabled={busy}
+        onChange={(e) => onLevel(e.target.value as Level)}
+      >
+        {level === "other" && <option value="other">{levelWord("other")}</option>}
+        <option value="use">{levelWord("use")}</option>
+        <option value="edit">{levelWord("edit")}</option>
+      </select>
+      <Button variant="ghost" size="icon" className="col-start-3 row-start-1 sm:col-start-4" aria-label={removeLabel} disabled={busy} onClick={onRemove}>
+        <X aria-hidden />
+      </Button>
+    </li>
   );
 }
