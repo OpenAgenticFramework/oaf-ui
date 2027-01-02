@@ -113,9 +113,11 @@ test("an active workspace offers Suspend, which asks in the list who is locked o
   await user.click(within(rowOf("Beta Labs")).getByRole("button", { name: "Suspend Beta Labs…" }));
   const question = screen.getByRole("group", { name: "Suspend Beta Labs?" });
   expect(within(question).getByText(/Only its owners can still sign in/)).toBeVisible();
-  // Nothing sent yet: the question is the confirmation, and its Suspend has the focus, not Cancel.
+  // Nothing sent yet: the question is the confirmation. Its reason field has the focus, not Cancel and not Suspend
+  // (oaf-ui#437: a destructive confirm is never the default).
   expect(fake.requestsTo("/v1/operator/workspaces/ten_0193f1a05c2b7e4d8a9b1c2d3e4f5a62/suspension", "POST")).toHaveLength(0);
-  expect(within(question).getByRole("button", { name: "Suspend" })).toHaveFocus();
+  expect(within(question).getByRole("textbox", { name: "Reason (optional)" })).toHaveFocus();
+  expect(within(question).getByRole("button", { name: "Suspend" })).not.toHaveFocus();
   await user.type(within(question).getByRole("textbox", { name: "Reason (optional)" }), "Unpaid invoice");
   await user.click(within(question).getByRole("button", { name: "Suspend" }));
   expect(await screen.findByText("Beta Labs is suspended.")).toBeVisible();

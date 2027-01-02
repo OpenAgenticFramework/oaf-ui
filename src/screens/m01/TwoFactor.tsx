@@ -320,7 +320,7 @@ function Remove({ me, onRemoved }: { me: Me; onRemoved(): void }) {
                 />
               )}
             </Field>
-            <Button type="submit" variant="danger" className="w-fit" busy={busy} busyLabel={t("ds.busy.deleting")} disabled={!busy && code.trim() === ""}>
+            <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.deleting")} disabled={!busy && code.trim() === ""}>
               {t("two_factor.remove_submit")}
             </Button>
           </Form>

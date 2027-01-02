@@ -308,7 +308,7 @@ function RemoveRule({ rule, onClose }: { rule: AlertRule; onClose(): void }) {
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
+          <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
             {t("settings.alerts.remove_submit")}
           </Button>
         </DialogFooter>

@@ -46,7 +46,8 @@ test("an entry is added and removed, the whole list written back each time (oaf-
   const question = page.getByRole("group", { name: "Remove 10.0.0.20:11434?" });
   await expect(question).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(question.getByRole("button", { name: "Remove" })).toBeFocused();
+  // The question has the focus, never Cancel or Remove (oaf-ui#437); Tab reaches Cancel, then Remove.
+  await expect(question).toBeFocused();
   expect(await axe(page)).toEqual([]);
   await question.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("10.0.0.20:11434 was removed.")).toBeVisible();

@@ -82,7 +82,6 @@ export function DeleteTrigger({ trigger }: { trigger: Trigger }) {
                 {t("ds.cancel")}
               </Button>
               <Button
-                variant="danger"
                 onClick={async () => {
                   const { response, error: refused } = await client.DELETE("/v1/triggers/{trigger_id}", { params: { path: { trigger_id: trigger.id } } });
                   if (response.status !== 204) setError(asErrorBody(refused));

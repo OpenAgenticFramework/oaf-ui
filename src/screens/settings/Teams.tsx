@@ -20,8 +20,8 @@
  *   offers Undo, which adds the person back (HIG `alerts.md`: "Avoid displaying alerts for common, undoable actions,
  *   even when they're destructive").
  * - **Deleting a team cannot be undone and takes every share to it with it** (ON DELETE CASCADE), which is not in
- *   sight here, so it asks first and says so, with Cancel as the safe way out. The destructive style is in the
- *   dialog only, as Revoke in API keys.
+ *   sight here, so it asks first and says so, with Cancel as the safe way out. The confirm is the normal primary:
+ *   the person chose to delete (HIG `alerts.md`, oaf-ui#437), and the dialog opens on itself, not on a button.
  *
  * Sharing an agent or a workflow with a team is still the Share dialog's to offer (oaf-ui#436).
  *
@@ -728,10 +728,10 @@ function DeleteTeam({ team, count, onClose }: { team: Team; count: number | null
         <DialogDescription>{count === null ? t("teams.delete_dialog.body_unknown") : count === 0 ? t("teams.delete_dialog.body_empty") : t("teams.delete_dialog.body", { count })}</DialogDescription>
         {error && <ApiErrorMessage error={error} />}
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onClose(false)} autoFocus>
+          <Button variant="secondary" onClick={() => onClose(false)}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
+          <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
             {t("teams.delete_dialog.submit")}
           </Button>
         </DialogFooter>

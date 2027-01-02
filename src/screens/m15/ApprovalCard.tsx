@@ -216,7 +216,7 @@ export function ApprovalCard({
                 {(p) => <Textarea {...p} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
               </Field>
               {refused && <ApiErrorMessage error={refused} />}
-              <Button type="submit" size="sm" variant="danger" className="w-fit" busy={publishing} busyLabel={t("ds.busy.publishing")}>
+              <Button type="submit" size="sm" className="w-fit" busy={publishing} busyLabel={t("ds.busy.publishing")}>
                 <Rocket aria-hidden />
                 {t("workflows.tests.publish_anyway")}
               </Button>

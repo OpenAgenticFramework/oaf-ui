@@ -394,7 +394,7 @@ function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invit
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("settings.people.keep")}
           </Button>
-          <Button variant="danger" onClick={() => void revoke()} busy={busy} busyLabel={t("ds.busy.deleting")}>
+          <Button onClick={() => void revoke()} busy={busy} busyLabel={t("ds.busy.deleting")}>
             {t("settings.people.revoke")}
           </Button>
         </DialogFooter>
@@ -670,7 +670,7 @@ function ConfirmRemove({ member, onRemoved, onClose }: { member: Member; onRemov
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("members.remove_keep")}
           </Button>
-          <Button variant="danger" onClick={() => void remove()} busy={busy} busyLabel={t("ds.busy.deleting")}>
+          <Button onClick={() => void remove()} busy={busy} busyLabel={t("ds.busy.deleting")}>
             {t("members.remove")}
           </Button>
         </DialogFooter>

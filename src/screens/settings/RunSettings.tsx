@@ -210,6 +210,7 @@ function RetentionForm({ current, onSave }: { current: number; onSave(state: Sav
               >
                 {t("settings.runs.keep")}
               </Button>
+              {/* Red: deleting older runs is a side effect of a shorter keep time, not the action picked (COMPONENTS.md, Button, destructive). */}
               <Button variant="danger" onClick={() => void save(confirming)} busy={busy} busyLabel={t("ds.busy.saving")}>
                 {t("settings.runs.confirm", { days: confirming })}
               </Button>
