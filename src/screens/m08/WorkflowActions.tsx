@@ -68,7 +68,6 @@ function ActionDialog(props: Controlled & {
   confirm: string;
   /** The confirm button's gerund while the call is out ("Deleting"). */
   busyLabel: string;
-  danger?: boolean;
   /** Why confirm cannot be pressed yet; it stays focusable with the reason beside it. */
   disabledReason?: string;
   onConfirm(): Promise<ApiErrorBody | null>;
@@ -111,7 +110,7 @@ function ActionDialog(props: Controlled & {
                 {t("ds.cancel")}
               </Button>
               <Button
-                variant={props.danger ? "danger" : "primary"}
+                variant="primary"
                 busy={busy}
                 busyLabel={props.busyLabel}
                 disabledReason={props.disabledReason}
@@ -221,7 +220,6 @@ export function DeleteWorkflow({ workflow, ...controlled }: { workflow: Workflow
           {t("workflows.actions.delete")}
         </Button>
       )}
-      danger
       title={t("workflows.actions.delete_title", { name: workflow.name })}
       description={t("workflows.actions.delete_body")}
       confirm={t("workflows.actions.delete")}

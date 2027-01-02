@@ -56,6 +56,10 @@ test("teams_make_fill_rename_delete", async ({ page }) => {
   await page.getByRole("button", { name: "Delete team" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("The one person in it stays in the workspace.");
+  // It opens on itself, not on Cancel; the confirm the person chose is the normal primary (oaf-ui#437, HIG `alerts.md`).
+  await expect(dialog).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Delete team" })).toHaveClass(/\bbg-accent\b/);
+  await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await dialog.getByRole("button", { name: "Delete team" }).click();
   await expect(page).toHaveURL(/\/settings\/teams$/);

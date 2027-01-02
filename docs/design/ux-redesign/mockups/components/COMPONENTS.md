@@ -82,8 +82,37 @@ One responsive pattern on every screen:
 | `--primary` | THE action of the region (Create draft, Send, Publish, Approve). One per region. |
 | `--secondary` | Alternatives next to the primary (Create, Reject, View changes). |
 | `--ghost` | Low-weight actions in toolbars and footers (Cancel, Copy, Details). |
-| `--danger` | Only the confirm button of a destructive dialog. |
+| `--danger` | A destructive side effect the person did not pick (a shorter keep time that deletes older runs), and a standalone destructive button that only opens its confirmation (Delete workspace, Remove a connection). Never the confirm of a destructive action the person chose: see "Destructive button rule" below. |
 | `--danger-quiet` | Stopping something in progress (Stop) without alarm. |
+
+**Destructive button rule** (oaf-ui#437, user decision 2027-01-01, option b; HIG `alerts.md`, Buttons, and
+`buttons.md`, Role, read 2027-01-01, pages updated 2024-02-02 and 2025-12-16):
+
+- The person chose the destructive action (they pressed Delete, Remove, Revoke, Destroy, Discard, then confirm):
+  the confirm is the **normal primary** (`--primary`, the accent). HIG: "Use the destructive style to identify a
+  button that performs a destructive action people didn't deliberately choose." Its example is Empty Trash: "the
+  resulting alert doesn't apply the destructive style to the Empty Trash button because the button performs the
+  person's original intent."
+- **Red (`--danger`) stays only** for a destructive side effect the person did not pick (the confirm names what
+  will be lost as a consequence of something else, as Keep for 7 days does for older runs), and for a standalone
+  destructive button whose role is destructive (HIG `buttons.md`: "The button performs an action that can result
+  in data destruction"), which opens the confirmation and is not itself the confirm.
+- **Initial focus is never on Cancel**, and never on a destructive confirm (HIG: "you don't want to make a Cancel
+  button the default button"; "Don't assign the primary role to a button that performs a destructive action, even
+  if that action is the most likely choice"). A plain confirmation opens with the focus on the dialog itself
+  (`DialogContent` does this when nothing comes before the footer, so its buttons go in `DialogFooter`); its title
+  and body are read first, Tab reaches Cancel, then the confirm, and Shift+Tab the last control. A dialog with a
+  field opens on the field. An inline question (in a row or a section, decision 20) follows the same rule: the
+  question group takes the focus (`tabIndex={-1}`), or its first field when it has one (Suspend's reason).
+- **A named choice between two HIG pages.** `alerts.md` goes on: "In this scenario, the convenience of pressing
+  Return to confirm the deliberately chosen Empty Trash action outweighs the benefit of reaffirming that the
+  button is destructive." `buttons.md` › Role says the opposite for the primary role (quoted above). OAF takes
+  the accent look from `alerts.md` and the "no default" from `buttons.md` and `alerts.md` ("avoid making any
+  button the default button"): Return does nothing until the person moves to a button. The publish confirmation
+  keeps its own rule (focus on Publish, a non-destructive action, user decision on #155).
+- The danger token stays for destructive text (the Delete item of a ⋯ menu, field errors, failed states) and for
+  the remaining red buttons. No coloured border marks a destructive dialog.
+- `src/ds/destructiveButton.test.ts` lists every red button left and why; a new one is a decision added there.
 Sizes: `--sm` (28, 44 on mobile) · default (36, 44 on mobile) · `--lg` (44). `--icon` makes it square
 and requires `aria-label`. `--block` gives full width. Keyboard hint: `<span class="oaf-btn__kbd">⌘⏎</span>`
 + `aria-keyshortcuts`.
@@ -165,8 +194,8 @@ The trigger is a `button` with `aria-haspopup="menu"`, `aria-expanded` and `aria
   version that stays live until it is confirmed, the triggers that move, the runs that finish on the old
   one). It opens with the focus on Publish, so Enter confirms what the person chose (user decision on
   #155; HIG `alerts.md`: the default button sits on the trailing side or at the top of a stack, and
-  Cancel is never the default); on the reason field when one is needed (Publish anyway, `--danger`, is
-  never the default); on Cancel while Publish is held off. Below 600 px it is a bottom sheet whose body
+  Cancel is never the default); on the reason field when one is needed (Publish anyway, the normal primary
+  since oaf-ui#437, is never the default); on the dialog itself while Publish is held off, never on Cancel. Below 600 px it is a bottom sheet whose body
   scrolls under a footer that stays at the bottom (Publish above Cancel, a neutral divider, clear of the
   home indicator), so the action is always in reach however long the step is.
 - **Code check** (step-up, "Confirm it's you", oaf-ui#265): the one dialog that is not a confirmation.

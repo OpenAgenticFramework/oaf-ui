@@ -151,7 +151,7 @@ export function ConfirmRemove({ title, body, submit, onConfirm, onClose }: { tit
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void confirm()}>
+          <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void confirm()}>
             {submit}
           </Button>
         </DialogFooter>

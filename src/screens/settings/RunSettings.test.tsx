@@ -58,6 +58,8 @@ test("a longer retention saves at once; a shorter one asks first", async () => {
   await user.type(field, "7{Enter}");
   const dialog = await screen.findByRole("dialog", { name: "Keep runs for less time?" });
   expect(fake.requestsTo("/v1/settings/runs", "PUT")).toHaveLength(1);
+  // Red stays here: deleting older runs is a side effect of the shorter keep time, not what was picked (oaf-ui#437).
+  expect(within(dialog).getByRole("button", { name: "Keep for 7 days" })).toHaveClass("bg-danger");
   await user.click(within(dialog).getByRole("button", { name: "Keep for 7 days" }));
   await waitFor(() => expect(fake.retentionDays).toBe(7));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("kept for 7 days"));

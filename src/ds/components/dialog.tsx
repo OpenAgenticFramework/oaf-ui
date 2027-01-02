@@ -3,7 +3,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
 import { Form } from "./form";
@@ -12,10 +12,45 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+/** The enabled, tabbable controls Radix moves between (links left out, as Radix does for the first focus). */
+const TABBABLE = "button, input, select, textarea, [tabindex]";
+
+function controlsOf(content: HTMLElement): HTMLElement[] {
+  return [...content.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.closest("[hidden]") === null);
+}
+
+/**
+ * Initial focus (#437, HIG Alerts, Buttons): Cancel is never the default button, and a destructive confirm never
+ * takes the primary role. So when nothing comes before the footer (a plain confirmation), focus goes to the dialog
+ * itself, not to its first button: the title and description are read, and Tab reaches Cancel, then the confirm.
+ * A dialog with a field or its own `autoFocus` keeps Radix's rule (the first field), and `onOpenAutoFocus` still wins.
+ */
+/**
+ * Shift+Tab while the dialog itself holds the focus goes to its last control, as Radix's trap does from the first
+ * control: without it the focus would leave and be pulled straight back, so the key seemed to do nothing.
+ */
+function wrapBackFromDialog(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || event.target !== event.currentTarget) return;
+  const last = controlsOf(event.currentTarget).at(-1);
+  if (!last) return;
+  event.preventDefault();
+  last.focus();
+}
+
+function focusDialogNotFooter(event: Event) {
+  const content = event.currentTarget;
+  if (!(content instanceof HTMLElement)) return;
+  if (controlsOf(content)[0]?.closest("[data-dialog-footer]") == null) return;
+  event.preventDefault();
+  content.focus();
+}
+
 export function DialogContent({
   className,
   children,
   closable = true,
+  onOpenAutoFocus,
+  onKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   /** Whether × is shown. Off only while something sent cannot be taken back (a code being checked). */
@@ -30,9 +65,17 @@ export function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-overlay bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-dialog grid max-h-[90vh] grid-cols-[minmax(0,1fr)] break-words w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-6 text-fg shadow-dialog data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "fixed top-1/2 left-1/2 z-dialog grid outline-none max-h-[90vh] grid-cols-[minmax(0,1fr)] break-words w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-6 text-fg shadow-dialog data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          if (!event.defaultPrevented) focusDialogNotFooter(event);
+        }}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (!event.defaultPrevented) wrapBackFromDialog(event);
+        }}
         {...props}
       >
         {children}
@@ -56,7 +99,7 @@ export function DialogDescription({ className, ...props }: ComponentProps<typeof
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("flex flex-col-reverse gap-2 tablet:flex-row tablet:justify-end", className)} {...props} />;
+  return <div data-dialog-footer="" className={cn("flex flex-col-reverse gap-2 tablet:flex-row tablet:justify-end", className)} {...props} />;
 }
 
 /**

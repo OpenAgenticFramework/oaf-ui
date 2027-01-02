@@ -182,8 +182,10 @@ test("deleting a team asks first, says what happens to its shares, and lands on 
   const dialog = await screen.findByRole("dialog", { name: "Delete the team “Support”?" });
   expect(dialog).toHaveTextContent("Its 2 people stay in the workspace. What was shared with the team is no longer shared with them");
   expect(dialog).toHaveTextContent("This cannot be undone.");
-  // The safe way out has the focus.
-  expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+  // It opens on itself, not on Cancel or the confirm (oaf-ui#437, HIG `alerts.md`); the confirm is the normal primary.
+  await waitFor(() => expect(dialog).toHaveFocus());
+  expect(within(dialog).getByRole("button", { name: "Cancel" })).not.toHaveFocus();
+  expect(within(dialog).getByRole("button", { name: "Delete team" })).toHaveClass("bg-accent");
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   // Back on the button that opened it, after Cancel and after Escape alike.
@@ -244,7 +246,7 @@ test("in Spanish: the list, the team's page and the delete dialog", async () => 
     await user.click(screen.getByRole("button", { name: "Eliminar equipo" }));
     const dialog = await screen.findByRole("dialog", { name: "¿Eliminar el equipo «Soporte»?" });
     expect(dialog).toHaveTextContent("La persona del equipo sigue en el espacio de trabajo.");
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await waitFor(() => expect(dialog).toHaveFocus());
     expect(team.team_id).toBe("team_1");
   } finally {
     await i18n.changeLanguage("en");

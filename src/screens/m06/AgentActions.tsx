@@ -60,7 +60,6 @@ function ActionDialog(props: Controlled & {
   title: string;
   description: string;
   confirm: string;
-  danger?: boolean;
   /** Why confirming cannot be done yet (shown under the button, which stays focusable). */
   disabledReason?: string;
   /** The gerund the confirm button says while its call runs ("Deleting", `ds.busy.*`). */
@@ -109,7 +108,7 @@ function ActionDialog(props: Controlled & {
                 {t("ds.cancel")}
               </Button>
               <Button
-                variant={props.danger ? "danger" : "primary"}
+                variant="primary"
                 busy={busy}
                 busyLabel={props.busyLabel}
                 disabledReason={props.disabledReason}
@@ -266,7 +265,6 @@ export function DeleteAgent({ agent, ...controlled }: Controlled & { agent: Agen
           {t(draft ? "agents.profile.discard_draft" : "agents.profile.delete")}
         </Button>
       )}
-      danger
       title={t(draft ? "agents.profile.discard_title" : "agents.profile.delete_title", { name: agent.name })}
       description={draft ? t("agents.profile.discard_body", { name: agent.name }) : t("agents.profile.delete_body")}
       confirm={t(draft ? "agents.profile.discard" : "agents.profile.delete")}
