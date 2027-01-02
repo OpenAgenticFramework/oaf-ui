@@ -188,7 +188,9 @@ for (const [language, skip] of [
         const [path, ...flags] = at.split("&");
         await page.goto(`${HARNESS}?screens&theme=light&lang=${language}&at=${encodeURIComponent(path)}${flags.map((flag) => `&${flag}`).join("")}`);
         // The shell is in the reader's language on every screen, the agent panel included, where the navigation is folded.
-        await expect(page.getByRole("link", { name: skip })).toHaveCount(1);
+        // Read from the page, not the accessibility tree: /agents/build and /workflows/build open their New dialog, which
+        // is modal and hides the shell behind it from assistive technology, the skip link included, by design.
+        await expect(page.locator('a[href="#main"]')).toHaveText(skip);
         // A builder names its page with a level-2 heading; every screen has one heading at least.
         await expect(page.getByRole("heading").first()).toBeVisible();
         await page.waitForLoadState("networkidle");
