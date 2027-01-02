@@ -237,7 +237,7 @@ test("keep and delete a run's file in its row (oaf-ui#62)", async ({ page }) => 
   await openRunDetails(page);
   const files = page.getByRole("region", { name: "Files" });
   await expect(files.getByText("report.md")).toBeVisible();
-  await expect(files.getByTestId("artifacts-until")).toContainText("This run's files are deleted on");
+  await expect(files.getByTestId("artifacts-until")).toContainText("This run's files will be deleted on");
 
   await files.getByRole("button", { name: "Actions for report.md" }).click();
   await page.getByRole("menuitem", { name: "Keep" }).click();
@@ -271,7 +271,9 @@ test("keep and delete a run's file in its row (oaf-ui#62)", async ({ page }) => 
 
 test("at 200% text on a phone, a run file's Download and More stay on the screen (oaf-ui#62)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await visit(page, "/runs/run_1", "&planted_run&run_files&theme=light");
+  // Not `visit`: on a phone the main navigation is behind the menu button.
+  await page.goto(`${HARNESS}?screens&providers&planted_run&run_files&theme=light&at=${encodeURIComponent("/runs/run_1")}`);
+  await expect(page.getByTestId("run-status")).toBeVisible();
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await openRunDetails(page);
   const files = page.getByRole("region", { name: "Files" });
