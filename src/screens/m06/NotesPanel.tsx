@@ -211,7 +211,7 @@ export function NotesPanel({
               <Button variant="secondary" onClick={() => setConfirming(null)} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove(confirming)}>
+              <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove(confirming)}>
                 <Trash2 aria-hidden />
                 {t("agents.notes.delete")}
               </Button>

@@ -146,7 +146,7 @@ export function PublishDialog({
               {t("agents.publish_step.confirm")}
             </Button>
           ) : (
-            <Button variant="danger" onClick={override} busy={busy} busyLabel={t("ds.busy.publishing")}>
+            <Button onClick={override} busy={busy} busyLabel={t("ds.busy.publishing")}>
               <Rocket aria-hidden />
               {t("agents.tests.publish_anyway")}
             </Button>

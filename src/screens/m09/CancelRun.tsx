@@ -91,7 +91,7 @@ export function CancelRun({ run, finishing = false }: { run: Run; finishing?: bo
                   <Button variant="secondary" onClick={() => setOpen(false)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                     {t("runs.cancel.keep")}
                   </Button>
-                  <Button variant="danger" onClick={() => void cancel()} busy={busy} busyLabel={t("run_page.feedback.cancelling")}>
+                  <Button onClick={() => void cancel()} busy={busy} busyLabel={t("run_page.feedback.cancelling")}>
                     {t("runs.cancel.confirm")}
                   </Button>
                 </>

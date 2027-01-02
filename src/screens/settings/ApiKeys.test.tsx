@@ -186,7 +186,11 @@ test("the focus goes back to Revoke after Cancel, to the heading after a revoke,
   await waitFor(() => expect(screen.getByRole("button", { name: "Revoke Nightly export" })).toHaveFocus());
 
   await user.keyboard("{Enter}");
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke key" }));
+  // The person chose to revoke: the confirm is the normal primary, not red (oaf-ui#437, HIG `alerts.md`).
+  const confirmRevoke = within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke key" });
+  expect(confirmRevoke).toHaveClass("bg-accent");
+  expect(confirmRevoke).not.toHaveClass("bg-danger");
+  await user.click(confirmRevoke);
   // Its button left with the key: the section's heading has the focus, never the body.
   await waitFor(() => expect(screen.getByRole("heading", { name: "API keys" })).toHaveFocus());
 

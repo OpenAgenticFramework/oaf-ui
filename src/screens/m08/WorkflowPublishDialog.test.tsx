@@ -159,7 +159,9 @@ test("a step's agent never published holds Publish off, says why, and Publish th
   const publish = within(step).getByRole("button", { name: "Publish" });
   expect(publish).toBeDisabled();
   expect(publish).toHaveAccessibleDescription("Publishing is refused until it is published. Publish it first, then this workflow.");
-  await waitFor(() => expect(within(step).getByRole("button", { name: "Cancel" })).toHaveFocus());
+  // Not on Cancel (oaf-ui#437): the step itself, with the notice next in reach.
+  await waitFor(() => expect(step).toHaveFocus());
+  expect(within(step).getByRole("button", { name: "Cancel" })).not.toHaveFocus();
 
   await user.click(within(notice).getByRole("button", { name: "Publish the agent" }));
   await waitFor(() => expect(within(step).queryByTestId("run-agent-unpublished")).toBeNull(), { timeout: 5_000 });

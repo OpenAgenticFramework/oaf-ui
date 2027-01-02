@@ -125,6 +125,8 @@ test("removing asks in the row: Cancel keeps the entry, Remove writes the list w
   expect(screen.queryByRole("dialog")).toBeNull();
   const question = screen.getByRole("group", { name: "Remove 10.0.0.20:11434?" });
   expect(question).toHaveTextContent("Calls to that address are refused from now on, including those of published agents.");
+  // The question itself has the focus, not Cancel and not Remove (oaf-ui#437).
+  expect(question).toHaveFocus();
   await user.click(within(question).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("group", { name: "Remove 10.0.0.20:11434?" })).toBeNull();
   expect(fake.requestsTo("/v1/operator/egress-allowlist", "PUT")).toHaveLength(0);

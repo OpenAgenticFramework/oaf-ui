@@ -373,14 +373,14 @@ function WorkspaceRows({
                 <p className="text-sm text-fg-muted">{t("directory.suspend.body")}</p>
               </div>
               <Field label={t("directory.suspend.reason")} mark={t("directory.suspend.optional")} description={t("directory.suspend.reason_hint", { max: REASON_MAX })}>
-                {(p) => <Textarea {...p} rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => onReason(e.target.value)} />}
+                {(p) => <Textarea {...p} rows={2} maxLength={REASON_MAX} value={reason} onChange={(e) => onReason(e.target.value)} autoFocus />}
               </Field>
               {error && <ApiErrorMessage error={error} />}
               <div className="flex flex-wrap justify-end gap-inline-sm">
                 <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
                   {t("directory.suspend.cancel")}
                 </Button>
-                <Button type="submit" size="sm" variant="danger" autoFocus busy={busy} busyLabel={t("ds.busy.working")}>
+                <Button type="submit" size="sm" busy={busy} busyLabel={t("ds.busy.working")}>
                   {t("directory.suspend.go")}
                 </Button>
               </div>

@@ -186,7 +186,6 @@ export function ActWithoutAskingSetting() {
                 {t("ds.cancel")}
               </Button>
               <Button
-                variant="danger"
                 busy={busy}
                 busyLabel={t("ds.busy.updating")}
                 onClick={async () => {
