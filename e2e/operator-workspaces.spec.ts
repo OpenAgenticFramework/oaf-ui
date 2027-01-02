@@ -32,9 +32,9 @@ test("a workspace is suspended after a question in its row, and reactivated with
   await row(page, "Beta Labs").getByRole("button", { name: "Suspend Beta Labs…" }).click();
   const question = page.getByRole("group", { name: "Suspend Beta Labs?" });
   await expect(question).toContainText("Only its owners can still sign in");
-  // In the list, not in a dialog (decision 20), and Cancel is not where the focus lands.
+  // In the list, not in a dialog (decision 20); the reason field has the focus, not Cancel or Suspend (oaf-ui#437).
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(question.getByRole("button", { name: "Suspend" })).toBeFocused();
+  await expect(question.getByLabel("Reason")).toBeFocused();
   await settled(page);
   expect(await axe(page)).toEqual([]);
 

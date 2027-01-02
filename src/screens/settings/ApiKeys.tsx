@@ -543,7 +543,7 @@ function RevokeKey({ apiKey, onClose, onRevoked }: { apiKey: ApiKey; onClose(): 
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("apiKeys.revoke_dialog.busy")} onClick={() => void revoke()}>
+          <Button busy={busy} busyLabel={t("apiKeys.revoke_dialog.busy")} onClick={() => void revoke()}>
             {t("apiKeys.revoke_dialog.submit")}
           </Button>
         </DialogFooter>

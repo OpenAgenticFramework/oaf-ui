@@ -124,7 +124,7 @@ export function WorkflowMemory({ workflowId }: { workflowId: string }) {
               <Button variant="secondary" onClick={() => setAsked(null)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void clear(asked)}>
+              <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void clear(asked)}>
                 <Trash2 aria-hidden />
                 {asked.key === null ? t("workflowMemory.clear_all") : t("workflowMemory.clear")}
               </Button>

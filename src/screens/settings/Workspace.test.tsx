@@ -57,6 +57,9 @@ test("delete_workspace_confirms_name", async () => {
 
   await user.type(screen.getByLabelText("Workspace name"), "Acme");
   expect(submit).toBeEnabled();
+  // The opener stays red; the confirm the person chose is the normal primary (oaf-ui#437, HIG `alerts.md`).
+  expect(submit).toHaveClass("bg-accent");
+  expect(screen.getByRole("button", { name: "Delete workspace", hidden: true })).toHaveClass("bg-danger");
   await user.click(submit);
 
   await waitFor(() => expect(fake.tenants.mem_1.state).toBe("deleted"));

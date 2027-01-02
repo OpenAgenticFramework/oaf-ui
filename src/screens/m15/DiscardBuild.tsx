@@ -204,7 +204,7 @@ export function DiscardBuild({ target, conversationId, onClose, onRetry, returnF
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" busy={busy} busyLabel={t("ds.busy.discarding")} onClick={() => void confirm()}>
+              <Button busy={busy} busyLabel={t("ds.busy.discarding")} onClick={() => void confirm()}>
                 {t("discard_build.confirm")}
               </Button>
             </>

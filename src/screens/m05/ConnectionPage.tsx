@@ -32,7 +32,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { useToast } from "../../ds/components/toast";
@@ -346,6 +346,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
           <Block id="connection-remove" title={t("connection_page.remove_section")}>
             <p className="text-sm text-fg-muted">{t("connections.detail.remove_body")}</p>
             <div>
+              {/* A standalone destructive button keeps the destructive role; the confirm it opens is the normal primary (COMPONENTS.md, Button). */}
               <Button variant="danger" onClick={askRemove}>
                 <Trash2 aria-hidden />
                 {t("connections.detail.remove")}
@@ -381,14 +382,15 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
             <DialogDescription>{t("connections.detail.remove_body")}</DialogDescription>
             <UsedByImpact usage={impact.usage} loading={impact.checking} />
             {saidAt === "remove" && error && <ConnectionError error={error} />}
-            <div className="flex flex-wrap justify-end gap-2">
+            {/* The dialog's footer, so it opens on the dialog itself, not on Cancel (oaf-ui#437). */}
+            <DialogFooter>
               <Button variant="secondary" onClick={() => setRemoving(false)}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" busy={doing === "remove"} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
+              <Button busy={doing === "remove"} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
                 {t("connections.detail.remove_submit")}
               </Button>
-            </div>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}

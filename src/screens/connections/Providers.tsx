@@ -352,7 +352,7 @@ function RemoveDialog({ provider, onClose, onRemoved }: { provider: Provider; on
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
+          <Button busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
             {t("connections.providers.remove_submit")}
           </Button>
         </DialogFooter>

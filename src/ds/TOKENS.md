@@ -160,7 +160,10 @@ A canvas step's outline is a non-text part of the interface (WCAG 2.2 SC 1.4.11,
 an idle step is solid on `surface`, an unused one dashed on `page`; both measure the `border-strong` / `bg-canvas` pair.
 
 Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one primary action per region),
-`bg-danger hover:bg-danger-hover text-fg-on-danger` (destructive confirm).
+`bg-danger hover:bg-danger-hover text-fg-on-danger` (the `danger` Button variant: only a destructive side effect the
+person did not pick, or a standalone destructive button that opens its confirmation). The confirm of a destructive
+action the person chose is the accent primary (oaf-ui#437, HIG `alerts.md`: "Use the destructive style to identify a
+button that performs a destructive action people didn't deliberately choose"; COMPONENTS.md, "Destructive button rule").
 
 **Allowed pairings** are exactly the pairs in [`contrast.ts`](./contrast.ts) (`TEXT_PAIRS` ≥ 4.5:1, `NON_TEXT_PAIRS`
 ≥ 3:1), checked in both themes by `pnpm check:contrast` and the unit test. In short:
