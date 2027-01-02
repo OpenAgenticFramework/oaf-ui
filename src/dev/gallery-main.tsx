@@ -1351,6 +1351,8 @@ if (params.has("connections")) {
     c.plant({ name: "The billing system of the northern region, production, billing_api_production_north_america_read_only_v2", kind: "http_api_key", status: "needs_attention" });
   c.mcpTools.set("https://mcp.example.test/mcp", ["search_docs", "create_ticket"]);
   c.plantPackage({ package: "acme-lookup", publisher: "acme", tools: ["acme.lookup"] });
+  // `?mcp_server` registers that server as "Docs search", `search_docs` read-only, so its row can be measured.
+  if (params.has("mcp_server")) c.plantMcpServer("Docs search", "https://mcp.example.test/mcp", ["search_docs"]);
 }
 // ---- secret assignments (OpenAgenticFramework#671 slice 1c) ------------------------------------
 // `?assignments` plants an agent ("Forecaster"), two workflows whose `tool.call` step names the key
