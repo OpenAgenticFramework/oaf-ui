@@ -143,7 +143,14 @@ export default function McpServers() {
               below={
                 // What it brought, each tool with the effect it was given, folded: a wrong guess is one
                 // click away rather than a wall of chips on every row.
-                <Disclosure bare className="text-sm" summary={t("connections.mcp.tools_of", { name: s.name })}>
+                <Disclosure
+                  bare
+                  className="text-sm"
+                  // As on Extensions (oaf-ui#468, #475): on a 320 px phone at 200 % text one word of the summary
+                  // ("Herramientas") is wider than the row beside the chevron, so a word too long for the line breaks,
+                  // hyphenated where the browser can; at the default size every word fits and nothing moves.
+                  summary={<span className="min-w-0 hyphens-auto wrap-anywhere">{t("connections.mcp.tools_of", { name: s.name })}</span>}
+                >
                   <Suspense fallback={<RouteFallback />}>
                     <ImportedTools server={s} />
                   </Suspense>
@@ -215,8 +222,9 @@ function ImportedTools({ server }: { server: McpServer }) {
   return (
     <ul aria-label={t("connections.mcp.tools_of", { name: server.name })} className="flex flex-wrap gap-2">
       {tools.map((tool) => (
-        <li key={tool.tool_id} className="flex items-center gap-inline-xs rounded-md border border-border px-2 py-1 text-xs">
-          <span className="font-mono">{tool.name}</span>
+        // Never wider than the row: at 200 % text the effect wraps under the tool name, and a long name breaks.
+        <li key={tool.tool_id} className="flex max-w-full flex-wrap items-center gap-inline-xs rounded-md border border-border px-2 py-1 text-xs">
+          <span className="min-w-0 font-mono wrap-anywhere">{tool.name}</span>
           {tool.effect === "read" ? (
             <Badge tone="ok" icon={Eye}>
               {t("connections.mcp.effect_read")}

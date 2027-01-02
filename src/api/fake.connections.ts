@@ -242,6 +242,11 @@ export class FakeConnections {
     return row;
   }
 
+  /** A registered MCP server with the tools its `tools/list` answers (set in `mcpTools` first), `reads` among them read-only. */
+  plantMcpServer(name: string, url: string, reads: string[] = []): FakeMcpServer {
+    return this.addServer(name, url, null, reads, this.mcpTools.get(url) ?? []);
+  }
+
   /** The fake provider's consent: completes the oldest open flow (or `connectionId`'s) as `ok`. */
   completeOAuth(connectionId?: string): string | null {
     const i = this.oauthFlows.findIndex((f) => connectionId === undefined || f.connectionId === connectionId);
@@ -563,13 +568,17 @@ export class FakeConnections {
     if (!names) return this.host.error(502, "mcp_server.unreachable");
     const reads = body.read_tools ?? [];
     if (new Set(reads).size !== reads.length) return this.host.error(400, "request.validation", { field: "read_tools" });
+    return this.host.json(this.addServer(body.name.trim(), url, body.connection_id ?? null, reads, names), 201);
+  }
+
+  private addServer(name: string, url: string, connectionId: string | null, reads: string[], names: string[]): FakeMcpServer {
     const id = `mcps_${(++this.seq).toString().padStart(4, "0")}`;
     const now = this.host.clock();
     const server: FakeMcpServer = {
       id,
-      name: body.name.trim(),
+      name,
       url,
-      connection_id: body.connection_id ?? null,
+      connection_id: connectionId,
       status: "ok",
       read_tools: [...reads],
       current_snapshot_id: `snap_${this.seq}`,
@@ -579,8 +588,8 @@ export class FakeConnections {
       updated_at: now,
     };
     this.mcpServers.push(server);
-    for (const name of names) this.importTool(server, name, 1);
-    return this.host.json(server, 201);
+    for (const tool of names) this.importTool(server, tool, 1);
+    return server;
   }
 
   private importTool(server: FakeMcpServer, name: string, version: number): Schemas["McpSnapshotTool"] {
