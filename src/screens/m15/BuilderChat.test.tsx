@@ -54,7 +54,7 @@ async function built() {
 
 const entries = (chat: HTMLElement) => within(within(chat).getAllByRole("list")[0]).getAllByRole("listitem", { hidden: false });
 
-test("a tool-using turn reads as the message, one steps line, and the reply: no step is a chat entry", async () => {
+test("a tool-using turn reads as the message, the reply, and one steps line under it: no step is a chat entry", async () => {
   const { fake, chat } = await built();
   const calls = fake.agentAssistant.calls.length;
   expect(calls).toBeGreaterThan(2);
@@ -64,11 +64,11 @@ test("a tool-using turn reads as the message, one steps line, and the reply: no 
   const shown = entries(chat);
   expect(shown).toHaveLength(3);
   expect(shown[0]).toHaveTextContent(SENTENCE);
-  expect(shown[1]).toHaveAttribute("data-testid", "assistant-steps");
-  expect(shown[1]).toHaveTextContent(`${calls} actions`);
-  expect(shown[2]).toHaveTextContent(/^Assistant\s*I built "/);
-  // "Show" goes to the log, where every step is.
-  expect(within(shown[1]).getByRole("button", { name: `Show the ${calls} actions in the log` })).toBeVisible();
+  expect(shown[1]).toHaveTextContent(/^Assistant\s*I built "/);
+  // Under the reply (oaf-ui#382): the count, then the way to the log, where every step is.
+  expect(shown[2]).toHaveAttribute("data-testid", "assistant-steps");
+  expect(shown[2]).toHaveTextContent(`${calls} actions·Show in the log`);
+  expect(within(shown[2]).getByRole("button", { name: `Show in the log the ${calls} actions behind this reply` })).toBeVisible();
 });
 
 test("an approval reads as a line saying what was approved, not a 'You' message holding JSON", async () => {
@@ -86,7 +86,7 @@ test("an approval reads as a line saying what was approved, not a 'You' message 
   // …and is never shown as one.
   expect(within(chat).queryByText(/approved_action_id/)).toBeNull();
   expect(within(chat).getAllByText("You")).toHaveLength(1);
-  // What the run did after the approval is its own steps line, before its own reply.
+  // What the run did after the approval is its own steps line, under its own reply.
   expect(await within(chat).findByText(/^The test passed\./, {}, { timeout: 5_000 })).toBeVisible();
   expect(within(chat).getAllByTestId("assistant-steps")).toHaveLength(2);
 });
@@ -287,7 +287,7 @@ const turn = (seq: number, role: "user" | "assistant", parts: Turn["message"]["p
 const toolCall = (id: string) => ({ type: "tool_call", id, name: "tools.find", arguments: {} }) as Turn["message"]["parts"][number];
 const text = (t: string) => ({ type: "text", text: t }) as Turn["message"]["parts"][number];
 
-test("each input's steps get one line, before its reply, or after its last step while no reply is in", () => {
+test("each input's steps get one line, under its reply, or under its last step while no reply is in", () => {
   const shown = [
     turn(1, "user", [text("Build it")]),
     turn(2, "assistant", [toolCall("a")]),
@@ -296,14 +296,17 @@ test("each input's steps get one line, before its reply, or after its last step 
     turn(5, "user", [text('{"approved_action_id": "pact_1"}')]),
     turn(6, "assistant", [toolCall("d")]),
   ];
-  // Three steps before the first reply (index 3), one after the approval with no reply yet (index 6).
+  // Three steps under the first reply (before the approval, index 4), one after the approval with no reply yet (index 6).
   expect([...stepLines(shown)]).toEqual([
-    [3, 3],
+    [4, 3],
     [6, 1],
   ]);
-  // Words said before any step are not the reply the steps led to: the line goes after them.
+  // Words said before any step are not the reply the steps led to: the line goes under the last words.
   const chatty = [turn(1, "user", [text("Check it")]), turn(2, "assistant", [text("I'll check that.")]), turn(3, "assistant", [toolCall("a")]), turn(4, "assistant", [text("All good.")])];
-  expect([...stepLines(chatty)]).toEqual([[3, 1]]);
+  expect([...stepLines(chatty)]).toEqual([[4, 1]]);
+  // A reply followed by more steps keeps one line for the stretch, at its end, before the next message.
+  const more = [turn(1, "user", [text("Build it")]), turn(2, "assistant", [toolCall("a")]), turn(3, "assistant", [text("Done.")]), turn(4, "assistant", [toolCall("b")]), turn(5, "user", [text("Thanks")])];
+  expect([...stepLines(more)]).toEqual([[4, 2]]);
 });
 
 test("only the platform's exact approval shape is read as one, and only when it names a pending action", async () => {

@@ -335,7 +335,7 @@ export function AssistantChat({
   // Shown where it was sent: above every turn stored after it, the steps it set off included.
   const shown = readingOrder(items);
   const cut = shown.filter((turn) => turn.seq <= (sent?.after ?? 1e9)).length;
-  const stepsBefore = stepLines(shown);
+  const stepsAt = stepLines(shown);
   // The turn ended on a request written as text and nothing after it: say so, and offer the person's last
   // typed message again (oaf-ui#379). Never while a reply is due, a request waits for them, or a send is out.
   const last = shown.at(-1);
@@ -493,12 +493,12 @@ export function AssistantChat({
         <ol aria-label={t("assistant.chat.history")} className="grid grid-cols-1 gap-3">
           {shown.map((turn, i) => (
             <Fragment key={turn.seq}>
+              {onShowSteps && stepsAt.get(i) !== undefined && <StepsLine count={stepsAt.get(i)!} onShow={onShowSteps} />}
               {i === cut && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
-              {onShowSteps && stepsBefore.get(i) !== undefined && <StepsLine count={stepsBefore.get(i)!} onShow={onShowSteps} />}
               <TurnView turn={turn} steps={onShowSteps ? "log" : "inline"} approvalRules={approvalRules} />
             </Fragment>
           ))}
-          {onShowSteps && stepsBefore.get(shown.length) !== undefined && <StepsLine count={stepsBefore.get(shown.length)!} onShow={onShowSteps} />}
+          {onShowSteps && stepsAt.get(shown.length) !== undefined && <StepsLine count={stepsAt.get(shown.length)!} onShow={onShowSteps} />}
           {noReply && <NoReply onRetry={retryText === "" ? null : () => void send(retryText, false).then((taken) => taken && boxRef.current?.focus())} busy={busy} />}
           {cut === shown.length && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
         </ol>
@@ -576,25 +576,17 @@ const callCount = (turn: Turn) => (turn.message.role === "assistant" ? turn.mess
 
 /**
  * Where each stretch's one steps line goes, as `index in shown -> how many steps`: a stretch is what
- * the run did with one input, between two user turns (a message, or an approval), and its line
- * sits before the first thing the assistant said in it, or after its last step when it said nothing
- * yet (index `shown.length` is the end of the list).
+ * the run did with one input, between two user turns (a message, or an approval), and its line sits
+ * at the stretch's end, under the reply its steps led to (oaf-ui#382), or under its last step while
+ * no reply is in yet. A turn that holds only calls shows nothing in a builder, so the end of the
+ * stretch is right under the last thing said (index `shown.length` is the end of the list).
  */
 export function stepLines(shown: readonly Turn[]): Map<number, number> {
   const at = new Map<number, number>();
   let start = 0;
   const close = (end: number) => {
-    const stretch = shown.slice(start, end);
-    const count = stretch.reduce((n, turn) => n + callCount(turn), 0);
-    if (count === 0) return;
-    // The reply the steps led to: the first thing said from the first step on, not a word before it.
-    const firstStep = stretch.findIndex((turn) => callCount(turn) > 0);
-    const after = stretch.slice(firstStep).findIndex((turn) => turn.message.role === "assistant" && textOf(turn).trim() !== "");
-    const firstSaid = after === -1 ? -1 : firstStep + after;
-    let place = firstSaid === -1 ? end : start + firstSaid;
-    // After the last step when nothing is said yet: just after the last turn holding a call.
-    if (firstSaid === -1) for (let i = end - 1; i >= start; i--) if (callCount(shown[i]) > 0) { place = i + 1; break; }
-    at.set(place, count);
+    const count = shown.slice(start, end).reduce((n, turn) => n + callCount(turn), 0);
+    if (count > 0) at.set(end, count);
   };
   shown.forEach((turn, i) => {
     if (turn.message.role === "user") {
