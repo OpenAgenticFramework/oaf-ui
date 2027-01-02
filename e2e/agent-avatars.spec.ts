@@ -153,7 +153,7 @@ test("the step panel's head and agent picker show each agent's own avatar, as it
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Workflows" }).click();
   await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Support intake" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await page.getByRole("switch", { name: "View as list" }).check();
+  await page.getByRole("radio", { name: "View as list" }).check({ force: true });
   const outline = page.getByRole("region", { name: "Outline of Support intake" });
   await outline.getByLabel("Kind").selectOption({ label: "Agent" });
   await outline.getByRole("button", { name: "Add step" }).click();

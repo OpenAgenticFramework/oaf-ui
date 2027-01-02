@@ -11,6 +11,7 @@ import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
 import { connectionPage, findRow, getRow, openSettings, queryRow, renderConnections } from "./connectionsTesting";
 import { i18n } from "../../i18n";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 
 const KEY = "conn-pasted-secret-4b1d";
 
@@ -80,6 +81,9 @@ test("an_email_connection_can_be_set_up_to_only_send", async () => {
   await user.type(screen.getByLabelText("Password"), KEY);
   expect(save).toBeDisabled(); // a mailbox needs its IMAP server
 
+  // The shared switch row, its hint describing it (oaf-ui#466).
+  expectSharedSwitchRow(screen.getByRole("switch", { name: "Only send email" }), "Only send email");
+  expect(screen.getByRole("switch", { name: "Only send email" })).toHaveAccessibleDescription(/only sends, such as SendGrid/);
   await user.click(screen.getByRole("switch", { name: "Only send email" }));
   expect(screen.queryByLabelText("IMAP server")).toBeNull();
   expect(save).toBeDisabled(); // "apikey" is no address to send from
@@ -213,6 +217,7 @@ test("an admin turns enters-the-box on beside the warning, and only for a kind t
   let page = await openSettings(user, "Office mail");
   const toggle = await page.findByRole("switch", { name: "Give this connection's password to the agent's code" });
   expect(toggle).toHaveAccessibleDescription(/can read it until the run ends/);
+  expectSharedSwitchRow(toggle, "Give this connection's password to the agent's code");
   await user.click(toggle);
   await waitFor(() => expect(fake.connections.connections.find((c) => c.name === "Office mail")!.enters_box).toBe(true));
   await user.click(page.getByRole("link", { name: "All connections" }));

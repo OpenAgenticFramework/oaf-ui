@@ -34,7 +34,7 @@ function stepStates(): Record<string, string | null> {
 }
 
 async function asList(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("switch", { name: "View as list" }, SLOW));
+  await user.click(await screen.findByRole("radio", { name: "View as list" }, SLOW));
 }
 
 /** "Support intake" published twice: v1 is E1, v2 adds an `archive` step. Its runs ran on v1. */

@@ -8,6 +8,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
@@ -229,4 +230,13 @@ test("the fake ends it 24 hours after it was turned on, as the service does", as
   fake.advanceClock(60_000);
   const off = fake.readAssistantSettings();
   expect([off.act_without_asking, off.ends_at]).toEqual([false, null]);
+});
+
+test("the workspace toggle is the shared switch row, with no On or Off words beside it (oaf-ui#466)", async () => {
+  const fake = fakeWith(false, "admin");
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
+  const toggle = await screen.findByTestId("yolo-toggle");
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expectSharedSwitchRow(toggle, "Let the assistant act without asking");
+  expect(screen.queryByText("(Off)")).toBeNull();
 });

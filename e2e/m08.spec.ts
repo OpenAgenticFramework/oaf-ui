@@ -98,7 +98,7 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   await connect("published", null, "if");
   await connect("if", "true", "approval");
   await connect("approval", "approved", "respond_webhook");
-  await page.getByRole("switch", { name: "View as list" }).uncheck();
+  await page.getByRole("radio", { name: "Diagram" }).check({ force: true });
   await expect(page.locator(".react-flow__edge")).toHaveCount(4);
 
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
@@ -200,8 +200,8 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
     await expect(page.getByTestId("node-panel")).toBeVisible();
     await settled(page);
     expect(await axe(page), `editor ${theme}`).toEqual([]);
-    const list = page.getByRole("switch", { name: "View as list" });
-    await list.check();
+    const list = page.getByRole("radio", { name: "View as list" });
+    await list.check({ force: true });
     await expect(page.getByRole("region", { name: "Outline of Support intake" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `editor with the steps list ${theme}`).toEqual([]);

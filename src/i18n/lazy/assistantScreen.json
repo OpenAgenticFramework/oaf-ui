@@ -213,8 +213,6 @@
         "toggle": "Let the assistant act without asking",
         "warning": "While this is on, the assistant creates, edits, tests and publishes agents and workflows without asking anyone first. Every action is still recorded, and can be undone where undo exists.",
         "ends_note": "It switches itself off 24 hours after it is turned on.",
-        "state_on": "On",
-        "state_off": "Off",
         "confirm_title": "Let the assistant act without asking?",
         "confirm_body": "Everyone in this workspace sees a banner while it is on, and any admin can turn it off.",
         "confirm_submit": "Turn on",
@@ -226,8 +224,6 @@
       },
       "build_without_asking": {
         "toggle": "Build and publish without asking",
-        "state_on": "on",
-        "state_off": "off",
         "note": "For this build only. While you build something new the assistant already asks nothing until it publishes; turn this on and it publishes without asking you too. The workspace setting does not change.",
         "on_note": "On for this build: the assistant publishes what it builds here without asking you. Turn it off to be asked again."
       },
@@ -456,8 +452,6 @@
         "toggle": "Dejar que el asistente actúe sin preguntar",
         "warning": "Mientras esté activado, el asistente crea, edita, prueba y publica agentes y flujos de trabajo sin preguntar antes a nadie. Cada acción queda registrada igualmente y se puede deshacer donde exista la opción de deshacer.",
         "ends_note": "Se desactiva sola 24 horas después de activarla.",
-        "state_on": "Activado",
-        "state_off": "Desactivado",
         "confirm_title": "¿Dejar que el asistente actúe sin preguntar?",
         "confirm_body": "Todos en este espacio de trabajo ven un aviso mientras esté activado, y cualquier administrador puede desactivarlo.",
         "confirm_submit": "Activar",
@@ -469,8 +463,6 @@
       },
       "build_without_asking": {
         "toggle": "Construir y publicar sin preguntar",
-        "state_on": "activado",
-        "state_off": "desactivado",
         "note": "Solo para esta construcción. Mientras construyes algo nuevo, el asistente ya no pregunta nada hasta publicar; actívalo y también publicará sin preguntarte. El ajuste del espacio de trabajo no cambia.",
         "on_note": "Activado para esta construcción: el asistente publica lo que construye aquí sin preguntarte. Desactívalo para que vuelva a preguntar."
       },

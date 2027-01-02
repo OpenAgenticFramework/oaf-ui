@@ -221,7 +221,7 @@ test("a trigger step that is off is flagged on the canvas: Stopped alone, Paused
 
   // The list says the same as the drawing (oaf-ui#134): each step's meta on the side of its row, an off
   // trigger's title muted.
-  await userEvent.setup().click(screen.getByRole("switch", { name: "View as list" }));
+  await userEvent.setup().click(screen.getByRole("radio", { name: "View as list" }));
   const outlineRow = (id: string) => document.querySelector<HTMLElement>(`.oaf-wf-page__list li[data-node="${id}"]`)!;
   await waitFor(() => expect(outlineRow("feed_a")).not.toBeNull());
   for (const id of ["feed_a", "feed_b"]) {

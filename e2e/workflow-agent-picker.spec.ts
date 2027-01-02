@@ -50,14 +50,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(chosen).toBeFocused();
     await expect(chosen).toContainText("Published v1");
 
-    await page.getByRole("switch", { name: "View as list" }).uncheck();
+    await page.getByRole("radio", { name: "Diagram" }).check({ force: true });
     await expect(page.locator(".react-flow__node").filter({ hasText: "published" })).toContainText("Agent · Support replies");
   });
 }
 
 test("the canvas asks for the agent while the step has none", async ({ page }) => {
   await addAgentStep(page, "light");
-  await page.getByRole("switch", { name: "View as list" }).uncheck();
+  await page.getByRole("radio", { name: "Diagram" }).check({ force: true });
   await expect(page.locator(".react-flow__node").filter({ hasText: "published" })).toContainText("Agent · choose one");
 });
 

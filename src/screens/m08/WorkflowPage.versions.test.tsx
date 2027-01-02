@@ -52,7 +52,7 @@ test("View opens version 1 read-only in the page: its steps as they were, its nu
   const workflowId = twoVersions(fake);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
   await openTab(user, "Versions");
-  await user.click(await screen.findByRole("switch", { name: "View as list" }, SLOW));
+  await user.click(await screen.findByRole("radio", { name: "View as list" }, SLOW));
   await user.click(await screen.findByRole("button", { name: "View version 1" }, SLOW));
 
   const banner = await screen.findByTestId("version-banner", {}, SLOW);
@@ -112,7 +112,7 @@ test("Back to the current version, and the pressed View button, draw the current
   const workflowId = twoVersions(fake);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
   await openTab(user, "Versions");
-  await user.click(await screen.findByRole("switch", { name: "View as list" }, SLOW));
+  await user.click(await screen.findByRole("radio", { name: "View as list" }, SLOW));
   await user.click(await screen.findByRole("button", { name: "View version 1" }, SLOW));
   await screen.findByTestId("version-banner", {}, SLOW);
 
@@ -168,7 +168,7 @@ test("a step opened on the older version is read in the panel with no way to cha
   const workflowId = twoVersions(fake);
   window.history.pushState(null, "", `/workflows/${workflowId}?version=1`);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
-  await user.click(await screen.findByRole("switch", { name: "View as list" }, SLOW));
+  await user.click(await screen.findByRole("radio", { name: "View as list" }, SLOW));
   await screen.findByTestId("version-list", {}, SLOW);
   const row = await waitFor(() => {
     const el = screen.getByTestId("version-list").querySelector<HTMLElement>('[data-node="notify"]');

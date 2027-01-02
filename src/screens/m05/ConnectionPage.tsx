@@ -35,6 +35,7 @@ import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { SwitchRow } from "../../ds/components/switch";
 import { useToast } from "../../ds/components/toast";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Loading, RouteFallback } from "../../ds/patterns/Loading";
@@ -321,27 +322,24 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
         )}
         {actions.has(ENTERS_BOX) && kind?.can_enter_box && (
           <Block id="connection-enters-box" title={t("connections.detail.enters_box")}>
-            <label className="flex items-center gap-2 text-sm text-fg">
-              <input
-                type="checkbox"
-                role="switch"
-                className="size-4 accent-accent"
-                checked={entersBox ?? connection.enters_box}
-                disabled={busy}
-                aria-describedby="enters-box-warning"
-                onChange={(e) => {
-                  // The switch moves at once and settles on what the service answers: a refusal puts it back.
-                  const on = e.target.checked;
-                  setEntersBox(on);
-                  void patch({ enters_box: on }, on ? "connections.detail.enters_box_on" : "connections.detail.enters_box_off", "top", "enters_box").finally(() => setEntersBox(null));
-                }}
-              />
-              {t("connections.detail.enters_box_label")}
-            </label>
-            <p id="enters-box-warning" className="flex items-start gap-2 text-sm text-fg-muted">
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-              {t("connections.detail.enters_box_warning")}
-            </p>
+            <SwitchRow
+              label={t("connections.detail.enters_box_label")}
+              hint={
+                <p className="flex items-start gap-2">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                  {t("connections.detail.enters_box_warning")}
+                </p>
+              }
+              checked={entersBox ?? connection.enters_box}
+              disabled={busy}
+              busy={busy}
+              onChange={(e) => {
+                // The switch moves at once and settles on what the service answers: a refusal puts it back.
+                const on = e.target.checked;
+                setEntersBox(on);
+                void patch({ enters_box: on }, on ? "connections.detail.enters_box_on" : "connections.detail.enters_box_off", "top", "enters_box").finally(() => setEntersBox(null));
+              }}
+            />
           </Block>
         )}
         {manage && (

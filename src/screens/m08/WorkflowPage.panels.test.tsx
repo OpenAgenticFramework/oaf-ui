@@ -35,7 +35,7 @@ async function openPart(user: User, part: string) {
 }
 /** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
 async function asList(user: User, name: string) {
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(screen.getByRole("radio", { name: "View as list" }));
   return screen.findByRole("region", { name: `Outline of ${name}` });
 }
 

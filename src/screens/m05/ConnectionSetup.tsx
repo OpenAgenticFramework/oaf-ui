@@ -35,6 +35,7 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { SwitchRow } from "../../ds/components/switch";
 import { focusAtRest } from "../../ds/returnFocus";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
@@ -421,15 +422,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
           </Field>
         )}
         {maySendOnly && (
-          <div className="grid gap-1">
-            <label className="flex w-fit items-center gap-2 text-sm text-fg">
-              <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby="connection-send-only-hint" checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} />
-              {t("connection_form.send_only")}
-            </label>
-            <p id="connection-send-only-hint" className="text-xs text-fg-muted">
-              {t("connection_form.send_only_hint")}
-            </p>
-          </div>
+          <SwitchRow label={t("connection_form.send_only")} hint={t("connection_form.send_only_hint")} checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} />
         )}
         {settingFields.map((f) => (
           <Field key={f} label={t(`connections.setting.${f}`)} description={t(`connections.setting.${f}_hint`)}>

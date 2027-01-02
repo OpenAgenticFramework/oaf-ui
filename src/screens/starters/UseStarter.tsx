@@ -24,6 +24,7 @@ import { Button } from "../../ds/components/button";
 import { Field, FieldError, Form, type FieldControlProps } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { SwitchRow } from "../../ds/components/switch";
 import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AgentRobotAvatar } from "../../ds/avatar";
@@ -242,16 +243,19 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
   if (field.kind === "switch")
     return (
       <div className="grid gap-1">
-        <label className="flex items-center gap-2 text-sm font-medium text-fg">
-          <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby={[help && `${id}-help`, error && `${id}-err`].filter(Boolean).join(" ") || undefined} aria-invalid={error ? true : undefined} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-          {label}
-          {field.required && <span className="font-normal text-fg-muted">{t("starters.required")}</span>}
-        </label>
-        {help && (
-          <p id={`${id}-help`} className="text-sm text-fg-muted">
-            {help}
-          </p>
-        )}
+        <SwitchRow
+          label={
+            <>
+              <span className="font-medium">{label}</span>
+              {field.required && <span className="text-fg-muted"> {t("starters.required")}</span>}
+            </>
+          }
+          hint={help}
+          aria-describedby={error ? `${id}-err` : undefined}
+          aria-invalid={error ? true : undefined}
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+        />
         {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
       </div>
     );

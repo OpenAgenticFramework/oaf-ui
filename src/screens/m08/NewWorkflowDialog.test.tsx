@@ -9,6 +9,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { forgetUnstored, unstoredOf } from "../m15/assistant";
 import NewWorkflowDialog, { type NewWorkflowDialogProps } from "./NewWorkflowDialog";
+import { expectSharedSwitchRow } from "../../testing/switchRow";
 
 afterEach(() => {
   window.history.replaceState(null, "", "/");
@@ -76,6 +77,7 @@ test("a name given to the assistant goes in the first message, and the switch go
   const { dialog, user } = await open(fake);
   await user.type(sentenceBox(dialog), SENTENCE);
   await user.type(nameBox(dialog), "Weekly newsletter");
+  expectSharedSwitchRow(within(dialog).getByTestId("build-switch"), "Build and publish without asking");
   await user.click(within(dialog).getByTestId("build-switch"));
   await user.click(within(dialog).getByRole("button", { name: "Start with the assistant" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/./));

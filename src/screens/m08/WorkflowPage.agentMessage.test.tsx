@@ -134,7 +134,7 @@ test("on the workflow page: step → its connection → back to the step, in Spa
     const wf = fake.workflows.draft("Daily digest", digest(lead.id));
     await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} />);
     await screen.findByTestId("save-status", {}, { timeout: 5_000 });
-    await user.click(await screen.findByRole("switch", { name: "Ver como lista" }));
+    await user.click(await screen.findByRole("radio", { name: "Ver como lista" }));
     const outline = await screen.findByRole("region", { name: "Esquema de Daily digest" });
     await user.click(within(outline).getByRole("button", { name: "Abrir paso summarize" }));
     const step = await screen.findByTestId("edit-step");

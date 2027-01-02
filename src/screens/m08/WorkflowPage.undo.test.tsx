@@ -46,7 +46,7 @@ async function open() {
   const wf = fake.workflows.draft("Intake", flow);
   await renderSignedIn(fake, () => <Host workflowId={wf.id} />);
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(screen.getByRole("radio", { name: "View as list" }));
   await screen.findByRole("region", { name: "Outline of Intake" });
   return { user, fake, wf };
 }
@@ -105,7 +105,7 @@ test("Undo after the draft stopped being the person's to edit (the lock went to 
   // The lock is renewed often here, so its loss is seen at once.
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={40} lockPollMs={25} saveDelayMs={5} />);
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
-  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(screen.getByRole("radio", { name: "View as list" }));
   await user.click(await screen.findByRole("button", { name: "Remove step notify" }));
   await screen.findByText("Removed step notify");
   await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));

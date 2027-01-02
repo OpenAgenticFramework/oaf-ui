@@ -29,6 +29,8 @@ export default tseslint.config(
       "oaf/no-raw-font-family": "error",
       // No border, outline, ring or side stripe in a colour; focus rings stay (TOKENS.md "No coloured borders").
       "oaf/no-colour-borders": "error",
+      // A switch is the shared Switch or SwitchRow (src/ds/components/switch.tsx), never a screen's own (oaf-ui#466).
+      "oaf/no-raw-switch": "error",
       // A lazy screen loads through `lazyRoute`, which reloads once when an upgrade removed its chunk
       // (oaf-ui#126). A bare `React.lazy` would crash an open tab on its next visit after an upgrade.
       // Every canvas renders through the design system's `Canvas`, which carries the shared React Flow options.

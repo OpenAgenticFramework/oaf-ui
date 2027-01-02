@@ -27,6 +27,7 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
+import { SwitchRow } from "../../ds/components/switch";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner as DsBanner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
@@ -159,25 +160,17 @@ export function ActWithoutAskingSetting() {
       <h2 id="workspace-act-without-asking" className="text-base font-semibold">
         {t("assistant.act_without_asking.title")}
       </h2>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          role="switch"
-          data-testid="yolo-toggle"
-          className="size-4 shrink-0 accent-accent"
-          checked={on}
-          disabled={!settings.data || busy}
-          onChange={(e) => {
-            if (e.target.checked) setConfirming(true);
-            else void set(false);
-          }}
-        />
-        {/* The words and the state wrap at large text (oaf-ui#467), 8 px apart on one line as before. */}
-        <span className="flex min-w-0 flex-wrap gap-x-2">
-          <span>{t("assistant.act_without_asking.toggle")}</span>
-          <span className="text-fg-muted">({on ? t("assistant.act_without_asking.state_on") : t("assistant.act_without_asking.state_off")})</span>
-        </span>
-      </label>
+      <SwitchRow
+        label={t("assistant.act_without_asking.toggle")}
+        data-testid="yolo-toggle"
+        checked={on}
+        disabled={!settings.data || busy}
+        busy={busy}
+        onChange={(e) => {
+          if (e.target.checked) setConfirming(true);
+          else void set(false);
+        }}
+      />
       <p className="text-sm text-fg-muted">{t("assistant.act_without_asking.warning")}</p>
       <p className="text-sm text-fg-muted">{t("assistant.act_without_asking.ends_note")}</p>
       {settings.isError && <ApiErrorMessage error={asErrorBody(settings.error)} />}

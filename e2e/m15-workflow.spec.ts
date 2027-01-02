@@ -336,7 +336,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
     await expect(panel(page)).toHaveAttribute("data-state", "peek");
     await expect(panel(page).getByTestId("needs-you")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "View as list" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "View as list" })).toBeChecked();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await settled(page);
     expect(await axe(page), `${theme} phone peek`).toEqual([]);

@@ -84,6 +84,7 @@ import { liveTriggerRows, triggerStatesByNode } from "./WorkflowTriggers";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, TEST_REREAD_MS, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
+import { WorkflowViewAs } from "./WorkflowViewAs";
 
 addCatalogue(words);
 addCatalogue(canvasScreenWords);
@@ -952,10 +953,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       />
       {/* A run is drawn instead of the graph being edited: Add step comes back with "No run". */}
       {canEdit && !heldByOther && pickerValue === null && viewing === null && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
-      <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-        <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-        {t("workflowCanvas.view_as_list")}
-      </label>
+      <WorkflowViewAs listView={listView} onListView={setListView} />
     </>
   );
 

@@ -34,6 +34,7 @@ import type { ApiClient } from "../../api/client";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { asErrorBody } from "../../api/errors";
 import type { components } from "../../api/schema";
+import { SwitchRow } from "../../ds/components/switch";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -81,10 +82,7 @@ export function BuildWithoutAskingStart({ on, onChange, disabled }: { on: boolea
   if (!useMaySwitch()) return null;
   return (
     <div className="grid gap-1">
-      <label className="flex items-center gap-2 text-sm text-fg">
-        <input type="checkbox" role="switch" data-testid="build-switch" className="size-4 accent-accent" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-        {t("assistant.build_without_asking.toggle")}
-      </label>
+      <SwitchRow label={t("assistant.build_without_asking.toggle")} data-testid="build-switch" checked={on} disabled={disabled} busy={disabled} onChange={(e) => onChange(e.target.checked)} />
       <WorkspaceAnswers />
     </div>
   );
@@ -132,25 +130,19 @@ function Switch({ conversation, keys }: { conversation: ConversationLike; keys: 
     onSettled: () => queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) }),
   });
   const closed = conversation.state !== "open";
+  // Its own row under Send and the keyboard hint (oaf-ui#466 P4): the full width of the composer's wrapping row.
   return (
-    <div className="grid gap-1 text-sm">
-      <label className="flex items-center gap-2" title={on ? t(`${keys}.on_note`) : t(`${keys}.note`)}>
-        <input
-          id="build-without-asking"
-          type="checkbox"
-          role="switch"
-          data-testid="build-switch"
-          className="size-4 shrink-0 accent-accent"
-          checked={on}
-          disabled={mutation.isPending || closed}
-          onChange={(e) => mutation.mutate(e.target.checked)}
-        />
-        {/* The words and the state wrap inside the panel at large text (oaf-ui#467), 8 px apart on one line as before. */}
-        <span className="flex min-w-0 flex-wrap gap-x-2">
-          <span>{t(`${keys}.toggle`)}</span>
-          <span className="text-fg-muted">({on ? t("assistant.build_without_asking.state_on") : t("assistant.build_without_asking.state_off")})</span>
-        </span>
-      </label>
+    <div className="grid basis-full gap-1 text-sm">
+      <SwitchRow
+        label={t(`${keys}.toggle`)}
+        title={on ? t(`${keys}.on_note`) : t(`${keys}.note`)}
+        id="build-without-asking"
+        data-testid="build-switch"
+        checked={on}
+        disabled={mutation.isPending || closed}
+        busy={mutation.isPending}
+        onChange={(e) => mutation.mutate(e.target.checked)}
+      />
       <WorkspaceAnswers />
       {mutation.isError && <ApiErrorMessage error={asErrorBody(mutation.error)} />}
     </div>

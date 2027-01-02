@@ -157,19 +157,34 @@ Controls: `.oaf-input`, `.oaf-textarea`, `.oaf-select` (inside `.oaf-select-wrap
   `<label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="…">…</label>` inside a
   `fieldset.oaf-fieldset`: the option's accessible name is its visible text; the sheet footer holds the one
   primary. `.oaf-choice__side` aligns a trailing badge or icon.
-- **Checkbox, radio and switch rows:** the whole label row is the hit area (≥ 24 px, ≥ 44 px on mobile):
-  `<label class="oaf-check"><input type="checkbox">Text</label>` and
-  `<label class="oaf-switch-row"><input class="oaf-switch" type="checkbox" role="switch">Text</label>`.
-  Never a bare switch in an `.oaf-cluster`. `fieldset.oaf-fieldset` is the unstyled group with a `legend`.
+- **Checkbox and radio rows:** the whole label row is the hit area (≥ 24 px, ≥ 44 px on mobile):
+  `<label class="oaf-check"><input type="checkbox">Text</label>`. `fieldset.oaf-fieldset` is the unstyled group
+  with a `legend`.
+- **Switch row** (HIG-first override, oaf-ui#466, 2027-01-02; replaces the switch-before-text row): a labelled
+  setting is the React `SwitchRow` (`src/ds/components/switch.tsx`): the words at the start, the `Switch` at the
+  row's end, as a settings row on iPhone and Mac (HIG `toggles.md › Mobile`: "Use the switch toggle style only in a
+  list row"). The words are the switch's `<label>` (the row of words toggles it and is its accessible name); a hint
+  sits under the words and reaches the switch through `aria-describedby`. The row is capped at 40rem so the switch
+  stays near its words, and the words wrap at 200 % text. No "(on)"/"(off)" words beside it: the knob's side and
+  the fill say the state, and the screen reader reads it. Never a bare switch in an `.oaf-cluster`.
+- **Switch disabled or busy** (review 472): disabled for good (a closed conversation, a setting that did not load) it
+  is unavailable and looks it: the track in `bg-disabled` with a neutral `border` edge (on: `fg-disabled` fill, the
+  knob still at its end), the row's words in `fg-muted` (7:1 and more on the surface), a not-allowed cursor; in
+  forced colours the edge and knob are `GrayText`. While a change is saving, pass `busy` (`aria-busy`): it keeps its
+  full colour and shows the progress cursor, so it does not flicker on every toggle.
 - **Switch in a list row** (HIG-first override, oaf-ui#62, 2027-01-01): where a list row already names the thing the
   switch turns on (a catalogue entry in Connections > APIs), the switch stands at the row's end with no visible
   words, as HIG `toggles.md` asks ("Use the switch toggle style only in a list row. You don't need to supply a
   label in this situation because the content in the row provides the context"). It is the React `Switch`
   (`src/ds/components/switch.tsx`): a native `role="switch"` checkbox drawn as a track and a moving knob, named by
-  a required `aria-label`, its 44 px box the hit area. Off: the surface knob ringed in `border-strong` on `inset`;
+  `aria-label`, its 44 px box the hit area. Off: the surface knob ringed in `border-strong` on `inset`;
   on: `fg-on-accent` on `accent`, no coloured edge. In forced colours the track keeps a `CanvasText` edge and the
-  knob is `CanvasText` off, `HighlightText` on a `Highlight` track. Outside a list row, the labelled switch row
-  above still applies.
+  knob is `CanvasText` off, `HighlightText` on a `Highlight` track.
+- **Only the shared switch** (oaf-ui#466): a screen never writes `role="switch"` itself; the lint rule
+  `oaf/no-raw-switch` fails anything outside `src/ds/components/switch.tsx`.
+- **No switch in a toolbar** (HIG `toggles.md › Desktop`: "avoid using these components in a toolbar or status
+  bar"): a view choice there is the icon-only Segmented "Diagram | List" (below), as on the agent and workflow
+  canvases.
 
 ## Tabs · `.oaf-tabs > .oaf-tab`
 - **Route tabs**: `<nav aria-label>` with `<a class="oaf-tab">` and `aria-current="page"` on the current tab. The
@@ -478,6 +493,10 @@ works" (retired pane), the Chat target "Published v3 | Draft" (v1.11, as a radio
 `nav.oaf-segmented[aria-label] > a.oaf-segmented__item` (icon + word); the current one has `aria-current="page"`
 (selected fill, accent icon). Links, not tabs: switching changes the URL and the view is remembered per person.
 Stretches to full width below 600 px. Not for actions, and not for more than three views.
+On a canvas toolbar (agent page, workflow page and the workflow builder, oaf-ui#466) it is the React `Segmented`
+with `iconOnly`: "Diagram | View as list" as a radio group named "Show the agent as" / "Show the workflow as",
+the words kept as each radio's name and tooltip. It replaces the "View as list" switch (HIG
+`segmented-controls.md`: "Consider using a segmented control to help people switch views in a toolbar").
 
 ### AgentDiagram · `.oaf-diagram`
 Read first, edit second. Four stages, left to right, always in this order: **Inputs → Agent → Capabilities → Output**.

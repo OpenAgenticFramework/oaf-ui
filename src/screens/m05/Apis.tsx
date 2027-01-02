@@ -434,6 +434,7 @@ function CatalogueOffer({ entries }: { entries: CatalogueEntry[] }) {
                 <Switch
                   checked={on}
                   disabled={e.slug in moving}
+                  busy={e.slug in moving}
                   aria-label={t("apis.offer", { title: e.title })}
                   onChange={(ev) => void offer(e, ev.target.checked)}
                 />
