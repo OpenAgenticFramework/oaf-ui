@@ -97,7 +97,7 @@ test("adding a person who can edit sends the whole list, read, run, edit and tes
   expect(await within(dialog).findByText("It is not shared with anyone yet.")).toBeVisible();
 
   await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Nina");
-  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access for the one you add" }), "Can edit");
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access to give" }), "Can edit");
   await user.click(within(dialog).getByRole("button", { name: "Add" }));
   expect(within(dialog).getByRole("combobox", { name: "Access for Nina" })).toHaveDisplayValue("Can edit");
   await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -244,6 +244,9 @@ test("an admin shares an agent with a team at Can use: teams come first in the p
   fake.access.teams.push({ team_id: "team_sales", name: "Sales" }, { team_id: "team_finance", name: "Finance" });
   const { id, user, dialog } = await openShare(fake);
   const picker = await within(dialog).findByRole("combobox", { name: "Add a person or a team" });
+  // The words are a visible label above the picker; inside it only a short prompt, which fits at any text size.
+  expect(within(dialog).getByText("Add a person or a team", { selector: "label" })).toBeVisible();
+  expect(picker).toHaveDisplayValue("Choose");
   await waitFor(() => expect(groupsOf(picker)).toEqual([["Teams", ["Finance", "Sales"]], ["People", ["Bruno", "Nina"]]]));
 
   await user.selectOptions(picker, "Nina");
@@ -291,7 +294,7 @@ test("en español, el nivel de un equipo se cambia y un equipo se quita (flujo d
     expect(within(dialog).getAllByText("Equipo")).toHaveLength(2);
     await user.selectOptions(sales, "Puede editar");
     await user.click(within(dialog).getByRole("button", { name: "Quitar al equipo Operaciones" }));
-    expect(within(dialog).getByRole("combobox", { name: "Agregar a una persona o un equipo" })).toHaveDisplayValue("Elige una persona o un equipo");
+    expect(within(dialog).getByRole("combobox", { name: "Agregar a una persona o un equipo" })).toHaveDisplayValue("Elegir");
     await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   } finally {
@@ -331,6 +334,8 @@ test("with no teams yet the dialog says so, and offers Create a team only to who
   const note = await within(first.dialog).findByTestId("share-no-teams");
   expect(note).toHaveTextContent("There are no teams in this workspace yet.");
   expect(within(note).getByRole("link", { name: "Create a team" })).toHaveAttribute("href", "/settings/teams");
+  // A text-size link, so it takes its 44 px target from hit-target.
+  expect(within(note).getByRole("link", { name: "Create a team" })).toHaveClass("hit-target");
   expect(groupsOf(within(first.dialog).getByRole("combobox", { name: "Add a person or a team" })).map(([label]) => label)).toEqual(["People"]);
   await first.user.click(within(note).getByRole("link", { name: "Create a team" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -368,4 +373,21 @@ test("a team deleted while the dialog is open: Save reads the teams again, marks
   await user.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/access/agent/${id}`, "PUT").map((r) => r.body).at(-1)).toEqual({ shares: [] });
+});
+
+test("the teams are read again each time the dialog opens, so a team deleted meanwhile is not offered", async () => {
+  const fake = seed("admin");
+  fake.access.teams.push({ team_id: "team_sales", name: "Sales" }, { team_id: "team_ops", name: "Ops" });
+  const { user, dialog } = await openShare(fake);
+  const picker = await within(dialog).findByRole("combobox", { name: "Add a person or a team" });
+  await waitFor(() => expect(groupsOf(picker)[0]).toEqual(["Teams", ["Ops", "Sales"]]));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // Deleted in Settings, Teams while the dialog was closed.
+  fake.access.teams.splice(fake.access.teams.findIndex((t) => t.team_id === "team_sales"), 1);
+  await user.click(screen.getByRole("button", { name: "Share" }));
+  const again = await screen.findByRole("dialog", { name: "Share Support bot" });
+  const fresh = await within(again).findByRole("combobox", { name: "Add a person or a team" });
+  await waitFor(() => expect(groupsOf(fresh)[0]).toEqual(["Teams", ["Ops"]]));
 });

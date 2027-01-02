@@ -24,7 +24,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, LoaderCircle, Share2, User, Users, X, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { walkPages } from "../../api/paging";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
@@ -117,7 +117,9 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
   });
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent>
+      {/* A narrower inset on a phone: at 200 % text the default one leaves "Puede editar" no room in its
+          select, which cannot wrap. */}
+      <DialogContent className="p-4 sm:p-6">
         <DialogTitle>{t("share.title", { name })}</DialogTitle>
         <DialogDescription>{t(kind === "agent" ? "share.body_agent" : "share.body_workflow")}</DialogDescription>
         {access.error ? (
@@ -156,7 +158,8 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
   const members = useMemberNames(true);
   const teams = useQuery({
     queryKey: ["teams"],
-    staleTime: 60_000,
+    // Read afresh each time the dialog opens, so a team deleted in Settings a moment ago is not offered.
+    staleTime: 0,
     // Every page of the largest size, so a team past a short or empty first page is still named and
     // offered. A team the read does not reach (it failed, or ran past its bound) is shown as "A team",
     // and its share is kept.
@@ -175,6 +178,7 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
     ...access.shares.flatMap((s): Row[] => (s.user_id == null && s.team_id ? [{ team_id: s.team_id, actions: s.actions }] : [])),
     ...access.shares.flatMap((s): Row[] => (s.user_id ? [{ user_id: s.user_id, actions: s.actions }] : [])),
   ]);
+  const pickerId = useId();
   const [pick, setPick] = useState("");
   const [pickLevel, setPickLevel] = useState<Level>("use");
   const [busy, setBusy] = useState(false);
@@ -292,8 +296,13 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
       )}
       {members.error && <ApiErrorMessage error={asErrorBody(members.error)} />}
       {teams.error && <ApiErrorMessage error={asErrorBody(teams.error)} />}
+      {/* The words sit above the picker, not in it: a native select cannot wrap, so at large text sizes a
+          long prompt inside it would be cut. */}
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={t("share.add_who")} className={`${SELECT} basis-full`} value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
+        <label htmlFor={pickerId} className="basis-full text-sm font-medium">
+          {t("share.add_who")}
+        </label>
+        <select id={pickerId} className={`${SELECT} basis-full`} value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
           <option value="">{t("share.choose_who")}</option>
           {teamCandidates.length > 0 && (
             <optgroup label={t("share.group_teams")}>
@@ -329,12 +338,12 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
       </div>
       {teams.data?.size === 0 && (
         // No team to offer yet: say so, and point to where teams are made for whoever may make one.
-        <p className="-mt-2 text-xs text-fg-muted" data-testid="share-no-teams">
+        <p className="pt-1 text-xs text-fg-muted" data-testid="share-no-teams">
           {t("share.no_teams")}
           {mayInvite(me.role) && (
             <>
               {" "}
-              <Link href="/settings/teams" onClick={onClose} className="font-medium text-accent underline underline-offset-4">
+              <Link href="/settings/teams" onClick={onClose} className="hit-target font-medium text-accent underline underline-offset-4">
                 {t("share.no_teams_link")}
               </Link>
             </>
@@ -380,28 +389,34 @@ interface ShareRowProps {
 
 /**
  * One share: a mark (a person or a group), the name, the level and Remove. Side by side from `sm`; on a
- * phone the controls sit under the name, aligned with it, so the row still reads as one.
+ * phone Remove sits beside the name and the level takes the whole row under it.
  */
 function ShareRow({ icon: Icon, name, note, noteDanger, level, levelLabel, removeLabel, busy, levelWord, onLevel, onRemove }: ShareRowProps) {
   return (
-    <li className="grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 py-1 text-sm sm:grid-cols-[1.75rem_minmax(0,1fr)_auto] sm:py-0">
+    <li className="grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 py-1 text-sm sm:grid-cols-[1.75rem_minmax(0,1fr)_auto_auto] sm:py-0">
       <span aria-hidden className="inline-grid size-7 place-items-center rounded-pill bg-inset text-fg-muted">
         <Icon aria-hidden className="size-icon-sm" />
       </span>
       <span className="grid min-w-0">
-        <span className="truncate font-medium">{name}</span>
+        <span className="font-medium wrap-break-word">{name}</span>
         {note && <span className={`text-xs ${noteDanger ? "font-medium text-danger" : "text-fg-muted"}`}>{note}</span>}
       </span>
-      <span className="col-start-2 flex items-center gap-1 sm:col-start-3">
-        <select aria-label={levelLabel} className={SELECT} value={level} disabled={busy} onChange={(e) => onLevel(e.target.value as Level)}>
-          {level === "other" && <option value="other">{levelWord("other")}</option>}
-          <option value="use">{levelWord("use")}</option>
-          <option value="edit">{levelWord("edit")}</option>
-        </select>
-        <Button variant="ghost" size="icon" className="ml-auto sm:ml-0" aria-label={removeLabel} disabled={busy} onClick={onRemove}>
-          <X aria-hidden />
-        </Button>
-      </span>
+      {/* Under `sm` the level takes the whole row under the name, and Remove sits beside the name: a native
+          select cannot wrap, so at large text sizes its words need the full width. */}
+      <select
+        aria-label={levelLabel}
+        className={`${SELECT} col-span-3 row-start-2 w-full sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:w-auto`}
+        value={level}
+        disabled={busy}
+        onChange={(e) => onLevel(e.target.value as Level)}
+      >
+        {level === "other" && <option value="other">{levelWord("other")}</option>}
+        <option value="use">{levelWord("use")}</option>
+        <option value="edit">{levelWord("edit")}</option>
+      </select>
+      <Button variant="ghost" size="icon" className="col-start-3 row-start-1 sm:col-start-4" aria-label={removeLabel} disabled={busy} onClick={onRemove}>
+        <X aria-hidden />
+      </Button>
     </li>
   );
 }
