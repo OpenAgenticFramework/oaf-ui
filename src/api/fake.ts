@@ -14,6 +14,7 @@ import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifica
 import { FakeApiKeys } from "./fake.apiKeys";
 import { FakeExports } from "./fake.exports";
 import { FakeTeams } from "./fake.teams";
+import { FakeApis } from "./fake.apis";
 import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
@@ -199,10 +200,10 @@ const WORKFLOW_BUILDER = ["workflow.read", "workflow.edit", "workflow.publish", 
 /**
  * M05's actions (`oaf_kernel.contracts.m05_tools.ACTIONS`): `tool.read` viewer; `connection.read`,
  * `.use`, `.manage`, `.hosts`, `mcp_server.manage` and `openapi_import.manage` builder;
- * `connection.enters_box` and `oauth_app.manage` admin.
+ * `connection.enters_box`, `oauth_app.manage` and `api_catalogue.manage` admin.
  */
 const M05_BUILDER = ["connection.read", "connection.use", "connection.manage", "connection.hosts", "mcp_server.manage", "openapi_import.manage"];
-const M05_ADMIN = [...M05_BUILDER, "connection.enters_box", "oauth_app.manage"];
+const M05_ADMIN = [...M05_BUILDER, "connection.enters_box", "oauth_app.manage", "api_catalogue.manage"];
 /** M3's secrets and M13's activity log, `min_role="admin"`. */
 const ADMIN_ONLY = ["secret.read", "secret.create", "secret.delete", "audit.read"];
 const ROLE_ACTIONS: Record<FakeMe["role"], string[]> = {
@@ -876,6 +877,14 @@ export class FakeApi {
     memberships: () => [this.me.membership_id, ...this.members.map((m) => m.membership_id)],
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
+  });
+  /** Connections → APIs: the added APIs, the descriptions they are read from and the API catalogue (oaf-ui#62). */
+  readonly apis: FakeApis = new FakeApis({
+    may: (action) => ROLE_ACTIONS[this.me.role].includes(action),
+    userId: () => this.me.user_id,
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+    page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
   });
   /** The workspace export (Settings → Export data, oaf-ui#60). */
   readonly exports: FakeExports = new FakeExports({
@@ -2688,6 +2697,9 @@ export class FakeApi {
 
     const teamRoute = this.teams.route(req, p) ?? this.exports.route(req, p);
     if (teamRoute) return teamRoute;
+
+    const apisRoute = this.apis.route(req, p);
+    if (apisRoute) return apisRoute;
 
     const apiKeyRoute = this.apiKeys.route(req, p);
     if (apiKeyRoute) return apiKeyRoute;

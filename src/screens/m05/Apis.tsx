@@ -15,11 +15,21 @@
  * `expected_digest`, so a description that changed since is refused rather than imported unseen.
  * Only the operations the preview marks `importable` can be picked.
  *
+ * **Each added API has a ⋯ menu** (oaf-ui#62), for whoever may add one: **Choose operations** reads its
+ * description again (`previewOpenApiDocument`, the only source of the full list and of a fresh digest) and
+ * sends the whole new list with that digest (`setOpenApiImportOperations`); an API from the catalogue cannot
+ * be cut down (the service refuses it), so its menu offers **Add operations**, the Add dialog on that entry.
+ * **Remove** asks first: nothing restores an import, and the service does not say who uses it.
+ *
+ * **The catalogue's one setting is whether the workspace offers an entry** (`updateApiCatalogueEntrySettings`),
+ * a switch per entry under the added APIs, drawn only for `api_catalogue.manage` (admins): the catalogue's
+ * answer does not say whether the reader is one.
+ *
  * Loaded behind `lazy()`, and its words (`i18n/lazy/apis.json`) with the Connections page: the first
  * load is at its budget.
  */
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Eye, Globe, Link2, Lock, PencilLine, Plus } from "lucide-react";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Eye, Globe, Link2, ListChecks, Lock, MoreHorizontal, PencilLine, Plus, Trash2 } from "lucide-react";
 import { Suspense, useId, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -28,6 +38,8 @@ import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
+import { Switch } from "../../ds/components/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -36,7 +48,7 @@ import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
-import { ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
+import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 import { PAGE, readAll, useConnections } from "./data";
 import { ResultLine } from "./parts";
@@ -44,12 +56,21 @@ import { ResultLine } from "./parts";
 type Schemas = components["schemas"];
 type Entry = Schemas["ApiCatalogueEntryDetail"];
 type Preview = Schemas["OpenApiPreview"];
+type Import = Schemas["OpenApiImport"];
+type CatalogueEntry = Schemas["ApiCatalogueEntry"];
 
 /** `createOpenApiImport`, `importApiFromCatalogue` and the previews (M05 B3, B4). */
 export const IMPORT_MANAGE = "openapi_import.manage";
 export const IMPORTS_KEY = ["m05", "openapi-imports"] as const;
+/** `updateApiCatalogueEntrySettings` (admin and up); the catalogue lists entries that are off only to them. */
+export const CATALOGUE_MANAGE = "api_catalogue.manage";
 const CATALOGUE_KEY = ["m05", "api-catalogue"] as const;
 const NO_CONNECTION = "none";
+/** `setOpenApiImportOperations` takes 1 to 256 operations (oaf-api `openapi_import.py` `MAX_OPERATIONS`). */
+const MAX_OPERATIONS = 256;
+
+/** What is open over the list: Add (from a row, on its catalogue entry), an API's operations, or its removal. */
+type Open = { kind: "add"; slug?: string; connection?: string | null } | { kind: "operations"; item: Import } | { kind: "remove"; item: Import };
 
 export default function Apis() {
   const t = useT();
@@ -60,15 +81,31 @@ export default function Apis() {
     queryKey: IMPORTS_KEY,
     queryFn: () => readAll((cursor) => client.GET("/v1/openapi-imports", { params: { query: { limit: PAGE, cursor } } })),
   }).data;
-  const [adding, setAdding] = useState(false);
+  const mayManage = actions.has(IMPORT_MANAGE);
+  const mayOffer = actions.has(CATALOGUE_MANAGE);
+  // Read here only when something needs it: the admins' switches, or a row from the catalogue whose entry
+  // may be off (its Add operations then says so instead of opening on another entry).
+  const catalogue = useQuery({
+    queryKey: CATALOGUE_KEY,
+    queryFn: () => readAll((cursor) => client.GET("/v1/api-catalogue", { params: { query: { limit: PAGE, cursor } } })),
+    enabled: mayOffer || (mayManage && imports.some((i) => i.catalogue_entry)),
+  }).data;
+  const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState("");
 
-  const add = actions.has(IMPORT_MANAGE) ? (
-    <Button onClick={() => setAdding(true)}>
+  const add = mayManage ? (
+    <Button onClick={() => setOpen({ kind: "add" })}>
       <Plus aria-hidden />
       {t("apis.add")}
     </Button>
   ) : null;
+  const entryOff = (slug: string) => catalogue !== undefined && !catalogue.some((e) => e.slug === slug && e.enabled);
+
+  const added = async (title: string, count: number) => {
+    setOpen(null);
+    await Promise.all([queryClient.invalidateQueries({ queryKey: IMPORTS_KEY }), queryClient.invalidateQueries({ queryKey: CATALOGUE_KEY })]);
+    setNotice(t("apis.added", { title, count }));
+  };
 
   return (
     <>
@@ -96,12 +133,45 @@ export default function Apis() {
                 </Badge>
               }
               when={<RowWhen at={i.created_at} doneKey="connections.list.added" neverKey="connections.list.never_used" />}
+              side={
+                mayManage && (
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label={t("apis.actions", { name: i.name })}>
+                        <MoreHorizontal aria-hidden />
+                      </Button>
+                    </MenuTrigger>
+                    <MenuContent align="end">
+                      {i.catalogue_entry ? (
+                        <MenuItem
+                          disabledReason={entryOff(i.catalogue_entry) ? t("apis.turned_off_by_admin") : undefined}
+                          onSelect={() => setOpen({ kind: "add", slug: i.catalogue_entry ?? undefined, connection: i.connection_id })}
+                        >
+                          <Plus aria-hidden />
+                          {t("apis.add_operations")}…
+                        </MenuItem>
+                      ) : (
+                        <MenuItem onSelect={() => setOpen({ kind: "operations", item: i })}>
+                          <ListChecks aria-hidden />
+                          {t("apis.choose_operations")}…
+                        </MenuItem>
+                      )}
+                      <MenuSeparator />
+                      <MenuItem onSelect={() => setOpen({ kind: "remove", item: i })}>
+                        <Trash2 aria-hidden />
+                        {t("apis.remove")}…
+                      </MenuItem>
+                    </MenuContent>
+                  </Menu>
+                )
+              }
             />
           ))}
         </ConnectionList>
       )}
-      {adding && (
-        <Dialog open onOpenChange={(o) => !o && setAdding(false)}>
+      {mayOffer && catalogue && catalogue.length > 0 && <CatalogueOffer entries={catalogue} />}
+      {open?.kind === "add" && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
           <DialogContent>
             <DialogTitle>{t("apis.add")}</DialogTitle>
             <DialogDescription>{t("apis.add_body")}</DialogDescription>
@@ -112,31 +182,268 @@ export default function Apis() {
               </TabsList>
               <Suspense fallback={<RouteFallback />}>
                 <TabsContent value="catalogue">
-                  <FromCatalogue
-                    onCancel={() => setAdding(false)}
-                    onDone={async (title, count) => {
-                      setAdding(false);
-                      await Promise.all([queryClient.invalidateQueries({ queryKey: IMPORTS_KEY }), queryClient.invalidateQueries({ queryKey: CATALOGUE_KEY })]);
-                      setNotice(t("apis.added", { title, count }));
-                    }}
-                  />
+                  <FromCatalogue initialSlug={open.slug} initialConnection={open.connection} onCancel={() => setOpen(null)} onDone={added} />
                 </TabsContent>
                 <TabsContent value="description">
-                  <FromDescription
-                    onCancel={() => setAdding(false)}
-                    onDone={async (title, count) => {
-                      setAdding(false);
-                      await queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
-                      setNotice(t("apis.added", { title, count }));
-                    }}
-                  />
+                  <FromDescription onCancel={() => setOpen(null)} onDone={added} />
                 </TabsContent>
               </Suspense>
             </Tabs>
           </DialogContent>
         </Dialog>
       )}
+      {open?.kind === "operations" && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
+          <DialogContent>
+            <ChooseOperations
+              item={open.item}
+              onCancel={() => setOpen(null)}
+              onDone={async (count) => {
+                setOpen(null);
+                await queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+                setNotice(t("apis.operations_saved", { name: open.item.name, count }));
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+      {open?.kind === "remove" && (
+        <Suspense fallback={null}>
+          <RemoveApi
+            item={open.item}
+            onClose={() => setOpen(null)}
+            onRemoved={async () => {
+              setOpen(null);
+              await Promise.all([queryClient.invalidateQueries({ queryKey: IMPORTS_KEY }), queryClient.invalidateQueries({ queryKey: CATALOGUE_KEY })]);
+              setNotice(t("apis.removed", { name: open.item.name }));
+            }}
+          />
+        </Suspense>
+      )}
     </>
+  );
+}
+
+/**
+ * **Removing an API asks first** (`deleteOpenApiImport`): nothing restores it. It says what the service does:
+ * its tools leave the list, versions already published keep theirs, and when it goes through a connection
+ * their calls stop (a withdrawn import has no route). The service does not say who uses it, so neither can this.
+ */
+function RemoveApi({ item, onClose, onRemoved }: { item: Import; onClose(): void; onRemoved(): Promise<void> }) {
+  const t = useT();
+  const client = useApi();
+  const connections = useConnections();
+  const count = item.tools.length || item.operations.length;
+  const connection = item.connection_id ? (connections.find((c) => c.id === item.connection_id)?.name ?? t("apis.this_connection")) : null;
+  return (
+    <ConfirmRemove
+      title={t("apis.remove_title", { name: item.name })}
+      body={connection ? t("apis.remove_body_connection", { count, connection }) : t("apis.remove_body", { count })}
+      submit={t("apis.remove")}
+      onClose={onClose}
+      onConfirm={async () => {
+        const { error, response } = await client.DELETE("/v1/openapi-imports/{openapi_import_id}", { params: { path: { openapi_import_id: item.id } } });
+        if (!response.ok) throw error;
+        await onRemoved();
+      }}
+    />
+  );
+}
+
+/**
+ * **Choose operations** of an API added from a description. The import keeps only what was picked, so the
+ * description is read again (`previewOpenApiDocument`) for the whole list and a fresh `document_digest`;
+ * saving sends the new list whole with it (`setOpenApiImportOperations`), so a description that changed in
+ * between is refused rather than applied unseen. What is picked today starts checked, each change says so in
+ * words, and an operation no longer in the description is said to go.
+ */
+function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel(): void; onDone(count: number): void | Promise<void> }) {
+  const t = useT();
+  const client = useApi();
+  // A description uploaded as a file has no address to show: the words say "read again" without one.
+  const url = item.document_url;
+  const preview = useQuery({
+    queryKey: ["m05", "openapi-preview", item.id],
+    queryFn: async () => {
+      const { data, error } = await client.POST("/v1/openapi-imports/preview", {
+        body: { document_url: item.document_url, document_file_id: item.document_file_id, connection_id: item.connection_id },
+      });
+      if (!data) throw error;
+      return data;
+    },
+    retry: false,
+    gcTime: 0,
+  });
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const read = preview.data;
+  const now = new Set(item.operations);
+  const importable = new Set(read?.operations.filter((o) => o.importable).map((o) => o.key) ?? []);
+  const chosen = new Set([...(picked ?? now)].filter((k) => importable.has(k)));
+  const gone = read ? item.operations.filter((k) => !read.operations.some((o) => o.key === k)) : [];
+  // Nothing is a change until the description has been read: before that, nothing is known to go.
+  const adding = read ? [...chosen].filter((k) => !now.has(k)).length : 0;
+  const removing = read ? item.operations.filter((k) => !chosen.has(k)).length : 0;
+  const changed = adding + removing > 0;
+  const tooMany = chosen.size > MAX_OPERATIONS;
+  const mayAttempt = read !== undefined && changed && chosen.size > 0 && !tooMany;
+
+  const save = async () => {
+    if (!read) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // In the description's order, as the preview lists them.
+      const operations = read.operations.filter((o) => chosen.has(o.key)).map((o) => o.key);
+      const { data, error: refused } = await client.PUT("/v1/openapi-imports/{openapi_import_id}/operations", {
+        params: { path: { openapi_import_id: item.id } },
+        body: { operations, expected_digest: read.document_digest },
+      });
+      if (!data) throw refused;
+      await onDone(data.tool_count);
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      setError(body);
+      // The description changed since it was read: read it again, so what is shown is what will be saved.
+      if (body.error.code === "openapi_import.document_changed") void preview.refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const summary = [adding > 0 && t("apis.to_add", { count: adding }), removing > 0 && t("apis.to_remove", { count: removing })].filter(Boolean).join(", ");
+
+  return (
+    <Form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (mayAttempt && !busy) void save();
+      }}
+    >
+      <DialogTitle>{t("apis.operations_of", { name: item.name })}</DialogTitle>
+      {preview.isPending ? (
+        <ResultLine tone="activity" text={t("apis.reading")} />
+      ) : preview.isError ? (
+        <>
+          <ApiErrorMessage error={asErrorBody(preview.error)} />
+          <DialogDescription className="wrap-anywhere">{url ? t("apis.read_failed", { url }) : t("apis.read_failed_file")}</DialogDescription>
+        </>
+      ) : (
+        <>
+          <DialogDescription className="wrap-anywhere">{url ? t("apis.read_again", { url }) : t("apis.read_again_file")}</DialogDescription>
+          {error && <ApiErrorMessage error={error} />}
+          <fieldset className="grid gap-2">
+            <legend className="sr-only">{t("apis.operations")}</legend>
+            <ul className="grid max-h-72 gap-2 overflow-y-auto">
+              {read!.operations.map((op) => (
+                <Operation
+                  key={op.key}
+                  method={op.method}
+                  path={op.path}
+                  summary={op.summary}
+                  writes={op.effect !== "read"}
+                  checked={chosen.has(op.key)}
+                  disabled={!op.importable}
+                  why={op.importable ? undefined : t("apis.not_importable")}
+                  change={chosen.has(op.key) && !now.has(op.key) ? t("apis.will_add") : !chosen.has(op.key) && now.has(op.key) ? t("apis.will_remove") : undefined}
+                  onChange={(on) => setPicked(toggle(chosen, op.key, on))}
+                />
+              ))}
+            </ul>
+          </fieldset>
+          {gone.length > 0 && <p className="text-sm text-fg-muted">{t("apis.gone", { count: gone.length })}</p>}
+          <p className="text-xs text-fg-muted">
+            {chosen.size === 0 ? t("apis.keep_one") : tooMany ? t("apis.too_many", { max: MAX_OPERATIONS }) : t("apis.versions_kept")}
+          </p>
+        </>
+      )}
+      <DialogFooter>
+        {summary && (
+          <p role="status" className="me-auto self-center text-sm text-fg-muted">
+            {summary}
+          </p>
+        )}
+        <Button variant="secondary" onClick={onCancel}>
+          {t("ds.cancel")}
+        </Button>
+        {preview.isError ? (
+          <Button onClick={() => void preview.refetch()} busy={preview.isFetching} busyLabel={t("ds.busy.loading")}>
+            {t("ds.retry")}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={!busy && !mayAttempt} busy={busy} busyLabel={t("ds.busy.saving")}>
+            {t("apis.save_operations")}
+          </Button>
+        )}
+      </DialogFooter>
+    </Form>
+  );
+}
+
+/**
+ * **Which catalogue entries the workspace offers** (admins): a switch per entry, in a list row as the HIG
+ * draws one (`toggles.md`). The switch moves at once and settles on what the service answers: a refusal
+ * puts it back and says why. Turning one off stops new additions only; what was added keeps running.
+ */
+function CatalogueOffer({ entries }: { entries: CatalogueEntry[] }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const headingId = useId();
+  const [moving, setMoving] = useState<Record<string, boolean>>({});
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const offer = async (entry: CatalogueEntry, enabled: boolean) => {
+    setMoving((m) => ({ ...m, [entry.slug]: enabled }));
+    setError(null);
+    setNotice("");
+    try {
+      const { data, error: refused } = await client.PUT("/v1/api-catalogue/{slug}/settings", { params: { path: { slug: entry.slug } }, body: { enabled } });
+      if (!data) throw refused;
+      await queryClient.invalidateQueries({ queryKey: CATALOGUE_KEY });
+      setNotice(t(enabled ? "apis.turned_on" : "apis.turned_off", { title: entry.title }));
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setMoving((m) => Object.fromEntries(Object.entries(m).filter(([slug]) => slug !== entry.slug)));
+    }
+  };
+
+  return (
+    <section aria-labelledby={headingId} className="grid gap-stack-md">
+      <div className="grid gap-stack-xs">
+        <h2 id={headingId} className="oaf-plate justify-self-start text-title font-semibold text-fg">
+          {t("apis.catalogue_title")}
+        </h2>
+        <p className="oaf-plate max-w-prose justify-self-start text-ui text-fg-muted">{t("apis.catalogue_intro")}</p>
+      </div>
+      <ResultLine text={notice} />
+      {error && <ApiErrorMessage error={error} />}
+      <ConnectionList label={t("apis.catalogue_title")}>
+        {entries.map((e) => {
+          const on = moving[e.slug] ?? e.enabled;
+          return (
+            <ConnectionRow
+              key={e.slug}
+              title={e.title}
+              meta={`${e.server_host} · ${on ? (e.imports.length > 0 ? t("apis.already_added") : t("apis.not_added_yet")) : t("apis.off_note")}`}
+              state={null}
+              side={
+                <Switch
+                  checked={on}
+                  disabled={e.slug in moving}
+                  aria-label={t("apis.offer", { title: e.title })}
+                  onChange={(ev) => void offer(e, ev.target.checked)}
+                />
+              }
+            />
+          );
+        })}
+      </ConnectionList>
+      <p className="oaf-plate justify-self-start text-xs text-fg-muted">{t("apis.admins_only")}</p>
+    </section>
   );
 }
 
@@ -146,7 +453,7 @@ interface Done {
 }
 
 /** One operation as a checkbox: its method, path and summary, and why it cannot be picked. */
-function Operation(props: { method: string; path: string; summary?: string | null; writes: boolean; checked: boolean; disabled: boolean; why?: string; onChange(on: boolean): void }) {
+function Operation(props: { method: string; path: string; summary?: string | null; writes: boolean; checked: boolean; disabled: boolean; why?: string; change?: string; onChange(on: boolean): void }) {
   const t = useT();
   const whyId = useId();
   return (
@@ -182,6 +489,8 @@ function Operation(props: { method: string; path: string; summary?: string | nul
                 {props.why}
               </span>
             )}
+            {/* A change from what the API has today, in words (not a colour): "Will be added", "Will be removed". */}
+            {props.change && <span className="text-xs font-semibold text-fg">{props.change}</span>}
           </span>
         </span>
       </label>
@@ -196,14 +505,14 @@ function toggle(set: Set<string>, key: string, on: boolean): Set<string> {
   return next;
 }
 
-function FromCatalogue({ onDone, onCancel }: Done) {
+function FromCatalogue({ onDone, onCancel, initialSlug, initialConnection }: Done & { initialSlug?: string; initialConnection?: string | null }) {
   const t = useT();
   const client = useApi();
   const entries = useSuspenseQuery({
     queryKey: CATALOGUE_KEY,
     queryFn: () => readAll((cursor) => client.GET("/v1/api-catalogue", { params: { query: { limit: PAGE, cursor } } })),
   }).data.filter((e) => e.enabled);
-  const [slug, setSlug] = useState(entries[0]?.slug ?? "");
+  const [slug, setSlug] = useState((entries.some((e) => e.slug === initialSlug) ? initialSlug : entries[0]?.slug) ?? "");
   if (entries.length === 0) return <p className="text-sm text-fg-muted">{t("apis.catalogue_empty")}</p>;
   return (
     <div className="grid gap-4">
@@ -224,13 +533,13 @@ function FromCatalogue({ onDone, onCancel }: Done) {
         )}
       </Field>
       <Suspense fallback={<RouteFallback />}>
-        <EntryForm key={slug} slug={slug} onDone={onDone} onCancel={onCancel} />
+        <EntryForm key={slug} slug={slug} initialConnection={slug === initialSlug ? initialConnection : null} onDone={onDone} onCancel={onCancel} />
       </Suspense>
     </div>
   );
 }
 
-function EntryForm({ slug, onDone, onCancel }: Done & { slug: string }) {
+function EntryForm({ slug, initialConnection, onDone, onCancel }: Done & { slug: string; initialConnection?: string | null }) {
   const t = useT();
   const client = useApi();
   const entry: Entry = useSuspenseQuery({
@@ -242,7 +551,10 @@ function EntryForm({ slug, onDone, onCancel }: Done & { slug: string }) {
     },
   }).data;
   const usable = useConnections().filter((c) => (entry.connection_kinds ?? []).includes(c.kind));
-  const [connection, setConnection] = useState(NO_CONNECTION);
+  const [connection, setConnection] = useState(initialConnection && usable.some((c) => c.id === initialConnection) ? initialConnection : NO_CONNECTION);
+  // Added to from a row whose connection this person cannot use: the service would start a second import, not
+  // extend the row's one (one import per entry and connection), so say so before they add.
+  const connectionGone = Boolean(initialConnection) && !usable.some((c) => c.id === initialConnection);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -276,6 +588,7 @@ function EntryForm({ slug, onDone, onCancel }: Done & { slug: string }) {
     >
       {entry.description && <p className="text-sm text-fg-muted">{entry.description}</p>}
       <p className="font-mono text-xs text-fg-muted">{entry.server_host}</p>
+      {connectionGone && <p className="text-sm text-fg-muted">{t("apis.connection_gone")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {usable.length > 0 && (
         <Field label={t("apis.connection")} description={t("apis.connection_hint")}>

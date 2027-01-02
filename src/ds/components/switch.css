@@ -1,0 +1,62 @@
+/*
+ * Switch (COMPONENTS.md "Switch"): the native `role="switch"` checkbox, drawn as a switch. The input is the whole
+ * 44 px label (transparent on top); the track and the knob are what the eye reads. The knob moves, so the state is
+ * never the colour alone (accessibility.md); in forced colours the track and knob take system colours.
+ */
+.oaf-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--oaf-size-target-min);
+  min-height: var(--oaf-size-target-min);
+  cursor: pointer;
+}
+.oaf-switch__input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.oaf-switch__input:disabled { cursor: progress; }
+.oaf-switch__track {
+  position: relative;
+  width: calc(var(--oaf-size-icon-md) * 2);
+  height: calc(var(--oaf-size-icon-md) + 4px);
+  border-radius: var(--oaf-radius-pill);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  background: var(--oaf-color-bg-inset);
+  transition: background-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.oaf-switch__knob {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 2px;
+  width: calc(var(--oaf-size-icon-md) - 2px);
+  aspect-ratio: 1;
+  border-radius: var(--oaf-radius-pill);
+  transform: translateY(-50%);
+  /* Off: the surface ringed in the strong edge, readable on the inset in every theme. */
+  background: var(--oaf-color-bg-surface);
+  box-shadow: 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
+  transition: inset-inline-start var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.oaf-switch__input:checked + .oaf-switch__track { background: var(--oaf-color-accent); border-color: transparent; }
+.oaf-switch__input:checked + .oaf-switch__track .oaf-switch__knob {
+  inset-inline-start: calc(100% - var(--oaf-size-icon-md));
+  background: var(--oaf-color-fg-on-accent);
+  box-shadow: none;
+}
+.oaf-switch__input:focus-visible + .oaf-switch__track {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+@media (prefers-reduced-motion: reduce) {
+  .oaf-switch__track, .oaf-switch__knob { transition: none; }
+}
+/* Forced colours drop the fills and the knob's ring (a box-shadow), so both states would look alike (review 462
+   P1-1): the track keeps a CanvasText edge, the knob is CanvasText off and HighlightText on a Highlight track. */
+@media (forced-colors: active) {
+  .oaf-switch__track, .oaf-switch__knob { forced-color-adjust: none; }
+  .oaf-switch__track { background: Canvas; border-color: CanvasText; }
+  .oaf-switch__knob { background: CanvasText; box-shadow: none; }
+  .oaf-switch__input:checked + .oaf-switch__track { background: Highlight; border-color: CanvasText; }
+  .oaf-switch__input:checked + .oaf-switch__track .oaf-switch__knob { background: HighlightText; }
+  .oaf-switch__input:focus-visible + .oaf-switch__track { outline-color: Highlight; }
+}

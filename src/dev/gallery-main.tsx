@@ -121,6 +121,50 @@ if (params.has("long_providers")) {
   });
 }
 for (const value of params.getAll("reject")) fake.rejectedKeys.add(value);
+// `?apis` seeds Connections → APIs (oaf-ui#62): an API added from a description through a connection, one
+// from the catalogue, a public one, and a catalogue with an entry an admin turned off (seen with `?role=admin`).
+// `?apis=unreadable` leaves the description out, so Choose operations meets a description that cannot be read.
+if (params.has("apis")) {
+  const digest = `sha256:${"a".repeat(64)}`;
+  const url = "https://billing.acme.example/openapi.json";
+  const es = params.get("lang") === "es";
+  const op = (key: string, method: string, path: string, summary: string, effect: "read" | "write_act", importable = true) => ({ key, method, path, summary, effect, importable });
+  fake.apis.documents.set(url, {
+    title: es ? "Facturación" : "Billing",
+    server_host: "billing.acme.example",
+    document_digest: digest,
+    operations: [
+      op("listInvoices", "GET", "/invoices", es ? "Lista las facturas" : "List invoices", "read"),
+      op("getInvoice", "GET", "/invoices/{id}", es ? "Lee una factura" : "Get one invoice", "read"),
+      op("createInvoice", "POST", "/invoices", es ? "Crea una factura" : "Create an invoice", "write_act"),
+      op("sendInvoice", "POST", "/invoices/{id}/send", es ? "Envía una factura por correo al cliente" : "Email an invoice to the customer", "write_act"),
+      op("listCustomers", "GET", "/customers", es ? "Lista los clientes" : "List customers", "read"),
+      op("listPayments", "GET", "/payments", es ? "Lista los pagos" : "List payments", "read"),
+      op("downloadFile", "GET", "/files/{path}", es ? "Descarga un archivo" : "Download a file", "read", false),
+    ],
+  });
+  const key = fake.connections.plant({ name: es ? "Cuenta de facturación" : "Billing account", kind: "http_api_key", status: "ok" });
+  fake.apis.plantImport(url, ["listInvoices", "getInvoice", "createInvoice", "sendInvoice", "listCustomers"], { connection_id: key.id, created_at: "2026-12-29T10:00:00.000Z" });
+  if (params.get("apis") === "unreadable") fake.apis.documents.delete(url);
+  const entry = (slug: string, title: string, host: string, enabled: boolean) => ({
+    slug,
+    title,
+    description: "",
+    server_host: host,
+    keywords: [],
+    enabled,
+    settings_revision: 1,
+    document_digest: digest,
+    imports: [],
+    addable_public: ["list"],
+    addable_with_connection: ["list"],
+    connection_kinds: [],
+    operations: [{ key: "list", method: "GET" as const, path: "/list", summary: "List", effect: "read" as const, needs_connection: false }],
+  });
+  fake.apis.catalogue.push(entry("github", "GitHub", "api.github.com", true), entry("open-meteo", "Open-Meteo", "api.open-meteo.com", true), entry("slack", "Slack Web API", "slack.com", false), entry("stripe", "Stripe", "api.stripe.com", true));
+  fake.apis.plantImport("catalogue:github", ["list"], { name: "GitHub", document_url: null, server_url: "https://api.github.com", catalogue_entry: "github", created_at: "2026-12-18T10:00:00.000Z" });
+  fake.apis.plantImport("catalogue:open-meteo", ["list"], { name: "Open-Meteo", document_url: null, server_url: "https://api.open-meteo.com", catalogue_entry: "open-meteo", created_at: "2026-12-01T10:00:00.000Z" });
+}
 // ---- the slice: try an agent, and its run ------------------------------------------------------
 // `?run_fails` makes every run this fake starts end in failure, which is the only way to drive the
 // run page's error path in a browser. `?planted_run` adds a published agent and a run of it, so
