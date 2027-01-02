@@ -11,26 +11,37 @@
  * What the button does is said before it is pressed (oaf-ui#134): `MoveToCurrentHint`, one line the list
  * shows below its rows (not under every row's button), which each button points at.
  *
+ * Focus (oaf-ui#455, WCAG 2.4.3): when the dialog closes, on Cancel, Esc or Move, the focus goes back to this
+ * button while it is on the page. Should a move take the button away (the version turns out to be on the
+ * current release and the list drops it), the focus goes to the move's status line above the list, never
+ * to the body.
+ *
  * The dialog, and its words, load when it is opened (`MigrateGeneration.tsx`). The button's own words
  * are in the versions catalogue, added here too so the button never depends on `LiveVersion.tsx`
  * having loaded first.
  */
 import { ArrowUpCircle } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { cn } from "../../ds/cn";
 import { Button } from "../../ds/components/button";
+import { returnFocus } from "../../ds/returnFocus";
 import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/versions.json";
 import { lazyRoute } from "../../lazyRoute";
 import type { MigrateOutcome } from "./migrationOutcome";
-import { migrationNoteId } from "./MigrationProgress";
+import { focusMigrationStatus, migrationNoteId } from "./MigrationProgress";
 import { ACTIVE_PHASES, startMigration, useMigration, type CandidateStatusReader } from "./migrationStore";
 
 addCatalogue(words);
 
 const MigrateGenerationDialog = lazyRoute(() => import("./MigrateGeneration"));
+
+/** The move's status line, else the page's heading: where the focus goes when this button is gone. */
+function focusStatusOrPage(target: string): void {
+  if (!focusMigrationStatus(target)) returnFocus(null);
+}
 
 /** The id of the line that says what "Move to the current release" does, in the list of `target`. */
 function hintId(target: string): string {
@@ -107,11 +118,22 @@ export function MigrateVersionAction({
   const [open, setOpen] = useState(false);
   const moving = useMigration(target);
   const busy = moving !== null && ACTIVE_PHASES.has(moving.phase);
+  const button = useRef<HTMLButtonElement>(null);
+  // Set when this button's dialog was confirmed: the move is this button's to follow with the focus.
+  const confirmed = useRef(false);
   // Nothing to move: the button would only be refused (`target_generation`). `OnCurrentRelease` says why, by the version's name.
-  if (isOnCurrentRelease(releaseGeneration, currentGeneration)) return null;
+  const current = isOnCurrentRelease(releaseGeneration, currentGeneration);
+  // The move took the button away: a focus that fell to the body goes to the status line, not left lost.
+  useEffect(() => {
+    if (!current || !confirmed.current) return;
+    confirmed.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) focusStatusOrPage(target);
+  }, [current, target]);
+  if (current) return null;
   return (
     <>
       <Button
+        ref={button}
         size="sm"
         variant="secondary"
         aria-disabled={busy || undefined}
@@ -129,8 +151,16 @@ export function MigrateVersionAction({
           <MigrateGenerationDialog
             version={version}
             testNames={testNames}
-            onConfirm={() => startMigration(target, version, migrate, onMade, status)}
+            onConfirm={() => {
+              confirmed.current = true;
+              startMigration(target, version, migrate, onMade, status);
+            }}
             onClose={() => setOpen(false)}
+            onClosed={() => {
+              // Once the dialog's focus trap has let go: back to the opener, else the move's status line.
+              if (button.current?.isConnected) button.current.focus();
+              else focusStatusOrPage(target);
+            }}
           />
         </Suspense>
       )}

@@ -40,6 +40,7 @@ export default function MigrateGenerationDialog({
   testNames,
   onConfirm,
   onClose,
+  onClosed,
 }: {
   version: number;
   /** Reads the target's tests, id to name, to say what will be checked. */
@@ -47,6 +48,8 @@ export default function MigrateGenerationDialog({
   /** The person confirmed: start the move (followed in Versions). The dialog closes after it. */
   onConfirm(): void;
   onClose(): void;
+  /** Once the dialog is gone and its focus trap has let go, whichever way it closed: where the focus goes (the opener). */
+  onClosed?(): void;
 }) {
   const t = useT();
   // `undefined` while reading, `null` when they could not be read (or there is no way to read them).
@@ -67,7 +70,14 @@ export default function MigrateGenerationDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(e) => {
+          // Radix would hand the focus back to whatever had it before; the opener is not a Radix trigger (oaf-ui#455).
+          if (!onClosed) return;
+          e.preventDefault();
+          onClosed();
+        }}
+      >
         <DialogTitle>{t("migrate_generation.title", { version })}</DialogTitle>
         <DialogDescription>{t("migrate_generation.body", { version })}</DialogDescription>
         <div className="grid gap-1 text-sm" data-testid="migration-tests-to-check">

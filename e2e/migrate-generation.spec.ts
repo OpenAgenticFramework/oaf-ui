@@ -128,6 +128,40 @@ for (const c of cases) {
   }
 }
 
+/**
+ * Where keyboard focus lands when the dialog closes (oaf-ui#455, WCAG 2.4.3): on Cancel, back on the Move
+ * button that opened it; on confirm, the same button while it is still there (the move is followed in the
+ * line above the list, and a focused button keeps the place for a keyboard or screen-reader user).
+ */
+for (const c of cases) {
+  test(`${c.what}: focus goes back to the Move button after Cancel and after confirming`, async ({ page }) => {
+    await open(page, c.gallery, c.list, c.name, "light");
+    const opener = page.getByRole("button", { name: MOVE }).first();
+    const dialog = page.getByRole("dialog", { name: "Move version 1 to the current release?" });
+
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: MOVE }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("migration-progress")).toBeVisible();
+    await expect(opener).toBeFocused();
+    // The move says it is under way; the focused button points at that note, so the place is not silent.
+    await expect(opener).toHaveAttribute("aria-disabled", "true");
+  });
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   for (const c of cases)
