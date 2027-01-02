@@ -171,11 +171,13 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
   return (
     // Compact rows stack in a run's card: each is drawn 44 tall (`min-h-target`), so the Download targets meet and never overlap.
     <li data-file-id={file.id} className={cn("grid gap-stack-sm", compact ? "min-h-target content-center" : "border-b border-border pb-2 last:border-0 last:pb-0")}>
-      {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line at any width:
-          a Download that drops under its name on a phone reads as belonging to the next file (oaf-ui#174). */}
-      <div className="flex items-center gap-x-3">
+      {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line: a Download that
+          drops under its name on a phone reads as belonging to the next file (oaf-ui#174). On the full list, when
+          Download and More cannot fit beside a name (a large text size on a phone), they go under it at the row's
+          end, still above the row's rule, rather than pushing the page wider than the screen (oaf-ui#62). */}
+      <div className={cn("flex items-center gap-x-3", !compact && "flex-wrap gap-y-stack-xs")}>
         <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
-        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <span className={cn("flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5", !compact && "basis-24")}>
           <span data-testid="artifact-name" className="text-sm break-all text-fg">
             {file.name}
           </span>
@@ -199,7 +201,7 @@ function FileRow({ file, status, over, compact = false, handlers }: { file: File
           )}
         </span>
         {file.state === "stored" ? (
-          <span className="flex shrink-0 items-center gap-1">
+          <span className="ms-auto flex shrink-0 items-center gap-1">
             <Button
               variant="secondary"
               size="sm"
