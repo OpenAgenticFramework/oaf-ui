@@ -51,10 +51,17 @@ export default function Extensions() {
               when={<RowWhen at={p.installed_at} doneKey="connections.list.installed" neverKey="connections.list.never_used" />}
               below={
                 p.tools.length > 0 && (
-                  <Disclosure bare className="text-sm" summary={t("connections.list.tools_of", { name: p.package })}>
+                  <Disclosure
+                    bare
+                    className="text-sm"
+                    // On a 320 px phone at 200 % text one word of the summary ("Herramientas") is wider than the
+                    // row beside the chevron (oaf-ui#468), so a word too long for the line breaks, hyphenated where
+                    // the browser can; at the default size every word fits and nothing moves.
+                    summary={<span className="min-w-0 hyphens-auto wrap-anywhere">{t("connections.list.tools_of", { name: p.package })}</span>}
+                  >
                     <ul aria-label={t("connections.list.tools_of", { name: p.package })} className="flex flex-wrap gap-2">
                       {p.tools.map((tool) => (
-                        <li key={tool} className="rounded-md border border-border px-2 py-1 font-mono text-xs">
+                        <li key={tool} className="max-w-full rounded-md border border-border px-2 py-1 font-mono text-xs wrap-anywhere">
                           {tool}
                         </li>
                       ))}
