@@ -1,5 +1,18 @@
 {
   "en": {
+    "errors": {
+      "openapi_import": {
+        "not_found": "This API is no longer in the workspace.",
+        "invalid_document": "The OpenAPI document is not valid.",
+        "unknown_operation": "That operation is not in the OpenAPI document.",
+        "document_changed": "The API description changed since it was read. Check the operations again before saving."
+      },
+      "api_catalogue": {
+        "not_found": "That API is not in the catalogue.",
+        "entry_disabled": "An admin has turned this API off for the workspace.",
+        "connection_required": "These operations read private data, so they need a connection."
+      }
+    },
     "apis": {
       "add": "Add an API",
       "add_body": "Each operation you pick becomes a tool that agents and workflows can use.",
@@ -29,7 +42,39 @@
       "preview": "Show the operations",
       "previewed": "{title} on {host}",
       "not_importable": "Cannot be added",
-      "reads": "Only reads"
+      "reads": "Only reads",
+      "actions": "Actions for {name}",
+      "choose_operations": "Choose operations",
+      "add_operations": "Add operations",
+      "remove": "Remove",
+      "turned_off_by_admin": "An admin has turned this API off for the workspace.",
+      "operations_of": "Operations of {name}",
+      "read_again": "Read again from {url}. Each checked operation is a tool.",
+      "reading": "Reading the description",
+      "read_failed": "It could not be read from {url}. The tools stay as they are until it can.",
+      "versions_kept": "Agents and workflows already published keep the tool version they use.",
+      "will_add": "Will be added",
+      "will_remove": "Will be removed",
+      "gone_one": "{count} operation is no longer in the description and will be removed.",
+      "gone_other": "{count} operations are no longer in the description and will be removed.",
+      "to_add": "{count} to add",
+      "to_remove": "{count} to remove",
+      "keep_one": "Keep at least one. To stop using the API, remove it.",
+      "save_operations": "Save operations",
+      "operations_saved": "Saved. {name} now has {count} operation(s) as tools.",
+      "remove_title": "Remove {name}?",
+      "remove_body": "Its {count} tool(s) leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use. To use it again, add the API again.",
+      "remove_body_connection": "Its {count} tool(s) leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use, but their calls through “{connection}” stop working. To use it again, add the API again.",
+      "this_connection": "its connection",
+      "removed": "{name} was removed. Its tools are no longer offered.",
+      "catalogue_title": "API catalogue",
+      "catalogue_intro": "The APIs anyone here can add from the catalogue. Turning one off stops new additions; what was already added keeps working.",
+      "offer": "Offer {title} in this workspace",
+      "not_added_yet": "Not added yet",
+      "off_note": "Hidden from Add an API for everyone but admins.",
+      "turned_on": "{title} is offered again. Anyone here can add it.",
+      "turned_off": "{title} is off. No one can add it; what was already added keeps working.",
+      "admins_only": "Only admins see this list."
     },
     "connections": {
       "section": {
@@ -38,6 +83,19 @@
     }
   },
   "es": {
+    "errors": {
+      "openapi_import": {
+        "not_found": "Esta API ya no está en el espacio de trabajo.",
+        "invalid_document": "El documento OpenAPI no es válido.",
+        "unknown_operation": "Esa operación no está en el documento OpenAPI.",
+        "document_changed": "La descripción de la API cambió desde que se leyó. Revisa las operaciones de nuevo antes de guardar."
+      },
+      "api_catalogue": {
+        "not_found": "Esa API no está en el catálogo.",
+        "entry_disabled": "Un administrador desactivó esta API para el espacio de trabajo.",
+        "connection_required": "Estas operaciones leen datos privados, así que necesitan una conexión."
+      }
+    },
     "apis": {
       "add": "Añadir una API",
       "add_body": "Cada operación que elijas se convierte en una herramienta que pueden usar los agentes y los flujos.",
@@ -67,7 +125,39 @@
       "preview": "Mostrar las operaciones",
       "previewed": "{title} en {host}",
       "not_importable": "No se puede añadir",
-      "reads": "Solo lee"
+      "reads": "Solo lee",
+      "actions": "Acciones para {name}",
+      "choose_operations": "Elegir operaciones",
+      "add_operations": "Añadir operaciones",
+      "remove": "Quitar",
+      "turned_off_by_admin": "Un administrador desactivó esta API para el espacio de trabajo.",
+      "operations_of": "Operaciones de {name}",
+      "read_again": "Leída de nuevo desde {url}. Cada operación marcada es una herramienta.",
+      "reading": "Leyendo la descripción",
+      "read_failed": "No se pudo leer desde {url}. Las herramientas siguen como están hasta que se pueda.",
+      "versions_kept": "Los agentes y flujos ya publicados siguen con la versión de la herramienta que usan.",
+      "will_add": "Se añadirá",
+      "will_remove": "Se quitará",
+      "gone_one": "{count} operación ya no está en la descripción y se quitará.",
+      "gone_other": "{count} operaciones ya no están en la descripción y se quitarán.",
+      "to_add": "{count} por añadir",
+      "to_remove": "{count} por quitar",
+      "keep_one": "Deja al menos una. Para dejar de usar la API, quítala.",
+      "save_operations": "Guardar operaciones",
+      "operations_saved": "Guardado. {name} tiene ahora {count} operación(es) como herramientas.",
+      "remove_title": "¿Quitar {name}?",
+      "remove_body": "Sus {count} herramienta(s) salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan. Para volver a usarla, añade la API otra vez.",
+      "remove_body_connection": "Sus {count} herramienta(s) salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan, pero sus llamadas con “{connection}” dejan de funcionar. Para volver a usarla, añade la API otra vez.",
+      "this_connection": "su conexión",
+      "removed": "Se quitó {name}. Sus herramientas ya no se ofrecen.",
+      "catalogue_title": "Catálogo de APIs",
+      "catalogue_intro": "Las APIs que cualquiera aquí puede añadir desde el catálogo. Desactivar una impide añadirla de nuevo; lo ya añadido sigue funcionando.",
+      "offer": "Ofrecer {title} en este espacio de trabajo",
+      "not_added_yet": "Aún no añadida",
+      "off_note": "Oculta en Añadir una API para todos salvo los administradores.",
+      "turned_on": "{title} se ofrece de nuevo. Cualquiera aquí puede añadirla.",
+      "turned_off": "{title} está desactivada. Nadie puede añadirla; lo ya añadido sigue funcionando.",
+      "admins_only": "Solo los administradores ven esta lista."
     },
     "connections": {
       "section": {
