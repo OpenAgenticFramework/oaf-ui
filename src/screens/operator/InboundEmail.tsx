@@ -237,7 +237,7 @@ function DomainForm({ stored, onDone }: { stored: string | null; onDone(done: Do
             >
               {t("email_delivery.inbound.cancel")}
             </Button>
-            <Button type="button" variant="danger" className={WRAP} autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
+            <Button type="button" className={WRAP} autoFocus busy={busy === "off"} busyLabel={t("ds.busy.saving")} onClick={() => void put(null, "off")}>
               {t("email_delivery.inbound.turn_off")}
             </Button>
           </div>

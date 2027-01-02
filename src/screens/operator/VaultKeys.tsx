@@ -536,7 +536,7 @@ function DestroyDialog({ keyId, active, onClose, onDone }: { keyId: string; acti
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 {t("operator.keys.cancel")}
               </Button>
-              <Button variant="danger" onClick={() => void destroy()} busy={busy} busyLabel={t("ds.busy.deleting")}>
+              <Button onClick={() => void destroy()} busy={busy} busyLabel={t("ds.busy.deleting")}>
                 {t("operator.keys.destroy_go")}
               </Button>
             </>

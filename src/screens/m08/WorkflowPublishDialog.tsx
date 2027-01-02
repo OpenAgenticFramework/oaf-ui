@@ -113,7 +113,7 @@ export default function WorkflowPublishDialog({
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
 
   const stepAgents = agentIdsOf(graph);
@@ -125,10 +125,11 @@ export default function WorkflowPublishDialog({
   useEffect(() => {
     if (failing) reasonField.current?.focus();
   }, [failing]);
-  // The step's agents are read after it opens: a Publish they hold off loses the focus, which goes to Cancel.
+  // The step's agents are read after it opens: a Publish they hold off loses the focus, which goes to the step itself,
+  // never to Cancel (oaf-ui#437, HIG `alerts.md`: Cancel is not the default button); the notice is then next in reach.
   useEffect(() => {
     const at = document.activeElement;
-    if (heldOff && (at === confirm.current || at === document.body || at === null)) cancel.current?.focus();
+    if (heldOff && (at === confirm.current || at === document.body || at === null)) dialog.current?.focus();
   }, [heldOff]);
 
   const override = () => {
@@ -139,11 +140,12 @@ export default function WorkflowPublishDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
+        ref={dialog}
         data-testid="workflow-publish-step"
         className={SHEET_ON_PHONE}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          (failing ? reasonField : heldOff ? cancel : confirm).current?.focus();
+          (failing ? reasonField : heldOff ? dialog : confirm).current?.focus();
         }}
         onCloseAutoFocus={(e) => {
           if (!onClosed) return;
@@ -191,11 +193,11 @@ export default function WorkflowPublishDialog({
         <OutsideOaf graph={graph} />
         <PinnedAgents ids={stepAgents} />
         <DialogFooter className={FOOTER_ON_PHONE} data-testid="publish-step-footer">
-          <Button ref={cancel} variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("ds.cancel")}
           </Button>
           {failing ? (
-            <Button variant="danger" onClick={override} busy={busy} busyLabel={t("ds.busy.publishing")} disabled={heldOff} aria-describedby={heldOff ? bodyId : undefined}>
+            <Button onClick={override} busy={busy} busyLabel={t("ds.busy.publishing")} disabled={heldOff} aria-describedby={heldOff ? bodyId : undefined}>
               <Rocket aria-hidden />
               {t("workflows.tests.publish_anyway")}
             </Button>

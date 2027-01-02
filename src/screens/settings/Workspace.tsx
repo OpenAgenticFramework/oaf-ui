@@ -120,6 +120,7 @@ export function DangerZone({ mayExport = false }: { mayExport?: boolean } = {}) 
           .
         </p>
       )}
+      {/* A standalone destructive button keeps the destructive role; the confirm it opens is the normal primary (COMPONENTS.md, Button). */}
       <Button variant="danger" className="w-fit" onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden />
         {t("settings.workspace.delete")}
@@ -191,7 +192,7 @@ function ConfirmDeletion({ tenant, onClose }: { tenant: CurrentTenant; onClose()
               {t("ds.cancel")}
             </Button>
             {/* Empty is the only thing refused here; whether the name matches is A62's to answer. */}
-            <Button type="submit" variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} disabled={typed.trim() === ""}>
+            <Button type="submit" busy={busy} busyLabel={t("ds.busy.deleting")} disabled={typed.trim() === ""}>
               {t("settings.workspace.confirm_submit")}
             </Button>
           </DialogFooter>

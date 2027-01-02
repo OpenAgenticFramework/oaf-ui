@@ -233,7 +233,6 @@ function Allowlist() {
                           </Button>
                           <Button
                             size="sm"
-                            variant="danger"
                             autoFocus
                             busy={busy === i}
                             busyLabel={t("ds.busy.deleting")}

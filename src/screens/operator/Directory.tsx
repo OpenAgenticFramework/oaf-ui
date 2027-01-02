@@ -380,7 +380,7 @@ function WorkspaceRows({
                 <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
                   {t("directory.suspend.cancel")}
                 </Button>
-                <Button type="submit" size="sm" variant="danger" autoFocus busy={busy} busyLabel={t("ds.busy.working")}>
+                <Button type="submit" size="sm" autoFocus busy={busy} busyLabel={t("ds.busy.working")}>
                   {t("directory.suspend.go")}
                 </Button>
               </div>

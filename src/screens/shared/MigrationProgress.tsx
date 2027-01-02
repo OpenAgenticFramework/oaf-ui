@@ -245,7 +245,7 @@ function Progress({
             {(p) => <Textarea {...p} rows={3} maxLength={OVERRIDE_REASON_MAX} required value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="danger" size="sm" busy={phase === "overriding"} busyLabel={t("ds.busy.working")}>
+            <Button type="submit" size="sm" busy={phase === "overriding"} busyLabel={t("ds.busy.working")}>
               <ArrowUpCircle aria-hidden />
               {t("migrate_generation.move_anyway")}
             </Button>
