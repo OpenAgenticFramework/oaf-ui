@@ -49,6 +49,21 @@ export function migrationNoteId(target: string): string {
   return `migration-note-${target.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 }
 
+/** The id of the status line's title: where the focus goes when the button that started the move is gone. */
+function migrationTitleId(target: string): string {
+  return `migration-title-${target.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+}
+
+/**
+ * Puts the focus on the title of the move's status line above the list and says whether it landed there
+ * (`false` while the line is not on the page). The title is focusable from code only, not a tab stop.
+ */
+export function focusMigrationStatus(target: string): boolean {
+  const title = document.getElementById(migrationTitleId(target));
+  title?.focus();
+  return title !== null && document.activeElement === title;
+}
+
 export function MigrationProgress({
   target,
   testNames,
@@ -149,8 +164,8 @@ function Progress({
         : t("migrate_generation.progress_title", { version });
 
   return (
-    <section aria-labelledby={`${id}-title`} className="grid gap-3 border-b border-border pb-4 text-sm" data-testid="migration-progress" data-phase={phase}>
-      <h3 id={`${id}-title`} className="text-base font-semibold">
+    <section aria-labelledby={migrationTitleId(target)} className="grid gap-3 border-b border-border pb-4 text-sm" data-testid="migration-progress" data-phase={phase}>
+      <h3 id={migrationTitleId(target)} tabIndex={-1} className="text-base font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         {title}
       </h3>
       <p id={migrationNoteId(target)} className="sr-only">
