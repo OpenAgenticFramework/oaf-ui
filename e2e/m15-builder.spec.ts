@@ -387,22 +387,22 @@ for (const theme of ["light", "dark"] as const) {
 
 // ---- OpenAgenticFramework#600: the chat holds the conversation, the step history holds the steps ----
 
-test("a tool-using turn reads as the message, one steps line and the reply, with no step in the chat", async ({ page }) => {
+test("a tool-using turn reads as the message, the reply and one steps line under it, with no step in the chat", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
   await expect(chat(page).getByText(/^I built "/)).toBeVisible();
   const entries = chat(page).locator("ol > li");
   await expect(entries).toHaveCount(3);
   await expect(entries.nth(0)).toContainText(PLAIN);
-  await expect(entries.nth(1)).toHaveAttribute("data-testid", "assistant-steps");
-  await expect(entries.nth(2)).toContainText(/I built "/);
+  await expect(entries.nth(1)).toContainText(/I built "/);
+  await expect(entries.nth(2)).toHaveAttribute("data-testid", "assistant-steps");
   await expect(chat(page).getByTestId("assistant-tool-call")).toHaveCount(0);
   await expect(chat(page).getByText(/Took a step/)).toHaveCount(0);
   const n = (await calls(page)).length;
-  await expect(entries.nth(1)).toContainText(`${n} actions`);
+  await expect(entries.nth(2)).toHaveText(`${n} actions·Show in the log`);
 
-  // "Show" opens the Steps tab, where every step is, its heading focused.
-  await entries.nth(1).getByRole("button", { name: `Show the ${n} actions in the log` }).click();
+  // "Show in the log" opens the Steps tab, where every step is, its heading focused.
+  await entries.nth(2).getByRole("button", { name: `Show in the log the ${n} actions behind this reply` }).click();
   await expect(steps(page).getByRole("heading", { name: "What the assistant did" })).toBeFocused();
 });
 
