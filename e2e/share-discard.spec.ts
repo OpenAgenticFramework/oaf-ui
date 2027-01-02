@@ -133,3 +133,68 @@ for (const lang of ["en", "es"] as const) {
     expect(await brokenWords(question)).toEqual([]);
   });
 }
+
+// The browser's own Back and Forward (oaf-ui#473): with something unsaved they ask the same question and the address
+// stays; Discard changes finishes the step; with nothing unsaved Back goes at once. A reload asks only then.
+test("share_back_with_changes_asks_keep_editing_stays_discard_goes_back_forward_returns", async ({ page }) => {
+  const dialog = await openShare(page);
+  const at = new URL(page.url()).pathname;
+  await dialog.getByRole("combobox", { name: "Add a person or a team" }).selectOption({ label: "Support" });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+
+  await page.goBack({ waitUntil: "commit" });
+  const question = dialog.getByRole("group", { name: "Discard your changes?" });
+  await expect(question).toBeFocused();
+  await expect(question).toHaveAccessibleDescription("You added the Support team. None of it is saved yet.");
+  await expect.poll(() => new URL(page.url()).pathname).toBe(at);
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(dialog.getByRole("combobox", { name: "Access for the Support team" })).toBeEnabled();
+  expect(new URL(page.url()).pathname).toBe(at);
+
+  await page.goBack({ waitUntil: "commit" });
+  await question.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(at);
+  await expect(page.getByRole("heading", { level: 1, name: "Support bot" })).toHaveCount(0);
+  // No step was added or lost: Forward comes back to the agent.
+  await page.goForward({ waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1, name: "Support bot" })).toBeVisible();
+});
+
+test("share_back_with_nothing_changed_goes_at_once_and_forward_with_changes_asks", async ({ page }) => {
+  await openShare(page);
+  const agent = new URL(page.url()).pathname;
+  // Nothing changed: Back closes the dialog and goes back at once.
+  await page.goBack({ waitUntil: "commit" });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Support bot" })).toHaveCount(0);
+
+  // A page after the agent, then back to the agent: Forward has somewhere to go.
+  await page.goForward({ waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1, name: "Support bot" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("link", { name: "Runs", exact: true }).first().click();
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(agent);
+  const runs = new URL(page.url()).pathname;
+  await page.goBack({ waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1, name: "Support bot" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Add a person or a team" }).selectOption({ label: "Support" });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  expect(await page.evaluate(() => {
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    return leave.defaultPrevented;
+  })).toBe(true);
+
+  await page.goForward({ waitUntil: "commit" });
+  const question = dialog.getByRole("group", { name: "Discard your changes?" });
+  await expect(question).toBeFocused();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(agent);
+  await question.getByRole("button", { name: "Discard changes" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(runs);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
