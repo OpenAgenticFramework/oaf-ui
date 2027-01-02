@@ -48,7 +48,10 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
   const sections = CONNECTION_SECTIONS.filter((s) => !s.needs || actions.has(s.needs));
   return (
     <Page width="list">
-      <div className="grid gap-1">
+      {/* `data-menu-drop` (LAYOUT.md, as on Runs): on a phone at a large text size the room beside the menu button is
+          narrower than a word of the intro ("workspace's" at 320 px and 200 %), so the block drops under the button
+          and uses the page's width (oaf-ui#468). At the default text size nothing moves. */}
+      <div className="grid gap-1" data-menu-drop="">
         <PageHeader title={t("connections.title")} section={t(`connections.section.${current}`)} />
         {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
         <p className="oaf-plate flex w-fit flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
