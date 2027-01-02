@@ -23,21 +23,32 @@
  * and the way to the list) and **in Details** (`RunArtifacts`: the full list, every state, paged). A run's
  * live card (Run tab, agent Chat, Run agent) lists the first few once the run has ended (`RunCardFiles`,
  * oaf-ui#174). All read the same query, so a page asks for the list once.
+ *
+ * **Keep and Delete live on the one full list** (oaf-ui#62; M18 `pinFile`, `unpinFile`, `deleteFile`), in a More
+ * menu beside Download, as on the Providers rows. Each file says when it goes (`expires_at`, the run's keep time)
+ * or that it is kept; a kept file outlives its run, and from then on only an admin can open it (M18 P2-G14), which
+ * Keep says when it is done. Delete cannot be undone (the bytes go after a grace, and there is no undelete), so it
+ * asks first, in the row and without a dialog (decision 20): the question takes the focus, no button is the default,
+ * and its confirm is the normal primary because the person chose to delete (COMPONENTS.md "Destructive button
+ * rule", oaf-ui#437). The menu is hidden when the role grants neither action (`useMyActionsWhenRead`, a hint only: a
+ * refusal still shows in the row). The pointer beside the answer and the live card stay download only.
  */
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { Download, FileText, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { followDownload as follow, sameOriginLink } from "../../api/downloadLink";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
 import { RUN_POLL_MS } from "../../api/poll";
-import { useApi, useSessionHolder } from "../../api/react";
+import { useApi, useMyActionsWhenRead, useSessionHolder } from "../../api/react";
 import type { components } from "../../api/schema";
 import type { RunStatus } from "../../api/runs";
 import { Button } from "../../ds/components/button";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { ActionLink } from "../../ds/patterns/ActionLink";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { NothingHereYet } from "../shared/Pager";
@@ -61,14 +72,42 @@ function stateKey(state: FileMeta["state"], status: RunStatus | undefined, over:
   return `runs.artifacts.state.${state}`;
 }
 
-function FileRow({ file, status, over, compact = false }: { file: FileMeta; status?: RunStatus; over: boolean; compact?: boolean }) {
+/** What the role lets this person do to a run's files (`listRoles`): a hint for hiding, never the check. */
+export interface FileManage {
+  pin: boolean;
+  del: boolean;
+}
+
+/** The M18 actions behind Keep and Delete (the role grant `listRoles` names; builder and up). */
+export const FILE_PIN = "file.pin";
+export const FILE_DELETE = "file.delete";
+
+interface RowHandlers {
+  manage: FileManage;
+  /** The file as the API answered it after Keep or Stop keeping. */
+  onChanged: (file: FileMeta) => void;
+  /** The file is gone, deleted now or already (`file.not_found`): the list drops it, says so and takes the focus. */
+  onDeleted: (file: FileMeta, already: boolean) => void;
+}
+
+function FileRow({ file, status, over, compact = false, handlers }: { file: FileMeta; status?: RunStatus; over: boolean; compact?: boolean; handlers?: RowHandlers }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
   const session = useSessionHolder();
   const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState<"pin" | "delete" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  /** Delete was chosen in the menu: as the menu closes, the focus goes to the question it opened, not back to ⋯. */
+  const asking = useRef(false);
+  const question = useRef<HTMLDivElement>(null);
+  const questionId = `file-delete-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const size = new Intl.NumberFormat(i18n.language, { style: "unit", unit: "kilobyte", unitDisplay: "short", maximumFractionDigits: 1 });
+  const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  const manage = handlers?.manage;
+  const mayAct = file.state === "stored" && manage !== undefined && (manage.pin || manage.del);
 
   const download = async () => {
     setBusy(true);
@@ -92,14 +131,67 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
     }
   };
 
+  /** Keep, or Stop keeping: the answer is the file as stored, which the list takes in place of its row. */
+  const togglePin = async () => {
+    if (working !== null) return;
+    setWorking("pin");
+    setError(null);
+    try {
+      const path = { params: { path: { file_id: file.id } } };
+      const { data, error: refused } = file.pinned ? await client.DELETE("/v1/files/{file_id}/pin", path) : await client.POST("/v1/files/{file_id}/pin", path);
+      if (!data) throw refused;
+      handlers?.onChanged(data);
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      // Someone else deleted it: not a dead row with a menu that can only fail again, but gone, and said so.
+      if (body.error.code === "file.not_found") {
+        handlers?.onDeleted(file, true);
+        return;
+      }
+      setError(body);
+    } finally {
+      setWorking(null);
+    }
+    // The menu gave the focus back to ⋯, which stays enabled while Keep works; after the row redraws it is ⋯ still.
+    requestAnimationFrame(() => more.current?.focus());
+  };
+
+  const remove = async () => {
+    setWorking("delete");
+    setError(null);
+    try {
+      const { response, error: refused } = await client.DELETE("/v1/files/{file_id}", { params: { path: { file_id: file.id } } });
+      if (!response.ok) throw refused;
+      handlers?.onDeleted(file, false);
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      if (body.error.code === "file.not_found") {
+        handlers?.onDeleted(file, true);
+        return;
+      }
+      setError(body);
+      setConfirming(false);
+      setWorking(null);
+      requestAnimationFrame(() => more.current?.focus());
+    }
+  };
+
+  const cancel = () => {
+    setConfirming(false);
+    requestAnimationFrame(() => more.current?.focus());
+  };
+
   return (
     // Compact rows stack in a run's card: each is drawn 44 tall (`min-h-target`), so the Download targets meet and never overlap.
     <li data-file-id={file.id} className={cn("grid gap-stack-sm", compact ? "min-h-target content-center" : "border-b border-border pb-2 last:border-0 last:pb-0")}>
-      {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line at any width:
-          a Download that drops under its name on a phone reads as belonging to the next file (oaf-ui#174). */}
-      <div className="flex items-center gap-x-3">
+      {/* Icon, then the name with its size (wrapping under a long name), then the action, on one line: a Download that
+          drops under its name on a phone reads as belonging to the next file (oaf-ui#174). On the full list, when
+          Download and More cannot fit beside a name (a large text size on a phone), they go under it, from the row's
+          start and More under Download if need be, still above the row's rule, so neither is pushed past the screen
+          (oaf-ui#62, review #464 P2-4). */}
+      <div className={cn("flex items-center gap-x-3", !compact && "flex-wrap justify-between gap-y-stack-xs")}>
         <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
-        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <span className={cn("flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5", !compact && "basis-24")}>
           <span data-testid="artifact-name" className="text-sm break-all text-fg">
             {file.name}
           </span>
@@ -110,26 +202,119 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
               {t("runs.artifacts.empty_file")}
             </span>
           )}
+          {/* When it goes, on the full list: kept, or the run's keep time (none while the run is live). */}
+          {!compact && file.state === "stored" && file.pinned && (
+            <Badge data-testid="artifact-kept" icon={Pin} className="self-center">
+              {t("runs.artifacts.kept")}
+            </Badge>
+          )}
+          {!compact && file.state === "stored" && !file.pinned && file.expires_at && (
+            <span data-testid="artifact-expires" className="text-xs text-fg-muted">
+              {t("runs.artifacts.deleted_on", { date: day.format(new Date(file.expires_at)) })}
+            </span>
+          )}
         </span>
         {file.state === "stored" ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="shrink-0"
-            busy={busy}
-            busyLabel={t("run_page.feedback.downloading")}
-            onClick={() => void download()}
-            aria-label={t("runs.artifacts.download_named", { name: file.name })}
-          >
-            <Download aria-hidden />
-            {t("runs.artifacts.download")}
-          </Button>
+          <span className={cn("flex shrink-0 items-center gap-1", !compact && "max-w-full flex-wrap")}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              busy={busy}
+              busyLabel={t("run_page.feedback.downloading")}
+              onClick={() => void download()}
+              aria-label={t("runs.artifacts.download_named", { name: file.name })}
+            >
+              <Download aria-hidden />
+              {t("runs.artifacts.download")}
+            </Button>
+            {mayAct && (
+              <Menu>
+                <MenuTrigger asChild>
+                  <Button
+                    ref={more}
+                    variant="ghost"
+                    size="icon"
+                    // Not disabled while Keep works: a disabled button drops the focus to the page (review #464 P1-1).
+                    disabled={confirming}
+                    aria-label={t("runs.artifacts.actions_named", { name: file.name })}
+                  >
+                    <MoreHorizontal aria-hidden />
+                  </Button>
+                </MenuTrigger>
+                <MenuContent
+                  align="end"
+                  onCloseAutoFocus={(event) => {
+                    if (!asking.current) return;
+                    asking.current = false;
+                    event.preventDefault();
+                    question.current?.focus();
+                  }}
+                >
+                  {manage.pin && (
+                    <MenuItem onSelect={() => void togglePin()}>
+                      {file.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+                      {t(file.pinned ? "runs.artifacts.stop_keeping" : "runs.artifacts.keep")}
+                    </MenuItem>
+                  )}
+                  {manage.pin && manage.del && <MenuSeparator />}
+                  {manage.del && (
+                    <MenuItem
+                      onSelect={() => {
+                        asking.current = true;
+                        setConfirming(true);
+                      }}
+                    >
+                      <Trash2 aria-hidden />
+                      {t("runs.artifacts.delete")}…
+                    </MenuItem>
+                  )}
+                </MenuContent>
+              </Menu>
+            )}
+          </span>
         ) : (
           <span data-testid="artifact-state" className="max-w-1/2 shrink-0 text-right text-xs text-fg-muted">
             {t(stateKey(file.state, status, over))}
           </span>
         )}
       </div>
+      {confirming && (
+        // The question takes the focus as the menu closes: its words are read first and no button is the default; the
+        // confirm is the normal primary, since the person chose to delete (COMPONENTS.md "Destructive button rule").
+        <div
+          ref={question}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={questionId}
+          onKeyDown={(event) => {
+            // Escape cancels, as it does an alert (HIG alerts.md), and the focus goes back to ⋯.
+            if (event.key === "Escape" && working !== "delete") {
+              event.preventDefault();
+              event.stopPropagation();
+              cancel();
+            }
+          }}
+          data-testid="artifact-delete-question"
+          className="flex flex-wrap items-center justify-between gap-x-inline-lg gap-y-stack-sm rounded-md bg-surface-muted p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <div className="grid min-w-0 gap-stack-xs wrap-anywhere">
+            <p id={questionId} className="text-sm font-semibold text-fg">
+              {t("runs.artifacts.delete_question", { name: file.name })}
+            </p>
+            <p className="text-xs text-fg-muted">{t(file.pinned ? "runs.artifacts.delete_body_kept" : "runs.artifacts.delete_body")}</p>
+          </div>
+          <div className="flex flex-wrap gap-inline-sm">
+            <Button size="sm" variant="secondary" disabled={working === "delete"} onClick={cancel}>
+              {t("runs.artifacts.cancel")}
+            </Button>
+            <Button size="sm" busy={working === "delete"} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
+              <Trash2 aria-hidden />
+              {t("runs.artifacts.delete_confirm")}
+            </Button>
+          </div>
+        </div>
+      )}
       {error && <ApiErrorMessage error={error} />}
     </li>
   );
@@ -256,23 +441,70 @@ export function RunCardFiles({ runId, over, status, pollMs = RUN_POLL_MS }: { ru
   );
 }
 
-/** **The one list, in the run summary**: every file in every state, with "Show more" through `next_cursor`. */
+/** A date already behind us: a file let go after it goes at the sweep's next pass, not on a date to name. */
+function hasPassed(iso: string): boolean {
+  return new Date(iso).getTime() <= Date.now();
+}
+
+/** **The one list, in the run summary**: every file in every state, with "Show more" through `next_cursor`, and Keep and Delete. */
 export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectionId }: { runId: string; over: boolean; status?: RunStatus; pollMs?: number; sectionId?: string }) {
   const t = useT();
+  const { i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  // Not `useMyActions`: the run page paints a run's first status as it comes, so the menu waits for the roles, not the page.
+  const actions = useMyActionsWhenRead();
+  const manage: FileManage = { pin: actions.has(FILE_PIN), del: actions.has(FILE_DELETE) };
   const files = useRunFiles(runId, over, pollMs);
   const items = files.data?.pages.flatMap((page) => page.items);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [notice, setNotice] = useState("");
+  const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  // The run's keep time, which every file of the run shares (M9 pushes it to its files once the run ends).
+  const until = items?.find((file) => file.expires_at !== null)?.expires_at ?? null;
+
+  /** Puts `change` over the cached pages, so the row shows the answer at once without reading the list again. */
+  const edit = (change: (items: FileMeta[]) => FileMeta[]) =>
+    queryClient.setQueryData<InfiniteData<FilePage>>(["run-files", runId], (data) => data && { ...data, pages: data.pages.map((page) => ({ ...page, items: change(page.items) })) });
+
+  const handlers: RowHandlers = {
+    manage,
+    onChanged: (file) => {
+      edit((rows) => rows.map((row) => (row.id === file.id ? file : row)));
+      if (file.pinned) setNotice(t("runs.artifacts.kept_done", { name: file.name }));
+      else if (file.expires_at === null) setNotice(t("runs.artifacts.unkept_live", { name: file.name }));
+      else if (hasPassed(file.expires_at)) setNotice(t("runs.artifacts.unkept_past", { name: file.name }));
+      else setNotice(t("runs.artifacts.unkept_done", { name: file.name, date: day.format(new Date(file.expires_at)) }));
+    },
+    onDeleted: (file, already) => {
+      // The API leaves a deleted file out of the list from now on: it is dropped here too, not read again.
+      edit((rows) => rows.filter((row) => row.id !== file.id));
+      setNotice(t(already ? "runs.artifacts.already_deleted" : "runs.artifacts.deleted", { name: file.name }));
+      requestAnimationFrame(() => heading.current?.focus());
+    },
+  };
 
   return (
     <section aria-label={t("runs.artifacts.title")} className="grid gap-2">
-      <h3 id={sectionId} tabIndex={-1} className="text-sm font-semibold text-fg outline-none">
+      <h3
+        ref={heading}
+        id={sectionId}
+        tabIndex={-1}
+        className="w-fit rounded-sm text-sm font-semibold text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         {t("runs.artifacts.title")}
       </h3>
+      {/* When the run's files go, and that Keep holds one back: said once, for the person who can keep. */}
+      {over && manage.pin && until && items?.some((file) => file.state === "stored") && (
+        <p data-testid="artifacts-until" className="max-w-prose text-xs text-fg-muted">
+          {t("runs.artifacts.deleted_with_run", { date: day.format(new Date(until)) })}
+        </p>
+      )}
       {files.isError && <ApiErrorMessage error={asErrorBody(files.error)} />}
       {items && items.length === 0 && (files.hasNextPage ? <NothingHereYet /> : <p className="text-sm text-fg-muted">{t("runs.artifacts.none")}</p>)}
       {items && items.length > 0 && (
         <ul aria-label={t("runs.artifacts.title")} className="grid gap-2">
           {items.map((file) => (
-            <FileRow key={file.id} file={file} status={status} over={over} />
+            <FileRow key={file.id} file={file} status={status} over={over} handlers={handlers} />
           ))}
         </ul>
       )}
@@ -281,6 +513,10 @@ export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectio
           {t("runs.artifacts.load_more")}
         </Button>
       )}
+      {/* What Keep, Stop keeping or Delete did, in the page rather than a toast (HIG feedback.md). */}
+      <p role="status" data-testid="artifacts-notice" className={cn("text-sm text-fg", notice === "" && "sr-only")}>
+        {notice}
+      </p>
     </section>
   );
 }

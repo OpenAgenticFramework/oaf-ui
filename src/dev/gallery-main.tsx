@@ -197,13 +197,16 @@ if (params.has("run_waits")) fake.runOutcome = "waits";
 if (params.has("run_tools")) fake.runOutcome = "tools";
 // `?run_summary_only` plants it as a summary-only run, and `?run_held` keeps every run where it is
 // (queued) until it is cancelled, so the cancel button and its dialog can be reached in a browser.
-// `?run_files` gives that run two files: one stored (downloadable) and one still uploading.
+// `?run_files` gives that run three files: one stored (downloadable) with the run's keep time, one still uploading,
+// and one kept past the run (oaf-ui#62).
 if (params.has("planted_run")) {
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun({ summaryOnly: params.has("run_summary_only") });
   if (params.has("run_files")) {
-    fake.plantRunFile(runId, { name: "report.md", size: 2048 });
-    fake.plantRunFile(runId, { name: "trace.bin", size: 4_200_000, state: "pending" });
+    const until = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    fake.plantRunFile(runId, { name: "report.md", size: 2048, expiresAt: until });
+    fake.plantRunFile(runId, { name: "trace.bin", size: 4_200_000, state: "pending", expiresAt: until });
+    fake.plantRunFile(runId, { name: "tickets-summary.csv", size: 36_100, expiresAt: until, pinned: true });
   }
 }
 if (params.has("run_held")) fake.holdRuns = true;

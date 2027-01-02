@@ -779,7 +779,8 @@
       "link_invalid": "Este enlace de archivo no es válido.",
       "already_uploaded": "Este archivo ya se subió.",
       "storage_refused": "El almacenamiento de archivos rechazó la solicitud.",
-      "owner_kind_invalid": "Los archivos no pueden pertenecer a ese tipo de objeto."
+      "owner_kind_invalid": "Los archivos no pueden pertenecer a ese tipo de objeto.",
+      "upload_finishing": "Este archivo todavía está terminando de subirse. Vuelve a intentarlo en un momento."
     },
     "alert": {
       "channel_unavailable": "Esa forma de enviar alertas todavía no está disponible.",
@@ -1712,7 +1713,25 @@
         "tombstoned": "Eliminado",
         "not_saved_failed": "No guardado (la ejecución falló)",
         "not_saved_ended": "No guardado (la ejecución terminó)"
-      }
+      },
+      "deleted_on": "Se borra el {date}",
+      "kept": "Conservado",
+      "deleted_with_run": "Los archivos de esta ejecución se borran el {date}, con la ejecución. Conserva los que quieras guardar más tiempo.",
+      "actions_named": "Acciones para {name}",
+      "keep": "Conservar",
+      "stop_keeping": "Dejar de conservar",
+      "delete": "Borrar",
+      "delete_question": "¿Borrar {name}?",
+      "delete_body": "No se puede deshacer. Quien tenga el enlace de una descarga ya empezada puede terminarla.",
+      "delete_body_kept": "Está conservado, pero se borra igual. No se puede deshacer.",
+      "delete_confirm": "Borrar archivo",
+      "cancel": "Cancelar",
+      "deleted": "Se borró {name}.",
+      "kept_done": "{name} se conservará aunque se borre la ejecución. Desde entonces solo lo podrá abrir un administrador.",
+      "unkept_done": "{name} vuelve a borrarse con la ejecución, el {date}.",
+      "unkept_past": "{name} se borrará en la próxima limpieza: su fecha ya pasó.",
+      "unkept_live": "{name} vuelve a borrarse con la ejecución.",
+      "already_deleted": "{name} ya estaba borrado, quizá por otra persona."
     },
     "pending": {
       "link": "Te necesita",
@@ -3003,5 +3022,10 @@
       "provider_unsupported": "usa un proveedor que el motor del agente rápido no puede usar. Elige un modelo de otro proveedor.",
       "engine_not_found": "no se puede comprobar: esta instalación no tiene motor para agentes rápidos."
     }
+  },
+  "uploads": {
+    "stopped": "No terminó de subirse {name}. Intentar de nuevo sigue con el mismo archivo.",
+    "try_again": "Intentar de nuevo",
+    "discard": "Descartar"
   }
 }

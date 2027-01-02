@@ -179,7 +179,9 @@ function exportableAgent(agent: FakeAgent): ExportableAgent {
  * actions these screens ask about are listed; the fake is not the authorization model.
  */
 // `note.delete` (oaf-api#481) and `agent.test` (oaf-api#491) are `min_role="builder"` too.
-const AGENT_BUILDER = ["agent.edit", "agent.publish", "agent.stop", "agent.delete", "agent.copy", "note.delete", "agent.test", "pending_action.answer"];
+/** M18 `file.pin` and `file.delete` (builder, oaf-api `m18_files/service.py` ACTIONS): Keep and Delete on a run's files. */
+const FILE_BUILDER = ["file.pin", "file.delete"];
+const AGENT_BUILDER = [...FILE_BUILDER, "agent.edit", "agent.publish", "agent.stop", "agent.delete", "agent.copy", "note.delete", "agent.test", "pending_action.answer"];
 /**
  * M11's actions (contract section 3, *Actions*): `trigger.read` viewer, `trigger.test` operator,
  * `trigger.edit` builder; and M06's `agent.run` (operator), which `createTrigger` also asks for.
@@ -1765,7 +1767,7 @@ export class FakeApi {
   downloadOrigin: string | null = null;
 
   /** Plants a file a run produced (M18: owner `run`), and answers its id. */
-  plantRunFile(runId: string, opts: { name?: string; size?: number; contentType?: string; state?: FakeFile["state"] } = {}): string {
+  plantRunFile(runId: string, opts: { name?: string; size?: number; contentType?: string; state?: FakeFile["state"]; pinned?: boolean; expiresAt?: string | null } = {}): string {
     this.fileSeq += 1;
     const id = `fil_${this.fileSeq}`;
     this.files.set(id, {
@@ -1775,8 +1777,8 @@ export class FakeApi {
       content_type: opts.contentType ?? "text/plain",
       size: opts.size ?? 2048,
       state: opts.state ?? "stored",
-      pinned: false,
-      expires_at: null,
+      pinned: opts.pinned ?? false,
+      expires_at: opts.expiresAt ?? null,
       created_at: this.clock(),
     });
     return id;
@@ -5396,6 +5398,30 @@ export class FakeApi {
       const file = this.files.get(bytes[1]);
       if (!file || req.query.get("link") !== `lnk_${file.id}` || !req.query.get("secret") || !req.query.get("sig")) return errorResponse(403, "file.link_invalid");
       return new Response(this.fileBytes.get(file.id) ?? new Uint8Array(file.size), { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" } });
+    }
+    // `deleteFile`: a tombstone at once (the bytes go after the grace); a file already gone is not found (M18 rule 3).
+    if (meta && req.method === "DELETE") {
+      const file = this.files.get(meta[1]);
+      if (!file || file.state === "tombstoned") return errorResponse(404, "file.not_found");
+      file.state = "tombstoned";
+      return new Response(null, { status: 204 });
+    }
+    // `pinFile` / `unpinFile`: kept past the owner's retention, or back to it; `expires_at` stays as it was.
+    const pin = /^\/v1\/files\/([^/]+)\/pin$/.exec(path);
+    if (pin && (req.method === "POST" || req.method === "DELETE")) {
+      const file = this.files.get(pin[1]);
+      if (!file || file.state === "tombstoned") return errorResponse(404, "file.not_found");
+      file.pinned = req.method === "POST";
+      return json({ ...file });
+    }
+    // `createUploadLink`: a fresh link for a file still pending; 409 once stored, 404 once gone.
+    const again = /^\/v1\/files\/([^/]+)\/upload-link$/.exec(path);
+    if (again && req.method === "POST") {
+      const file = this.files.get(again[1]);
+      if (!file || file.state === "tombstoned") return errorResponse(404, "file.not_found");
+      if (file.state === "stored") return errorResponse(409, "file.already_uploaded");
+      const url = `${this.baseUrl}/v1/files/${file.id}/content?link=lnk_up_${file.id}&secret=fake-secret&sig=fake-sig`;
+      return json({ url, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() });
     }
     const link = /^\/v1\/files\/([^/]+)\/download-link$/.exec(path);
     if (link && req.method === "POST") {

@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** React bindings for the client and the session holder: `useApi`, `useSession`, `useRunEvents`. */
-import { QueryClient, QueryClientProvider, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ApiClient } from "./client";
 import type { components } from "./schema";
@@ -215,6 +215,18 @@ export function useMyActions(): ReadonlySet<string> {
   const me = useMe();
   const roles = useSuspenseQuery({ queryKey: ROLES_KEY, queryFn: async () => unwrap(await client.GET("/v1/roles")) }).data;
   return useMemo(() => new Set(roles.find((r) => r.role === me.role)?.actions ?? []), [roles, me.role]);
+}
+
+/**
+ * `useMyActions` without holding the page: empty until `listRoles` is read, then the same set. For a control that may
+ * appear a moment later (a row's More menu) on a page whose first paint must not wait for the roles (the run page
+ * shows a run's first status as it comes).
+ */
+export function useMyActionsWhenRead(): ReadonlySet<string> {
+  const client = useApi();
+  const role = useQuery({ queryKey: ME_KEY, queryFn: async () => unwrap(await client.GET("/v1/me")), refetchOnWindowFocus: "always" }).data?.role;
+  const roles = useQuery({ queryKey: ROLES_KEY, queryFn: async () => unwrap(await client.GET("/v1/roles")) }).data;
+  return useMemo(() => new Set(roles?.find((r) => r.role === role)?.actions ?? []), [roles, role]);
 }
 
 /** M16: `useSession()` — the signed-in user, the current workspace, and the workspace switch. */
