@@ -29,6 +29,10 @@
  *   time), names what would be lost, and offers Keep editing and Discard changes, the normal primary as the
  *   person chose to close (COMPONENTS.md, Destructive button rule). It takes the focus itself; Esc keeps
  *   editing and gives the focus back to where it was, and a click outside does nothing while it asks.
+ * - The browser's Back and Forward ask the same question while something is unsaved (oaf-ui#473): the address goes
+ *   back to this page, Discard changes closes and finishes the step, Keep editing stays with the edits. With nothing
+ *   unsaved they work as before. A reload or a closed tab gets the browser's own question, only while something is
+ *   unsaved (`useLeaveGuard`). While it saves, neither is held: the save goes on either way.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, LoaderCircle, Share2, User, Users, X, type LucideIcon } from "lucide-react";
@@ -36,7 +40,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { walkPages } from "../../api/paging";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
-import { Link, navigate } from "../../shell/router";
+import { Link, navigate, useLeaveGuard } from "../../shell/router";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -130,6 +134,7 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
   const [asking, setAsking] = useState<Asking | null>(null);
   // While it saves, × is inactive too: every close is ignored then.
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const backTo = useRef<Asking["back"]>(null);
   // Keep editing: once the form is usable again, the focus goes back to what asked (Cancel, ×, the link) or
@@ -147,6 +152,13 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
     if (!form.current.dirty) return close();
     setAsking({ back: back === "cancel" || back instanceof HTMLElement ? back : null, close });
   };
+  // Back or Forward with something unsaved: the same question; Discard changes closes and finishes the step.
+  useLeaveGuard(dirty && !saving, (leave) =>
+    tryClose(document.activeElement, () => {
+      onClose();
+      leave();
+    }),
+  );
   const keepEditing = () => {
     backTo.current = asking?.back ?? null;
     setAsking(null);
@@ -204,6 +216,7 @@ export function ShareDialog({ kind, id, name, onClose, opener: givenOpener }: Pr
             onState={(state) => {
               form.current = state;
               setSaving(state.busy);
+              setDirty(state.dirty);
             }}
             tryClose={tryClose}
             asking={asking}

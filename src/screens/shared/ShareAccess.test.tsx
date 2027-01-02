@@ -16,6 +16,7 @@ import { renderSignedIn } from "../harness";
 import AgentPage from "../m06/AgentProfile";
 import WorkflowPage from "../m08/WorkflowPage";
 import "../m06/agentPageTest";
+import { navigate, usePath } from "../../shell/router";
 import { ShareButton } from "./ShareAccess";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -600,6 +601,163 @@ test("en español, la pregunta nombra los cambios y ofrece Seguir editando y Des
     expect(within(asking).getByRole("button", { name: "Seguir editando" })).toBeVisible();
     await user.click(within(asking).getByRole("button", { name: "Descartar cambios" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+// The browser's Back and Forward ask the same question while something is unsaved (oaf-ui#473); a reload or a closed
+// tab gets the browser's own question only then.
+
+/** The agent's page at `/agents/a1` holds the Share button; any other address is another page. */
+async function openOnPage(at: string[] = ["/agents", "/agents/a1"]) {
+  for (const path of at) navigate(path);
+  const fake = seed("admin");
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.access.shares.set(`agent:${agent.id}`, [{ user_id: "usr_bruno", actions: ["agent.read", "agent.run"] }]);
+  function Pages() {
+    const path = usePath();
+    if (path !== "/agents/a1") return <p>Another page {path}</p>;
+    return <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={fake.me.user_id} />;
+  }
+  await renderSignedIn(fake, () => <Pages />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  await within(dialog).findByRole("combobox", { name: "Access for Bruno" });
+  return { fake, agentId: agent.id, user, dialog };
+}
+
+/** The question, once it is there: the step through the history arrives after a moment. */
+const asked = (dialog: HTMLElement) =>
+  waitFor(() => {
+    const found = question(dialog);
+    if (!found) throw new Error("The dialog does not ask.");
+    return found;
+  });
+
+async function addNina(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person or a team" }), "Nina");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+}
+
+/** Whether the page asks the browser to question a reload or a closed tab. */
+function unloadAsks(): boolean {
+  const leave = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leave);
+  return leave.defaultPrevented;
+}
+
+test("Back with a change asks in the dialog; Keep editing stays with the edits and the address unchanged", async () => {
+  const { fake, agentId, user, dialog } = await openOnPage();
+  await addNina(user, dialog);
+  window.history.back();
+
+  const asking = await asked(dialog);
+  expect(asking).toHaveAccessibleDescription("You added Nina. None of it is saved yet.");
+  expect(asking).toHaveFocus();
+  await waitFor(() => expect(window.location.pathname).toBe("/agents/a1"));
+  expect(screen.queryByText(/Another page/)).toBeNull();
+
+  await user.click(within(asking).getByRole("button", { name: "Keep editing" }));
+  expect(question(dialog)).toBeNull();
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(within(dialog).getByRole("combobox", { name: "Access for Nina" })).toBeEnabled();
+  expect(window.location.pathname).toBe("/agents/a1");
+  expect(fake.requestsTo(`/v1/access/agent/${agentId}`, "PUT")).toHaveLength(0);
+});
+
+test("Back with a change, then Discard changes, closes without saving and goes back", async () => {
+  const { fake, agentId, user, dialog } = await openOnPage();
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Access for Bruno" }), "Can edit");
+  window.history.back();
+  const asking = await asked(dialog);
+  await user.click(within(asking).getByRole("button", { name: "Discard changes" }));
+  expect(await screen.findByText("Another page /agents")).toBeVisible();
+  expect(window.location.pathname).toBe("/agents");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(fake.requestsTo(`/v1/access/agent/${agentId}`, "PUT")).toHaveLength(0);
+  // Forward comes back to the agent's page: no step was added or lost.
+  window.history.forward();
+  expect(await screen.findByRole("button", { name: "Share" })).toBeVisible();
+});
+
+test("Forward with a change asks too, and Discard changes finishes the step forward", async () => {
+  navigate("/agents/a1");
+  navigate("/runs");
+  window.history.back();
+  await waitFor(() => expect(window.location.pathname).toBe("/agents/a1"));
+  const { user, dialog } = await openOnPage([]);
+  await addNina(user, dialog);
+  window.history.forward();
+  const asking = await asked(dialog);
+  await waitFor(() => expect(window.location.pathname).toBe("/agents/a1"));
+  await user.click(within(asking).getByRole("button", { name: "Discard changes" }));
+  expect(await screen.findByText("Another page /runs")).toBeVisible();
+});
+
+test("Back with nothing changed closes the dialog and goes back at once, as before", async () => {
+  const { dialog } = await openOnPage();
+  window.history.back();
+  expect(await screen.findByText("Another page /agents")).toBeVisible();
+  expect(question(dialog)).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Back from a page whose place cannot be told still asks, and Discard changes goes back", async () => {
+  // An entry another page wrote, without the router's place: the held page is put back on top instead.
+  navigate("/agents");
+  window.history.pushState(null, "", "/agents/a1");
+  const { user, dialog } = await openOnPage([]);
+  await addNina(user, dialog);
+  window.history.back();
+  const asking = await asked(dialog);
+  await waitFor(() => expect(window.location.pathname).toBe("/agents/a1"));
+  await user.click(within(asking).getByRole("button", { name: "Discard changes" }));
+  expect(await screen.findByText("Another page /agents")).toBeVisible();
+});
+
+test("a reload or a closed tab asks only while something is unsaved, and no longer after Save", async () => {
+  const { user, dialog } = await openOnPage();
+  expect(unloadAsks()).toBe(false);
+  await addNina(user, dialog);
+  expect(unloadAsks()).toBe(true);
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(unloadAsks()).toBe(false);
+});
+
+test("a reload no longer asks after Discard changes, nor after a change undone and the dialog closed", async () => {
+  const { user, dialog } = await openOnPage();
+  await addNina(user, dialog);
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(within(question(dialog)!).getByRole("button", { name: "Discard changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(unloadAsks()).toBe(false);
+
+  await user.click(screen.getByRole("button", { name: "Share" }));
+  const again = await screen.findByRole("dialog", { name: "Share Support bot" });
+  const bruno = await within(again).findByRole("combobox", { name: "Access for Bruno" });
+  await user.selectOptions(bruno, "Can edit");
+  expect(unloadAsks()).toBe(true);
+  await user.selectOptions(bruno, "Can use");
+  expect(unloadAsks()).toBe(false);
+  await user.click(within(again).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(unloadAsks()).toBe(false);
+});
+
+test("en español, Atrás con un cambio hace la misma pregunta", async () => {
+  const { user, dialog } = await openOnPage();
+  try {
+    await i18n.changeLanguage("es");
+    await user.click(within(dialog).getByRole("button", { name: "Quitar a Bruno" }));
+    window.history.back();
+    const asking = await waitFor(() => within(dialog).getByRole("group", { name: "¿Descartar tus cambios?" }));
+    expect(asking).toHaveAccessibleDescription("Quitaste a Bruno. Nada de esto está guardado.");
+    await user.click(within(asking).getByRole("button", { name: "Seguir editando" }));
+    expect(window.location.pathname).toBe("/agents/a1");
+    expect(screen.getByRole("dialog")).toBe(dialog);
   } finally {
     await i18n.changeLanguage("en");
   }
