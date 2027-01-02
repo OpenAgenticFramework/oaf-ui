@@ -39,6 +39,8 @@ import { ActivityList, type ActivityItem, type ActivityState } from "../../ds/pa
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { useTools } from "../m06/catalogue";
 import { useSubject, type PendingActionWithTool } from "./approvalSubject";
@@ -48,6 +50,8 @@ import { MilestoneLabel, StepNews, useHeardOnce } from "./runLine";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ToolCallRow } from "./ToolCallRow";
 import { limitOf, missingTrace, useFreshIds, type Approval, type TraceStep } from "./trace";
+
+addCatalogue(runsScreenWords);
 
 /** The limits M06 and M09 name (`max_steps`, `max_run_time`, `max_spend`, `parent_limit`). */
 const LIMITS = new Set(["max_steps", "max_run_time", "max_spend", "parent_limit"]);

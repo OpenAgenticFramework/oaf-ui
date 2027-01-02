@@ -50,6 +50,8 @@ import { LockLine } from "../../ds/patterns/LockLine";
 import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { useCardTitle } from "./cardTitle";
 import "./requestDock.css";
 import { AssistantStopped, useConversationEnd, useSendInNew } from "./AssistantStopped";
@@ -80,6 +82,8 @@ import {
   type Conversation,
   type Turn,
 } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 /** How long the screen reads every second for an answer before it says the assistant is taking a while. */
 export const ANSWER_WAIT_MS = 120_000;

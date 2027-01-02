@@ -21,11 +21,13 @@ import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import stepWords from "../../i18n/lazy/runStep.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { formatDuration, useNodeTiming, useNow } from "./recentRuns";
 import type { NodeView, StepRow, WorkflowRunModel } from "./workflowRun";
 
 addCatalogue(stepWords);
+addCatalogue(runsScreenWords);
 
 /** What the steps' words are read from: each node's view, its time so far, and whether the run is over. */
 export interface RunStepsSource {

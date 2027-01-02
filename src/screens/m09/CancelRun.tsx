@@ -22,6 +22,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 
+addCatalogue(runsScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+
 /**
  * `finishing`: the answer is in and the run is only wrapping up (the badge says Finishing, oaf-ui#144, A9). It is
  * treated as ended here: no button, and an open dialog says there is nothing left to cancel.

@@ -42,7 +42,11 @@ import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import type { ResultTone } from "../m05/parts";
+
+addCatalogue(connectionsScreenWords);
 
 export type Provider = components["schemas"]["Provider"];
 export type ProviderKind = Provider["kind"];

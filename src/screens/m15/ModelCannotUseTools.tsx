@@ -17,9 +17,13 @@ import { useMyActions } from "../../api/react";
 import { Banner } from "../../ds/patterns/Banner";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { ProviderForm } from "../connections/ProviderForm";
 import { AssistantModelPicker } from "./AssistantModelPicker";
 import { PROVIDER_MANAGE, type ModelRef } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 export default function ModelCannotUseTools({ model }: { model: ModelRef }) {
   const t = useT();

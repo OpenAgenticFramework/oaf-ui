@@ -34,6 +34,7 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { Link } from "../../shell/router";
 import { NothingHereYet } from "../shared/Pager";
 import type { Agent } from "./agents";
@@ -41,6 +42,7 @@ import type { AgentVersion } from "./profile";
 import { threadLabel, ThreadsPanel, useAgentThreads, type ThreadLabel } from "./ThreadsPanel";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 export type Note = components["schemas"]["Note"];
 type NotePage = components["schemas"]["NotePage"];

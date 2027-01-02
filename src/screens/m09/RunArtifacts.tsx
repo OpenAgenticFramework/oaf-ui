@@ -51,7 +51,11 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { NothingHereYet } from "../shared/Pager";
+
+addCatalogue(runsScreenWords);
 
 type FileMeta = components["schemas"]["FileMeta"];
 type FilePage = components["schemas"]["FilePage"];

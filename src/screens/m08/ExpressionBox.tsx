@@ -15,7 +15,11 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useFocusOnMount } from "./focusOnMount";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { acceptCompletion, completionAt, MAX_EXPRESSION_LENGTH, tokenize, type Completion, type FieldInfo, type TokenKind } from "./mapping";
+
+addCatalogue(workflowsScreenWords);
 
 const TOKEN_CLASS: Record<TokenKind, string> = {
   text: "text-fg",

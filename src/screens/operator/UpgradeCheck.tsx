@@ -38,7 +38,11 @@ import { Badge } from "../../ds/patterns/Badge";
 import { Loading } from "../../ds/patterns/Loading";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
 import { Link } from "../../shell/router";
+
+addCatalogue(operatorScreenWords);
 
 export type LastUpgradeCheck = components["schemas"]["LastUpgradeCheck"];
 export type UpgradeCheckProblem = components["schemas"]["UpgradeCheckProblem"];

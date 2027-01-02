@@ -36,9 +36,13 @@ import { asErrorBody } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { conversationKey } from "./AssistantStopped";
 import { useAssistantSettings } from "./actWithoutAsking";
 import { buildSwitchKey } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 /** The conversation as `updateAssistantConversationSettings` answers it, with the switch. */
 export type SwitchedConversation = components["schemas"]["Conversation"];

@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowLink } from "../../ds/components/table";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { OPEN_ACTION_REFRESH_MS, useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { readableName, useReadable } from "./readable";
@@ -19,6 +21,8 @@ import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
 import { StartedBy, starterOf, useActorNames } from "./runsListWho";
 import { RunTitle } from "./runTitle";
 import { useInView } from "./useInView";
+
+addCatalogue(runsScreenWords);
 
 /**
  * A row's status. A waiting run asks the service whether it waits on a pending action, its own or one

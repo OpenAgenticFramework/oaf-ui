@@ -42,6 +42,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import pageWords from "../../i18n/lazy/connectionPage.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { BlockedState, CopyLinkButton } from "../../shell/Blocked";
 import { Link, redirect } from "../../shell/router";
 import { ConnectionSetup } from "./ConnectionSetup";
@@ -55,6 +56,7 @@ import { CONNECTIONS_KEY, useConnectionKinds, type Connection } from "./data";
 
 // This page's own words load with it (it is its own chunk), not with the first page.
 addCatalogue(pageWords);
+addCatalogue(connectionsScreenWords);
 
 /** Where the page leads back to: the list of service connections it was opened from. */
 export const SERVICES_PATH = "/connections/services";

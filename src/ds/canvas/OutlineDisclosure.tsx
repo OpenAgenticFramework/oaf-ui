@@ -10,11 +10,15 @@
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
 import { cn } from "../cn";
 import { Button } from "../components/button";
 import { CanvasOutline } from "./CanvasOutline";
 import { ProblemList, generalProblems } from "./problems";
 import type { CanvasProps } from "./types";
+
+addCatalogue(canvasScreenWords);
 
 const STORED = "oaf.workflow.steps_list";
 

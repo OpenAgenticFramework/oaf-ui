@@ -25,7 +25,11 @@ import { useApi } from "../../api/react";
 import { readWholeRun } from "../../api/runEvents";
 import { isRunOver, type RunEvent, type RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { addTokens, usageOf, type Tokens } from "./trace";
+
+addCatalogue(runsScreenWords);
 
 /** The most runs a tree total reads. */
 export const MAX_TREE = 50;

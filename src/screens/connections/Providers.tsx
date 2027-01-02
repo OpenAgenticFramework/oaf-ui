@@ -28,6 +28,8 @@ import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
@@ -35,6 +37,8 @@ import { ResultLine } from "../m05/parts";
 import { SectionHead } from "./SectionHead";
 import { modelsKey } from "../m06/catalogue";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
+
+addCatalogue(connectionsScreenWords);
 
 const MANAGE = "provider.manage";
 /** `listProviders` allows 100 a page; the cap bounds the walk rather than trusting the cursor. */

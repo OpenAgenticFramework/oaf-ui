@@ -21,12 +21,16 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
 import { cn } from "../cn";
 import { useControllable } from "../components/layoutShared";
 import { StatusBadge, type RunNodeState, type StatusLook } from "../patterns/StatusBadge";
 import { ShapeGlyph } from "./NodeShape";
 import { NODE_ROLES, type NodeRole } from "./shapes";
 import "./legend.css";
+
+addCatalogue(canvasScreenWords);
 
 /** An edge mark a run draws: passed along, feeding the step working now, into a failed step. */
 export type LegendEdge = "passed" | "running" | "failed";

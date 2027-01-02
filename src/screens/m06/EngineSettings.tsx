@@ -26,6 +26,7 @@
 import { useId } from "react";
 import fieldWords from "../../i18n/lazy/agentFields.json";
 import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { Field } from "../../ds/components/form";
@@ -38,6 +39,7 @@ import type { ProfileTabProps } from "./profile";
 import { SettingSwitch } from "./SettingSwitch";
 
 addCatalogue(fieldWords);
+addCatalogue(agentsScreenWords);
 
 const SCOPES: readonly NotesScope[] = ["agent", "thread"];
 /** Plain names for the engines a release ships; any other engine is shown by its id. */

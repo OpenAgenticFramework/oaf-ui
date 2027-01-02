@@ -17,6 +17,10 @@ import { useAgentDirectory } from "../../ds/avatar/directory";
 import { AgentPicker, type AgentChoice } from "../../ds/patterns/AgentPicker";
 import { useT } from "../../i18n";
 
+addCatalogue(workflowsScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
+
 export function StepAgentPicker({ value, editable, onCommit, fallback }: { value: unknown; editable: boolean; onCommit(id: string): void; fallback: ReactNode }) {
   const t = useT();
   // Read again whenever the step's panel shows it: publishing, a new agent or a deletion changes the choices (review 314 P2-1).

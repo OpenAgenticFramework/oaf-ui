@@ -32,6 +32,8 @@
 import type { ReactNode } from "react";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import HomeView from "../home/HomeView";
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
 import AssistantNotInstalled, { useAssistantPackage } from "./AssistantNotInstalled";
@@ -39,6 +41,8 @@ import ModelCannotUseTools from "./ModelCannotUseTools";
 import OnboardingWizard from "./OnboardingWizard";
 import ProviderFormGate from "./ProviderFormGate";
 import { useAssistantStatus, useOnboardingProfile } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 export default function AssistantPlace() {
   const status = useAssistantStatus();

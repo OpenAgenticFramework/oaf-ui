@@ -5,6 +5,9 @@ import { expect, test } from "vitest";
 import en from "./en.json";
 import es from "./es.json";
 import { pickLanguage, translate } from "./index";
+import { addCatalogue } from "./lazy";
+import assistantScreen from "./lazy/assistantScreen.json";
+import runsScreen from "./lazy/runsScreen.json";
 import type { components } from "../api/schema";
 
 function flatten(obj: Record<string, unknown>, prefix = ""): Record<string, string> {
@@ -56,9 +59,10 @@ const PENDING_KINDS = {
 } satisfies Record<components["schemas"]["PendingAction"]["kind"], true>;
 
 test("every pending action kind in the contract has a label in en and es", () => {
+  // The kinds are read on the pending action screens, which load these words with them.
   for (const kind of Object.keys(PENDING_KINDS)) {
-    expect(flatten(en)[`runs.pending.kind.${kind}`], `en ${kind}`).toBeTruthy();
-    expect(flatten(es)[`runs.pending.kind.${kind}`], `es ${kind}`).toBeTruthy();
+    expect(flatten(runsScreen.en)[`runs.pending.kind.${kind}`], `en ${kind}`).toBeTruthy();
+    expect(flatten(runsScreen.es)[`runs.pending.kind.${kind}`], `es ${kind}`).toBeTruthy();
   }
 });
 
@@ -87,6 +91,8 @@ test("an id is called an ID, and the assistant's own actions are counted as acti
     expect(flat.en[key]).not.toMatch(/reference/i);
     expect(flat.es[key]).not.toMatch(/referencia/i);
   }
+  // The chat's words load with the assistant.
+  addCatalogue(assistantScreen);
   expect(translate("en", "assistant.chat.steps", { count: 1 })).toBe("1 action");
   expect(translate("en", "assistant.chat.steps", { count: 3 })).toBe("3 actions");
   expect(translate("es", "assistant.chat.steps", { count: 1 })).toBe("1 acción");

@@ -22,7 +22,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/pop
 import { Badge } from "../../ds/patterns/Badge";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { useReadable } from "../m09/readable";
+
+addCatalogue(canvasScreenWords);
+addCatalogue(runsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 export interface AddStepListProps {
   kinds: readonly NodeKind[];

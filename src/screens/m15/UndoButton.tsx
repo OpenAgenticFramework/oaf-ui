@@ -21,9 +21,11 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import busyWords from "../../i18n/lazy/builderBusy.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import type { Change } from "./BuilderLog";
 
 addCatalogue(busyWords);
+addCatalogue(assistantScreenWords);
 
 export const SUPERSEDED = "assistant.change_superseded";
 

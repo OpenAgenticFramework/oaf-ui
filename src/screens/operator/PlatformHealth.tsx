@@ -33,9 +33,13 @@ import { Button } from "../../ds/components/button";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
 import { OperatorFrame } from "./OperatorFrame";
 import { RunnerCheck } from "./RunnerCheck";
 import { lazyRoute } from "../../lazyRoute";
+
+addCatalogue(operatorScreenWords);
 
 // Loaded with this page, not with the first load (`check:bundle-size`).
 const Versions = lazyRoute(() => import("./Versions"));

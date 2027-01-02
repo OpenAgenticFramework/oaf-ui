@@ -40,6 +40,7 @@ import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import connectionWords from "../../i18n/lazy/connectionForm.json";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
@@ -48,6 +49,7 @@ import { admitsNothing, cannotBeTested, hasNoRoute, keyPage, takesLimits, type C
 import { CONNECTIONS_KEY, OAUTH_DONE_PATH, httpsUrl, secretFieldsOf, settingFieldsOf, useConnectionKinds, type Connection, type SecretField, type SettingField } from "./data";
 
 addCatalogue(connectionWords);
+addCatalogue(connectionsScreenWords);
 
 /** How often the popup's outcome is read, and for how long before giving up. */
 export const OAUTH_POLL_MS = 2_000;

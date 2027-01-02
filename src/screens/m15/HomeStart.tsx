@@ -38,6 +38,7 @@ import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/home.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import { navigate } from "../../shell/router";
 import type { NewAgentDialogProps } from "../m06/NewAgentDialog";
@@ -49,6 +50,7 @@ import { AGENT_EDIT, ASSISTANT_CONVERSE, ASSISTANT_READ, mayBuildAgent, BUILD_WO
 
 // Home's words load with Home, not with the first page (`check:bundle-size`).
 addCatalogue(words);
+addCatalogue(assistantScreenWords);
 
 // The two create modals load with their own words when a button or an example opens them.
 const NewAgentDialog = lazyRoute(() => import("../m06/NewAgentDialog"));

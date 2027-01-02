@@ -41,6 +41,8 @@ import { Banner } from "../../ds/patterns/Banner";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { HomeStart } from "./HomeStart";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
 import { NoReply } from "./AssistantChat";
@@ -62,6 +64,8 @@ import {
   type OnboardingProfile,
   type Turn,
 } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 
 

@@ -25,10 +25,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useApi, useMyActions } from "../../api/react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { Link } from "../../shell/router";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery } from "../m04/modelOptions";
 import { PROVIDER_MANAGE } from "./assistant";
 import { BuilderModelWarning } from "./BuilderModelWarning";
+
+addCatalogue(assistantScreenWords);
 
 /** Settings → Models (`settings/Settings.tsx`), named here so this line does not load that page. */
 export const MODEL_SETTINGS_PATH = "/settings/models";

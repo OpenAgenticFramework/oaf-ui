@@ -17,10 +17,14 @@ import { useApi } from "../../api/react";
 import type { Run } from "../../api/runs";
 import { AgentStepAvatar } from "../../ds/avatar/AgentStep";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { AgentName } from "./RunsList";
 import { RunStatusBadge } from "./runStatus";
 import type { ChildCall } from "./trace";
+
+addCatalogue(runsScreenWords);
 
 /** The refusals that mean "not yours to see": nothing about the child is shown. */
 const HIDDEN = new Set(["run.not_found", "auth.forbidden"]);

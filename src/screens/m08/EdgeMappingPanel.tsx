@@ -38,6 +38,8 @@ import { PROBLEM_ACTION, PROBLEM_ACTION_ICON_START } from "../../ds/canvas/probl
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { ExpressionBox } from "./ExpressionBox";
 import {
   defaultReference,
@@ -52,6 +54,8 @@ import {
 } from "./mapping";
 import { SELECT_CLASS } from "./selectClass";
 import { dataKept, nodeOutputItems, useLastRun, useSamples, type ExpressionProblem, type PinnedSample } from "./samples";
+
+addCatalogue(workflowsScreenWords);
 
 /** Where the fields, the preview and the checks come from: a past run's step output, or a pinned sample. */
 export type MappingSource = { kind: "run"; runId: string; nodeId: string } | { kind: "sample"; sampleId: string };

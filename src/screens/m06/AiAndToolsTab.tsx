@@ -32,6 +32,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/modelSettings.json";
 import fieldWords from "../../i18n/lazy/agentFields.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { useProviderModels, useProviders } from "./catalogue";
 import { ChildAgents } from "./ChildAgents";
 import { EngineSettings } from "./EngineSettings";
@@ -52,6 +53,7 @@ import { ToolPicker } from "./ToolPicker";
 // so do the words for the fields oaf-ui#58 added.
 addCatalogue(words);
 addCatalogue(fieldWords);
+addCatalogue(agentsScreenWords);
 
 const SETTING_LABEL: Record<ModelSetting, string> = {
   reasoning_strategy: "agents.profile.reasoning_strategy",

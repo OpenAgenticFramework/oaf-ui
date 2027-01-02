@@ -15,9 +15,13 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { causeKey, showsInTimeline, type FailureCause } from "./failureCause";
 import { timelineHref } from "./stepReveal";
+
+addCatalogue(runsScreenWords);
 
 type Translate = ReturnType<typeof useT>;
 

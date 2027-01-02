@@ -34,7 +34,11 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
 import { wholeNumber } from "../settings/RunSettings";
+
+addCatalogue(operatorScreenWords);
 
 type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 

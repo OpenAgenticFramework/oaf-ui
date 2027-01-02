@@ -28,6 +28,8 @@ import { Canvas, CanvasOutline, type CanvasHandle, type NodeKind } from "../../d
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { useRunForCanvas, type CanvasRun } from "../m09/recentRuns";
 import { RunStepContent, RunStepMeta, RunStepsProvider } from "../m09/runStepWords";
@@ -36,6 +38,8 @@ import { causeText, ShowInTimeline } from "../m09/CauseWords";
 import { failureCause } from "../m09/failureCause";
 import { limitOf } from "../m09/trace";
 import type { Workflow } from "./workflows";
+
+addCatalogue(runsScreenWords);
 
 /**
  * The run's failure in words, once: the failed step's error code in the catalogue's words (and the

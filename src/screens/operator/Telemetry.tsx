@@ -35,6 +35,10 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 
+addCatalogue(operatorScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
+
 export type TelemetrySettings = components["schemas"]["TelemetrySettings"];
 type Protocol = NonNullable<TelemetrySettings["protocol"]>;
 

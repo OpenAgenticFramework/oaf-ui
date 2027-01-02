@@ -30,8 +30,12 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import { useCompleteStep } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 // Loaded with this step only, so the QR encoder is not part of every page's first download. If the
 // file cannot be loaded the QR is left out: the key and the link below still enrol, and a reload or

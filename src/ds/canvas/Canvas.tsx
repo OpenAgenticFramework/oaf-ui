@@ -57,6 +57,8 @@ import {
   type RefObject,
 } from "react";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import canvasScreenWords from "../../i18n/lazy/canvasScreen.json";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
 import { useReducedMotion } from "../theme";
@@ -78,6 +80,8 @@ import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
 import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
 import { FIT_REVEAL_PADDING, openingViewport, readableViewport, READABLE_PADDING, revealViewport } from "./viewport";
+
+addCatalogue(canvasScreenWords);
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;

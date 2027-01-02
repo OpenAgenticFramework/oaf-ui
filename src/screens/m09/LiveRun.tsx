@@ -56,6 +56,7 @@ import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { asksAPerson, isConversationRun, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RunCardFiles } from "./RunArtifacts";
@@ -64,6 +65,7 @@ import type { StartView } from "./startCancel";
 import { runsListHref } from "./runsFilters";
 
 addCatalogue(liveRunWords);
+addCatalogue(runsScreenWords);
 
 /**
  * What a run asks of a person, in place, from the first time it waits until the card goes: once answered

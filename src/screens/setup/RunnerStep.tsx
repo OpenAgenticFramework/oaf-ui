@@ -28,8 +28,14 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runnerScreenWords from "../../i18n/lazy/runnerScreen.json";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { RunnerCheckResult, useRunnerCheck } from "../shared/runnerCheck";
 import { SETUP_KEY } from "./setup";
+
+addCatalogue(runnerScreenWords);
+addCatalogue(setupScreenWords);
 
 export default function RunnerStep({ finishRefusal = null }: { finishRefusal?: ApiErrorBody | null }) {
   const t = useT();

@@ -24,6 +24,7 @@ import { ApiErrorMessage, type UnknownErrorNextStep } from "../../ds/patterns/Ap
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/assistantStopped.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { navigate } from "../../shell/router";
 import { conversationPath } from "../m09/conversationRun";
 import { failureOf } from "../m09/runStatus";
@@ -31,6 +32,7 @@ import { rememberUnstored, type Conversation } from "./assistant";
 import type { ModelFailure } from "./modelFailure";
 
 addCatalogue(words);
+addCatalogue(assistantScreenWords);
 
 /** How often the conversation is read while a screen waits on it. An object so a test can shorten it. */
 export const CONVERSATION_WAIT = { pollMs: 2000 };

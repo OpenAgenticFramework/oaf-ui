@@ -11,9 +11,17 @@ import { isApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Page } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { BlockedState, CopyLinkButton } from "../../shell/Blocked";
 import { Link } from "../../shell/router";
 import { runsListHref } from "../m09/runsFilters";
+
+addCatalogue(agentsScreenWords);
+addCatalogue(runsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 export type UnavailableKind = "agent" | "workflow" | "run" | "pending_action";
 

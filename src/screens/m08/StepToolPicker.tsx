@@ -14,11 +14,13 @@ import { Field } from "../../ds/components/form";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/stepConnection.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { useTools } from "../m06/catalogue";
 import { stepTool, stepTools, type StepTool } from "./connectionFit";
 import { SELECT_CLASS } from "./selectClass";
 
 addCatalogue(words);
+addCatalogue(workflowsScreenWords);
 
 const keyOf = (tool: Pick<StepTool, "tool_id" | "schema_version">) => `${tool.tool_id}@${tool.schema_version}`;
 

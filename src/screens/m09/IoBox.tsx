@@ -20,9 +20,13 @@ import type { ReactNode } from "react";
 import { Button } from "../../ds/components/button";
 import { useCopy } from "../../ds/patterns/copy";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { payloadText } from "./payload";
 import type { IoTab } from "./runSelection";
+
+addCatalogue(runsScreenWords);
 
 /** One half of the box: a value to show, or what to say in its place. */
 export type IoContent = { value: unknown } | { empty: ReactNode };

@@ -39,7 +39,11 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { Badge } from "../../ds/patterns/Badge";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
+
+addCatalogue(settingsScreenWords);
 
 export type AlertRule = components["schemas"]["AlertRule"];
 export type Alert = components["schemas"]["Alert"];

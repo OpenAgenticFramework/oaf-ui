@@ -19,8 +19,10 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/stepConnection.json";
+import quickAgentRefusalScreenWords from "../../i18n/lazy/quickAgentRefusalScreen.json";
 
 addCatalogue(words);
+addCatalogue(quickAgentRefusalScreenWords);
 
 function problemsOf(error: ApiErrorBody): GraphProblem[] {
   const sent = error.error.code === "workflow.graph_invalid" ? (error.error.details as Record<string, unknown> | undefined)?.problems : undefined;

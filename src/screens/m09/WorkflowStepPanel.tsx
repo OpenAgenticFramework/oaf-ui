@@ -35,6 +35,8 @@ import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { Link } from "../../shell/router";
 import { quotableCode } from "./events";
 import { childRunsOf, runsNamedIn } from "./parentStep";
@@ -47,6 +49,8 @@ import { AgentStepAvatar, AgentStepKind } from "../../ds/avatar/AgentStep";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
 import { engineOf, usageOf, type Tokens } from "./trace";
 import { nodeTotals, stepRowsMs, type NodeRun, type NodeView, type StepAttempt, type StepRow } from "./workflowRun";
+
+addCatalogue(runsScreenWords);
 
 /** The longest error message the panel shows; the rest is in the copied output or the log. */
 const MAX_MESSAGE_SHOWN = 1000;

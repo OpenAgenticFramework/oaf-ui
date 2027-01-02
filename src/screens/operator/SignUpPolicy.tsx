@@ -28,8 +28,10 @@ import { SignInProviders } from "./SignInProviders";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workspaces.json";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
 
 addCatalogue(words);
+addCatalogue(operatorScreenWords);
 
 type Mode = components["schemas"]["SignUpPolicy"]["signup_mode"];
 const POLICY_KEY = ["operator", "sign-up-policy"] as const;

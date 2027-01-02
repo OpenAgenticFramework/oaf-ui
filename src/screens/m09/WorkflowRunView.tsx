@@ -43,6 +43,8 @@ import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
 import { RunCanvas } from "./RunCanvas";
@@ -62,6 +64,8 @@ import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
 import { useStepAsk } from "./stepAsk";
 import { callsModel, nodeStates, nodeTotals, resolveNodes, workflowRunModel, type StepRow } from "./workflowRun";
+
+addCatalogue(runsScreenWords);
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
 

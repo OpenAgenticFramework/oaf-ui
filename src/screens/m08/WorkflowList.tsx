@@ -55,6 +55,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowList.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { helpUrl } from "../../shell/help";
 import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
@@ -65,6 +66,7 @@ import type { WorkflowStartWay } from "./NewWorkflowDialog";
 import { WORKFLOW_EDIT, type WorkflowSummary } from "./workflows";
 
 addCatalogue(words);
+addCatalogue(workflowsScreenWords);
 
 // Export and Import (oaf-ui#73), in the ⋯ menu, loaded with the portability words.
 const WorkflowListMenu = lazyRoute(() => import("./WorkflowListMenu"));

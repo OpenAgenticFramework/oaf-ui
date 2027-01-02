@@ -8,6 +8,7 @@ import { beforeEach, expect, test } from "vitest";
 import { Routes } from "../../App";
 import { FAKE_RECOVERY_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import en from "../../i18n/en.json";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { renderScreen } from "../harness";
 import SetupWizard from "./SetupWizard";
 import { forgetSetupToken } from "./setup";
@@ -89,14 +90,14 @@ test("the email field says whose email to use, and a wrong one says the link is 
   renderScreen(fake, () => <SetupWizard />);
 
   await screen.findByRole("heading", { name: "Recover operator access" });
-  expect(screen.getByText(en.setup.recovery.email_hint)).toBeVisible();
+  expect(screen.getByText(setupScreenWords.en.setup.recovery.email_hint)).toBeVisible();
   const user = await fillForm("someone-else@example.com", NEW_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Reset password and continue" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(en.setup.recovery.wrong_email);
+  expect(await screen.findByRole("alert")).toHaveTextContent(setupScreenWords.en.setup.recovery.wrong_email);
   expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
   // A long command scrolls sideways in a narrow pane: a keyboard reaches it, and it has a name.
-  const command = screen.getByRole("group", { name: en.setup.link_missing.command_label });
+  const command = screen.getByRole("group", { name: setupScreenWords.en.setup.link_missing.command_label });
   expect(command.tagName).toBe("PRE");
   expect(command).toHaveAttribute("tabindex", "0");
   expect(screen.queryByLabelText("New password")).toBeNull();

@@ -67,6 +67,8 @@ import agentPageWords from "../../i18n/lazy/agentPage.json";
 import builderCanvasWords from "../../i18n/lazy/builderCanvas.json";
 import builderWords from "../../i18n/lazy/builderWords.json";
 import waitingWords from "../../i18n/lazy/waitingForYou.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { Link, navigate } from "../../shell/router";
 import { AgentDiagram, nodeDomId, type OpenNode } from "../m06/AgentDiagram";
 import { agentDiagram, directoryNames } from "../m06/agentDiagramModel";
@@ -102,6 +104,8 @@ addCatalogue(builderWords);
 addCatalogue(agentPageWords);
 addCatalogue(builderCanvasWords);
 addCatalogue(waitingWords);
+addCatalogue(agentsScreenWords);
+addCatalogue(assistantScreenWords);
 
 export const BUILD_AGENT_PATH = "/agents/build";
 const conversationKey = (id: string) => ["assistant", "conversation", id] as const;

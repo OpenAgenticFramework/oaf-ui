@@ -110,8 +110,10 @@ import { lazyRoute } from "../../lazyRoute";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 // The Versions tab, with its roll back, loads when it is opened (`check:bundle-size`).
 const VersionsPanel = lazyRoute(() => import("./VersionsPanel"));

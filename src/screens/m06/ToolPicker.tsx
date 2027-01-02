@@ -23,8 +23,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { useTools, type ToolSummary } from "./catalogue";
 import type { ToolChoice } from "./draft";
+
+addCatalogue(agentsScreenWords);
 
 /** M06: at most 50 tools on a draft (`AgentDraftChange.tools`, `maxItems`). */
 export const MAX_TOOLS = 50;

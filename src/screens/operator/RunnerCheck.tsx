@@ -20,7 +20,13 @@
 import { Button } from "../../ds/components/button";
 import { LoadingBar } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import operatorScreenWords from "../../i18n/lazy/operatorScreen.json";
+import runnerScreenWords from "../../i18n/lazy/runnerScreen.json";
 import { RunnerCheckResult, useRunnerCheck } from "../shared/runnerCheck";
+
+addCatalogue(operatorScreenWords);
+addCatalogue(runnerScreenWords);
 
 export function RunnerCheck() {
   const t = useT();

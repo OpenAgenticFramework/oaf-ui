@@ -32,6 +32,10 @@ import { LoadingBar } from "../../ds/patterns/Loading";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useT, type Translate } from "../../i18n";
 
+addCatalogue(runnerScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import runnerScreenWords from "../../i18n/lazy/runnerScreen.json";
+
 export type RunnerCheckReport = components["schemas"]["RunnerCheckReport"];
 export type RunnerCheckProblem = components["schemas"]["RunnerCheckProblem"];
 

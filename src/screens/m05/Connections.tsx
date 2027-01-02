@@ -29,6 +29,8 @@ import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import NotFoundPage from "../../shell/Blocked";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
@@ -42,6 +44,8 @@ import { waitsForRequests } from "./requestRules";
 import Extensions from "./Extensions";
 import McpServers from "./McpServers";
 import OAuthApps from "./OAuthApps";
+
+addCatalogue(connectionsScreenWords);
 
 // Its own chunk, loaded when the section opens (OpenAgenticFramework#598).
 const Apis = lazyRoute(() => import("./Apis"));

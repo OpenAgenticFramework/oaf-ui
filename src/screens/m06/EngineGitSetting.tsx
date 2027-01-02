@@ -30,10 +30,14 @@ import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import type { Agent } from "./agents";
 import { useTools } from "./catalogue";
 import { useEngines, useGitConnections } from "./engineGit";
 import { builtinToolIds, gitSettingProblem, gitStoredMalformed, type DraftValues, type GitContext } from "./draft";
+
+addCatalogue(agentsScreenWords);
 
 /** The value the Select carries for "no checkout", since an empty string is not a valid item. */
 const NONE = "__none__";

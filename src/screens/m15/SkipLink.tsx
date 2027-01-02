@@ -17,8 +17,12 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { navigate } from "../../shell/router";
 import { PROFILE_KEY } from "./assistant";
+
+addCatalogue(assistantScreenWords);
 
 export const SKIP_TO = "/agents";
 

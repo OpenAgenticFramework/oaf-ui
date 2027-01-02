@@ -41,6 +41,10 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 
+addCatalogue(settingsScreenWords);
+import { addCatalogue } from "../../i18n/lazy";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
+
 /** M02's grace, named so the screen and the confirmation cannot drift apart. */
 const GRACE_DAYS = 30;
 

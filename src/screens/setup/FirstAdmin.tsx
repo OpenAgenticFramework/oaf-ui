@@ -25,8 +25,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { LANGUAGES, useT, type Language } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import setupScreenWords from "../../i18n/lazy/setupScreen.json";
 import { Link } from "../../shell/router";
 import { forgetSetupToken } from "./setup";
+
+addCatalogue(setupScreenWords);
 
 export default function FirstAdmin({ token }: { token: string | null }) {
   const t = useT();

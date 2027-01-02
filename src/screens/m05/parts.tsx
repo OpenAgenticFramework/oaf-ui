@@ -11,7 +11,11 @@ import { Badge } from "../../ds/patterns/Badge";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import connectionsScreenWords from "../../i18n/lazy/connectionsScreen.json";
 import type { Connection } from "./data";
+
+addCatalogue(connectionsScreenWords);
 
 export const CONNECTION_MANAGE = "connection.manage";
 export const ENTERS_BOX = "connection.enters_box";

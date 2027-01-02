@@ -13,7 +13,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useApi } from "../../api/react";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { Link } from "../../shell/router";
+
+addCatalogue(agentsScreenWords);
 
 export const newerVersionsKey = (agentId: string) => ["agent-newer-versions", agentId] as const;
 

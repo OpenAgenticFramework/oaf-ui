@@ -11,11 +11,15 @@ import { useTranslation } from "react-i18next";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
 import { withoutDigest } from "./changeRisk";
 import { changedParts, edgeEnds, nodeKind, plain, readDiff, words, type WorkflowEntry } from "./changeDiffModel";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 
 addCatalogue(builderWords);
+addCatalogue(agentsScreenWords);
+addCatalogue(assistantScreenWords);
 
 const AGENT_FIELD_LABELS = new Set([
   "name",

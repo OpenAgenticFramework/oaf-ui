@@ -24,6 +24,8 @@ import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { TargetConnections } from "../m05/TargetConnections";
 import { EdgeMappingPanel } from "./EdgeMappingPanel";
 import { NodePanel } from "./NodePanel";
@@ -35,6 +37,8 @@ import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
 import { liveTriggerRows, ROW_KINDS, triggerNodeId, WorkflowTriggers } from "./WorkflowTriggers";
 import { WorkflowWebhook, workflowTriggersQuery } from "./WorkflowWebhook";
 import type { Workflow } from "./workflows";
+
+addCatalogue(workflowsScreenWords);
 
 export type EditSection = "tests" | "triggers" | "settings" | "memory";
 /**

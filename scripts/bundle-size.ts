@@ -91,8 +91,29 @@ import { gzipSync } from "node:zlib";
  *
  * 264 KB leaves 6.7 KB of headroom, what the 300 KB cap left when it was set. The rest of the way to
  * 250 KB is screen words that still sit in `en.json` and `es.json` and can move to `i18n/lazy/`.
+ *
+ * **Lowered from 264 KB to 240 KB on 2 Jan 2027 (oaf-ui#13), under the 250 KB goal.** The screens' words
+ * left `en.json` and `es.json` for one catalogue per part of the app (`i18n/lazy/<part>Screen.json`:
+ * agents, assistant, workflows, runs, connections, settings, setup, operator, canvas and five small ones),
+ * added by each module that names one of their keys. A key moved only when every module naming it is in a
+ * lazily loaded chunk of the build; a key a first-load module names, one only the fake API or the
+ * development pages name (words the API sends as a `message_key`), one read by a one-word prefix
+ * (`errors.${code}`, `status.`, `nav.`, `pages.`) and the shared sections (`errors`, `ds`, `ui`, `auth`,
+ * `shell`) stayed. `test-setup.ts` fails any unit test that asks for a word whose catalogue is not in
+ * (`testing/unloadedWords.ts`). Measured against main at `e0d9189`:
+ *
+ * | | before | after |
+ * |---|---|---|
+ * | `es.json`, raw | 161,718 B | 62,784 B |
+ * | `es` catalogue chunk, gzip (the larger, counted) | 41.4 KB | 16.5 KB |
+ * | `en` catalogue chunk, gzip | 37.6 KB | 15.1 KB |
+ * | first load | **258.2 KB** | **233.5 KB** |
+ *
+ * 240 KB leaves 6.5 KB of headroom, about what the two caps before it left. Of the 233.5 KB, 146.1 KB is
+ * `vendor` (React, Radix, i18next, React Query), 69.7 KB the app's own first-load code and 16.5 KB the
+ * catalogue: the next lever is code, not words.
  */
-export const BUDGET_BYTES = 264 * 1024;
+export const BUDGET_BYTES = 240 * 1024;
 
 /** The main catalogues: a page loads one of them, lazily, before its first render. */
 const CATALOGUES = ["src/i18n/en.json", "src/i18n/es.json"];

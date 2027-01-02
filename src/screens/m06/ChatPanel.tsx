@@ -61,6 +61,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
 import { useStartCancel, type StartView, type UnclearReason } from "../m09/startCancel";
 
@@ -80,6 +81,7 @@ import { AgentRobotAvatar } from "../../ds/avatar";
 
 addCatalogue(liveRunWords);
 addCatalogue(agentTestsWords);
+addCatalogue(agentsScreenWords);
 
 /** Edit › Tests asking for Chat: the draft, with this message in the composer, sent when `send`. */
 export interface ChatRequest {

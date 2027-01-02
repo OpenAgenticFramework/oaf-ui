@@ -54,6 +54,7 @@ import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import { Link, navigate } from "../../shell/router";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
@@ -86,6 +87,7 @@ import { runsListHref } from "./runsFilters";
 import "./runHeader.css";
 
 addCatalogue(runPageWords);
+addCatalogue(runsScreenWords);
 
 const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
 // Where a failed run failed and why (OpenAgenticFramework#652), lazily: only a failed run needs it.

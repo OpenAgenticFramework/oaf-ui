@@ -56,9 +56,15 @@ import { usePendingAction } from "../m09/PendingActionInline";
 import { ProposedCall } from "../m09/ProposedCall";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
+import assistantScreenWords from "../../i18n/lazy/assistantScreen.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 
 // The card's words are the builders' (it is only drawn by them).
 addCatalogue(builderWords);
+addCatalogue(assistantScreenWords);
+addCatalogue(runsScreenWords);
+addCatalogue(workflowsScreenWords);
 
 export function ApprovalCard({
   action,

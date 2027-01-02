@@ -56,8 +56,10 @@ import type { Agent } from "./agents";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 
 addCatalogue(liveRunWords);
+addCatalogue(agentsScreenWords);
 
 /** A run the dialog started, for the page to show: its id, and what was sent, in words. */
 export interface StartedRun {

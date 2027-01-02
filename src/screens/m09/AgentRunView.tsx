@@ -20,6 +20,9 @@ import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
+import stepWords from "../../i18n/lazy/runStep.json";
 import { useTools } from "../m06/catalogue";
 import { AgentTrace, StepDetail } from "./AgentTrace";
 import { IoBox, type IoContent } from "./IoBox";
@@ -36,6 +39,9 @@ import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
 import type { StepReveal } from "./stepReveal";
 import { ToolCallRow } from "./ToolCallRow";
 import type { ToolCall } from "./trace";
+
+addCatalogue(runsScreenWords);
+addCatalogue(stepWords);
 
 type Translate = ReturnType<typeof useT>;
 

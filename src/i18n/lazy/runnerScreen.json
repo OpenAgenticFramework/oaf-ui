@@ -1,0 +1,28 @@
+{
+  "en": {
+    "runner": {
+      "check": {
+        "ok": "Isolation works.",
+        "problems_title": "What needs fixing",
+        "unknown_problem": "The check found a problem this screen has no words for: {code}.",
+        "run": "Run the check",
+        "run_again": "Run the check again",
+        "checking": "Checking…",
+        "takes_time": "The check starts a container, so it can take a minute or two."
+      }
+    }
+  },
+  "es": {
+    "runner": {
+      "check": {
+        "ok": "El aislamiento funciona.",
+        "problems_title": "Qué hay que corregir",
+        "unknown_problem": "La verificación encontró un problema que esta pantalla no sabe describir: {code}.",
+        "run": "Ejecutar la verificación",
+        "run_again": "Ejecutar la verificación de nuevo",
+        "checking": "Verificando…",
+        "takes_time": "La verificación inicia un contenedor, así que puede tardar uno o dos minutos."
+      }
+    }
+  }
+}

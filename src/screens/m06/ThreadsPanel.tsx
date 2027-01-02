@@ -30,10 +30,12 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { NothingHereYet } from "../shared/Pager";
 import type { Agent } from "./agents";
 
 addCatalogue(feedbackWords);
+addCatalogue(agentsScreenWords);
 
 /** A thread as the notes panel names it. */
 export interface ThreadLabel {

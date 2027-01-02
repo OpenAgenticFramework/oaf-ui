@@ -40,6 +40,7 @@ import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
+import settingsScreenWords from "../../i18n/lazy/settingsScreen.json";
 import { lazyRoute } from "../../lazyRoute";
 import NotFoundPage from "../../shell/Blocked";
 import { ModelDefaults } from "./Models";
@@ -54,6 +55,7 @@ import WebAccess from "./WebAccess";
 import { About, DangerZone, Deleted } from "./Workspace";
 
 addCatalogue(settingsWords);
+addCatalogue(settingsScreenWords);
 
 /**
  * Require two-factor for all members (oaf-ui#56). Loaded when this section draws it, with its own

@@ -24,6 +24,7 @@ import { useT, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import runPageWords from "../../i18n/lazy/runPage.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { useTools } from "../m06/catalogue";
 import type { WaitOn } from "./conversationRun";
 import { milestonesOf, type Milestone } from "./runSteps";
@@ -34,6 +35,7 @@ import { limitOf } from "./trace";
 // the run page (the agent's chat, the input form's run) would otherwise say their keys.
 addCatalogue(runPageWords);
 addCatalogue(liveRunWords);
+addCatalogue(runsScreenWords);
 
 /** One thing the line says: `key` tells one piece of news from another, `words` are what is said. */
 export interface LineNews {

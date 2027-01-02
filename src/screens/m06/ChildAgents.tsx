@@ -25,10 +25,14 @@ import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import agentsScreenWords from "../../i18n/lazy/agentsScreen.json";
 import { Link } from "../../shell/router";
 import { usePublishedAgents } from "./catalogue";
 import { MAX_CHILD_AGENTS } from "./draft";
 import type { FrozenAgent } from "./profile";
+
+addCatalogue(agentsScreenWords);
 
 export function ChildAgents({
   agentId,

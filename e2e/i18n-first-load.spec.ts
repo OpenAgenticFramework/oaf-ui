@@ -153,3 +153,50 @@ test.describe("a person who saved Spanish, in an English browser", () => {
     expect(await keysPainted(page)).toEqual([]);
   });
 });
+
+// The screens' own words load with each screen (oaf-ui#13), not with the first page: each screen still paints its
+// words from its first paint, in either language, and never a key while its chunk and its words come in.
+const SCREENS = [
+  "/",
+  "/agents",
+  // The harness plants this agent only when asked.
+  "/agents/agt_1&chat_agent",
+  "/agents/build",
+  "/workflows",
+  "/workflows/build",
+  "/runs",
+  "/runs/run_1",
+  "/runs/pending",
+  "/connections",
+  "/connections/services",
+  "/templates/newsletter",
+  "/settings",
+  "/settings/people",
+  "/settings/usage",
+  "/operator/maintenance",
+  "/operator/workspaces",
+];
+
+for (const [language, skip] of [
+  ["en", "Skip to content"],
+  ["es", "Ir al contenido"],
+] as const) {
+  test.describe(`each screen in ${language}`, () => {
+    for (const at of SCREENS) {
+      test(`${at} paints its words and never a key`, async ({ page }) => {
+        await recordText(page);
+        const [path, ...flags] = at.split("&");
+        await page.goto(`${HARNESS}?screens&theme=light&lang=${language}&at=${encodeURIComponent(path)}${flags.map((flag) => `&${flag}`).join("")}`);
+        // The shell is in the reader's language on every screen, the agent panel included, where the navigation is folded.
+        // Read from the page, not the accessibility tree: /agents/build and /workflows/build open their New dialog, which
+        // is modal and hides the shell behind it from assistive technology, the skip link included, by design.
+        await expect(page.locator('a[href="#main"]')).toHaveText(skip);
+        // A builder names its page with a level-2 heading; every screen has one heading at least.
+        await expect(page.getByRole("heading").first()).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await expect(page.locator("html")).toHaveAttribute("lang", language);
+        expect(await keysPainted(page), "keys painted").toEqual([]);
+      });
+    }
+  });
+}

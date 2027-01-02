@@ -30,9 +30,13 @@ import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
 import { useMediaQuery } from "../../ds/components/layoutShared";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { bandedGraph, fitIn } from "./runLayout";
 import { RunStepContent, RunStepMeta, RunStepsProvider, useHasRunSteps, useStepLabels, type RunStepsSource } from "./runStepWords";
 import type { NodeView } from "./workflowRun";
+
+addCatalogue(runsScreenWords);
 
 /** A step's box on the stage, for the side an edge leaves it by. */
 export interface Box {

@@ -44,6 +44,7 @@ import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
 import { addCatalogue } from "../../i18n/lazy";
 import needsYouWords from "../../i18n/lazy/needsYou.json";
+import runsScreenWords from "../../i18n/lazy/runsScreen.json";
 import { useAgent } from "../m06/agents";
 import { useSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
@@ -52,6 +53,7 @@ import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, heldRunLink, isOwnAction
 
 // The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
 addCatalogue(needsYouWords);
+addCatalogue(runsScreenWords);
 
 export { PendingActionPage } from "./PendingActionPage";
 // For the modules that import them from here; the first load takes them from `PendingActionShared`.

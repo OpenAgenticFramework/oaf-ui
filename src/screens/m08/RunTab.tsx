@@ -46,6 +46,8 @@ import { Banner } from "../../ds/patterns/Banner";
 import { SchemaForm } from "../../ds/patterns/SchemaForm";
 import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import workflowsScreenWords from "../../i18n/lazy/workflowsScreen.json";
 import { LiveRunCard } from "../m09/LiveRun";
 import { nodeStates, resolveNodes, waitingNode, workflowRunModel } from "../m09/workflowRun";
 import { entryTrigger, parseObject, startMode, type StartMode } from "./runNowModel";
@@ -55,6 +57,8 @@ import { workflowTriggersQuery } from "./WorkflowWebhook";
 import { UnpublishedAgents } from "./UnpublishedAgents";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { WORKFLOW_EDIT, type Workflow } from "./workflows";
+
+addCatalogue(workflowsScreenWords);
 
 export type RunTarget = "published" | "draft";
 
