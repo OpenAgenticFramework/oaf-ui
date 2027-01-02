@@ -34,12 +34,12 @@ import { Suspense, useId, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
-import { cn } from "../../ds/cn";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
+import { Switch } from "../../ds/components/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -66,6 +66,8 @@ export const IMPORTS_KEY = ["m05", "openapi-imports"] as const;
 export const CATALOGUE_MANAGE = "api_catalogue.manage";
 const CATALOGUE_KEY = ["m05", "api-catalogue"] as const;
 const NO_CONNECTION = "none";
+/** `setOpenApiImportOperations` takes 1 to 256 operations (oaf-api `openapi_import.py` `MAX_OPERATIONS`). */
+const MAX_OPERATIONS = 256;
 
 /** What is open over the list: Add (from a row, on its catalogue entry), an API's operations, or its removal. */
 type Open = { kind: "add"; slug?: string; connection?: string | null } | { kind: "operations"; item: Import } | { kind: "remove"; item: Import };
@@ -258,7 +260,8 @@ function RemoveApi({ item, onClose, onRemoved }: { item: Import; onClose(): void
 function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel(): void; onDone(count: number): void | Promise<void> }) {
   const t = useT();
   const client = useApi();
-  const source = item.document_url ?? item.name;
+  // A description uploaded as a file has no address to show: the words say "read again" without one.
+  const url = item.document_url;
   const preview = useQuery({
     queryKey: ["m05", "openapi-preview", item.id],
     queryFn: async () => {
@@ -283,6 +286,8 @@ function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel()
   const adding = read ? [...chosen].filter((k) => !now.has(k)).length : 0;
   const removing = read ? item.operations.filter((k) => !chosen.has(k)).length : 0;
   const changed = adding + removing > 0;
+  const tooMany = chosen.size > MAX_OPERATIONS;
+  const mayAttempt = read !== undefined && changed && chosen.size > 0 && !tooMany;
 
   const save = async () => {
     if (!read) return;
@@ -313,7 +318,7 @@ function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel()
     <Form
       onSubmit={(e) => {
         e.preventDefault();
-        if (read && changed && chosen.size > 0 && !busy) void save();
+        if (mayAttempt && !busy) void save();
       }}
     >
       <DialogTitle>{t("apis.operations_of", { name: item.name })}</DialogTitle>
@@ -322,11 +327,11 @@ function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel()
       ) : preview.isError ? (
         <>
           <ApiErrorMessage error={asErrorBody(preview.error)} />
-          <DialogDescription className="wrap-anywhere">{t("apis.read_failed", { url: source })}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{url ? t("apis.read_failed", { url }) : t("apis.read_failed_file")}</DialogDescription>
         </>
       ) : (
         <>
-          <DialogDescription className="wrap-anywhere">{t("apis.read_again", { url: source })}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{url ? t("apis.read_again", { url }) : t("apis.read_again_file")}</DialogDescription>
           {error && <ApiErrorMessage error={error} />}
           <fieldset className="grid gap-2">
             <legend className="sr-only">{t("apis.operations")}</legend>
@@ -348,7 +353,9 @@ function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel()
             </ul>
           </fieldset>
           {gone.length > 0 && <p className="text-sm text-fg-muted">{t("apis.gone", { count: gone.length })}</p>}
-          <p className="text-xs text-fg-muted">{chosen.size === 0 ? t("apis.keep_one") : t("apis.versions_kept")}</p>
+          <p className="text-xs text-fg-muted">
+            {chosen.size === 0 ? t("apis.keep_one") : tooMany ? t("apis.too_many", { max: MAX_OPERATIONS }) : t("apis.versions_kept")}
+          </p>
         </>
       )}
       <DialogFooter>
@@ -365,7 +372,7 @@ function ChooseOperations({ item, onCancel, onDone }: { item: Import; onCancel()
             {t("ds.retry")}
           </Button>
         ) : (
-          <Button type="submit" disabled={!busy && (!read || !changed || chosen.size === 0)} busy={busy} busyLabel={t("ds.busy.saving")}>
+          <Button type="submit" disabled={!busy && !mayAttempt} busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("apis.save_operations")}
           </Button>
         )}
@@ -424,34 +431,12 @@ function CatalogueOffer({ entries }: { entries: CatalogueEntry[] }) {
               meta={`${e.server_host} · ${on ? (e.imports.length > 0 ? t("apis.already_added") : t("apis.not_added_yet")) : t("apis.off_note")}`}
               state={null}
               side={
-                // The native `role="switch"` checkbox, drawn as a switch (the approved mockup; `toggles.md`: a switch in
-                // a list row). The knob moves, so the state is not in the colour alone: on, `fg-on-accent` on the accent
-                // (6.7:1 light, 7.6:1 dark); off, white ringed in `border-strong` on the inset. No coloured border.
-                <label className="relative inline-flex min-h-target min-w-target cursor-pointer items-center justify-end">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="peer absolute inset-0 m-0 cursor-pointer appearance-none opacity-0 disabled:cursor-progress"
-                    checked={on}
-                    disabled={e.slug in moving}
-                    aria-label={t("apis.offer", { title: e.title })}
-                    onChange={(ev) => void offer(e, ev.target.checked)}
-                  />
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "relative h-6 w-10 shrink-0 rounded-full border transition-colors duration-fast peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus motion-reduce:transition-none",
-                      on ? "border-transparent bg-accent" : "border-border-strong bg-inset",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-fast motion-reduce:transition-none",
-                        on ? "translate-x-4 bg-fg-on-accent" : "bg-[var(--oaf-ref-gray-0)] ring-1 ring-border-strong",
-                      )}
-                    />
-                  </span>
-                </label>
+                <Switch
+                  checked={on}
+                  disabled={e.slug in moving}
+                  aria-label={t("apis.offer", { title: e.title })}
+                  onChange={(ev) => void offer(e, ev.target.checked)}
+                />
               }
             />
           );
@@ -567,6 +552,9 @@ function EntryForm({ slug, initialConnection, onDone, onCancel }: Done & { slug:
   }).data;
   const usable = useConnections().filter((c) => (entry.connection_kinds ?? []).includes(c.kind));
   const [connection, setConnection] = useState(initialConnection && usable.some((c) => c.id === initialConnection) ? initialConnection : NO_CONNECTION);
+  // Added to from a row whose connection this person cannot use: the service would start a second import, not
+  // extend the row's one (one import per entry and connection), so say so before they add.
+  const connectionGone = Boolean(initialConnection) && !usable.some((c) => c.id === initialConnection);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -600,6 +588,7 @@ function EntryForm({ slug, initialConnection, onDone, onCancel }: Done & { slug:
     >
       {entry.description && <p className="text-sm text-fg-muted">{entry.description}</p>}
       <p className="font-mono text-xs text-fg-muted">{entry.server_host}</p>
+      {connectionGone && <p className="text-sm text-fg-muted">{t("apis.connection_gone")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {usable.length > 0 && (
         <Field label={t("apis.connection")} description={t("apis.connection_hint")}>

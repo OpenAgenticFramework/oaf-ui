@@ -156,7 +156,7 @@ test("choose_operations_reads_the_description_again_and_sends_the_whole_new_list
   expect(within(dialog).getByText("1 to add, 1 to remove")).toHaveAttribute("role", "status");
   await user.click(within(dialog).getByRole("button", { name: "Save operations" }));
 
-  await screen.findByText("Saved. Billing now has 2 operation(s) as tools.");
+  await screen.findByText("Saved. Billing now has 2 operations as tools.");
   const previews = fake.requests.filter((r) => r.method === "POST" && r.path === "/v1/openapi-imports/preview");
   expect(previews.map((r) => r.body)).toEqual([{ document_url: BILLING_URL, document_file_id: null, connection_id: null }]);
   const sent = fake.requests.filter((r) => r.method === "PUT" && r.path === `/v1/openapi-imports/${billing.id}/operations`);
@@ -197,7 +197,7 @@ test("a_description_that_changed_since_it_was_read_is_refused_and_read_again", a
   await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/openapi-imports/preview")).toHaveLength(2));
   // Saved again against what was read again, the pick kept.
   await user.click(within(dialog).getByRole("button", { name: "Save operations" }));
-  await screen.findByText("Saved. Billing now has 3 operation(s) as tools.");
+  await screen.findByText("Saved. Billing now has 3 operations as tools.");
   const sent = fake.requests.filter((r) => r.method === "PUT");
   expect(sent.map((r) => (r.body as { expected_digest: string }).expected_digest)).toEqual([DIGEST, OTHER_DIGEST]);
 });
@@ -230,7 +230,7 @@ test("remove_asks_first_names_the_connection_whose_calls_stop_and_withdraws_the_
 
   await user.click(within(await openMenu(user, "Billing")).getByRole("menuitem", { name: "Remove…" }));
   const dialog = await screen.findByRole("dialog", { name: "Remove Billing?" });
-  expect(dialog).toHaveTextContent("Its 2 tool(s) leave the tool list");
+  expect(dialog).toHaveTextContent("Its 2 tools leave the tool list");
   expect(dialog).toHaveTextContent("their calls through “Billing key” stop working");
   await user.click(within(dialog).getByRole("button", { name: "Remove" }));
 
@@ -310,4 +310,50 @@ test("a_builder_sees_no_catalogue_switches", async () => {
   await screen.findByRole("button", { name: "Actions for Billing" });
   expect(screen.queryByRole("switch")).toBeNull();
   expect(screen.queryByRole("heading", { name: "API catalogue" })).toBeNull();
+});
+
+test("choose_operations_stops_at_256_the_most_the_service_takes", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  const many = Array.from({ length: 257 }, (_, n) => ({ key: `op${n}`, method: "GET", path: `/things/${n}`, summary: null, effect: "read" as const, importable: true }));
+  fake.apis.documents.set(BILLING_URL, { title: "Billing", server_host: "billing.example.test", document_digest: DIGEST, operations: many });
+  fake.apis.plantImport(BILLING_URL, many.slice(0, 256).map((o) => o.key));
+  await renderSignedIn(fake, () => <Connections path="/connections/apis" />);
+  const user = userEvent.setup();
+
+  await user.click(within(await openMenu(user, "Billing")).getByRole("menuitem", { name: "Choose operations…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Operations of Billing" });
+  await user.click(await within(dialog).findByRole("checkbox", { name: /^GET \/things\/256/ }));
+  expect(within(dialog).getByText("Pick up to 256 operations.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Save operations" })).toBeDisabled();
+});
+
+test("a_description_uploaded_as_a_file_is_read_again_without_an_address", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  plantBilling(fake);
+  fake.apis.imports[0].document_file_id = "file_1";
+  fake.on("POST", "/v1/openapi-imports/preview", () => json(fake.apis.documents.get(BILLING_URL)));
+  fake.apis.imports[0].document_url = null;
+  await renderSignedIn(fake, () => <Connections path="/connections/apis" />);
+  const user = userEvent.setup();
+
+  await user.click(within(await openMenu(user, "Billing")).getByRole("menuitem", { name: "Choose operations…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Operations of Billing" });
+  expect(await within(dialog).findByText("Read again just now. Each checked operation is a tool.")).toBeInTheDocument();
+  const sent = fake.requests.find((r) => r.path === "/v1/openapi-imports/preview")!;
+  expect(sent.body).toEqual({ document_url: null, document_file_id: "file_1", connection_id: null });
+});
+
+test("add_operations_says_when_the_rows_connection_is_not_available_and_a_separate_api_would_be_made", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  plantGithubEntry(fake);
+  fake.apis.plantImport("catalogue:github", ["repos/list-for-org"], { name: "GitHub", document_url: null, catalogue_entry: "github", connection_id: "conn_gone" });
+  await renderSignedIn(fake, () => <Connections path="/connections/apis" />);
+  const user = userEvent.setup();
+
+  await user.click(within(await openMenu(user, "GitHub")).getByRole("menuitem", { name: "Add operations…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Add an API" });
+  expect(await within(dialog).findByText(/would be added as a separate API/)).toBeInTheDocument();
 });

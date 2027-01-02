@@ -14,13 +14,16 @@
  *   are by address (`documents`); an address it does not know is `openapi_import.invalid_document`, as a
  *   description that cannot be fetched is. Setting operations checks `expected_digest` against the document
  *   now: a document that changed since the preview is `openapi_import.document_changed` (409).
- * - **The operations sent replace the list**, one at least and no repeats (`request.validation`), each one in
- *   the document (`openapi_import.unknown_operation`). An import from the catalogue is refused
- *   (`request.validation`): it changes only through `importApiFromCatalogue`.
+ * - **The operations sent replace the list.** The body's shape is the framework's: no list, an empty one, more
+ *   than 256 or a digest that is not `sha256:` and 64 hex is `request.validation` 422. Then the service's: a repeat
+ *   is `request.validation` 400, a key not in the document `openapi_import.unknown_operation`, and one the
+ *   document has but cannot be a tool `openapi_import.invalid_document` (`openapi_import.py:934-954`). An import
+ *   from the catalogue is refused (`request.validation` 400): it changes only through `importApiFromCatalogue`.
  * - **Deleting withdraws the import** (204), with no "in use" check; it is then `openapi_import.not_found`.
  * - **The catalogue's one setting is `enabled`**, changed by `api_catalogue.manage` (admin and up) only.
  *   Writing the value it already has changes nothing (no new revision). An entry that is off is listed only
- *   to admins, is `api_catalogue.not_found` to everybody else, and importing it is `api_catalogue.entry_disabled`.
+ *   to admins and is `api_catalogue.not_found` to everybody else when read; importing it is
+ *   `api_catalogue.entry_disabled` (409) for everyone (`api_catalogue.py:648-657`).
  */
 import type { components } from "./schema";
 
@@ -40,6 +43,7 @@ export interface ApisHost {
 const MANAGE = "openapi_import.manage";
 const CATALOGUE_MANAGE = "api_catalogue.manage";
 const MAX_OPERATIONS = 256;
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const NOW = "2026-12-29T10:00:00.000Z";
 
 export class FakeApis {
@@ -143,12 +147,15 @@ export class FakeApis {
     return doc ? this.host.json(doc) : this.host.error(400, "openapi_import.invalid_document");
   }
 
-  /** The operations as the service checks them: 1 to 256, no repeats, each one importable in `doc`. */
-  private checkOperations(doc: FakeDocument, operations: unknown): Response | string[] {
-    if (!Array.isArray(operations) || operations.length === 0 || operations.length > MAX_OPERATIONS || new Set(operations).size !== operations.length) {
-      return this.host.error(400, "request.validation", { field: "operations" });
+  /** The operations as the framework, then the service, check them (see the module's notes). */
+  private checkOperations(doc: FakeDocument, operations: unknown, digest: unknown): Response | string[] {
+    if (!Array.isArray(operations) || operations.length === 0 || operations.length > MAX_OPERATIONS || typeof digest !== "string" || !DIGEST.test(digest)) {
+      return this.host.error(422, "request.validation", { field: "operations" });
     }
-    if (operations.some((key) => !doc.operations.some((o) => o.key === key && o.importable))) return this.host.error(400, "openapi_import.unknown_operation");
+    if (new Set(operations).size !== operations.length) return this.host.error(400, "request.validation", { field: "operations" });
+    if (digest !== doc.document_digest) return this.host.error(409, "openapi_import.document_changed");
+    if (operations.some((key) => !doc.operations.some((o) => o.key === key))) return this.host.error(400, "openapi_import.unknown_operation");
+    if (operations.some((key) => !doc.operations.find((o) => o.key === key)!.importable)) return this.host.error(400, "openapi_import.invalid_document");
     return operations as string[];
   }
 
@@ -156,8 +163,7 @@ export class FakeApis {
     const b = (body ?? {}) as Schemas["CreateOpenApiImportRequest"];
     const doc = this.documents.get(b.document_url ?? "");
     if (!doc) return this.host.error(400, "openapi_import.invalid_document");
-    if (b.expected_digest !== doc.document_digest) return this.host.error(409, "openapi_import.document_changed");
-    const ops = this.checkOperations(doc, b.operations);
+    const ops = this.checkOperations(doc, b.operations, b.expected_digest);
     if (ops instanceof Response) return ops;
     return this.host.json(this.plantImport(b.document_url!, ops, { name: b.name?.trim() || doc.title, connection_id: b.connection_id ?? null }), 201);
   }
@@ -169,8 +175,7 @@ export class FakeApis {
     const b = (body ?? {}) as Partial<Schemas["SetOpenApiImportOperationsRequest"]>;
     const doc = this.documents.get(found.document_url ?? "");
     if (!doc) return this.host.error(400, "openapi_import.invalid_document");
-    if (b.expected_digest !== doc.document_digest) return this.host.error(409, "openapi_import.document_changed");
-    const ops = this.checkOperations(doc, b.operations);
+    const ops = this.checkOperations(doc, b.operations, b.expected_digest);
     if (ops instanceof Response) return ops;
     const before = new Set(found.operations);
     const snapshot = `snap_${++this.made}`;
@@ -187,7 +192,7 @@ export class FakeApis {
 
   private settings(entry: FakeCatalogueEntry | undefined, body: unknown): Response {
     const enabled = (body as { enabled?: unknown } | undefined)?.enabled;
-    if (typeof enabled !== "boolean") return this.host.error(400, "request.validation", { field: "enabled" });
+    if (typeof enabled !== "boolean") return this.host.error(422, "request.validation", { field: "enabled" });
     if (!this.host.may(CATALOGUE_MANAGE)) return this.host.error(403, "auth.forbidden");
     if (!entry) return this.host.error(404, "api_catalogue.not_found");
     if (entry.enabled !== enabled) Object.assign(entry, { enabled, settings_revision: entry.settings_revision + 1 });
@@ -195,12 +200,14 @@ export class FakeApis {
   }
 
   private importEntry(entry: FakeCatalogueEntry | undefined, body: unknown): Response {
-    if (!entry || !this.visible().includes(entry)) return this.host.error(404, "api_catalogue.not_found");
+    const b = (body ?? {}) as { operations?: unknown; connection_id?: string | null };
+    if (!Array.isArray(b.operations) || b.operations.length === 0) return this.host.error(422, "request.validation", { field: "operations" });
+    if (!entry) return this.host.error(404, "api_catalogue.not_found");
+    // Off is refused for everyone, admins included, before anything else about the operations.
     if (!entry.enabled) return this.host.error(409, "api_catalogue.entry_disabled");
-    const b = (body ?? {}) as { operations?: string[]; connection_id?: string | null };
     const connection = b.connection_id ?? null;
-    const keys = (b.operations ?? []).filter((k) => entry.operations.some((o) => o.key === k));
-    if (keys.length === 0) return this.host.error(400, "request.validation", { field: "operations" });
+    const keys = b.operations as string[];
+    if (keys.some((k) => !entry.operations.some((o) => o.key === k))) return this.host.error(400, "openapi_import.unknown_operation");
     const tools = (list: string[]) =>
       list.map((key) => {
         const op = entry.operations.find((o) => o.key === key)!;

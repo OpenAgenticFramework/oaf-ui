@@ -61,10 +61,7 @@
       "to_remove": "{count} to remove",
       "keep_one": "Keep at least one. To stop using the API, remove it.",
       "save_operations": "Save operations",
-      "operations_saved": "Saved. {name} now has {count} operation(s) as tools.",
       "remove_title": "Remove {name}?",
-      "remove_body": "Its {count} tool(s) leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use. To use it again, add the API again.",
-      "remove_body_connection": "Its {count} tool(s) leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use, but their calls through “{connection}” stop working. To use it again, add the API again.",
       "this_connection": "its connection",
       "removed": "{name} was removed. Its tools are no longer offered.",
       "catalogue_title": "API catalogue",
@@ -74,7 +71,17 @@
       "off_note": "Hidden from Add an API for everyone but admins.",
       "turned_on": "{title} is offered again. Anyone here can add it.",
       "turned_off": "{title} is off. No one can add it; what was already added keeps working.",
-      "admins_only": "Only admins see this list."
+      "admins_only": "Only admins see this list.",
+      "operations_saved_one": "Saved. {name} now has {count} operation as a tool.",
+      "operations_saved_other": "Saved. {name} now has {count} operations as tools.",
+      "remove_body_one": "Its tool leaves the tool list: no one can add it to an agent or workflow again. Agents and workflows already published keep the version they use. To use it again, add the API again.",
+      "remove_body_other": "Its {count} tools leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use. To use it again, add the API again.",
+      "remove_body_connection_one": "Its tool leaves the tool list: no one can add it to an agent or workflow again. Agents and workflows already published keep the version they use, but their calls through “{connection}” stop working. To use it again, add the API again.",
+      "remove_body_connection_other": "Its {count} tools leave the tool list: no one can add them to an agent or workflow again. Agents and workflows already published keep the version they use, but their calls through “{connection}” stop working. To use it again, add the API again.",
+      "too_many": "Pick up to {max} operations.",
+      "read_again_file": "Read again just now. Each checked operation is a tool.",
+      "read_failed_file": "It could not be read. The tools stay as they are until it can.",
+      "connection_gone": "The connection this API goes through is not available to you, so these operations would be added as a separate API."
     },
     "connections": {
       "section": {
@@ -144,10 +151,7 @@
       "to_remove": "{count} por quitar",
       "keep_one": "Deja al menos una. Para dejar de usar la API, quítala.",
       "save_operations": "Guardar operaciones",
-      "operations_saved": "Guardado. {name} tiene ahora {count} operación(es) como herramientas.",
       "remove_title": "¿Quitar {name}?",
-      "remove_body": "Sus {count} herramienta(s) salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan. Para volver a usarla, añade la API otra vez.",
-      "remove_body_connection": "Sus {count} herramienta(s) salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan, pero sus llamadas con “{connection}” dejan de funcionar. Para volver a usarla, añade la API otra vez.",
       "this_connection": "su conexión",
       "removed": "Se quitó {name}. Sus herramientas ya no se ofrecen.",
       "catalogue_title": "Catálogo de APIs",
@@ -157,7 +161,17 @@
       "off_note": "Oculta en Añadir una API para todos salvo los administradores.",
       "turned_on": "{title} se ofrece de nuevo. Cualquiera aquí puede añadirla.",
       "turned_off": "{title} está desactivada. Nadie puede añadirla; lo ya añadido sigue funcionando.",
-      "admins_only": "Solo los administradores ven esta lista."
+      "admins_only": "Solo los administradores ven esta lista.",
+      "operations_saved_one": "Guardado. {name} tiene ahora {count} operación como herramienta.",
+      "operations_saved_other": "Guardado. {name} tiene ahora {count} operaciones como herramientas.",
+      "remove_body_one": "Su herramienta sale de la lista: nadie podrá volver a añadirla a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan. Para volver a usarla, añade la API otra vez.",
+      "remove_body_other": "Sus {count} herramientas salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan. Para volver a usarla, añade la API otra vez.",
+      "remove_body_connection_one": "Su herramienta sale de la lista: nadie podrá volver a añadirla a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan, pero sus llamadas con “{connection}” dejan de funcionar. Para volver a usarla, añade la API otra vez.",
+      "remove_body_connection_other": "Sus {count} herramientas salen de la lista: nadie podrá volver a añadirlas a un agente o flujo. Los agentes y flujos ya publicados siguen con la versión que usan, pero sus llamadas con “{connection}” dejan de funcionar. Para volver a usarla, añade la API otra vez.",
+      "too_many": "Elige hasta {max} operaciones.",
+      "read_again_file": "Leída de nuevo recién. Cada operación marcada es una herramienta.",
+      "read_failed_file": "No se pudo leer. Las herramientas siguen como están hasta que se pueda.",
+      "connection_gone": "La conexión por la que va esta API no está disponible para ti, así que estas operaciones se añadirían como una API aparte."
     },
     "connections": {
       "section": {

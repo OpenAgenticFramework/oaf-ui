@@ -161,6 +161,15 @@ Controls: `.oaf-input`, `.oaf-textarea`, `.oaf-select` (inside `.oaf-select-wrap
   `<label class="oaf-check"><input type="checkbox">Text</label>` and
   `<label class="oaf-switch-row"><input class="oaf-switch" type="checkbox" role="switch">Text</label>`.
   Never a bare switch in an `.oaf-cluster`. `fieldset.oaf-fieldset` is the unstyled group with a `legend`.
+- **Switch in a list row** (HIG-first override, oaf-ui#62, 2027-01-01): where a list row already names the thing the
+  switch turns on (a catalogue entry in Connections > APIs), the switch stands at the row's end with no visible
+  words, as HIG `toggles.md` asks ("Use the switch toggle style only in a list row. You don't need to supply a
+  label in this situation because the content in the row provides the context"). It is the React `Switch`
+  (`src/ds/components/switch.tsx`): a native `role="switch"` checkbox drawn as a track and a moving knob, named by
+  a required `aria-label`, its 44 px box the hit area. Off: the surface knob ringed in `border-strong` on `inset`;
+  on: `fg-on-accent` on `accent`, no coloured edge. In forced colours the track keeps a `CanvasText` edge and the
+  knob is `CanvasText` off, `HighlightText` on a `Highlight` track. Outside a list row, the labelled switch row
+  above still applies.
 
 ## Tabs · `.oaf-tabs > .oaf-tab`
 - **Route tabs**: `<nav aria-label>` with `<a class="oaf-tab">` and `aria-current="page"` on the current tab. The

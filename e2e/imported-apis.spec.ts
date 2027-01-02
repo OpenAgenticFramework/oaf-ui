@@ -49,3 +49,22 @@ test("at 200% text on a 390-px phone the rows, the menu and the operations dialo
   await expect(page.getByRole("dialog", { name: "Operations of Billing" }).getByRole("checkbox").first()).toBeVisible();
   expect(await wide()).toBeLessThanOrEqual(0);
 });
+
+test("in forced colours the catalogue switches still show which are on (review 462 P1-1)", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page, "admin");
+  const knob = (name: string) =>
+    page.getByRole("switch", { name }).evaluate((input) => {
+      const knobEl = input.nextElementSibling!.firstElementChild!;
+      return { track: getComputedStyle(input.nextElementSibling!).backgroundColor, knob: getComputedStyle(knobEl).backgroundColor, left: knobEl.getBoundingClientRect().left };
+    });
+  const on = await knob("Offer GitHub in this workspace");
+  const off = await knob("Offer Slack Web API in this workspace");
+  // The track fill and the knob colour differ between on and off, and the knob sits at the other end.
+  expect(on.track).not.toEqual(off.track);
+  expect(on.knob).not.toEqual(off.knob);
+  expect(on.knob).not.toEqual(on.track);
+  expect(off.knob).not.toEqual(off.track);
+  expect(on.left - (await page.getByRole("switch", { name: "Offer GitHub in this workspace" }).boundingBox())!.x).toBeGreaterThan(off.left - (await page.getByRole("switch", { name: "Offer Slack Web API in this workspace" }).boundingBox())!.x);
+});
